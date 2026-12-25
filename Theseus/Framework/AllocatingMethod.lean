@@ -34,18 +34,17 @@ theorem Definition.mutator {d : Definition p} {arg : Arg} {cls : String} {s : St
   refine (enter_checked direct found phase self.runtime room valid self.derived self.valid
     self.name given).trans ?_
   refine Arguments.seq.trans (Arguments.block.trans ((run _ _).trans ?_))
-  cases mid with
-  | mk bs ss =>
-    dsimp only at scopes
-    subst ss
-    refine (Arguments.leave rfl).trans ?_
-    refine To.step (u := .live (.leave :: k) (.unit :: vs)
-      ⟨bs,scope arg m.blocks.size :: m.scopes⟩) ?_ rfl ?_
-    · change [fallthrough d.key .void _ _ _] = _
-      simp [fallthrough,notMain]
-      rfl
-    rw [← effect]
-    apply Arguments.leave
-    have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,scope,empty]
+  obtain ⟨bs,ss⟩ := mid
+  dsimp only at scopes
+  subst ss
+  refine (Arguments.leave rfl).trans ?_
+  refine To.step (u := .live (.leave :: k) (.unit :: vs)
+    ⟨bs,scope arg m.blocks.size :: m.scopes⟩) ?_ rfl ?_
+  · change [fallthrough d.key .void _ _ _] = _
+    simp [fallthrough,notMain]
+    rfl
+  rw [← effect]
+  apply Arguments.leave
+  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
+  simp [Memory.actions,scope,empty]
 end Theseus.Framework

@@ -15,7 +15,7 @@ def SafeTrace (d : Task) : Nat → View Nat → Prop
   | fuel+1, state => d.enabled state = true →
       d.pair.Safe state.point ∧ SafeTrace d fuel (d.next state)
 
-theorem validWalk {fuel : Nat} (r : Reach d a) (verify : SafeTrace d fuel a) :
+private theorem validWalk {fuel : Nat} (r : Reach d a) (verify : SafeTrace d fuel a) :
     ∀ e ∈ walk d fuel a, e.Legal d := by
   induction fuel generalizing a with
   | zero => simp [walk]
@@ -115,7 +115,7 @@ inductive Stage
   | final
   deriving Repr
 
-def Event.stage : Event → Stage
+private def Event.stage : Event → Stage
   | .enter _ => .initiation
   | .move .. => .preservation
   | .leave _ => .final

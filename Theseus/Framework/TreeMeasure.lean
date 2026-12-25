@@ -14,12 +14,12 @@ structure Measure where
 def explicit : Measure :=
   ⟨rank,positive,fun h e => by rw [progress h e]; exact Nat.lt_succ_self _⟩
 
-def weighted (weight : Nat) (tasks : List Task) := weight*mass tasks + tasks.length
+private def weighted (weight : Nat) (tasks : List Task) := weight*mass tasks + tasks.length
 
 def nullTask : Task := ⟨.empty,3⟩
 def leafTask : Task := ⟨.fork .empty .empty,1⟩
 
-def test (weight : Nat) :=
+private def test (weight : Nat) :=
   decide (weighted weight [] < weighted weight [nullTask]) &&
   decide (weighted weight [nullTask,nullTask] < weighted weight [leafTask])
 
@@ -34,7 +34,8 @@ theorem threshold {w budget : Nat} (found : search budget = some w) : 1 < w := b
 def inferred {w budget : Nat} (found : search budget = some w) : Measure where
   score := weighted w
   active tasks := by
-    cases tasks <;> simp only [weighted,List.length_cons,List.length_nil,mass,Nat.mul_zero] <;> omega
+    cases tasks <;> simp only [weighted,List.length_cons,List.length_nil,mass,Nat.mul_zero]
+    omega
   decrease := by
     intro t seen tasks next _ edge
     have enough := threshold found

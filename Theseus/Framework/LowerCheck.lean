@@ -61,8 +61,7 @@ structure Read where
   decl : Binder
   useSite : Occurrence
   position : Nat
-  castSite : String
-  loadSite : String
+  (castSite loadSite : String)
   deriving DecidableEq
 
 /-- Read only the selected target definition, parameterized by the
@@ -119,7 +118,7 @@ scope. The caller suffix and result stack are empty. -/
 def start (fn : Func) (m : Memory) : State :=
   .live [.exec fn.body, .endCall fn.name fn.result] [] m
 
-theorem entry (m : Memory) : start d.fn m = (f.entry m).image := by rw [c.selected]; rfl
+private theorem entry (m : Memory) : start d.fn m = (f.entry m).image := by rw [c.selected]; rfl
 
 theorem simulate {n : Nat} {m : Memory} {out : Config} (h : Flat m)
     (path : Prefix n (f.entry m) out) :

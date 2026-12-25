@@ -9,8 +9,7 @@ open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
 structure ArraySite where
-  key : Nat
-  generation : Nat
+  (key generation : Nat)
   storage : Storage
   extent : Nat
 
@@ -18,7 +17,7 @@ namespace ArraySite
 
 def base (a : ArraySite) : Addr := ⟨a.key,0⟩
 
-def accepts (a : ArraySite) (b : Block) :=
+private def accepts (a : ArraySite) (b : Block) :=
   b.storage = a.storage ∧ b.ty = some .int ∧ b.size = a.extent ∧
   b.generation = a.generation ∧ b.phase = .live ∧ b.elements = none ∧ b.scalarPrefix = none
 
@@ -62,7 +61,7 @@ theorem divide : (a.interval (xs ++ ys)).issued γ ⊣⊢
     iframe O
     iapply slice.join xs ys $$ [$X $Y]
 
-theorem expose : (a.initialized xs free).issued γ ⊣⊢
+private theorem expose : (a.initialized xs free).issued γ ⊣⊢
     owner γ a.key a.storage .int a.extent ∗ slice γ a.base a.generation xs ∗
       region γ (advance a.base xs.length) a.generation .int (List.replicate free .uninit) := by
   simp only [initialized,backing,Shape.issued]

@@ -50,7 +50,7 @@ theorem extent (t : Shape) : (entry t).length = 3*t.count+1 ∧
   omega
 
 /-- No orphan table rows and no repeated node offsets. -/
-theorem enumeration (t : Shape) (k : Nat) :
+private theorem enumeration (t : Shape) (k : Nat) :
     t.addresses k = List.range' k t.count 2 := by
   induction t generalizing k with
   | empty => rfl

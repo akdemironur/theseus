@@ -84,7 +84,7 @@ private def splitFields : TacticM Unit := withMainContext do
     return .visit r)
   replaceMainGoal [← (← getMainGoal).change t]
 
-elab "cpp_client_projections" : tactic => splitFields
+local elab "cpp_client_projections" : tactic => splitFields
 
 private def side : TacticM Unit := do
   evalTactic (← `(tactic| focus
@@ -187,7 +187,7 @@ private def solve (budget : IO.Ref Nat) (depth : Nat) (via : Option Name := none
       if count ≤ i+1 then break
   throwError "could not prove {ty.getAppFn} from public laws\n{reason}"
 
-@[tactic Theseus.Framework.cppClient] def search : Tactic := fun _ => withMainContext do
+@[tactic Theseus.Framework.cppClient] private def search : Tactic := fun _ => withMainContext do
   if (← relevant (← getMainTarget)).isEmpty then throwUnsupportedSyntax
   let budget ← IO.mkRef 256
   focus (solve budget 68)

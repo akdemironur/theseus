@@ -10,7 +10,7 @@ inductive Issue where
   | mismatch
   deriving Repr, DecidableEq
 
-def choose (xs : Inventory) : Nat → Inventory → Except Issue (List Nat)
+private def choose (xs : Inventory) : Nat → Inventory → Except Issue (List Nat)
   | _, [] => .ok []
   | 0, r :: _ => .error (.exhausted r)
   | n+1, r :: rs => do

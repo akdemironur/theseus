@@ -12,8 +12,7 @@ local bi (IProp CppGF)
 structure Cell (S T : Type) where
   loc : S → Addr
   field : S → Addr
-  cls : String
-  key : String
+  (cls key : String)
   header : S → Block
   contents : S → T → Block
   gen : Nat

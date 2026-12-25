@@ -89,29 +89,26 @@ private theorem init_image (ord : Order) (d : Init) (a : Addr) :
 private theorem test_image (ord : Order) (t : Test) :
     Step p .all (.live (Cmd.code (.compare t) :: k.map Cmd.code) vs m)
       (runCmd ord (.compare t) k vs m).image := by
-  cases t with
-  | mk site op a b =>
-    cases ord with
-    | left =>
-      have ordinary : BinaryPlan (boolR site) a.emit b.emit op.text
-          [.eval a.emit,.eval b.emit,.binary (boolR site) op.text false] := by
-        cases a <;> cases op <;> exact .ordinary (by decide) (by decide) rfl
-      exact Step.binary ordinary
-    | right => exact Step.rightFirst rfl (by cases op <;> rfl)
+  obtain ⟨site,op,a,b⟩ := t
+  cases ord with
+  | left =>
+    have ordinary : BinaryPlan (boolR site) a.emit b.emit op.text
+        [.eval a.emit,.eval b.emit,.binary (boolR site) op.text false] := by
+      cases a <;> cases op <;> exact .ordinary (by decide) (by decide) rfl
+    exact Step.binary ordinary
+  | right => exact Step.rightFirst rfl (by cases op <;> rfl)
 
 theorem step_image (h : Flat m) (ord : Order) (c : Cmd) :
     Step p .all (.live (c.code :: k.map Cmd.code) vs m) (runCmd ord c k vs m).image := by
   cases c with
   | enter f =>
-    cases f with
-    | mk key arg ref outer loop fallback =>
-      cases outer <;> exact Step.block
+    obtain ⟨key,arg,ref,outer,loop,fallback⟩ := f
+    cases outer <;> exact Step.block
   | startFor l => exact Step.block
   | first l => exact Step.loop
   | iteration l =>
-    cases l with
-    | mk init test tick temp bypass update stop result =>
-      cases update <;> exact Step.block
+    obtain ⟨init,test,tick,temp,bypass,update,stop,result⟩ := l
+    cases update <;> exact Step.block
   | localDecl d => exact Step.seq
   | reserve d => exact reserve_image ord d
   | init d a => exact init_image ord d a

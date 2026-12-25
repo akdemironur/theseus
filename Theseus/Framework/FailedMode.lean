@@ -1,5 +1,4 @@
-import Theseus.Framework.FailedCtor
-import Theseus.Framework.FailedDispose
+import Theseus.Framework.FailedScope
 import Theseus.Framework.OrderedRefMode
 
 namespace Theseus.Framework.Failure
@@ -108,7 +107,9 @@ theorem expected {p : Program} {m : Memory} {n result : Int}
   subst result
   exact Arguments.mainReturn empty
 
-macro "cpp_failed_handler" : tactic =>
+local syntax "cpp_failed_handler" : tactic
+macro_rules
+| `(tactic| cpp_failed_handler) =>
   `(tactic| (
     apply Handler.ready
     case' order =>
@@ -171,7 +172,7 @@ macro "cpp_member_body" : tactic =>
          case field => cpp_ctor_eq
        case valid => cpp_live_int))
 
-elab "cpp_retire_member" : tactic => withMainContext do
+local elab "cpp_retire_member" : tactic => withMainContext do
   let_expr Retire p xs _ _ := ← instantiateMVars (← getMainTarget)
     | throwError "expected destructor obligations"
   let_expr List.cons _ t _ := ← whnf xs | throwError "no pending receiver"
@@ -187,7 +188,9 @@ elab "cpp_retire_member" : tactic => withMainContext do
     case body => cpp_member_body
     case quiet | leaf => cpp_ctor_eq)))
 
-macro "cpp_failed_build" : tactic =>
+local syntax "cpp_failed_build" : tactic
+macro_rules
+| `(tactic| cpp_failed_build) =>
   `(tactic| first
     | refine Begin.step Arguments.block ?_
     | refine Begin.step Arguments.seq ?_
@@ -222,7 +225,9 @@ macro "cpp_failed_build" : tactic =>
        case alloc => cpp_ctor_eq
        case allowed => lifetime_eq))
 
-macro "cpp_failed_cleanup" : tactic =>
+local syntax "cpp_failed_cleanup" : tactic
+macro_rules
+| `(tactic| cpp_failed_cleanup) =>
   `(tactic| first
     | (apply Unwind.escaping
        case scan => cpp_ctor_eq
@@ -235,7 +240,7 @@ macro "cpp_failed_cleanup" : tactic =>
          exact Retire.nil)
     | (apply Unwind.caught; cpp_failed_handler))
 
-elab "cpp_unwind_label" : tactic => withMainContext do
+local elab "cpp_unwind_label" : tactic => withMainContext do
   let g ← getMainGoal
   let .str _ tag ← g.getTag | return
   let label := match tag with

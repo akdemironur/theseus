@@ -1,10 +1,10 @@
-import Theseus.Framework.RootComparison
+import Theseus.Framework.NestedCall
 
 namespace Theseus.Framework
 open Library.Method Logic
 open Lean Meta Elab Tactic
 
-elab "cpp_member_key " link:term:arg : tactic => withMainContext do
+local elab "cpp_member_key " link:term:arg : tactic => withMainContext do
   let some (_,b,_) := (← instantiateMVars (← getMainTarget)).eq?
     | throwError "expected member classification"
   let_expr isMethod p name := b | throwError "expected isMethod"
@@ -23,7 +23,9 @@ elab "cpp_nested_enter " link:term:arg " with " left:term:arg right:term:arg : t
     case enough => exact of_decide_eq_true rfl
     intro room)))
 
-macro "cpp_nested_step " link:term:arg : tactic =>
+local syntax "cpp_nested_step " term:arg : tactic
+macro_rules
+| `(tactic| cpp_nested_step $link:term) =>
   `(tactic| first
     | apply InMethod.compareRoots
       case left | right => assumption

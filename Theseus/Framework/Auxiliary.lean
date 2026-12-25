@@ -21,10 +21,8 @@ structure Bounds where
 def defaultBounds : Bounds := {}
 
 structure Shape where
-  head : Name
-  constructor : Name
-  major : Nat
-  accum : Nat
+  (head constructor : Name)
+  (major accum : Nat)
   shared : List Nat
   deriving Repr
 

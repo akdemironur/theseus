@@ -77,8 +77,7 @@ structure Task where
 structure Candidate where
   law : Lean.Name
   task : Task
-  priority : Nat
-  cost : Nat
+  (priority cost : Nat)
   deriving DecidableEq, Repr
 
 structure Policy where
@@ -198,8 +197,7 @@ theorem coverage (p : Plan) {v w : World Δ} (same : p.capture v = p.capture w) 
     p.resolve v = p.resolve w := by
   induction p with
   | site | call | layout => exact same
-  | search task =>
-    exact congrArg (fun cfg : Policy => cfg.choose task) same
+  | search task => exact congrArg (fun cfg : Policy => cfg.choose task) same
   | both l r left right =>
     exact Prod.ext (left (congrArg Prod.fst same)) (right (congrArg Prod.snd same))
 

@@ -31,7 +31,7 @@ and its checked proof cannot use the concrete provider theorem.
   actual outer memory after evaluation, the new inventory and exact spent
   slots. `Inside.deref` borrows the designated result from that inventory.
   `Inside.returning` removes precisely the empty scope.
-  [`Run.innerExpression`](../../../../Theseus/Framework/Automatic/Nested.lean)
+  [`Run.innerExpression`](../../../../Theseus/Framework/Automatic/Composition.lean)
   skips the surrounding suffix and passes the resulting frame to
   [`Cleanup.returned`](../../../../Theseus/Framework/Automatic/Finish.lean).
   `Run.innerCall` specializes this rule to a direct call. The original

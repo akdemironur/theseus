@@ -11,8 +11,7 @@ namespace Theseus.Framework.Recurrence
 open Logic Logic.Indexed
 
 structure Point where
-  x : Int
-  y : Int
+  (x y : Int)
   deriving Repr, DecidableEq
 
 inductive Timing
@@ -41,15 +40,11 @@ def Input.Safe (x : Int) : Input → Prop
   | .affine a b .. => Fits a ∧ Fits b ∧ Fits (a*x) ∧ Fits (a*x+b)
 
 structure Pair where
-  x : String
-  y : String
+  (x y : String)
   d : Int
   input : Input
   timing : Timing
-  inc : String
-  stride : String
-  add : String
-  read : String
+  (inc stride add read : String)
   deriving Repr
 
 def l (atLoc : String) : Info := ⟨.int,.lvalue,atLoc⟩
@@ -131,7 +126,9 @@ theorem unique {s p q : Point} {k : Nat} (hp : w.Closed s k p) (hq : w.Closed s 
   have ex := hp.count.trans hq.count.symm
   have ey := hp.sum.trans hq.sum.symm
   cases p; cases q
-  congr <;> simp_all only <;> omega
+  congr
+  simp_all only
+  omega
 
 end Pair
 
@@ -305,10 +302,8 @@ theorem Input.execute {input : Input} (whereX : m.lookup id = .ok (.loc a))
     exact Eval.add rfl (fun _ _ => rfl) mul (lit vFit) sum
 
 structure Slots where
-  counter : Addr
-  total : Addr
-  gx : Nat
-  gy : Nat
+  (counter total : Addr)
+  (gx gy : Nat)
 
 namespace Slots
 variable {h : Slots} {xs ys : List Stmt}
@@ -334,7 +329,7 @@ structure Effect (h : Slots) (p : Program) (w : Pair) (xs : List Stmt)
   footprint : Changes m out 0 h.writes
   update : ∀ γ, heap γ m ∗ h.own γ s ⊢ |==> (heap γ out ∗ h.own γ t)
 
-theorem Effect.seq {u : Point} {mid : Memory} (one : h.Effect p w xs s t m mid)
+private theorem Effect.seq {u : Point} {mid : Memory} (one : h.Effect p w xs s t m mid)
     (two : h.Effect p w ys t u mid out) : h.Effect p w (xs ++ ys) s u m out := by
   refine ⟨?_,two.live,one.footprint.trans two.footprint,?_⟩
   · intro k vs
@@ -354,8 +349,7 @@ theorem Live.tick (live : h.Live w s m) (d : Fits w.d) (safe : Fits (s.x+w.d)) :
   refine ⟨_,fun _ _ => run _ _,⟨live.different,live.count,live.sum,
     ⟨_,slot.after trivial⟩,slot.frame other live.different _⟩,
     Changes.write slot _ (.inl rfl),?_⟩
-  intro γ
-  exact Indexed.write_frame (w := .num (s.x+w.d)) slot trivial (integer γ h.total h.gy s.y)
+  exact fun γ => Indexed.write_frame (w := .num (s.x+w.d)) slot trivial (integer γ h.total h.gy s.y)
 
 theorem Live.add (live : h.Live w s m) (ok : w.input.Safe s.x)
     (safe : Fits (s.y+w.input.eval s.x)) :

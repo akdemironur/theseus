@@ -72,8 +72,7 @@ theorem compareBoth {l r : Expr} {info : Info} {x y : Int} {op : String} {result
     change [applyBinary info op true k (.num x :: .num y :: vs) out] = _
     simp [applyBinary,operands,compute]
   | interleave _ ht _ | nestedOrder _ ht _ _ _ => rw [missing] at ht; contradiction
-  | scalarOrder _ reg _ =>
-    exact (flat _ reg.2.1).elim
+  | scalarOrder _ reg _ => exact (flat _ reg.2.1).elim
 
 theorem unequal {l r : Expr} {info : Info} {x y : Int} (first : OrdinaryEval p l m (.num x) out) (key : Eval p r m (.num y) m)
     (later : Eval p r out (.num y) out)

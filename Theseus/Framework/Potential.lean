@@ -6,11 +6,9 @@ endpoints. No potential establishes room for the next source call. -/
 namespace Theseus.Framework.Potential
 
 structure Receipt (α ρ : Type) where
-  start : α
-  finish : α
+  (start finish : α)
   reply : ρ
-  spent : Nat
-  allowance : Nat
+  (spent allowance : Nat)
   deriving Repr, DecidableEq
 
 variable {α ρ : Type} {φ : α → Nat} {r : Receipt α ρ}
@@ -63,7 +61,7 @@ theorem Path.starts (path : Path φ x (r :: rs) y) : x = r.start := by
 /-- Enumerate pairs in lexicographic order, including zero and both
 endpoints. Checking a Boolean test is separate from proving that the
 test suffices for every operation in the domain. -/
-def candidates (max : Nat) : List (Nat × Nat) :=
+private def candidates (max : Nat) : List (Nat × Nat) :=
   (List.range (max+1)).flatMap fun a => (List.range (max+1)).map fun b => (a,b)
 
 def search (max : Nat) (test : Nat × Nat → Bool) :=

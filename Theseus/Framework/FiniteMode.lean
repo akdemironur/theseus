@@ -16,7 +16,9 @@ theorem Ready.pass (test : Test p (single id n) e P) (miss : ¬P)
     Ready p id n (.branch e yes no :: tail) z r :=
   Ready.branch test (fun h => False.elim (miss h)) (fun _ => more)
 
-macro "cpp_finite_read" : tactic =>
+local syntax "cpp_finite_read" : tactic
+macro_rules
+| `(tactic| cpp_finite_read) =>
   `(tactic| (
     repeat' first
       | cpp_read_step
@@ -24,7 +26,9 @@ macro "cpp_finite_read" : tactic =>
       | apply remainder rfl ⟨rfl,rfl,rfl⟩
     all_goals first | rfl | (unfold Fits; decide +kernel) | decide +kernel))
 
-macro "cpp_finite_test" : tactic =>
+local syntax "cpp_finite_test" : tactic
+macro_rules
+| `(tactic| cpp_finite_test) =>
   `(tactic| (
     first
       | apply Test.lt ⟨rfl,rfl,rfl⟩
@@ -33,7 +37,9 @@ macro "cpp_finite_test" : tactic =>
       | apply Test.ge ⟨rfl,rfl,rfl⟩
     all_goals cpp_finite_read))
 
-macro "cpp_finite_step" : tactic =>
+local syntax "cpp_finite_step" : tactic
+macro_rules
+| `(tactic| cpp_finite_step) =>
   `(tactic| first
     | (apply Ready.ret
        focus cpp_finite_read
@@ -54,14 +60,14 @@ macro "cpp_finite_step" : tactic =>
 
 open Lean Meta Elab Tactic
 
-elab "cpp_finite_enter " link:term : tactic => withMainContext do
+local elab "cpp_finite_enter " link:term : tactic => withMainContext do
   let target ← instantiateMVars (← getMainTarget)
   let_expr Direct program key _ _ _ := target
     | throwError "expected a finite reference operation, found {target}"
   let d ← referenceTerm program key (some link)
   evalTactic (← `(tactic| refine Direct.prove $d rfl rfl (by decide) rfl ?_))
 
-elab "cpp_finite_split" : tactic => withMainContext do
+local elab "cpp_finite_split" : tactic => withMainContext do
   let .forallE _ _ (.forallE _ hyp _ _) _ ← instantiateMVars (← getMainTarget)
     | throwUnsupportedSyntax
   unless hyp.isAppOf ``Membership.mem do throwUnsupportedSyntax

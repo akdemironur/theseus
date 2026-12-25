@@ -1,5 +1,5 @@
 import Theseus.Framework.Automatic.Read
-import Theseus.Framework.Automatic.Edit
+import Theseus.Framework.Automatic.Ledger
 import Theseus.Library.Unique.Readopt
 
 /-! Adapter to the public ownership contract. No implementations,

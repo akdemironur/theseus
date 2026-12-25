@@ -50,7 +50,6 @@ theorem Operations.evaluate {cursor : Block} (ops : Operations p d) (ok : Accept
   refine ⟨out,done,To.step (u := .live (.eval (.call i d.name [a,b,c]) :: k) vs m) rfl rfl ?_⟩
   refine Arguments.call3_last (z := .num w.key) left right left right
     (fun _ => key _ _) ?_
-  intro order stack hd
-  exact (ok.launch h.toReady (by omega) hd).trans (run.trans (last.finish phase))
+  exact fun order stack hd => (ok.launch h.toReady (by omega) hd).trans (run.trans (last.finish phase))
 
 end Theseus.Framework.Algorithm.Count

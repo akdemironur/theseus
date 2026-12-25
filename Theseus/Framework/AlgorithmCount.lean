@@ -12,36 +12,14 @@ open Library.Search
 /-- Positions belong to the provider. Operations sharing a position
     still have separate paths in the checked syntax tree. -/
 structure Sites where
-  deref : String
-  readField : String
-  increment : String
-  writeField : String
-  selfRef : String
-  selfPtr : String
-  first : String
-  other : String
-  initial : String
-  test : String
-  receiver : String
-  stop : String
-  compare : String
-  cursor : String
-  key : String
-  bump : String
-  counter : String
-  advance : String
-  advanceArg : String
-  result : String
+  (deref readField increment writeField selfRef selfPtr first other initial : String)
+  (test receiver stop compare cursor key bump counter advance advanceArg result : String)
   assignment : Option (String × String) := none
 
 /-- Direct dispatch is a property of each actual key. A name alone
     never supplies a body, layout or successful lookup. -/
 structure Provider where
-  cls : String
-  name : String
-  read : String
-  inc : String
-  neq : String
+  (cls name read inc neq : String)
   sites : Sites
   plain : isVirtual name = false
   plainRead : isVirtual read = false
@@ -51,12 +29,7 @@ structure Provider where
 structure Dict extends Provider where
   kind : Library.Search.Scalar
   mode : Mode
-  it : String
-  stop : String
-  key : String
-  hits : String
-  field : String
-  other : String
+  (it stop key hits field other : String)
 
 namespace Dict
 variable (d : Dict)
@@ -152,7 +125,8 @@ def slots (n : Nat) := 2 + d.charge n
 theorem charge_succ (n : Nat) :
     d.charge (n+1) = d.mode.extra 1 + d.mode.extra 1 + d.mode.extra 1 + d.charge n := by
   unfold charge
-  cases d.mode <;> simp only [Mode.extra] <;> omega
+  cases d.mode <;> simp only [Mode.extra]
+  omega
 
 theorem direct : isVirtual d.name = false := d.plain
 

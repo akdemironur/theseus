@@ -9,10 +9,7 @@ open Logic Logic.Indexed Library.Concurrent Iris Iris.BI
 local bi (IProp CppGF)
 
 structure Layout (O : Type) where
-  id : String
-  name : String
-  initLoc : String
-  retLoc : String
+  (id name initLoc retLoc : String)
   sync : List Stmt
   scripts : Bool → List O
   atOp : Bool → O → Invocation

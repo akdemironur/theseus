@@ -122,7 +122,7 @@ theorem witness : OutcomeOf program (.normal {answer}) :=
 end Stress
 """
     checks = (ROOT / 'tests/LogicDependencies.lean').read_text()
-    traversal = checks[checks.index('private def dependencies'):checks.index('/-- Coverage follows')]
+    boundary = checks[checks.index('private def clientBoundary'):checks.index('/-- Coverage follows')]
     if provider:
         extra = (',``Framework.Fallthrough.scope,``Framework.Fallthrough.branch'
                  if axis == 'depth' and n > 1 else '')
@@ -154,8 +154,9 @@ end Stress
 import Witness
 import Lean
 import Theseus.Logic
-open Lean Theseus Theseus.Logic
-""" + traversal + f"""
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
+""" + boundary + f"""
 run_cmd Lean.Elab.Command.liftCoreM do
   let mods := (← getEnv).header.moduleNames.toList
   let disallowed := mods.filter fun m =>

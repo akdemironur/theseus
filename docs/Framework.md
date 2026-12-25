@@ -92,6 +92,46 @@ and 1.34 seconds after adding the rules. Its compiled proof occupied
 bytes. The faster initial attempts left two goals each. These cases use
 new inputs outside the matched launch cost comparison.
 
+## Choosing an import
+
+Start with `Theseus.Framework` for scalar calls. Import the family that
+owns a specialized rule or an extension to `cpp_client`. The table lists
+module suffixes under `Theseus.Framework`. Existing rule namespaces stay
+the same. For example, both `Aggregate.Interface` and `Companion.Interface`
+are available from `Theseus.Framework.Callers`.
+
+| Import now | Earlier imports covered |
+| --- | --- |
+| `Automatic.Composition` | `Automatic.Nested` |
+| `Automatic.Deferred` | `Automatic.Scalar` |
+| `Automatic.Finish` | `Automatic.Early` |
+| `Automatic.Ledger` | `Automatic.Edit` |
+| `Automatic.Table` | `Automatic.Sequence`, `Automatic.Drops` |
+| `BorrowedEffects` | `BorrowedStart`, `BorrowedBirth` |
+| `BorrowedMode` | `BorrowedCalls` |
+| `BorrowedState` | `BorrowedMove` |
+| `BorrowedSweep` | `BorrowedExit` |
+| `Callers` | `AggregateClient`, `AggregateMode`, `Companion`, `CompanionMode` |
+| `CountedMode` | `Counted` |
+| `Dialogue` | `DialogueTests` |
+| `Discharge` | `Expired` |
+| `FailedScope` | `FailedCtor`, `FailedDispose` |
+| `FieldSteps` | `MemberSlot`, `MethodBody`, `Disposal` |
+| `NestedCall` | `InMethod`, `RootComparison` |
+| `OrderedRefMode` | `OrderedRef` |
+| `PairSelect` | `PairStorage`, `PairLaunch`, `PairFields`, `PairTransfer` |
+| `Publication` | `Destination`, `Placement` |
+| `SilentMethod` | `LastPointer`, `StableLoop` |
+| `TransportBody` | `TransportRegion` |
+
+Use `cpp_client`, `cpp_verify`, `cpp_unwind` or the documented step commands
+to drive a proof. Internal search steps are local to their implementation.
+To extend lexical cleanup, prove `Table.Dispose` for the chosen exit order
+and supply the empty-list case to `Table.cleanupWith`. The adapter opens the
+ledger, recovers separation and the order hypothesis, and returns the exact
+remaining resources. See [the rule](../Theseus/Framework/Automatic/Table.lean)
+and [the scalar policy](../Theseus/Framework/Automatic/ScalarMode.lean).
+
 ## What gets checked
 
 * `--declarations` is optional for `--library` and `--link HEADER`. It adds
@@ -339,7 +379,7 @@ When returning an expression, finish the evaluation first.
 [`Cleanup.returned`](../Theseus/Framework/Automatic/Finish.lean) needs
 the frame and the remaining slot budget **after** evaluation. A method
 can change ownership or allocate private slots before the return jump.
-[`Run.innerCall`](../Theseus/Framework/Automatic/Nested.lean) specializes
+[`Run.innerCall`](../Theseus/Framework/Automatic/Composition.lean) specializes
 `Run.innerExpression` after proving the inner scope has been retired.
 
 With [Construct](../Theseus/Framework/Construct.lean), `cpp_construct`

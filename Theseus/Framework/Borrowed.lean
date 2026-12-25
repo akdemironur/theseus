@@ -12,19 +12,15 @@ local bi (IProp CppGF)
 
 structure Instance where
   id : String
-  root : Nat
-  base : Nat
-  size : Nat
+  (root base size : Nat)
 
 def atSlot (j : Nat) : Addr := ⟨j,0⟩
 def Instance.inside (r : Instance) (width j : Nat) := r.root ≤ j ∧ j ≤ r.root + width
 def Instance.owns (r : Instance) (width j : Nat) := r.inside width j ∨ j = r.base
 
 structure Family (α : Type) where
-  cls : String
-  ctor : String
-  width : Nat
-  cost : Nat
+  (cls ctor : String)
+  (width cost : Nat)
   init : Nat → α
   live : Instance → Memory → Prop
   own : Instance → GName → α → Assertion

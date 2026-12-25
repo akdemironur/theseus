@@ -136,7 +136,7 @@ structure Operational (D : Model σ α β) (site : Site p) : Prop where
   support : ∀ z t, D.Live z → D.Move z t → D.ready t.state t.rest
   answer : ∀ z t, D.Live z → D.Move z t → D.answer t = D.answer z
 
-theorem operations (laws : D.Laws γ site) : Operational D site :=
+private theorem operations (laws : D.Laws γ site) : Operational D site :=
   ⟨laws.guard,laws.body,laws.inv,laws.support,laws.answer⟩
 
 /-- Build the all-orders segment from the primitive operational laws

@@ -38,7 +38,7 @@ def canonical (name : String) :=
 variable {i : Info} {r : Layout p} {dest started out built : Memory} {l e : Expr}
   {id : String}
 
-def callTail (r : Layout p) (a : Parameters) (i : Info) (id : String) (k : Code) :=
+private def callTail (r : Layout p) (a : Parameters) (i : Info) (id : String) (k : Code) :=
   Instr.register (r.record.dtor.getD "") (.loc a.root) ::
     .initLocal i ⟨id,.record a.cls,false⟩ a.root :: k
 

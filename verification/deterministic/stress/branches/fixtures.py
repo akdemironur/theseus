@@ -15,8 +15,8 @@ PLAN = "verification/deterministic/matrix/plan.json"
 PINS = {
     PLAN: "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d",
     "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
-    "tests/LogicDependencies.lean": "560400f01b0c0c2d9057b3326abcbd5ee77abeda8bf452582511ad52e499a2d2",
-    "scripts/framework_stress.py": "58bf50fd6886c4f6249d1c5de433c49d6bcb9b14b79d9b8e7ab501d83138b21d",
+    "tests/LogicDependencies.lean": "83cc486d84df375b0b31604aea0634c8911cc400ffc342c7529a86f8d7913d5c",
+    "scripts/framework_stress.py": "da8cca6d02e2811c91af254343fba7f69a9709d5eecf9aeca3fdc85c142fd73d",
     "scripts/framework_measure.py": "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
     "scripts/axiom_report.py": "12b8eb78c916c9471cf743413a817c129509c5d8658054cefaee35c3a047856a",
 }

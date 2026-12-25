@@ -32,7 +32,7 @@ theorem Plan.run (plan : Plan p c d r Q rate) :
       exact project.trans ((Invariant.join plan.verified done free cur).trans
         (layer.finish ⟨s.workers,x,tr,fun t => joined t (by rw [done]; rfl)⟩))
 
-theorem Plan.setup (plan : Plan p c d r Q rate)
+private theorem Plan.setup (plan : Plan p c d r Q rate)
     (path : To p u (.live [] [] m)) (room : d.room (remaining c.workers) m) :
     r.both γ d.start c.workers m ⊢ layer p c d Q n (.setup u) := by
   induction n generalizing u with

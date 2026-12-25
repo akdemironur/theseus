@@ -1,17 +1,69 @@
-import Theseus.Framework.TransportRegion
+import Theseus.Framework.Shift
+import Theseus.Framework.TransportMemory
+
+/-! A backwards certificate for the machine region of a relocated method.
+    The empty source suffix is the only live cut. Terminals are allowed
+    here because the source segment independently requires a live endpoint.
+    Every other vertex checks the complete ordered successor list. -/
+noncomputable section
+namespace Theseus.Framework.Transport
+open CoreLife (outgoing)
+
+inductive Region (d : Shift) (p q : Program) (k : Code) : State → Prop where
+  | cut : Region d p q k (.live [] vs m)
+  | halt : Region d p q k (.final o)
+  | step (edge : Edge d.action k p q (.live (i :: code) vs m))
+      (tail : ∀ t ∈ outgoing p (.live (i :: code) vs m), Region d p q k t) :
+      Region d p q k (.live (i :: code) vs m)
+
+namespace Region
+variable {d : Shift} {p q : Program} {k code : Code} {vs : Stack} {m : Memory}
+  {i : Instr} {u : State}
+
+theorem closed : Closed p (Region d p q k) := by
+  intro op rest xs mem h
+  cases h with | step _ tail => exact tail
+
+theorem embeds : Embeds d.action k p q (Region d p q k) := by
+  intro op rest xs mem h
+  cases h with | step edge _ => exact edge
+
+theorem one (edge : Edge d.action k p q (.live (i :: code) vs m))
+    (next : outgoing p (.live (i :: code) vs m) = [u])
+    (tail : Region d p q k u) :
+    Region d p q k (.live (i :: code) vs m) := by
+  apply step edge
+  rw [next]
+  simpa using tail
+
+theorem barrier (tail : Region d p q k (.live code vs m)) :
+    Region d p q k (.live (.barrier :: code) vs m) :=
+  one ⟨rfl,fun _ _ => rfl⟩ rfl tail
+
+theorem drop (tail : Region d p q k (.live code vs.tail m)) :
+    Region d p q k (.live (.drop :: code) vs m) :=
+  one ⟨rfl,fun _ _ => rfl⟩ rfl tail
+
+theorem leave (none : m.actions = []) (tail : Region d p q k (.live code vs m.leave)) :
+    Region d p q k (.live (.leave :: code) vs m) := by
+  refine one (u := .live (.expire :: code) vs m)
+    (d.action.leaveEdge p q k code vs m rfl rfl (fun _ _ => rfl)) ?_
+    (one (d.action.expireEdge p q k code vs m rfl) rfl tail)
+  change [State.live (cleanupCode m ++ code) vs m] = _
+  rw [cleanupCode,none]
+  rfl
+
+end Region
 
 /-! Structural closure of the restricted method region. An operand
     certificate checks edges up to a specified continuation. A successful
     arithmetic operation may return *any* value here. Its meaning and the
     exclusion of faults come exclusively from the existing source proof. -/
 
-noncomputable section
-namespace Theseus.Framework.Transport
-open CoreLife (outgoing)
 open Logic Logic.Indexed Library.Method
 
 namespace Shift
-theorem info (d : Shift) (e : Expr) : (d.expr e).info = e.info := by
+private theorem info (d : Shift) (e : Expr) : (d.expr e).info = e.info := by
   cases e <;> rfl
 end Shift
 
@@ -79,7 +131,7 @@ theorem delete (tail : Region d p q k (.live (.eval e :: .free i false :: code) 
     Region d p q k (.live (.eval (.deleteObj i false e) :: code) vs m) :=
   one ⟨rfl,fun _ _ => rfl⟩ rfl tail
 
-theorem load (ok : m.load v = .ok w)
+private theorem load (ok : m.load v = .ok w)
     (tail : Region d p q k (.live code (w :: vs) m)) :
     Region d p q k (.live (.cast i "LValueToRValue" :: code) (v :: vs) m) := by
   refine one (d.action.loadEdge p q k code vs m v rfl) ?_ tail
@@ -94,14 +146,12 @@ def Reads (d : Shift) (p q : Program) (k : Code) (m : Memory) (e : Expr) (v : Va
   ∀ code vs, Region d p q k (.live code (v :: vs) m) →
     Region d p q k (.live (.eval e :: code) vs m)
 
-theorem Reads.lit {n : Int} : Reads d p q k m (.lit i n) (literal i n) := by
-  intro code vs tail
-  exact one ⟨rfl,fun _ _ => rfl⟩ rfl tail
+theorem Reads.lit {n : Int} : Reads d p q k m (.lit i n) (literal i n) :=
+  fun _ _ tail => one ⟨rfl,fun _ _ => rfl⟩ rfl tail
 
 theorem Reads.cast (arg : Reads d p q k m e v) (ok : m.load v = .ok w) :
-    Reads d p q k m (.cast i "LValueToRValue" e) w := by
-  intro code vs tail
-  exact one ⟨rfl,fun _ _ => rfl⟩ rfl (arg _ _ (load ok tail))
+    Reads d p q k m (.cast i "LValueToRValue" e) w :=
+  fun _ _ tail => one ⟨rfl,fun _ _ => rfl⟩ rfl (arg _ _ (load ok tail))
 
 theorem Reads.var (ok : m.lookup id = .ok v) : Reads d p q k m (.var i id) v := by
   intro code vs tail
@@ -141,7 +191,6 @@ theorem Reads.field {j l r : Info}
   have rhs := (Reads.var (d := d) (p := p) (q := q) (k := k) (i := r) name).cast (i := l) read
   exact one ⟨rfl,fun _ _ => rfl⟩ rfl
     (one ⟨rfl,fun _ _ => rfl⟩ rfl (rhs _ _ deref))
-
 
 variable {rev : Bool} {op : String} {x y : Int} {left right : Expr}
 
@@ -234,4 +283,5 @@ theorem jump {out : Code} (source : unwind .ret code = out)
     rw [source]
 
 end Region
+
 end Theseus.Framework.Transport

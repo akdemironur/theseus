@@ -7,11 +7,10 @@ namespace Theseus.Framework.Revalidate.ChoiceTrace
 
 structure Scan where
   answer : Option Candidate
-  index : Nat
-  next : Nat
+  (index next : Nat)
   visited : List Lean.Name
 
-def start : Scan := ⟨none,0,0,[]⟩
+private def start : Scan := ⟨none,0,0,[]⟩
 
 /-- Each candidate is visited once. The selected ordinal changes only
 when the winner actually changes, even for duplicate registrations. -/

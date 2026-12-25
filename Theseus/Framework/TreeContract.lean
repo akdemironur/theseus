@@ -8,7 +8,7 @@ locals independently of the number of visits. -/
 namespace Theseus.Framework.Tree
 
 def input (t : Shape) (xs : List Int) := xs = entry t ∧ small t
-def cost (_ : Nat) := 5
+private def cost (_ : Nat) := 5
 
 def Spec (p : Program) (key : String) : Prop :=
   ∀ t : Shape, Buffer.Contract p key (input t) cost (fun _ => result t)

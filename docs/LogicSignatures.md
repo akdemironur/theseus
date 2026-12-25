@@ -3686,16 +3686,7 @@ Theseus.Framework.Automatic.Scalar.cleanupTail {α : Type} {T : Framework.Automa
     have S := T.sum Framework.Automatic.Scalar.table;
     Memory.interleaveExits (S.scope (ys ++ List.map Sum.inr zs)).owned (S.scope (ys ++ List.map Sum.inr zs)).exits =
       List.map S.entry ys) :
-  have S := T.sum Framework.Automatic.Scalar.table;
-  have xs := ys ++ List.map Sum.inr zs;
-  ∀ {m : Memory} {rest : List Scope} {γ : Iris.GName} {k : Code} {vs : Stack},
-    (∀ (a : α ⊕ Framework.Automatic.Scalar.Item), a ∈ xs → S.valid m a) →
-      m.scopes = S.scope xs :: rest →
-        { blocks := m.blocks, scopes := rest }.constantFloor = none →
-          m.blocks.size + S.charge xs ≤ 2 ^ 31 →
-            S.separate xs →
-              Logic.Indexed.Rule γ p (State.live (Instr.leave :: k) vs m) m (S.bundle γ xs) k vs fun e out x =>
-                iprop(⌜e = Logic.Exit.fall ∧ Framework.Automatic.Remaining S.book xs rest m out (S.charge xs)⌝)
+  (T.sum Framework.Automatic.Scalar.table).Dispose p (ys ++ List.map Sum.inr zs)
 
 Theseus.Framework.Automatic.Scalar.cleanupLast {α : Type} {T : Framework.Automatic.Table α} {p : Program}
   {ys : List (α ⊕ Framework.Automatic.Scalar.Item)} {a : Framework.Automatic.Scalar.Item} (destroy : T.Destructor p)
@@ -3703,16 +3694,7 @@ Theseus.Framework.Automatic.Scalar.cleanupLast {α : Type} {T : Framework.Automa
     have S := T.sum Framework.Automatic.Scalar.table;
     Memory.interleaveExits (S.scope (ys ++ [Sum.inr a])).owned (S.scope (ys ++ [Sum.inr a])).exits =
       List.map S.entry ys) :
-  have S := T.sum Framework.Automatic.Scalar.table;
-  have xs := ys ++ [Sum.inr a];
-  ∀ {m : Memory} {rest : List Scope} {γ : Iris.GName} {k : Code} {vs : Stack},
-    (∀ (a : α ⊕ Framework.Automatic.Scalar.Item), a ∈ xs → S.valid m a) →
-      m.scopes = S.scope xs :: rest →
-        { blocks := m.blocks, scopes := rest }.constantFloor = none →
-          m.blocks.size + S.charge xs ≤ 2 ^ 31 →
-            S.separate xs →
-              Logic.Indexed.Rule γ p (State.live (Instr.leave :: k) vs m) m (S.bundle γ xs) k vs fun e out x =>
-                iprop(⌜e = Logic.Exit.fall ∧ Framework.Automatic.Remaining S.book xs rest m out (S.charge xs)⌝)
+  (T.sum Framework.Automatic.Scalar.table).Dispose p (ys ++ [Sum.inr a])
 
 Theseus.Framework.Automatic.Scalar.restore {α : Type} (xs : List (α ⊕ Framework.Automatic.Scalar.Item)) :
   (Framework.Automatic.Scalar.partition xs).fst ++ List.map Sum.inr (Framework.Automatic.Scalar.partition xs).snd = xs

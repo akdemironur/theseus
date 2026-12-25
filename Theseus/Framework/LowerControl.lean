@@ -29,10 +29,9 @@ theorem travel_path {ord : Order} {s t : Config} {n count : Nat}
       cases h : travel ord n (next ord pc vs m) with
       | none => simp [travel,h] at trace
       | some pair =>
-        cases pair with
-        | mk c u =>
-          simp [travel,h] at trace
-          exact .cons (.take ord) (ih (trace.2 ▸ h))
+        obtain ⟨c,u⟩ := pair
+        simp [travel,h] at trace
+        exact .cons (.take ord) (ih (trace.2 ▸ h))
 
 def continuePoint (l : Cycle) (k : Pending) (vs : Stack) (m : Memory) : Config :=
   .live (.perform .cont :: .leave :: (afterBypass l ++ .leave :: .again l :: k)) vs m
@@ -89,7 +88,7 @@ def mark : Config → Mark
 def snapshot (ord : Order) (n : Nat) (s : Config) : Option (Nat × Mark) :=
   (travel ord n s).map fun (count,t) => (count,mark t)
 
-theorem snapshot_path {ord : Order} {s : Config} {n count : Nat} {k : Mark}
+private theorem snapshot_path {ord : Order} {s : Config} {n count : Nat} {k : Mark}
     (h : snapshot ord n s = some (count,k)) :
     ∃ t, Prefix n s t ∧ travel ord n s = some (count,t) ∧ mark t = k := by
   unfold snapshot at h

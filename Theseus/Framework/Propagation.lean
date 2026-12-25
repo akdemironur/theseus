@@ -7,18 +7,14 @@ is inferred from numeric examples. Keep those in the concrete relation. -/
 namespace Theseus.Framework.Propagation
 
 structure Profile where
-  pace : Nat
-  fee : Nat
+  (pace fee : Nat)
   early : Bool := false
   deriving Repr, DecidableEq
 
 /-- One ghost iteration index. Goal-specific projections relate x and
 paid to the actual counters, remaining suffixes and block sizes. -/
 structure Point where
-  size : Nat
-  x : Nat
-  tick : Nat
-  paid : Nat
+  (size x tick paid : Nat)
   deriving Repr, DecidableEq
 
 def start (n : Nat) : Point := ⟨n,0,0,0⟩
@@ -74,7 +70,7 @@ def preserved (p : Profile) : Atom → Bool
   | .stride a => a == p.pace
   | .slots b => b == p.fee
 
-def branchwise (p : Profile) := pool.filter (preserved p)
+private def branchwise (p : Profile) := pool.filter (preserved p)
 
 /-- The second interval uses either an absolute upper bound or just the
 relative bound. No finite cap on the size of a runtime allocation is
@@ -107,10 +103,10 @@ structure Box where
   facts : List Atom
   deriving Repr, DecidableEq
 
-def round (p : Profile) (wide : Bool) (i : Nat) (box : Box) : Box :=
+private def round (p : Profile) (wide : Bool) (i : Nat) (box : Box) : Box :=
   ⟨if wide then widen p i box.upper else image p box.upper,box.facts.filter (preserved p)⟩
 
-def iterate (p : Profile) (wide : Bool) : Nat → Box
+private def iterate (p : Profile) (wide : Bool) : Nat → Box
   | 0 => ⟨.finite 0,pool.filter (Atom.test (start 0))⟩
   | i+1 => round p wide (i+1) (iterate p wide i)
 
@@ -140,7 +136,7 @@ def constraints (p : Profile) (facts : List Atom) : Bool :=
   (!accepts facts (start 1) || accepts facts (move p (start 1))) &&
   !accepts facts (move p (start 0))
 
-def combinations : List (List Atom) :=
+private def combinations : List (List Atom) :=
   (List.range 5).flatMap fun slack => (List.range 5).flatMap fun a =>
     (List.range 5).map fun b => [.cap slack,.stride a,.slots b]
 
@@ -150,7 +146,7 @@ inductive Method
   | deletion | branch | widening | conjunction | constrained
   deriving Repr, DecidableEq
 
-def methods := [Method.deletion,.branch,.widening,.conjunction,.constrained]
+private def methods := [Method.deletion,.branch,.widening,.conjunction,.constrained]
 
 def propose (p : Profile) (mode : Method) (fuel : Nat := 8) : Option Box :=
   match mode with

@@ -11,7 +11,7 @@ abbrev Names := String → String
 /-- Suggest names by aligning the declarations of the source with a
     contiguous block of records and functions in the target. The checked
     equations below still test every use and every node against the target. -/
-def window (q p : Program) (r i : Nat) : Program :=
+private def window (q p : Program) (r i : Nat) : Program :=
   { funcs := (q.funcs.drop i).take p.funcs.length
     records := (q.records.drop r).take p.records.length }
 
@@ -42,7 +42,7 @@ def renameArgs : List Expr → List Expr
 end
 
 mutual
-def renameStmt : Stmt → Stmt
+private def renameStmt : Stmt → Stmt
   | .seq ss => .seq (renameStmts ss)
   | .block ss => .block (renameStmts ss)
   | .decl x e => .decl (param ρ x) (renameExpr ρ e)
@@ -53,7 +53,7 @@ def renameStmt : Stmt → Stmt
   | .branch c s t => .branch (renameExpr ρ c) (renameStmt s) (renameStmt t)
   | .loop c body inc first => .loop (renameExpr ρ c) (renameStmt body) (renameStmt inc) first
   | s => s
-def renameStmts : List Stmt → List Stmt
+private def renameStmts : List Stmt → List Stmt
   | [] => []
   | s :: ss => renameStmt s :: renameStmts ss
 end
@@ -82,7 +82,7 @@ private theorem avoid {key : String} (absent : key ∉ ys.map label)
   obtain ⟨y,hy,rfl⟩ := List.mem_map.mp hz
   exact absent (List.mem_map.mpr ⟨y,hy,(fixed y).symm.trans (eq_of_beq test)⟩)
 
-theorem split (left : ∀ x, label (f x) = label x) (right : ∀ y, label (g y) = label y)
+private theorem split (left : ∀ x, label (f x) = label x) (right : ∀ y, label (g y) = label y)
     (rows : table = xs.map f ++ ys.map g)
     (unique : (xs.map label ++ ys.map label).Nodup) :
     Part label f xs table 0 ∧ Part label g ys table xs.length := by
@@ -108,7 +108,7 @@ theorem split (left : ∀ x, label (f x) = label x) (right : ∀ y, label (g y) 
       rw [List.filter_append,avoid no left,List.nil_append,List.filter_map]
       simp only [Function.comp_def,right]
 
-theorem injectOn {β : Type} {u : α → β} {x y : α} (unique : (xs.map u).Nodup)
+private theorem injectOn {β : Type} {u : α → β} {x y : α} (unique : (xs.map u).Nodup)
     (hx : x ∈ xs) (hy : y ∈ xs) (eq : u x = u y) : x = y := by
   induction xs with
   | nil => contradiction
@@ -202,7 +202,7 @@ def slot {n m : Nat} : Fin n ⊕ Fin m → Nat
 
 theorem slot_injective {n m : Nat} : Function.Injective (slot (n := n) (m := m)) := by
   intro x y eq
-  cases x <;> cases y <;> simp only [slot] at eq <;> first | omega | congr 1 <;> omega
+  cases x <;> cases y <;> simp only [slot] at eq <;> first | omega | (congr 1; omega)
 
 /-- The same source id can occur in both headers. Qualify it by its
     issuing package before mapping it. Receiver identity uses the function

@@ -24,7 +24,7 @@ private def beginClient (fuel : Nat) : TacticM Unit := withMainContext do
       beginClient n
     else evalTactic (← `(tactic| cpp_client))
 
-elab "cpp_open_client" : tactic => focus (beginClient 32)
+local elab "cpp_open_client" : tactic => focus (beginClient 32)
 
 private def inspectRoots (name : Ident) (labels : List Ident) (kind : String) :
     Command.CommandElabM Unit := do

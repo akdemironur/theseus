@@ -102,8 +102,7 @@ theorem excludes_sound {p : Program} {site : String} {b : Bool} {arity n : Nat} 
     obtain ⟨⟨here,complete⟩,later⟩ := checked
     cases path with
     | refl => exact here
-    | cons step rest =>
-      exact ih (later _ (successors_complete p arity _ _ complete step)) rest
+    | cons step rest => exact ih (later _ (successors_complete p arity _ _ complete step)) rest
 
 theorem noEdge (s : Source I O) (b : Bool) (arity n : Nat)
     (checked : excludes s.program s.site b arity n (initial s.program) = true) :

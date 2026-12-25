@@ -9,14 +9,18 @@ macro "cpp_cast_range" : tactic =>
     try simp only [Width.image,Width.Safe,Width.result,Width.Representable,Width.modulus,Op.eval]
     try first | rfl | assumption | exact True.intro | cpp_range))
 
-macro "cpp_numeric_op " ctx:term:arg op:term:arg : tactic =>
+local syntax "cpp_numeric_op " term:arg term:arg : tactic
+macro_rules
+| `(tactic| cpp_numeric_op $ctx:term $op:term) =>
   `(tactic| first
     | apply Reader.binary $ctx $op .i32 rfl ⟨rfl,rfl,rfl⟩
     | apply Reader.binary $ctx $op .u32 rfl ⟨rfl,rfl,rfl⟩
     | apply Reader.binary $ctx $op .i64 rfl ⟨rfl,rfl,rfl⟩
     | apply Reader.binary $ctx $op .u64 rfl ⟨rfl,rfl,rfl⟩)
 
-macro "cpp_numeric " ctx:term:arg : tactic =>
+local syntax "cpp_numeric " term:arg : tactic
+macro_rules
+| `(tactic| cpp_numeric $ctx:term) =>
   `(tactic| (
     first
     | apply Reader.identity $ctx
@@ -33,7 +37,7 @@ macro "cpp_numeric " ctx:term:arg : tactic =>
     try case' converted => rfl
     try case' value => rfl))
 
-@[tactic cppStep] def stepIntegral : Tactic := fun _ => withMainContext do
+@[tactic cppStep] private def stepIntegral : Tactic := fun _ => withMainContext do
   let goal ← instantiateMVars (← getMainTarget)
   let view ← match_expr goal with
     | Source.Reads p env _ _ => mkAppM ``Reader.scalar #[p,env]

@@ -29,8 +29,7 @@ theorem atTest : Q x m (.live (loopTest e body .skip ++ k) vs m) := by
     · rw [decide_eq_true active] at tested
       refine prepend _ _ _ _ ?_ (step x m start active ?_)
       · exact (tested _ _).trans (To.choose (b:=true) rfl)
-      · intro b v inv lt
-        exact ih (rank b) (by omega) inv rfl
+      · exact fun b v inv lt => ih (rank b) (by omega) inv rfl
     · rw [decide_eq_false active] at tested
       refine prepend _ _ _ _ ?_ (exit x m start (by omega))
       exact (tested _ _).trans (To.choose (b:=false) rfl)

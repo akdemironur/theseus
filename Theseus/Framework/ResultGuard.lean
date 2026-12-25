@@ -8,8 +8,7 @@ namespace Theseus.Framework
 open Logic
 
 structure ResultGuard where
-  position : String
-  literalSite : String
+  (position literalSite : String)
   answer : Int
 
 namespace ResultGuard
@@ -17,7 +16,7 @@ namespace ResultGuard
 variable (g : ResultGuard) {p : Program} {m : Memory} {k : Code} {vs : Stack}
   {e : Expr} {v : Int}
 
-def test : Info := ⟨.bool,.prvalue,g.position⟩
+private def test : Info := ⟨.bool,.prvalue,g.position⟩
 def result : Info := ⟨.int,.prvalue,g.literalSite⟩
 def early := Stmt.block [.ret (some (.lit g.result g.answer))]
 def statement (e : Expr) := Stmt.branch (.cast g.test "IntegralToBoolean" e) g.early .skip

@@ -66,7 +66,7 @@ theorem Accepted.key (ok : Accepted p d) (h : Ready w m i c) :
 
 theorem Bound.enter (h : Bound w m) : Bound w m.enter := ⟨h.it,h.stop⟩
 
-theorem Ready.counter (h : Ready w m i c) :
+private theorem Ready.counter (h : Ready w m i c) :
     Slot (active w m n) (Reverse.localAddr (params w m)) (Reverse.initialized d.hits n)
       0 .int .live (.num n) :=
   Reverse.local_slot _ _ (by simp [params]) h.pointer.runtime

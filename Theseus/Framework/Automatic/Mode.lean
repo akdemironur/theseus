@@ -1,6 +1,6 @@
 import Theseus.Framework.Automatic.Read
 import Theseus.Framework.Automatic.Gate
-import Theseus.Framework.Automatic.Nested
+import Theseus.Framework.Automatic.Composition
 import Theseus.Framework.Client
 import Lean.LabelAttribute
 
@@ -69,7 +69,7 @@ private def fact (goal proof : Lean.Expr) (depth : Nat) : MetaM (Option Lean.Exp
   if let some h ← fact goal (← mkAppM ``And.left #[proof]) depth then return some h
   fact goal (← mkAppM ``And.right #[proof]) depth
 
-elab "cpp_given" : tactic => withMainContext do
+local elab "cpp_given" : tactic => withMainContext do
   let target ← instantiateMVars (← getMainTarget)
   unless !target.hasExprMVar && (target.isAppOf ``Fits || target.isAppOf ``Ne) do
     throwError "expected a range or distinctness premise"
@@ -186,7 +186,7 @@ elab "cpp_apply_operation" : tactic => focus do
 /-- A parameterized native client can contain a conditional list of
 statements. Split the selector only when no concrete source rule can
 inspect the next statement, preserving both branches in the proof. -/
-elab "cpp_source_cases" : tactic => withMainContext do
+local elab "cpp_source_cases" : tactic => withMainContext do
   let target ← instantiateMVars (← getMainTarget)
   let_expr Run _ _ _ _ _ _ ss answer := target | throwError "expected a client block"
   let some test := ss.find? fun e =>
@@ -202,8 +202,8 @@ elab "cpp_source_cases" : tactic => withMainContext do
   let input ← Term.exprToSyntax b
   evalTactic (← `(tactic| cases ($input)))
 
-macro "cpp_automatic_rule" : tactic =>
-  `(tactic| first
+private def applyRule : Lean.Elab.Tactic.TacticM Unit := do
+  Lean.Elab.Tactic.evalTactic (← `(tactic| first
     | apply Run.innerCall
     | apply Run.inner
     | apply Run.ret
@@ -230,7 +230,7 @@ macro "cpp_automatic_rule" : tactic =>
     | exact of_decide_eq_true rfl
     | (unfold Fits; exact of_decide_eq_true rfl)
     | cpp_given
-    | cpp_source_cases)
+    | cpp_source_cases))
 
 elab "cpp_automatic_step" : tactic => withMainContext do
   let g ← getMainGoal
@@ -243,7 +243,7 @@ elab "cpp_automatic_step" : tactic => withMainContext do
     if let some loc := getStringValue? (← whnf (← mkAppM ``position #[ss])) then
       unless loc.isEmpty do tag := Name.mkSimple loc
   let siblings := (← getGoals).drop 1
-  evalTactic (← `(tactic| cpp_automatic_rule))
+  applyRule
   for sub in ← getGoals do
     unless siblings.contains sub do
       let type ← instantiateMVars (← sub.getType)

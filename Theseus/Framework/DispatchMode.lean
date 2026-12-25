@@ -44,7 +44,7 @@ def routes : Kind → List Route
   | .arithmetic => [.linear]
   | .integer => [.linear,.nonnegative,.product,.polynomial]
 
-def rank : Route → Nat
+private def rank : Route → Nat
   | .miss | .otherBlock | .position | .wrap | .nonnegative => 2
   | .product => 3
   | .polynomial => 4

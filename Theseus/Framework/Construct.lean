@@ -129,7 +129,9 @@ macro "cpp_ctor_argument" : tactic =>
        · decide
        · first | lifetime_eq | rfl'))
 
-macro "cpp_ctor_fields" : tactic =>
+local syntax "cpp_ctor_fields" : tactic
+macro_rules
+| `(tactic| cpp_ctor_fields) =>
   `(tactic| (apply Construction.sequence
              repeat
                apply Construction.field

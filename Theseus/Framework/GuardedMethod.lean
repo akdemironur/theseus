@@ -11,10 +11,6 @@ open Logic Logic.Indexed Library.Method
 
 def Definition.argument (d : Definition p) := ((d.fn.params[1]?).map Param.id).getD ""
 
-def Guarded (p : Program) (m : Memory) (ss : List Stmt) (out : Memory) (v : Value) :=
-  ∀ k vs, To p (.live (ss.map Instr.exec ++ .leave :: k) vs m)
-    (.live (.jump .ret :: k) (v :: vs) out)
-
 variable {p : Program} {m mid out : Memory} {cls id key : String} {a addr : Addr}
   {b c : Block} {arg : Arg} {ty : Ty} {v z : Value} {g : Nat}
   {e l r : Expr} {s reject : Stmt} {ss : List Stmt} {x y t : Int} {op : String}
@@ -52,27 +48,6 @@ theorem Guarded.early {other : Stmt} (one : Eval p e m (.num 1) m)
   refine To.step (u := .live (.leave :: .jump .ret :: k) (v::vs) m) ?_ rfl (To.leave idle)
   change [State.live (unwind .ret K) (v::vs) m] = _
   rw [unwind_tail]
-
-theorem Guarded.invoke (d : Definition p) {barrier : Bool} {result : Ty}
-    {order : List Nat} {stack vs : Stack} {k : Code}
-    (shape : d.fn = ⟨d.key, ⟨"this",.ptr (.record cls),false⟩ :: arg.params,
-      result,.seq [.block ss],barrier⟩)
-    (plain : isVirtual d.key = false) (object : Direct m a b cls) (live : b.phase = .live)
-    (valid : arg.valid m) (phase : Object.Ordinary k) (space : m.blocks.size + arg.cost ≤ 2^31)
-    (hd : gather order stack = (.ptr a :: arg.values,vs))
-    (exec : Guarded p (body cls a arg m) ss (frame cls a arg out) v) :
-    To p (.live (.invoke i d.key order :: k) stack m)
-      (.live k (v :: vs) (padded out arg.cost)) := by
-  have found := d.found
-  rw [shape] at found
-  refine (enter_checked (arg := arg) plain found (phase _ _) object.runtime space valid
-    object.mostDerived (object.checkCall (.inl live)) object.recordName hd).trans ?_
-  refine Arguments.seq.trans (Arguments.block.trans ((exec _ _).trans ?_))
-  refine To.step (u := .live (.leave :: (if barrier then .barrier :: k else k))
-    (v :: vs) (frame cls a arg out)) rfl rfl ?_
-  cases barrier
-  · exact Library.Method.leave
-  · exact Library.Method.leave.trans (Segment.one rfl rfl)
 
 structure Located (m : Memory) (cls : String) (a : Addr) (arg : Arg)
     (key : String) (addr : Addr) (b : Block) (g : Nat) (ty : Ty) (v : Value) : Prop where

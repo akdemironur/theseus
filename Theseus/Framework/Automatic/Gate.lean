@@ -1,5 +1,5 @@
 import Theseus.Framework.Automatic.Read
-import Theseus.Framework.Automatic.Early
+import Theseus.Framework.Automatic.Finish
 
 /-! Short circuit evaluation with an effectful operand on either side.
     The stop value determines which path executes the second expression.

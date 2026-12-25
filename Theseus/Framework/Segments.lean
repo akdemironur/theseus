@@ -62,8 +62,7 @@ theorem clear_append : d.clear (xs ++ ys) b ↔ d.clear xs b ∧ d.clear ys b :=
 theorem owner_mem : ownerKey j ∈ (d.rows xs b).map Prod.fst ↔ d.inside xs j := by
   induction xs with
   | nil => simp [rows,inside]
-  | cons x xs ih =>
-    simp only [rows,List.map_append,List.mem_append,d.owner,ih,d.inside_cons]
+  | cons x xs ih => simp only [rows,List.map_append,List.mem_append,d.owner,ih,d.inside_cons]
 
 theorem support (mem : k ∈ (d.rows xs b).map Prod.fst) : d.inside xs k.1 := by
   induction xs with
@@ -72,7 +71,7 @@ theorem support (mem : k ∈ (d.rows xs b).map Prod.fst) : d.inside xs k.1 := by
     rw [rows,List.map_append,List.mem_append] at mem
     exact d.inside_cons.mpr (mem.imp d.member ih)
 
-theorem unique_iff : ((d.rows xs b).map Prod.fst).Nodup ↔ d.separate xs := by
+private theorem unique_iff : ((d.rows xs b).map Prod.fst).Nodup ↔ d.separate xs := by
   induction xs with
   | nil => simp [rows,separate]
   | cons x xs ih =>
@@ -192,9 +191,8 @@ theorem current :
 
 theorem frame (h : d.Current m xs b)
     (same : ∀ j, d.inside xs j → out.blocks[j]? = m.blocks[j]?)
-    (runtime : out.constantFloor = none) : d.Current out xs b := by
-  intro k e mem
-  exact (h k e mem).transport (same _ (d.support (List.mem_map_of_mem mem))) runtime
+    (runtime : out.constantFloor = none) : d.Current out xs b :=
+  fun k e mem => (h k e mem).transport (same _ (d.support (List.mem_map_of_mem mem))) runtime
 
 theorem present (h : d.Current m xs b) (mem : d.inside xs j) :
     j ≠ 0 ∧ ∃ block, m.blocks[j]? = some (some block) := by

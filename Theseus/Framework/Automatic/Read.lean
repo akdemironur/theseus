@@ -14,9 +14,8 @@ variable {α : Type} {L : Ledger α} {p : Program} {m : Memory} {rest : List Sco
   {x : Int} {γ : GName} {vs : Stack} {k : Code} {a : Addr}
   {v w z : Value} {op : String} {b : Bool} {yes no : Stmt} {last : End}
 
-theorem Run.skip (tail : Run L p last xs n ss x) : Run L p last xs n (.skip :: ss) x := by
-  intro γ Q m final h
-  exact (Exec.skip _ _).wp (tail γ Q m final h)
+theorem Run.skip (tail : Run L p last xs n ss x) : Run L p last xs n (.skip :: ss) x :=
+  fun γ Q m final h => (Exec.skip _ _).wp (tail γ Q m final h)
 
 theorem Run.branch (test : Expression L p xs n e (boolean b) ys cost)
     (tail : Run L p last ys (n+cost) ((if b then yes else no) :: ss) x) :

@@ -16,16 +16,14 @@ open Axis
 abbrev Row := Axis → Int
 
 structure Law where
-  pos : Axis
-  sub : Axis
-  last : Axis
+  (pos sub last : Axis)
   deriving DecidableEq, Repr
 
 def Law.eval (e : Law) (v : Row) := v e.pos - v e.sub - v e.last
 
-def axes := [calls,commits,returns,waiting,replying,due,total,left,right]
+private def axes := [calls,commits,returns,waiting,replying,due,total,left,right]
 
-def pairs : List Axis → List (Axis × Axis)
+private def pairs : List Axis → List (Axis × Axis)
   | [] => []
   | a :: rest => rest.map (a,·) ++ pairs rest
 
@@ -81,13 +79,13 @@ def row (c : Source O A) (ws : Workers O A) (h : Log O A) : Row
   | left => (ws false).seq
   | right => (ws true).seq
 
-def add (u v : Row) : Row := fun a => u a + v a
+private def add (u v : Row) : Row := fun a => u a + v a
 
-theorem base : row c c.workers [] = fun a => init a * count c := by
+private theorem base : row c c.workers [] = fun a => init a * count c := by
   funext i
   cases i <;> simp [row,init,count,Source.workers,pending,waitingFor,replyingTo,remaining,Worker.due]
 
-theorem request (pc : (ws t).pc = .idle) (todo : (ws t).todo = op :: os) :
+private theorem request (pc : (ws t).pc = .idle) (todo : (ws t).todo = op :: os) :
     row c (update ws t ((ws t).invoke op)) (h ++ [.call t (ws t).seq (ws t).last op]) =
       add (row c ws h) call := by
   have work := remaining_call pc todo
@@ -96,7 +94,7 @@ theorem request (pc : (ws t).pc = .idle) (todo : (ws t).todo = op :: os) :
     simp [add,row,call,pending,List.countP_append,isCall,isCommit,isRet,update,
       Worker.invoke,pc,waitingFor,replyingTo] at work ⊢ <;> omega
 
-theorem publish (pc : (ws t).pc = .wait op) :
+private theorem publish (pc : (ws t).pc = .wait op) :
     row c (update ws t ((ws t).save a z)) (h ++ [.commit t (ws t).seq a]) =
       add (row c ws h) commit := by
   have work := remaining_wait pc a z
@@ -105,7 +103,7 @@ theorem publish (pc : (ws t).pc = .wait op) :
     simp [add,row,commit,pending,List.countP_append,isCall,isCommit,isRet,update,
       Worker.save,pc,waitingFor,replyingTo] at work ⊢ <;> omega
 
-theorem reply (pc : (ws t).pc = .reply a) :
+private theorem reply (pc : (ws t).pc = .reply a) :
     row c (update ws t (ws t).resume) (h ++ [.ret t (ws t).seq a]) = add (row c ws h) (ret t) := by
   have work := remaining_ret pc
   funext i
@@ -114,7 +112,7 @@ theorem reply (pc : (ws t).pc = .reply a) :
       Worker.resume,pc,waitingFor,replyingTo] at work ⊢ <;> omega
 
 
-theorem Law.sum (e : Law) (u v : Row) : e.eval (add u v) = e.eval u + e.eval v := by
+private theorem Law.sum (e : Law) (u v : Row) : e.eval (add u v) = e.eval u + e.eval v := by
   unfold Law.eval add
   omega
 

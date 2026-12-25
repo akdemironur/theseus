@@ -29,9 +29,8 @@ theorem Flow.one (first : Exec p s m out) : Flow p [s] m out :=
 
 theorem Flow.block (run : Flow p ss m.enter mid)
     (leave : ∀ k vs, To p (.live (.leave :: k) vs mid) (.live k vs out)) :
-    Exec p (.block ss) m out := by
-  intro k vs
-  exact Arguments.block.trans ((run _ _).trans (leave k vs))
+    Exec p (.block ss) m out :=
+  fun k vs => Arguments.block.trans ((run _ _).trans (leave k vs))
 
 theorem Flow.pointer (run : Flow p ss m.enter
     (PointerLocal.place mid id (PointerLocal.filled id t a))) :

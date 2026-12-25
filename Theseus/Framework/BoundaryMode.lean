@@ -40,7 +40,9 @@ macro "cpp_boundary_read" : tactic =>
   `(tactic| (cpp_scope_read
              all_goals try (unfold Fits; decide +kernel)))
 
-macro "cpp_boundary_step" : tactic =>
+local syntax "cpp_boundary_step" : tactic
+macro_rules
+| `(tactic| cpp_boundary_step) =>
   `(tactic| first
     | refine Path.step Arguments.block ?_
     | refine Path.step Arguments.seq ?_

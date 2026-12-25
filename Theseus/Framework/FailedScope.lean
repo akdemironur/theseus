@@ -87,10 +87,8 @@ theorem Unwind.caught {hs : Handlers} {saved : Stack}
   ⟨[],_,.refl,(fun _ h => by cases h),ready⟩
 
 structure Expect where
-  entered : List String
-  failed : List String
-  restored : Int
-  answer : Int
+  (entered failed : List String)
+  (restored answer : Int)
 
 def names (p : Program) (cs : List String) :=
   cs.map fun name => ((p.records.find? (·.name == name)).bind (·.dtor)).getD ""
@@ -219,5 +217,117 @@ theorem Verified.observed {w : Word} {o : Outcome} (proof : Verified p goal)
   rw [List.map_append] at separate
   exact (List.nodup_append.mp separate).2.2 _ (List.mem_map_of_mem hit)
     _ (List.mem_map_of_mem mem) rfl
+
+open Logic RollbackTrace
+
+variable {p : Program} {Q : TracePost} {pending : List Ticket} {m out : Memory}
+  {k : Code} {vs : Stack} {ctor name d id : String} {i : Info} {arg : Expr}
+  {f : Param} {a x parent : Addr} {b : Block}
+
+theorem Build.localObject
+    (reserve : startLocal f (.construct i ctor [arg]) k vs m =
+      .live (.eval (.construct i ctor [arg]) :: .initLocal i f a :: k) vs out)
+    (next : Build p (.live (.eval (.construct i ctor [arg]) :: .initLocal i f a :: k) vs out)
+      pending Q) :
+    Build p (.live (.exec (.decl f (.construct i ctor [arg])) :: k) vs m) pending Q :=
+  next.step (Segment.one (congrArg (fun t => [t]) reserve) rfl)
+
+theorem Build.child
+    (direct : setupField f (.construct i ctor [arg]) = .evalField none f (.construct i ctor [arg]))
+    (next : Build p (.live (.eval (.construct i ctor [arg]) :: .initField i none f :: k)
+      vs m) pending Q) :
+    Build p (.live (.exec (.fieldInit f (.construct i ctor [arg])) :: k) vs m) pending Q := by
+  apply Build.step _ next
+  refine To.step (u := .live (.evalField none f (.construct i ctor [arg]) :: k) vs m) ?_ rfl
+    (Segment.one rfl rfl)
+  exact congrArg (fun cmd => [State.live (cmd::k) vs m]) direct
+
+theorem Build.scalar {isRef : Bool} {v obj : Value}
+    (value : Eval p arg m v m)
+    (simple : ∀ k vs, evalField none ⟨id,.int,isRef⟩ arg k vs m =
+      .live (.eval arg :: .initField arg.info none ⟨id,.int,isRef⟩ :: k) vs m)
+    (receiver : fieldOwner m none = .ok obj)
+    (write : m.initField obj ⟨id,.int,isRef⟩ v = .ok out)
+    (next : Build p (.live k vs out) pending Q) :
+    Build p (.live (.exec (.fieldInit ⟨id,.int,isRef⟩ arg) :: k) vs m) pending Q :=
+  next.step (Exec.intField value simple receiver write k vs)
+
+theorem Build.fall (ordinary : name ≠ "main") (quiet : m.actions = [])
+    (next : Build p (.live k (.unit :: vs) m.leave) pending Q) :
+    Build p (.live (.endCall name .void :: k) vs m) pending Q := by
+  refine next.step (To.step ?_ rfl (Arguments.leave quiet))
+  change [fallthrough name .void k vs m] = _
+  simp [fallthrough,ordinary]
+  rfl
+
+theorem Build.drop {v : Value} (next : Build p (.live k vs m) pending Q) :
+    Build p (.live (.drop :: k) (v :: vs) m) pending Q :=
+  next.step (Segment.one rfl rfl)
+
+theorem Build.register {v : Value}
+    (next : Build p (.live k (v :: vs) (m.onExit d v)) pending Q) :
+    Build p (.live (.register d v :: k) vs m) pending Q :=
+  next.step (To.register d v)
+
+theorem Build.barrier (next : Build p (.live k vs m) pending Q) :
+    Build p (.live (.barrier :: k) vs m) pending Q :=
+  next.step (Segment.one rfl rfl)
+
+/-- Only the successful initField step changes the outstanding word. The
+observed generation belongs to the adopted live subobject, not the parent. -/
+theorem Build.publish {target : Value}
+    (ty : f.ty = .record name) (owned : f.isRef = false)
+    (receiver : fieldOwner m none = .ok target)
+    (adopt : m.initField target f (.loc a) = .ok out)
+    (present : out.blocks[a.block]? = some (some b))
+    (named : b.destructor = some d)
+    (next : Build p (.live k vs out) (⟨a,b.generation,d⟩ :: pending) Q) :
+    Build p (.live (.initField i none f :: k) (.loc a :: vs) m) pending Q := by
+  refine next.adopt (Segment.one ?_ ?_)
+  · change [initializeField i none f k (.loc a :: vs) m] = _
+    simp [initializeField,pop,receiver,adopt,Bind.bind,Except.bind,Pure.pure,Except.pure,Theseus.checked]
+  · simp [observe,owned,ty,present,named]
+
+theorem Build.raise {e : Expr} {n : Int} {v : Value}
+    (read : Source.Reads p (Source.Access m) e n) (ty : e.info.ty = .int)
+    (runtime : m.inConstant = false)
+    (alloc : m.newException .int (.num n) = .ok (out,v))
+    (allowed : escapesCleanup ⟨.int,v⟩ (.drop :: k) = false)
+    (release : Unwind p (.live (.propagate ⟨.int,v⟩ :: .drop :: k) vs out)
+      pending (Q pending)) :
+    Build p (.live (.exec (.eval (.raise i (some e))) :: k) vs m) pending Q :=
+  Build.failed (To.step rfl rfl
+    (To.raiseInt (read m (fun _ _ h => h)) ty runtime alloc allowed)) release
+
+variable {p : Program} {m mid out : Memory} {xs : List Ticket}
+    {a x : Addr} {b : Block} {g : Nat} {i : Info}
+
+/-- The receiver and exception barriers are checked against the actual
+selected definition. The body must finish normally while unwinding. -/
+theorem Retire.explicit (f : Definition p)
+    (present : m.blocks[a.block]? = some (some b))
+    (live : b.phase = .live) (generation : b.generation = g)
+    (_dtor : b.destructor = some f.key)
+    (named : f.key.isEmpty = false) (notMain : f.key != "main")
+    (launch : ∀ k vs, autoDestroy p f.key (.loc a) k vs m =
+      .live (.exec f.fn.body :: .endCall f.key .void :: barrier f.fn.nonThrowing
+        (.drop :: .destroyMembers (.loc a) :: barrier f.fn.nonThrowing k)) vs (destroying m a b))
+    (body : Exec p f.fn.body (destroying m a b) mid)
+    (quiet : mid.actions = []) (leaf : mid.leave.memberActions (.loc a) = [])
+    (rest : Retire p xs (mid.leave.finishDestruction (.loc a)) out) :
+    Retire p (⟨a,g,f.key⟩ :: xs) m out := by
+  subst g
+  exact .cons (Dispose.explicit f present live named notMain launch body quiet .nil leaf) rest
+
+/-- Assign through the designated field while the receiver is destroying.
+No surviving slot is supplied by the caller as a post-state. -/
+theorem overwrite {lhs rhs : Expr} {old z : Int}
+    (value : Source.Reads p (Source.Access m.enter) rhs z)
+    (dest : Eval p lhs m.enter (.loc x) m.enter)
+    (valid : HasInt m.enter x b old) :
+    Exec p (.seq [.block [.eval (.binary i "=" lhs rhs)]]) m
+      (putInt m.enter x b z).leave := by
+  refine ExecList.braced (.cons (Exec.discard (Eval.assign
+    (value _ (fun _ _ h => h)) dest valid)) .nil) rfl
 
 end Theseus.Framework.Failure

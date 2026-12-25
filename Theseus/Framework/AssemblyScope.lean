@@ -30,11 +30,11 @@ mutual
     | (x,s) => x.toList.map Param.id ++ locals s
 end
 
-def params : List Param → List Param
+private def params : List Param → List Param
   | ⟨"this",.ptr (.record _),false⟩ :: xs => xs
   | xs => xs
 
-def validType (p : Program) : Ty → Bool
+private def validType (p : Program) : Ty → Bool
   | .ptr t | .array t _ => validType p t
   | .record owner => p.records.any (·.name == owner)
   | _ => true
@@ -43,10 +43,10 @@ def fields (p : Program) : Ty → List Param
   | .record owner => ((p.records.find? (·.name == owner)).map Record.fields).getD []
   | _ => []
 
-def bound (xs : List Param) (id : String) (ty : Ty) : Bool :=
+private def bound (xs : List Param) (id : String) (ty : Ty) : Bool :=
   xs.any fun x => x.id == id && x.ty == ty
 
-def arguments (xs : List Param) (args : List Expr) : Bool :=
+private def arguments (xs : List Param) (args : List Expr) : Bool :=
   xs.map Param.ty == args.map (·.info.ty)
 
 /-- Constructors and destructors have one extra implicit receiver. -/
@@ -115,11 +115,11 @@ mutual
       | some next => statements p next ss
 end
 
-def function (p : Program) (f : Func) : Bool :=
+private def function (p : Program) (f : Func) : Bool :=
   !f.name.isEmpty && validType p f.result && f.params.all (fun x => validType p x.ty) &&
     (statement p f.params f.body).isSome
 
-def layout (p : Program) (r : Record) : Bool :=
+private def layout (p : Program) (r : Record) : Bool :=
   !r.name.isEmpty && r.virtuals.isEmpty && !r.virtualDtor && r.aggregateTails.isEmpty &&
     r.fields.all (fun x => validType p x.ty) &&
     match r.dtor with

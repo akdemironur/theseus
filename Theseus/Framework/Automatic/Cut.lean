@@ -1,4 +1,4 @@
-import Theseus.Framework.Automatic.Drops
+import Theseus.Framework.Automatic.Table
 
 /-! Remove precisely the arguments of an operation, carry the remaining
 resources through it and replace the arguments in lexical order. -/
@@ -49,17 +49,6 @@ def effect (T : Table α) (old new ys : List α) (m : Memory) (rest : List Scope
     (cost : Nat) (γ : GName) (e : Exit) : Ensures :=
   T.localEffect old new m (T.scope ys :: rest) cost γ e
 
-/-- The right time to run an exit can depend on the older bindings.
-A policy supplies only a proposition about a complete inventory. The
-provider must still prove actual cleanup under that proposition. -/
-def packedWith (T : Table α) (ready : List α → Prop) (γ : GName) (xs : List α) : Assertion :=
-  match xs with
-  | [] => iprop(emp)
-  | _::_ => iprop(⌜T.separate xs ∧ ready xs⌝ ∗ T.bundle γ xs)
-
-def bookWith (T : Table α) (ready : List α → Prop) : Ledger α :=
-  { T.book with resources := T.packedWith ready }
-
 variable {ready : List α → Prop}
 
 theorem separateWith :
@@ -77,17 +66,6 @@ theorem separateWith :
     iframe B
     ipureintro
     exact facts.1
-
-theorem packWith (apart : T.separate xs) (order : ready xs) :
-    T.bundle γ xs ⊢ T.packedWith ready γ xs := by
-  cases xs with
-  | nil => exact .rfl
-  | cons =>
-    rw [packedWith]
-    iintro B
-    iframe B
-    ipureintro
-    exact ⟨apart,order⟩
 
 theorem forget (ok : Frame (T.bookWith ready) xs rest n m) : Frame T.book xs rest n m :=
   ⟨ok.live,ok.scopes,ok.zero,ok.runtime,ok.cover,ok.size⟩

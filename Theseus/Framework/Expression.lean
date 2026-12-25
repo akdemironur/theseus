@@ -98,7 +98,9 @@ theorem Read.mul (ty : i.ty = .int) (plan : Source.Ordinary p i "*" l r)
   rfl
 
 /-- Match an exact translated binding. Missing entries remain goals. -/
-macro "cpp_binding" : tactic =>
+local syntax "cpp_binding" : tactic
+macro_rules
+| `(tactic| cpp_binding) =>
   `(tactic| (repeat' first | exact List.Mem.head _ | apply List.Mem.tail))
 
 macro "cpp_expression_step" : tactic =>

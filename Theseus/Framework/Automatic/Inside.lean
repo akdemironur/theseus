@@ -1,4 +1,4 @@
-import Theseus.Framework.Automatic.Nested
+import Theseus.Framework.Automatic.Composition
 import Theseus.Framework.Automatic.Read
 
 /-! Compose an observation in one empty inner lexical scope.

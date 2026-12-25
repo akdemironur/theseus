@@ -44,7 +44,7 @@ def Role.value (a : Addr) (len : Nat) (x : Extras n) : Role n → Value
 def layout : Layout (Extras n) :=
   layoutOf d fun a len x => q.map (Role.operand a len x)
 
-def formal (r : Role n × Nat) : Param :=
+private def formal (r : Role n × Nat) : Param :=
   ⟨(d.fn.params[r.2]?.map Param.id).getD "", match r.1 with
     | .base => .ptr .int
     | _ => .int, false⟩

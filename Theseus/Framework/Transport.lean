@@ -71,8 +71,7 @@ theorem valid (a : Action) (m : Memory) (key : Key) (e : Entry) :
     cases v with
     | element h =>
       exact .element ⟨h.nz,present h.present,h.bound,h.ty,h.gen,h.state,h.stored,h.shape,h.runtime⟩
-    | allocation h =>
-      exact .allocation ⟨h.nz,present h.present,h.storage,h.ty,h.extent⟩
+    | allocation h => exact .allocation ⟨h.nz,present h.present,h.storage,h.ty,h.extent⟩
 
 theorem heap_eq (a : Action) (γ : GName) (m : Memory) : heap γ (a.memory m) = heap γ m :=
   congrArg (inventory γ) (funext fun key => funext fun e => propext (a.valid m key e))
@@ -85,7 +84,7 @@ theorem direct (a : Action) (h : Library.Method.Direct m addr b a.owner) :
 
 /-- Preserve the selected member and the absence of an earlier match.
     Equating spelling alone would allow capture under a noninjective map. -/
-theorem find (a : Action) (ty : b.ty = some (.record a.owner)) (id : String) :
+private theorem find (a : Action) (ty : b.ty = some (.record a.owner)) (id : String) :
     (a.block b).fields.find? (·.id == a.field id) =
       (b.fields.find? (·.id == id)).map (fun f => {f with id := a.field f.id}) := by
   have same (f : Theseus.Member) : (a.field f.id == a.field id) = (f.id == id) := by
@@ -106,7 +105,7 @@ theorem frame (a : Action) (addr : Addr) (m : Memory) :
   simp [memory,Library.Method.frame,Library.Method.Arg.attach]
   rfl
 
-theorem during (a : Action) (addr : Addr) (m : Memory) (b : Block) :
+private theorem during (a : Action) (addr : Addr) (m : Memory) (b : Block) :
     a.memory (Library.Method.Direct.during m addr b) =
       Library.Method.Direct.during (a.memory m) addr (a.block b) := by
   simp [memory,Library.Method.Direct.during,Library.OneField.replace]
@@ -227,8 +226,7 @@ theorem rule (source : Local γ p code stack m P vs exit out word R cost)
 structure Method where
   call : Binding.Read
   result : Ty
-  body : Stmt
-  mapped : Stmt
+  (body mapped : Stmt)
   layout : Record
 
 def Method.fn (d : Method) (a : Action) (body : Stmt) : Func :=
@@ -247,7 +245,7 @@ structure Realization (a : Action) (p q : Program) (d : Method) : Prop where
 namespace Realization
 variable {d : Method} {addr : Addr} {b : Block}
 
-theorem fromLookup (h : Realization a p q d) :
+private theorem fromLookup (h : Realization a p q d) :
     p.funcs.find? (·.name == d.call.key) = some (d.fn a d.body) := by
   rw [h.source.first,h.unique]
   rfl
@@ -380,8 +378,7 @@ theorem method {d : Method} {addr : Addr} {b : Block} {op : Instr}
       (exactPost (a.memory m) exit (a.memory out) word R cost) := by
   have first : Edge a k p q (.live [op] stack m) := by
     cases launch with
-    | invoke i args plain ordinary =>
-      exact binding.invoke i args fixed plain ordinary this live room
+    | invoke i args plain ordinary => exact binding.invoke i args fixed plain ordinary this live room
     | destroy args _ result named zero owed drop members =>
       exact binding.destroy k stack fixed drop members result named this live zero owed room
   let all := fun s => s = State.live [op] stack m ∨ region s

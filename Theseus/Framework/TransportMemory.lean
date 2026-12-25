@@ -10,15 +10,15 @@ open Logic Logic.Indexed
 variable (a : Action) {m : Memory} {b : Block} {addr : Addr} {v : Value}
   {g j n : Nat} {ty : Ty} {phase : Phase} {kind : Storage}
 
-theorem slot (h : Slot m addr b g ty phase v) :
+private theorem slot (h : Slot m addr b g ty phase v) :
     Slot (a.memory m) addr (a.block b) g ty phase v :=
   ⟨h.nz,present h.present,h.bound,h.ty,h.gen,h.state,h.stored,h.shape,h.runtime⟩
 
-theorem allocation (h : Allocation m j b kind ty n) :
+private theorem allocation (h : Allocation m j b kind ty n) :
     Allocation (a.memory m) j (a.block b) kind ty n :=
   ⟨h.nz,present h.present,h.storage,h.ty,h.extent⟩
 
-theorem put (m : Memory) (addr : Addr) (b : Block) (v : Value) :
+private theorem put (m : Memory) (addr : Addr) (b : Block) (v : Value) :
     a.memory (Indexed.put m addr b v) =
       Indexed.put (a.memory m) addr (a.block b) v := by
   simp [memory,Indexed.put]
@@ -34,7 +34,7 @@ theorem padded (m : Memory) (n : Nat) :
 
 theorem enter (m : Memory) : a.memory m.enter = (a.memory m).enter := rfl
 
-theorem released (m : Memory) (j : Nat) :
+private theorem released (m : Memory) (j : Nat) :
     a.memory (Library.Dynamic.released m j) = Library.Dynamic.released (a.memory m) j := by
   simp [memory,Library.Dynamic.released]
 
@@ -44,14 +44,14 @@ private theorem blockAt (m : Memory) (j : Nat) :
     (a.memory m).blocks[j]? = (m.blocks[j]?).map (Option.map a.block) :=
   Array.getElem?_map
 
-theorem storageAt (m : Memory) (addr : Addr) :
+private theorem storageAt (m : Memory) (addr : Addr) :
     (a.memory m).storageAt addr = (m.storageAt addr).map a.block := by
   simp only [Memory.storageAt,memory,Array.getElem?_map]
   split
   · rfl
   rcases m.blocks[addr.block]? with _ | (_ | _) <;> rfl
 
-theorem element (m : Memory) (addr : Addr) :
+private theorem element (m : Memory) (addr : Addr) :
     (a.memory m).element addr = (m.element addr).map a.block := by
   rw [Memory.element,a.storageAt,Memory.element]
   cases m.storageAt addr with
@@ -59,7 +59,7 @@ theorem element (m : Memory) (addr : Addr) :
   | ok b =>
     by_cases h : addr.index < b.size <;> simp [Except.map,block,h]
 
-theorem load (m : Memory) (v : Value) : (a.memory m).load v = m.load v := by
+private theorem load (m : Memory) (v : Value) : (a.memory m).load v = m.load v := by
   cases v <;> try rfl
   rename_i addr
   rw [Memory.load,a.element,Memory.load]
@@ -79,7 +79,7 @@ theorem write (m : Memory) (v w : Value) :
     | some => rfl
     | none => exact congrArg Except.ok (a.put m addr b w).symm
 
-theorem readField {f : Theseus.Member} {dest : Addr} {id : String}
+private theorem readField {f : Theseus.Member} {dest : Addr} {id : String}
     (h : Library.Method.Direct m addr b a.owner)
     (found : b.fields.find? (·.id == id) = some f) (bound : f.binding = some dest)
     (i : Info) (k : Code) (vs : Stack) :
@@ -161,16 +161,15 @@ theorem leave (m : Memory) : a.memory m.leave = (a.memory m).leave := by
   | ⟨bs,s :: ss⟩ => exact (List.foldl_hom a.memory (g₁ := release) (g₂ := release)
       (init := ⟨bs,ss⟩) (l := s.owned) releaseEq).symm
 
-theorem endRecord (m : Memory) (obj : Value) :
+private theorem endRecord (m : Memory) (obj : Value) :
     a.memory (m.endRecord obj) = (a.memory m).endRecord obj := by
   cases obj <;> first | rfl | exact a.expire _ _
 
-theorem finishDestruction (m : Memory) (obj : Value) :
+private theorem finishDestruction (m : Memory) (obj : Value) :
     a.memory (m.finishDestruction obj) = (a.memory m).finishDestruction obj := by
   cases obj <;> try rfl
   rename_i addr
-  rw [Memory.finishDestruction,Memory.finishDestruction]
-  rw [a.blockAt]
+  rw [Memory.finishDestruction,Memory.finishDestruction,a.blockAt]
   rcases m.blocks[addr.block]? with _ | (_ | b) <;> try exact a.endRecord _ (.loc addr)
   have same : (a.block b).storage = b.storage := rfl
   simp only [Option.map_some,same]
@@ -220,13 +219,12 @@ theorem memberActions (m : Memory) (obj : Value) :
     · rfl
   cases obj <;> try rfl
   rename_i addr
-  rw [Memory.memberActions,Memory.memberActions]
-  rw [a.blockAt]
+  rw [Memory.memberActions,Memory.memberActions,a.blockAt]
   rcases m.blocks[addr.block]? with _ | (_ | b) <;> try rfl
   have same : (a.block b).elements = b.elements := rfl
   simp only [Option.map_some,same,fields,elems]
 
-theorem beginDestruction (m : Memory) (obj : Value) :
+private theorem beginDestruction (m : Memory) (obj : Value) :
     (a.memory m).beginDestruction obj = (m.beginDestruction obj).map a.memory := by
   cases obj <;> try rfl
   rename_i addr
@@ -240,7 +238,7 @@ theorem beginDestruction (m : Memory) (obj : Value) :
     simp [memory,Pure.pure,Except.pure]
     rfl
 
-theorem implicitDestruction (m : Memory) (obj : Value) :
+private theorem implicitDestruction (m : Memory) (obj : Value) :
     (a.memory m).implicitDestruction obj = (m.implicitDestruction obj).map a.memory := by
   cases obj <;> try rfl
   rename_i addr

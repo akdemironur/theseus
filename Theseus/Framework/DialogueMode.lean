@@ -1,4 +1,4 @@
-import Theseus.Framework.DialogueTests
+import Theseus.Framework.Dialogue
 import Theseus.Framework.Client
 
 /-! Common interpretation of a method protocol. A downstream module

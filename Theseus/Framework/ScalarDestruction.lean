@@ -8,33 +8,31 @@ open Logic
 
 structure Leaf where
   id : String
-  atBlock : Nat
-  offset : Nat
+  (atBlock offset : Nat)
   ty : Ty
   val : Value
   scalar : ∀ name, ty ≠ .record name
 
 structure Object where
   root : Nat
-  id : String
-  cls : String
+  (id cls : String)
   bytes : Nat
   fields : List Leaf
 
-def Leaf.addr (u : Leaf) : Addr := ⟨u.atBlock,0⟩
-def Leaf.field (u : Leaf) : Member := ⟨u.id,false,u.addr,u.offset⟩
+private def Leaf.addr (u : Leaf) : Addr := ⟨u.atBlock,0⟩
+private def Leaf.field (u : Leaf) : Member := ⟨u.id,false,u.addr,u.offset⟩
 def Leaf.image (root : Nat) (u : Leaf) : Block :=
   { storage := .member, size := 1, ty := some u.ty, fill := .uninit
     position := some (root,u.offset)
     cells := (∅ : Std.TreeMap Nat Value).insert 0 u.val }
-def Leaf.ended (root : Nat) (u : Leaf) : Block := { u.image root with phase := .ended }
-def Leaf.action (u : Leaf) : Instr := .destroy "" (.loc u.addr)
+private def Leaf.ended (root : Nat) (u : Leaf) : Block := { u.image root with phase := .ended }
+private def Leaf.action (u : Leaf) : Instr := .destroy "" (.loc u.addr)
 def Object.loc (o : Object) : Addr := ⟨o.root,0⟩
 def Object.owns (o : Object) (j : Nat) := j = o.root ∨ j ∈ o.fields.map Leaf.atBlock
 def Object.image (o : Object) : Block :=
   { storage := .auto, size := 1, ty := some (.record o.cls), fill := .uninit, cells := ∅
     localDecl := some o.id, recordBytes := o.bytes, fields := o.fields.map Leaf.field }
-def Object.ending (o : Object) := { o.image with phase := Phase.destroying }
+private def Object.ending (o : Object) := { o.image with phase := Phase.destroying }
 
 structure Ready (m : Memory) (o : Object) : Prop where
   nz : o.root ≠ 0
@@ -141,8 +139,7 @@ private theorem series (xs : List Leaf) (nd : (xs.map Leaf.atBlock).Nodup)
       · exact (same _ nd.1).trans pres
       · exact done _ hv
     · simp only [List.map_cons,List.mem_cons,not_or]
-      intro j ne
-      exact (same _ ne.2).trans (Array.getElem?_setIfInBounds_ne (Ne.symm ne.1))
+      exact fun j ne => (same _ ne.2).trans (Array.getElem?_setIfInBounds_ne (Ne.symm ne.1))
 
 private abbrev Store := Array (Option Block)
 

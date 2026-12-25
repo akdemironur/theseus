@@ -39,47 +39,17 @@ def scheduled (T : Table α) (xs : List (α ⊕ Item)) :=
 
 def ledger (T : Table α) := (T.sum table).bookWith (scheduled T)
 
-open Logic.Indexed Iris Iris.BI
-local bi (IProp CppGF)
-
 theorem cleanup {T : Table α} {p : Program} {xs : List (α ⊕ Item)}
     (destroy : T.Destructor p) :
     Cleanup (ledger T) p xs ((T.sum table).charge xs) := by
-  intro m rest γ k vs live sc rt room
-  let S := T.sum table
-  have separate : S.packedWith (scheduled T) γ xs ⊢
-      ⌜S.separate xs ∧ scheduled T xs⌝ ∗ S.bundle γ xs := by
-    cases xs with
-    | nil =>
-      simp only [Table.packedWith,Table.bundle]
-      iintro _
-      iframe
-      ipureintro
-      exact ⟨.nil,rfl⟩
-    | cons => exact .rfl
-  have inspect : heap γ m ∗ S.packedWith (scheduled T) γ xs ⊢
-      ⌜S.separate xs ∧ scheduled T xs⌝ := by
-    iintro ⟨-,H⟩
-    ihave ⟨F,-⟩ := separate $$ H
-    iexact F
-  apply Rule.inspect inspect
-  rintro ⟨apart,order⟩
-  refine Rule.consequence (P := S.bundle γ xs) (Q := fun e out _ =>
-    iprop(⌜e = .fall ∧ Remaining S.book xs rest m out (S.charge xs)⌝)) ?_ ?_ ?_
-  · have restored := restore xs
-    unfold scheduled at order
-    generalize partition xs = pair at restored order
-    rcases pair with ⟨ys,zs⟩
-    subst xs
-    exact cleanupTail (ys := ys) (zs := zs) destroy order live sc rt room apart
-  · iintro H
-    ihave ⟨-,B⟩ := separate $$ H
-    iexact B
-  · intro e out events
-    iintro %facts
-    obtain ⟨rfl,gone⟩ := facts
-    ipureintro
-    exact ⟨rfl,gone.scopes,gone.size,gone.keep,gone.only⟩
+  apply Table.cleanupWith (T := T.sum table) (ready := scheduled T) rfl
+  intro order
+  have restored := restore xs
+  unfold scheduled at order
+  generalize partition xs = pair at restored order
+  rcases pair with ⟨ys,zs⟩
+  subst xs
+  exact fun m rest γ k vs => cleanupTail (ys := ys) (zs := zs) (γ := γ) (k := k) (vs := vs) destroy order
 
 end Scalar
 

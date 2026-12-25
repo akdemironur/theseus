@@ -173,7 +173,7 @@ fixtures establish a prefix or an open action only.
 | Output parameter and receiver projections. Supply bindings, current loads and projection facts. | [`cpp_expression` and `Read.binary`](../Theseus/Framework/Expression.lean) retain both evaluation orders. `cpp_verify` uses [`Output.prove`](../Theseus/Framework/Method.lean) to discharge the method call. | [`addDelta` and `difference`](../tests/framework/Output.lean) handle different layouts. Changing the assignment leaves `n + x + 1 = n + x`. |
 | Two side-effecting arguments. Supply both continuations and range facts. | [`cpp_order`, `Order.wp_call` and `Order.wp_owned`](../Theseus/Framework/Order.lean) gather arguments by formal position and preserve the independent frame. | [Two callers and four witnesses](../tests/framework/Order.lean) cover 3 or 12 and 172 or 139. A one-order postcondition fails. |
 | Locals, nested blocks, early return, calls and throws. Supply callee effects and destructor laws. | `cpp_scope_enter`, `cpp_scope_step` and `cpp_scope` apply [`Body.call`, `Body.branch`, `Body.raise` and `Cleaning.done`](../Theseus/Framework/Activation.lean). | [`adjustOpen` and `adjustPaused`](../tests/framework/Activation.lean) separate an assumed increment from its proof. [Cleanup controls](../tests/framework/ConditionsCleanup.lean) require a destructor on both exits. Run `python3 -B tests/framework_conditions.py` for these. |
-| Pointer member read, write and nested call. Supply direct receiver facts and framed effects. | [`cpp_fields`](../Theseus/Framework/FieldMode.lean) uses [`MemberSlot.read` and `write`](../Theseus/Framework/MemberSlot.lean). `cpp_nested_enter` and `cpp_nested_resume` apply [`Nested.call`](../Theseus/Framework/NestedCall.lean). | [Cursor and owner](../tests/framework/PointerMethods.lean) check the slot and leave a false pointer return open. The [move proof](../Theseus/Applications/OwnerMove.lean) distinguishes self-assignment. |
+| Pointer member read, write and nested call. Supply direct receiver facts and framed effects. | [`cpp_fields`](../Theseus/Framework/FieldMode.lean) uses [`MemberSlot.read` and `write`](../Theseus/Framework/FieldSteps.lean). `cpp_nested_enter` and `cpp_nested_resume` apply [`Nested.call`](../Theseus/Framework/NestedCall.lean). | [Cursor and owner](../tests/framework/PointerMethods.lean) check the slot and leave a false pointer return open. The [move proof](../Theseus/Applications/OwnerMove.lean) distinguishes self-assignment. |
 
 ## Ownership and cleanup
 
@@ -189,17 +189,17 @@ per-step evidence in addition to the charge.
 | Construct and premises | Checked proof | Evidence and replay |
 | --- | --- | --- |
 | Split, lend, write and rejoin under a frame. Supply a matching permission and any representation laws. | [`cpp_spatial`, `cpp_frame_step` and `cpp_store_int`](../Theseus/Framework/SpatialMode.lean) build [`Take`, `Take.rule` and `Take.action`](../Theseus/Framework/Spatial.lean). Only persistent assertions support duplication. | `lake env lean tests/framework/Spatial.lean` checks [slices, existential witnesses, illegal duplication, missing allocation authority and stale generations](../tests/framework/Spatial.lean). |
-| Local construction, single-field publication and scalar `new` with two fields. Supply reservation, layout, evaluated arguments and room. | [`cpp_construct`](../Theseus/Framework/Construct.lean) checks field initialization. `cpp_publish` applies [`Destination.build`](../Theseus/Framework/Publication.lean). [`Pair.Allocation.make`](../Theseus/Framework/PairTransfer.lean) checks both orders and retires parameter slots. | [Reachable Stamp prefix](../tests/framework/Construction.lean), [Slice allocation and wrong parameter schema](../tests/framework/Allocate.lean), [owner construction](../Theseus/Applications/OwnerCreate.lean). Run `python3 tests/framework_import.py`. |
+| Local construction, single-field publication and scalar `new` with two fields. Supply reservation, layout, evaluated arguments and room. | [`cpp_construct`](../Theseus/Framework/Construct.lean) checks field initialization. `cpp_publish` applies [`Destination.build`](../Theseus/Framework/Publication.lean). [`Pair.Allocation.make`](../Theseus/Framework/PairSelect.lean) checks both orders and retires parameter slots. | [Reachable Stamp prefix](../tests/framework/Construction.lean), [Slice allocation and wrong parameter schema](../tests/framework/Allocate.lean), [owner construction](../Theseus/Applications/OwnerCreate.lean). Run `python3 tests/framework_import.py`. |
 | Placement replacement of a complete automatic integer, live or explicitly ended. Supply slot, binding, owner and cell. | [`cpp_vc_renew slot`](Renewal.md) uses [`renew`](../Theseus/Framework/Renewal.lean). The initializer runs during reservation. Publication advances generation even for the same value. `Published.stale` excludes the old cell. | `python3 -B fuzz/renewals.py --fixture` checks [alias replacement](../tests/framework/renew.cpp), [reachable entries](../tests/framework/RenewalEntry.lean), outcomes, stale, reserved and missing permissions. The open proof covers the selected expression. |
-| Registered local objects, final observation, return or integer catch. Supply abstract object laws and teardown costs. | [`cpp_client` dispatch](../Theseus/Framework/Automatic/Mode.lean) uses [`Complete.verified`](../Theseus/Framework/Automatic/Ledger.lean), [`Run.ret` and `Run.raise`](../Theseus/Framework/Automatic/Finish.lean) and [`Destructor.cleanup`](../Theseus/Framework/Automatic/Drops.lean). | [Empty ledger](../tests/framework/Reading.lean), [missing and ambiguous providers](../tests/framework/Ownership.lean) and [mixed owner client](#owners-and-exceptions). Run `python3 tests/framework_import.py` and `lake env lean tests/framework/Cycle.lean`. |
+| Registered local objects, final observation, return or integer catch. Supply abstract object laws and teardown costs. | [`cpp_client` dispatch](../Theseus/Framework/Automatic/Mode.lean) uses [`Complete.verified`](../Theseus/Framework/Automatic/Ledger.lean), [`Run.ret` and `Run.raise`](../Theseus/Framework/Automatic/Finish.lean) and [`Destructor.cleanup`](../Theseus/Framework/Automatic/Table.lean). | [Empty ledger](../tests/framework/Reading.lean), [missing and ambiguous providers](../tests/framework/Ownership.lean) and [mixed owner client](#owners-and-exceptions). Run `python3 tests/framework_import.py` and `lake env lean tests/framework/Cycle.lean`. |
 | Leave a scope or propagate an exception. Supply the pending destruction list and disposal law for each object. | [`Drain.run`, `Scopes.run` and `Scopes.action`](../Theseus/Framework/Cleanup.lean) compare actual actions and compose destructor words. | [Restoration](../Theseus/Applications/RestoreCleanup.lean) tracks the saved referent on both exits. `lake env lean tests/framework/Cleanup.lean` checks [cleanup controls](../tests/framework/Cleanup.lean). |
 
 **Array deletion from an owner.** For a selected destructor containing
 `delete[]`, supply a live record and pointer member, a nullable array
-base with [`Disposable`](../Theseus/Framework/Disposal.lean) at its
+base with [`Disposable`](../Theseus/Framework/FieldSteps.lean) at its
 actual length, one spare slot and a batch covering the retiring blocks.
 `cpp_field_step` and [`ScalarMember.finalizer`](../Theseus/Framework/Discharge.lean)
-give the physical path. [`Expired.revoke`](../Theseus/Framework/Expired.lean)
+give the physical path. [`Expired.revoke`](../Theseus/Framework/Discharge.lean)
 consumes the tickets. [The generated proof](../fuzz/disposal.py) gives
 `Campaign.dispose` and `retire` for arbitrary linked programs, then
 `applied` for the imported one. It records one destructor entry and
@@ -348,7 +348,7 @@ operations complete normally with an empty event word.
   vary the guard and declaration order. Older scalars survive explicit
   destructors and retire at scope expiration.
 * **Return a method result from a branch.** For a block containing just
-  `return x.read();`, [`Run.innerCall`](../Theseus/Framework/Automatic/Nested.lean)
+  `return x.read();`, [`Run.innerCall`](../Theseus/Framework/Automatic/Composition.lean)
   asks for a `Returning` judgment. The selected `Table.Operation` proves
   the evaluation in the fresh empty scope. Its patch updates the receiver
   and charges fresh storage. The jump pops this scope before cleanup of
@@ -416,7 +416,7 @@ The Stamp proof remains conditional on a provider.
   to the guarded updates. [`Model.verify`](../Theseus/Framework/MethodRefinement.lean)
   relates them to the abstract transitions and indexed heap exchange.
   [The implementation](../Theseus/Applications/QueueAPI.lean) preserves
-  failure behavior and returns the borrow on destruction. [`Borrowed.verify`](../Theseus/Framework/BorrowedStart.lean)
+  failure behavior and returns the borrow on destruction. [`Borrowed.verify`](../Theseus/Framework/BorrowedEffects.lean)
   drives [caller A](../Theseus/Applications/QueueCallerA.lean) and
   [caller B](../Theseus/Applications/QueueCallerB.lean).
   [Links](../Theseus/Applications/QueueCallerLink.lean) and
@@ -503,7 +503,7 @@ The Stamp proof remains conditional on a provider.
 * **First match.** [Generic traversal](../Theseus/Applications/Seek/Body.lean)
   needs [iterator operations and layout](Search.md) for a selected
   [template instance](../Theseus/Applications/Seek/Implementation.lean).
-  [`Aggregate.close`](../Theseus/Framework/AggregateClient.lean) supports
+  [`Aggregate.close`](../Theseus/Framework/Callers.lean) supports
   [pointer, cursor and guarded callers](../Theseus/Applications/SeekClient/Public.lean).
   [Links and safety](../Theseus/Applications/SeekLink.lean)
   and [witnesses and controls](../Theseus/Applications/SeekResults.lean)

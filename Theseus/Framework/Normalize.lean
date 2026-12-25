@@ -29,8 +29,7 @@ structure Counts where
 private structure Arena where
   counts : Counts := {}
   cache : Std.HashMap UInt64 (List (E × E)) := {}
-  share : Bool
-  forceCollision : Bool
+  (share forceCollision : Bool)
   deriving Inhabited
 
 private def head (e : E) : Bool :=

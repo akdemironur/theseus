@@ -82,8 +82,7 @@ theorem selected {is : List Nat} {xs rs fs : Inventory}
 structure Script where
   source : Tree
   steps : List Nat
-  requests : Tree
-  frame : Tree
+  (requests frame : Tree)
   deriving Repr
 
 def check (s : Script) (p q f : Tree) : Bool :=

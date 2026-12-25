@@ -46,7 +46,7 @@ theorem Verified.read (ok : Verified p b) (h : holds b.facts v) : Basis p v := b
   have fee := h (.slots p.fee) (ok.need _ (by simp [required]))
   exact ⟨of_decide_eq_true bound,of_decide_eq_true x,of_decide_eq_true fee⟩
 
-theorem Verified.write (ok : Verified p b) (h : Basis p v) : holds b.facts v := by
+private theorem Verified.write (ok : Verified p b) (h : Basis p v) : holds b.facts v := by
   intro a ha
   have proof := ok.valid a ha
   have bound := h.limit
@@ -113,7 +113,7 @@ theorem fixed (ok : Verified p b) (h : holds b.facts v) (go : v.x < v.size) :
 
 /-- Checked examples constrain proposals. The negative example fails
 for every invariant admitted by the checker, by its relative upper bound. -/
-theorem examples (ok : Verified p b) :
+private theorem examples (ok : Verified p b) :
     holds b.facts (start 1) ∧
     (holds b.facts (start 1) → holds b.facts (move p (start 1))) ∧
     ¬holds b.facts (move p (start 0)) := by

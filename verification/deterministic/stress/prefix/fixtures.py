@@ -17,12 +17,12 @@ PINS = {
     PLAN: "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d",
     SEED: "fa5154f445981f0ea86e85156220f24566b4f0173f6fea3f4ee7b1348139d998",
     "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
-    "scripts/framework_stress.py": "58bf50fd6886c4f6249d1c5de433c49d6bcb9b14b79d9b8e7ab501d83138b21d",
+    "scripts/framework_stress.py": "da8cca6d02e2811c91af254343fba7f69a9709d5eecf9aeca3fdc85c142fd73d",
     "scripts/framework_measure.py": "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
     "scripts/axiom_report.py": "12b8eb78c916c9471cf743413a817c129509c5d8658054cefaee35c3a047856a",
     "tests/framework/KernelDeps.lean": "2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
     "tests/framework/lifetime/CompositionMode.lean": "5fb599e58765f0485daf60a3efe96db1af92ca976aa9147f731438f65732c2c9",
-    "Theseus/Framework/LifetimeComposition.lean": "6f9eb8deecae5bafff9e2299cd720d7c2f82c06a94b6d366618ff3a93eda6519",
+    "Theseus/Framework/LifetimeComposition.lean": "8b8c722dd53dd811b7d87d23bb866bfd61ecf0116dd814b740fbfa4ebfbb0571",
 }
 EXPECTED = ["caller", "header", "linked", "safe", "unique", "witness", "exactTrace",
             "reachable", "exactResult", "wrong", "wrongOrder"]
@@ -214,7 +214,7 @@ def catalog(gen):
                                       "test.py", "sample.py")]
     paths += [ROOT / name for name in PINS if name.endswith((".py", ".lean"))]
     paths += [ROOT / f"Theseus/Framework/{name}.lean" for name in (
-        "BoundaryMode", "FailedMode", "FailedDispose", "FailedMembers", "FailedScope", "FailedCtor")]
+        "BoundaryMode", "FailedMode", "FailedMembers", "FailedScope")]
     code = {str(path.relative_to(ROOT)): gen.size(path.name, path.read_text()) for path in paths}
     return dict(schema="prefix-stress-development/1", pins=PINS, code=code, entries=entries,
                 fresh=False, repeat=False, acceptance=False, timings=False)

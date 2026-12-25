@@ -60,13 +60,13 @@ theorem Holds.methodEq (s : Holds p r) (t : Holds q r) :
   unfold isMethod
   rw [s.first,t.first]
 
-theorem Holds.enterEq (s : Holds p r) (t : Holds q r)
+private theorem Holds.enterEq (s : Holds p r) (t : Holds q r)
     (args : Stack) (k : Code) (vs : Stack) (m : Memory) (setup : Code) :
     enterFunction p r.key args k vs m setup = enterFunction q r.key args k vs m setup := by
   unfold enterFunction
   rw [s.first,t.first,s.constant,t.constant]
 
-theorem Holds.destroyEq (s : Holds p r) (t : Holds q r)
+private theorem Holds.destroyEq (s : Holds p r) (t : Holds q r)
     (obj : Value) (k : Code) (vs : Stack) (m : Memory) :
     destroyObject p r.key obj k vs m = destroyObject q r.key obj k vs m := by
   simp only [destroyObject,s.barrier,t.barrier,s.enterEq t]

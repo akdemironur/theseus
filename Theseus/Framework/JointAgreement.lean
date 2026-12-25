@@ -51,7 +51,6 @@ theorem Laws.splitAt (laws : D.Laws γ site) (live : D.plan.Live z u) :
     refine .inr ⟨_,_,_,joint,?_,?_⟩
     · intro v' no
       cases (sameTest (D := D) yes no).1
-    · intro v' t' w' edge
-      exact (joint.charge.agrees (laws.advance edge).ownership).2
+    · exact fun v' t' w' edge => (joint.charge.agrees (laws.advance edge).ownership).2
 
 end Theseus.Framework.JointLoop.Model

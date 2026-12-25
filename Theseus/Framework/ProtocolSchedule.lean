@@ -21,7 +21,7 @@ def emit (d : Model O A X) (s : Boundary O A X) (t : Bool) : Option (Event O A) 
   | .wait op => some (.commit t w.seq (d.apply t op w.last s.current).1.1)
   | .reply a => some (.ret t w.seq a)
 
-theorem emits (ok : Allows d s e) : emit d s (actor e) = some e := by
+private theorem emits (ok : Allows d s e) : emit d s (actor e) = some e := by
   cases ok with
   | call idle todo => simp [actor,emit,idle,todo]
   | commit waiting effect => simp [actor,emit,waiting,effect]
@@ -50,7 +50,7 @@ def decode (d : Model O A X) (s : Boundary O A X) : List Bool → Option (Bounda
   | [] => some s
   | t :: rest => (emit d s t).bind fun event => decode d (advance d s event) rest
 
-theorem append (d : Model O A X) (s : Boundary O A X) (ts tail : List Bool) :
+private theorem append (d : Model O A X) (s : Boundary O A X) (ts tail : List Bool) :
     decode d s (ts ++ tail) = (decode d s ts).bind fun mid => decode d mid tail := by
   induction ts generalizing s with
   | nil => rfl

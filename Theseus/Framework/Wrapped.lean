@@ -143,10 +143,10 @@ theorem extent (rep : Represents q n xs) : (rotated q).length = n := by
   simp only [rotated,List.length_append,List.length_take,List.length_drop,rep.extent]
   omega
 
-theorem spare_length (rep : Represents q n xs) : (spare q).length = n - xs.length := by
+private theorem spare_length (rep : Represents q n xs) : (spare q).length = n - xs.length := by
   rw [spare,List.length_drop,extent rep,rep.count]
 
-theorem position (rep : Represents q n xs) (lt : i < n) :
+private theorem position (rep : Represents q n xs) (lt : i < n) :
     (rotated q)[i]? = q.cells[slot n q.head i]? := by
   have start := rep.head
   have len : (q.cells.drop q.head).length = n - q.head := by rw [List.length_drop,rep.extent]

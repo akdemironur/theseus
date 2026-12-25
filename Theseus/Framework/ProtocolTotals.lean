@@ -16,7 +16,7 @@ def unpaid (rate : O → Nat) (w : Worker O A) :=
 def outstanding (rate : O → Nat) (ws : Workers O A) :=
   unpaid rate (ws false) + unpaid rate (ws true)
 
-theorem pair (rate : O → Nat) (ws : Workers O A) (t : Bool) :
+private theorem pair (rate : O → Nat) (ws : Workers O A) (t : Bool) :
     outstanding rate ws = unpaid rate (ws t) + unpaid rate (ws (!t)) := by
   cases t
   · rfl

@@ -12,7 +12,7 @@ mkdir "$out"
 mkdir -p "$out/objects/tests/framework" "$out/logs"
 export LEAN_NUM_THREADS=1
 export LEAN_PATH="$out/objects:$pair/oleans"
-engine=(Binding Transport TransportMemory Shift TransportRegion TransportBody ShiftLink)
+engine=(Binding Transport TransportMemory Shift TransportBody ShiftLink)
 cases=(AccumulatorPublic Accumulator OwnerDestroy Binding Shift Transport
   TransportSource TransportWitness AdvanceRegion DestroyRegion Transported LinkedShift TransportDeps)
 modules=()

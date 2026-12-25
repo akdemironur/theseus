@@ -23,7 +23,7 @@ theorem Flat.enter (h : Flat m) : Flat m.enter := by
   simp [Flat,Memory.enter] at h ⊢
   exact h
 
-theorem leaveScopes (m : Memory) : m.leave.scopes = m.scopes.tail := by
+private theorem leaveScopes (m : Memory) : m.leave.scopes = m.scopes.tail := by
   unfold Memory.leave
   cases e : m.scopes with
   | nil => exact e
@@ -86,7 +86,7 @@ theorem Flat.inc (h : Flat m) (eq : unaryOp m .int "++" false a = .ok (out,v)) :
   split at e <;> repeat' obtain ⟨_,last,e⟩ := bind_ok e
   all_goals cases e; exact h.write last
 
-theorem clean_fault (site : String) (f : Fault) : Clean (fault site f) := by
+private theorem clean_fault (site : String) (f : Fault) : Clean (fault site f) := by
   cases f <;> exact True.intro
 
 private theorem clean_comb (h : Flat m) (site : String) (ty : Ty) (op : String) (ord : Order)

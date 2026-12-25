@@ -47,7 +47,9 @@ theorem Guarded.last {out : Memory} {st : Stmt}
     Guarded p m [st,.ret (some e)] (frame cls root arg out) v :=
   Guarded.step exec (Guarded.ret read)
 
-macro "cpp_guard_eval_step" : tactic =>
+local syntax "cpp_guard_eval_step" : tactic
+macro_rules
+| `(tactic| cpp_guard_eval_step) =>
   `(tactic| first
     | (apply methodLiteral; rfl)
     | (apply Located.read; assumption)
@@ -64,7 +66,9 @@ macro "cpp_guard_eval_step" : tactic =>
     | (unfold Fits; omega)
     | omega)
 
-macro "cpp_guard_eval" : tactic => `(tactic| repeat' cpp_guard_eval_step)
+local syntax "cpp_guard_eval" : tactic
+macro_rules
+| `(tactic| cpp_guard_eval) => `(tactic| repeat' cpp_guard_eval_step)
 
 macro "cpp_guard_step" : tactic =>
   `(tactic| first
@@ -103,8 +107,7 @@ theorem MethodRun.check {d : Definition p} {out mid : Memory} {barrier : Bool}
     (exec : Guarded p (body cls a arg m) ss (frame cls a arg mid) v) :
     MethodRun d a arg m out v := by
   subst out
-  intro i _ _ _ _ hd phase room
-  exact Guarded.invoke d shape plain object live valid phase room hd exec
+  exact fun i _ _ _ _ hd phase room => Guarded.invoke d shape plain object live valid phase room hd exec
 
 macro "cpp_guard_invoke " receiver:term:arg : tactic =>
   `(tactic| (

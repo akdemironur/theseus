@@ -15,9 +15,7 @@ structure Object (σ : Type) where
   model : σ
 
 structure Shape (σ : Type) where
-  name : String
-  ctor : String
-  dtor : String
+  (name ctor dtor : String)
   initial : Nat → σ
   reserve : Nat
   members : Nat → σ → List Nat
@@ -103,7 +101,7 @@ theorem assemble {σ : Type} {D : Shape σ} {op : Unary σ} {obs : Observer σ}
 
 open Lean Meta Elab Tactic
 
-@[tactic cppEnterUsing] def enterClass : Tactic := fun stx => withMainContext do
+@[tactic cppEnterUsing] private def enterClass : Tactic := fun stx => withMainContext do
   let_expr Exists domain _ := ← instantiateMVars (← getMainTarget) | throwUnsupportedSyntax
   unless domain.isAppOf ``Realization do throwUnsupportedSyntax
   let link : Term := ⟨stx[2]⟩

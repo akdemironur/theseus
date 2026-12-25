@@ -306,6 +306,26 @@ open Lean Theseus Theseus.Logic
 
 open Theseus.ProofAudit (audit importBarrier)
 
+-- A client can invoke the public drivers without reserving the syntax of
+-- individual search steps. Parse complete inputs, including their arguments.
+run_cmd do
+  let env ← getEnv
+  for tk in ["cpp_client", "cpp_verify using link", "cpp_unwind", "cpp_order_read",
+      "cpp_automatic_step", "cpp_automatic_run"] do
+    if let .error msg := Parser.runParserCategory env `tactic tk then
+      throwError "public syntax {tk} failed, {msg}"
+  for tk in ["cpp_given", "cpp_source_cases", "cpp_automatic_rule", "cpp_borrow_plan",
+      "cpp_borrow_effect", "cpp_borrow_cleanup", "cpp_borrow_apart", "cpp_boundary_step",
+      "cpp_client_projections", "cpp_ctor_fields", "cpp_binding", "cpp_failed_handler",
+      "cpp_retire_member", "cpp_failed_build", "cpp_failed_cleanup", "cpp_unwind_label",
+      "cpp_field_rule", "cpp_field_fact h", "cpp_finite_read", "cpp_finite_test",
+      "cpp_finite_step", "cpp_finite_enter link", "cpp_finite_split", "cpp_guard_eval_step",
+      "cpp_guard_eval", "cpp_numeric_op ctx op", "cpp_numeric ctx", "cpp_open_client",
+      "cpp_member_key link", "cpp_nested_step link", "cpp_order_begin", "cpp_order_increment",
+      "cpp_order_dispatch", "cpp_order_resume_step", "cpp_order_resume", "cpp_ctor_shape link"] do
+    if (Parser.runParserCategory env `tactic tk).isOk then
+      throwError "unexpected public tactic {tk}"
+
 /-- A public tactic elaborates implicit program syntax and memory
 arguments. Check that the generated client proof uses a public rule.
 Direct Step inversion and private instruction rules belong in that rule.
@@ -379,8 +399,7 @@ private def reviewedScopes : List (List Name × List Name) :=
      `Theseus.Framework.ProtocolReplay,`Theseus.Framework.ProtocolReturns],
     [`Theseus.Library.Concurrent.Contract,`Theseus.Library.Concurrent.Machine,
      `Theseus.Library.Concurrent.Protocol,`Theseus.Library.Concurrent.Race]),
-   ([`Theseus.Framework.TransportBody,`Theseus.Framework.TransportMemory,
-     `Theseus.Framework.TransportRegion],
+   ([`Theseus.Framework.TransportBody,`Theseus.Framework.TransportMemory],
     [`Theseus.Library.Direct,`Theseus.Library.DirectDestroy,`Theseus.Library.Dynamic.Storage,
      `Theseus.Library.Method,`Theseus.Library.OneField]),
    ([`Theseus.Framework.Assembly,`Theseus.Framework.Shift,`Theseus.Framework.ShiftInverse,
@@ -1352,8 +1371,7 @@ private def checkMatched (blocked : List Name) (isolated : NameSet) : CoreM Unit
 
 private def checkRecovery (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
-  let ordered := [`Theseus.Framework.Resumption,`Theseus.Framework.OrderedRef,
-    `Theseus.Framework.OrderedRefMode]
+  let ordered := [`Theseus.Framework.Resumption,`Theseus.Framework.OrderedRefMode]
   let earlier := [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
     `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified,
     `Theseus.Logic.RestoreMain,`Theseus.Logic.RestoreClient,`Theseus.Logic.RestoreResults,
@@ -1655,7 +1673,7 @@ private def checkFailedConstruction (bounded executions : List Name) (isolated :
   do
     let source := [`Theseus.Library.Recovery.Child,`Theseus.Library.Recovery.Body]
     let shared := [`Theseus.Framework.FailedMembers,`Theseus.Framework.FailedScope,
-      `Theseus.Framework.FailedCtor,`Theseus.Framework.FailedDispose,`Theseus.Framework.FailedMode]
+      `Theseus.Framework.FailedMode]
     let openProofs := [`Theseus.Applications.AbortChild,`Theseus.Applications.AbortBody]
     let downstream := [`Theseus.Applications.AbortWitness,`Theseus.Applications.AbortExact]
     let earlier := [`Theseus.LifetimeFailure,`Theseus.LifetimeResults,`Theseus.LifetimeForest,
@@ -1773,14 +1791,10 @@ private def frameworkImports (shared : List Name) : CoreM (List Name) := do
     `Theseus.Logic.GuardModel, `Theseus.Logic.CounterModel, `Theseus.Logic.CounterMethods]
   -- These modules only reuse generic concurrency rules and automatic
   -- storage judgments. No example operation, scheduler or worker proofs.
-  let pointerRules := [`Theseus.Framework.MemberSlot,`Theseus.Framework.MethodBody,
-    `Theseus.Framework.Disposal,`Theseus.Framework.FieldSteps,
-    `Theseus.Framework.FieldMode,`Theseus.Framework.FieldEffect,
-    `Theseus.Framework.StackExtension,`Theseus.Framework.NestedCall,
-    `Theseus.Framework.InMethod,`Theseus.Framework.RootComparison,
-    `Theseus.Framework.NestedMode,`Theseus.Framework.Expired,
-    `Theseus.Framework.Discharge,`Theseus.Framework.Destination,
-    `Theseus.Framework.Placement,`Theseus.Framework.Publication,
+  let pointerRules := [`Theseus.Framework.FieldSteps,`Theseus.Framework.FieldMode,
+    `Theseus.Framework.FieldEffect,`Theseus.Framework.StackExtension,
+    `Theseus.Framework.NestedCall,`Theseus.Framework.NestedMode,
+    `Theseus.Framework.Discharge,`Theseus.Framework.Publication,
     `Theseus.Framework.MemberInitializer,`Theseus.Framework.PublishMode]
   let pointerSupport := [`Theseus.Library.Method,`Theseus.Library.Direct,
     `Theseus.Library.PointerLocal,`Theseus.Library.StableLocal,
@@ -1797,31 +1811,25 @@ private def frameworkImports (shared : List Name) : CoreM (List Name) := do
   let arrayInfrastructure := [`Theseus.Framework.RangeLocals,`Theseus.Framework.RangeReads,
     `Theseus.Framework.RangeClient,`Theseus.Framework.RangeClientMode]
   let scopedMethods := [`Theseus.Framework.MethodBlock]
-  let scopedExtras := [`Theseus.Framework.LastPointer,`Theseus.Framework.SilentMethod,
-    `Theseus.Framework.GuardedLocal,`Theseus.Framework.FinalCall]
-  let borrowed := [
-    `Theseus.Framework.Dialogue,`Theseus.Framework.DialogueTests,`Theseus.Framework.DialogueMode,
+  let scopedExtras := [`Theseus.Framework.SilentMethod,`Theseus.Framework.GuardedLocal,
+    `Theseus.Framework.FinalCall]
+  let borrowed := [`Theseus.Framework.Dialogue,`Theseus.Framework.DialogueMode,
     `Theseus.Framework.Borrowed,`Theseus.Framework.BorrowedState,
-    `Theseus.Framework.BorrowedMove,`Theseus.Framework.BorrowedSweep,
-    `Theseus.Framework.BorrowedExit,`Theseus.Framework.BorrowedStart,
-    `Theseus.Framework.BorrowedBirth,`Theseus.Framework.BorrowedEffects,
-    `Theseus.Framework.BorrowedCalls,`Theseus.Framework.BorrowedMode]
+    `Theseus.Framework.BorrowedSweep,`Theseus.Framework.BorrowedEffects,
+    `Theseus.Framework.BorrowedMode]
   let borrowedSupport := [`Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray,
     `Theseus.Library.ScalarExit,`Theseus.Library.Dynamic.Storage]
   importBarrier borrowed (applications.filter (!borrowedSupport.contains ·) ++ examples)
-  let pairs := [`Theseus.Framework.PairFrame,`Theseus.Framework.PairStorage,`Theseus.Framework.PairLaunch,
-    `Theseus.Framework.PairFields,`Theseus.Framework.PairTransfer,`Theseus.Framework.PairSelect]
+  let pairs := [`Theseus.Framework.PairFrame,`Theseus.Framework.PairSelect]
   let lexical := header.moduleNames.toList.filter fun m =>
     (`Theseus.Framework.Automatic).isPrefixOf m
   let lexicalRules := [`Theseus.Library.Catch,`Theseus.Library.Dynamic.Array,
     `Theseus.Library.Dynamic.Bounds,`Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.New,
     `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,`Theseus.Library.Dynamic.Rules,
     `Theseus.Library.Dynamic.Storage,`Theseus.Library.Reverse.ClientArray]
-  let integers := [`Theseus.Framework.Automatic.Scalar,`Theseus.Framework.Automatic.Deferred,
-    `Theseus.Framework.Automatic.Together,
-    `Theseus.Framework.Automatic.Series,
-    `Theseus.Framework.Automatic.PublicClass,`Theseus.Framework.Automatic.Restriction,
-    `Theseus.Framework.Automatic.ScalarMode]
+  let integers := [`Theseus.Framework.Automatic.Deferred,`Theseus.Framework.Automatic.Together,
+    `Theseus.Framework.Automatic.Series,`Theseus.Framework.Automatic.PublicClass,
+    `Theseus.Framework.Automatic.Restriction,`Theseus.Framework.Automatic.ScalarMode]
   importBarrier (lexical.filter (!integers.contains ·)) (applications.filter (!lexicalRules.contains ·) ++ examples)
   let extra := lexicalRules ++ [`Theseus.Library.Queue.ClientArray,`Theseus.Library.ScalarExit]
   importBarrier integers (applications.filter (!extra.contains ·) ++ examples)

@@ -1,4 +1,4 @@
-import Theseus.Framework.DialogueTests
+import Theseus.Framework.Dialogue
 import Theseus.Library.Ring.RecoveryContract
 import Theseus.Library.Ring.API
 import Theseus.Framework.RangeLocals

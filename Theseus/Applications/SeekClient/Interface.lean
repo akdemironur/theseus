@@ -1,5 +1,5 @@
 import Theseus.Applications.SeekClient.Observe
-import Theseus.Framework.AggregateMode
+import Theseus.Framework.Callers
 
 /-! Interpret the public aggregate arguments. The first two fields select
 the loaned slice. The result, guards and charges all follow from the same

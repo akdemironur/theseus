@@ -45,7 +45,7 @@ structure Spec (p : Program) (d : Dict) : Prop where
   count : ∀ {γ m k vs} (w : Range d) (xs : List Int),
     Inputs w m xs → Object.Ordinary k → call γ p w m xs k vs
 
-theorem Inputs.inspect (h : Inputs w m xs) :
+private theorem Inputs.inspect (h : Inputs w m xs) :
     heap γ m ∗ borrowed γ w w.first xs ⊢ ⌜∃ c, Suffix w m w.first xs c⌝ := by
   unfold borrowed token
   iintro ⟨W,L,R,B⟩

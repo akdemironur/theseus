@@ -22,7 +22,7 @@ theorem Ready.extend (h : Ready w m i c) (done : Final w (moved w m i c) out) : 
 abbrev choose (d : Dict) (k : Code) : Code :=
   .choose d.more.info (loopBody d.more d.body .skip) [] :: k
 
-theorem counted (key x : Int) (xs : List Int) (n : Nat) :
+private theorem counted (key x : Int) (xs : List Int) (n : Nat) :
     n + (x::xs).count key = n + delta x key + xs.count key := by
   by_cases hit : x = key
   · subst x; simp [delta]; omega

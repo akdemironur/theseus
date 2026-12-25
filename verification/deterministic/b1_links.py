@@ -35,7 +35,7 @@ LOCAL = {m for root, deps in GROUPS.items() for m in [root, *deps.split()]}
 SCAN_DEPS = {
     *("Theseus.Applications.SeekClient."+m for m in "Start Cleanup Exit Calls Observe Interface".split()),
     *("Theseus.Library.Search."+m for m in "ClientSyntax RangeInit RangeStorage RangeOwnership RangeExit".split()),
-    *("Theseus.Framework."+m for m in "AggregateClient AggregateMode ResultGuard".split()),
+    *("Theseus.Framework."+m for m in "Callers ResultGuard".split()),
 }
 SCAN = "ScanProgram"
 CLIENT = {"ScanProgram", "ScanPublic", "ScanCaller"}

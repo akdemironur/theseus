@@ -6,9 +6,7 @@ namespace Theseus.Framework.Separation
 open Logic
 
 structure Target where
-  source : Tree
-  requests : Tree
-  frame : Tree
+  (source requests frame : Tree)
   deriving Repr
 
 structure Links (ρ : Table) (t : Target) (P Q F : Assertion) : Prop where

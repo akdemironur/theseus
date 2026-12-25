@@ -20,8 +20,8 @@ variable {m : Memory} {a d : Addr} {b c : Block} {cls key : String} {g : Nat} {t
 theorem MemberSlot.runtime (h : MemberSlot m a d cls key b c g t v) : m.constantFloor = none :=
   h.cell.runtime
 
-macro "cpp_field_rule" : tactic =>
-  `(tactic| first
+private def fieldStep : Lean.Elab.Tactic.TacticM Unit := do
+  Lean.Elab.Tactic.evalTactic (← `(tactic| first
     | apply MethodBody.returnField
       case slot => assumption
       case' valid => try simp [Arg.distinct]
@@ -52,7 +52,7 @@ macro "cpp_field_rule" : tactic =>
         case h => assumption
         case' valid => try simp [Arg.distinct]
         case free => trivial
-        case' ok => try (intro eq; cases eq))
+        case' ok => try (intro eq; cases eq)))
 
 private def position : List Stmt → String
   | .ret (some e) :: _ | .eval e :: _ | .seq [.decl _ e] :: _ => e.info.atLoc
@@ -66,7 +66,7 @@ elab "cpp_field_step" : tactic => withMainContext do
   let siblings := (← getGoals).drop 1
   let site ← withTransparency .all do
     whnf (← mkAppM ``position #[ss])
-  evalTactic (← `(tactic| cpp_field_rule))
+  fieldStep
   if let some loc := getStringValue? site then
     unless loc.isEmpty do
       for g in ← getGoals do
@@ -97,7 +97,9 @@ elab "cpp_field_enter " link:term:arg " with " evidence:term:arg : tactic => wit
       rfl rfl (.inl rfl) trivial gathered phase
     case' room => try (simp only [Arg.cost]; omega))))
 
-macro "cpp_field_fact " h:term:arg : tactic =>
+local syntax "cpp_field_fact " term:arg : tactic
+macro_rules
+| `(tactic| cpp_field_fact $h:term) =>
   `(tactic| (have extra := $h
              try have rt := MemberSlot.runtime extra))
 

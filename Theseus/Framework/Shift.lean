@@ -7,9 +7,7 @@ import Theseus.Framework.Transport
 namespace Theseus.Framework.Transport
 
 structure Shift where
-  owner : String
-  old : String
-  new : String
+  (owner old new : String)
 
 namespace Shift
 variable (d : Shift)

@@ -1,5 +1,5 @@
 import Theseus.Applications.Series.Extract
-import Theseus.Framework.CompanionMode
+import Theseus.Framework.Callers
 
 /-! Register a caller family using its checked source parameters and the
 two contracts on the same vector and plan. -/

@@ -109,8 +109,7 @@ theorem close (law : L.Checked x γ p st m k vs) (take : Take P (L.input x) F)
     (finish : ∀ e t w y, L.Effect x m e t w y → iprop(L.output y ∗ F ⊢ R e t w)) :
     Rule γ p st m P k vs R := by
   apply Take.rule law.rule take
-  intro e t w
-  exact Take.existsLeft (fun y => sep_assoc.mp.trans (Take.pureLeft (finish e t w y)))
+  exact fun e t w => Take.existsLeft (fun y => sep_assoc.mp.trans (Take.pureLeft (finish e t w y)))
 
 theorem restore (law : L.Checked x γ p st m k vs)
     {mid whole : B → Assertion} {f : O → B}

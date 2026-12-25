@@ -8,13 +8,8 @@ namespace Theseus.Framework.Revalidate
 open Lean
 
 structure Profile where
-  subject : String
-  inputs : String
-  source : List String
-  binders : List String
-  applications : List String
-  obligations : List String
-  dependencies : List String
+  (subject inputs : String)
+  (source binders applications obligations dependencies : List String)
   deriving Repr, DecidableEq, ToExpr, ToJson, FromJson
 
 structure File where

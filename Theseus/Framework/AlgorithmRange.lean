@@ -11,17 +11,14 @@ namespace Theseus.Framework.Algorithm.Count
 open Library Logic Logic.Iter Logic.Indexed
 
 structure Cursor where
-  loc : Addr
-  field : Addr
+  (loc field : Addr)
   generation : Nat
 
 structure Range (d : Dict) where
   owner : Owner
-  first : Nat
-  last : Nat
+  (first last : Nat)
   key : Int
-  it : Cursor
-  stop : Cursor
+  (it stop : Cursor)
   ty : owner.ty = d.elem
   endBound : last ≤ owner.size
   fits : d.kind.fits key
@@ -50,7 +47,7 @@ theorem Attached.transport (h : Attached d m s)
   exact ⟨b,obj.direct.transport (same (Array.getElem?_eq_some_iff.mp obj.direct.present).choose)
     rt,obj.live,obj.field⟩
 
-theorem Attached.keep {a : Addr} {g : Nat} {v : Value} (h : Attached d m s)
+private theorem Attached.keep {a : Addr} {g : Nat} {v : Value} (h : Attached d m s)
     (slot : Slot m a c g d.ptr .live v) (z : Value) :
     Attached d (put m a c z) s := by
   refine ⟨h.raw,fun mode => ?_⟩

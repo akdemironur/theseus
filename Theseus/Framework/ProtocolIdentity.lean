@@ -20,11 +20,10 @@ structure Tracks (w : Worker O A) (f : Nat → Option (Entry O A)) : Prop where
 
 def Correct (s : Boundary O A X) := ∀ t, Tracks (s.workers t) (s.index t)
 
-theorem initial : Correct (start c d) := by
-  intro t
-  exact ⟨fun _ _ => rfl,rfl,fun i lt => False.elim (Nat.not_lt_zero i lt)⟩
+theorem initial : Correct (start c d) :=
+  fun _ => ⟨fun _ _ => rfl,rfl,fun i lt => False.elim (Nat.not_lt_zero i lt)⟩
 
-theorem put_other {w : Bool} (f : Index O A) (j : Nat) (v : Option (Entry O A))
+private theorem put_other {w : Bool} (f : Index O A) (j : Nat) (v : Option (Entry O A))
     (different : t ≠ w) : put f t j v w = f w := by
   funext i
   simp [put,different]
@@ -189,7 +188,7 @@ theorem records (ok : Correct s) (event : Allows d s e) :
     exact ⟨o,j,(s.workers t).last,found,by simp [advance,put,found,Entry.close],
       by simp [advance,Worker.resume],by simp [advance,Worker.resume],rfl⟩
 
-theorem Extension.single (run : Extension d s h u) (eq : h = [e]) (ok : Correct s) :
+private theorem Extension.single (run : Extension d s h u) (eq : h = [e]) (ok : Correct s) :
     Transition d s u e := by
   cases run with
   | empty => cases eq

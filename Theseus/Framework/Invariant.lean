@@ -26,11 +26,8 @@ def task (c : Candidate) : Except (List String) Task := do
 
 structure View (α : Type) where
   point : Point
-  tick : Nat
-  limit : Nat
-  original : List α
-  todo : List α
-  done : List α
+  (tick limit : Nat)
+  (original todo done : List α)
   deriving Repr
 
 def scalar (n k : Nat) (v : Point) : View α := ⟨v,k,n,[],[],[]⟩
@@ -91,7 +88,7 @@ def Atom.test [DecidableEq α] (d : Task) (a : View α) : Atom → Bool
   | .curve c => decide (2*d.pair.d*a.point.y =
       d.pair.input.a*a.point.x*a.point.x + c*a.point.x)
 
-def Atom.finalOnly : Atom → Bool
+private def Atom.finalOnly : Atom → Bool
   | .tight | .forward => true
   | _ => false
 
@@ -108,7 +105,7 @@ def Rank.eval (a : View α) : Rank → Nat
 
 /-- Source literals in syntactic order, following the short coefficient
 list fixed in the public matrix. Duplicate elimination keeps the first. -/
-def coefficients (w : Pair) : List Int :=
+private def coefficients (w : Pair) : List Int :=
   let literals := match w.timing with
     | .old => [w.input.a,w.input.b,w.d]
     | .updated => [w.d,w.input.a,w.input.b]
@@ -215,7 +212,7 @@ theorem shrinking (d : Task) (xs : List Atom) (es : List Event) : List.Sublist (
   | nil => exact List.Sublist.refl _
   | cons _ _ ih => exact (ih _).trans (List.filter_sublist)
 
-theorem survives {d : Task} {xs : List Atom} {a : Atom} {es : List Event} :
+private theorem survives {d : Task} {xs : List Atom} {a : Atom} {es : List Event} :
     a ∈ prune d xs es ↔ a ∈ xs ∧ ∀ e ∈ es, e.bad d a = false := by
   induction es generalizing xs with
   | nil => simp [prune]

@@ -106,9 +106,7 @@ theorem Frame.thenDo (one : Frame m mid xs) (two : Frame mid out ys) :
     have first := one.protect _ h.1
     have next := two.protect _ h.2
     cases p with
-    | block j =>
-      intro small
-      exact (next (by omega)).trans (first small)
+    | block j => exact fun small => (next (by omega)).trans (first small)
     | cell a =>
       intro b g t ph v slot
       obtain ⟨_,stored⟩ := first slot

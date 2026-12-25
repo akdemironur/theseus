@@ -26,7 +26,7 @@ def target (d : Task) := match d.form with
 def Script.coefficient (s : Script) : Option Int :=
   s.atoms.findSome? (fun a => match a with | .curve c => some c | _ => none)
 
-def included (xs ys : List Atom) := xs.all (fun a => decide (a ∈ ys))
+private def included (xs ys : List Atom) := xs.all (fun a => decide (a ∈ ys))
 
 /-- The cap is on attempts. Candidate exhaustion and an incomplete
 proof are distinct diagnostics. Neither can produce a refutation. -/
@@ -229,7 +229,6 @@ theorem Laws.advance (laws : Laws d s c) (ok : s.Holds d a)
     | reverse =>
       cases todo : a.todo with
       | nil => simp [Task.enabled,kind,todo] at yes
-      | cons x xs =>
-        simp [Script.measure,laws.rank,target,kind,Rank.eval,Task.next,todo,chains]
+      | cons x xs => simp [Script.measure,laws.rank,target,kind,Rank.eval,Task.next,todo,chains]
 
 end Theseus.Framework.Invariant

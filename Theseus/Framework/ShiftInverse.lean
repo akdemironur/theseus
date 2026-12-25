@@ -5,7 +5,7 @@ The inverse uses the same field transposition and never renames
 the caller's code, values, continuations or observable events. -/
 namespace Theseus.Framework.Transport.Shift
 
-theorem blockTwice (d : Shift) (b : Block) :
+private theorem blockTwice (d : Shift) (b : Block) :
     d.action.block (d.action.block b) = b := by
   have fields : (b.fields.map (fun f => { f with id := d.field f.id })).map
       (fun f => { f with id := d.field f.id }) = b.fields := by

@@ -22,14 +22,13 @@ def Model.ofDescription (d : Structural.Description α) : Model α :=
 
 /-- A retired slot is an explicit tombstone. An out-of-bounds index
 does not witness retirement. -/
-def status (m : Memory) (j : Nat) : Option Phase → Prop
+private def status (m : Memory) (j : Nat) : Option Phase → Prop
   | none => m.blocks[j]? = some none
   | some ph => ∃ b, m.blocks[j]? = some (some b) ∧ b.phase = ph
 
 structure Transition where
   block : Nat
-  before : Option Phase
-  after : Option Phase
+  (before after : Option Phase)
 
 def Transition.Holds (t : Transition) (m out : Memory) :=
   status m t.block t.before ∧ status out t.block t.after

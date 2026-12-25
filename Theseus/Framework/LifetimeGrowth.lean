@@ -25,7 +25,7 @@ variable {γ : GName} {p : Program} {o : Outside} {i j l : Port}
 def outside (m : Memory) (writes : Nat → Prop) : Outside :=
   ⟨fun r => r < m.blocks.size ∧ ¬ writes r,m.scopes⟩
 
-theorem retained (scopes : out.scopes = m.scopes)
+private theorem retained (scopes : out.scopes = m.scopes)
     (same : ∀ r, r < m.blocks.size → ¬ writes r → out.blocks[r]? = m.blocks[r]?) :
     Retained (outside m writes) m out :=
   ⟨List.suffix_refl _,scopes.symm ▸ List.suffix_refl _,fun r h => same r h.1 h.2⟩

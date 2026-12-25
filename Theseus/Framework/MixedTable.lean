@@ -64,7 +64,7 @@ theorem charge (T : Table α) (U : Table β) (xs : List (α ⊕ β)) :
     | inl a => exact (Nat.add_assoc (T.cost a) _ _).symm
     | inr b => exact Nat.add_left_comm (U.cost b) _ _
 
-theorem support :
+private theorem support :
     (T.sum U).book.owns xs j ↔ T.book.owns (left xs) j ∨ U.book.owns (right xs) j := by
   have h := (tagged xs).perm
   exact (Iff.intro (Ledger.owns_perm h) (Ledger.owns_perm h.symm)).trans

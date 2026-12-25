@@ -7,7 +7,7 @@ namespace Theseus.Framework
 open Library.Method
 open Lean Meta Elab Tactic
 
-elab "cpp_ctor_shape " link:term:arg : tactic => withMainContext do
+local elab "cpp_ctor_shape " link:term:arg : tactic => withMainContext do
   let_expr Destination.Constructor d p name _ _ := ← instantiateMVars (← getMainTarget)
     | throwError "expected a constructor definition"
   let source ← linkedSource link p name

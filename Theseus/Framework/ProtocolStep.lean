@@ -32,7 +32,7 @@ theorem initialPool (room : d.room (remaining c.workers) m) :
   ipureintro
   exact ⟨rfl,room,rfl⟩
 
-theorem preserve (owner : u.owner = s.owner) (cur : u.current = s.current)
+private theorem preserve (owner : u.owner = s.owner) (cur : u.current = s.current)
     (charged : bill c d rate u.log = bill c d rate s.log)
     (n : remaining u.workers = remaining s.workers)
     (last : ∀ t, (u.workers t).last = (s.workers t).last)

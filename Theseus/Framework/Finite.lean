@@ -33,8 +33,7 @@ private theorem done {m : Memory} {k : Code} {vs : Stack} (ss : List Stmt)
 theorem Ready.ret (read : Reads p (single id n) e y) (store : n = z) (result : y = r) :
     Ready p id n (.ret (some e) :: tail) z r := by
   subst z r
-  intro u free k vs
-  exact (Arguments.ret (read _ (u.valid n))).trans (done tail (free n))
+  exact fun u free k vs => (Arguments.ret (read _ (u.valid n))).trans (done tail (free n))
 
 theorem Ready.scope (h : Ready p id n inner z r) :
     Ready p id n (.block inner :: tail) z r := by

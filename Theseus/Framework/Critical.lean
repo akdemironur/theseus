@@ -12,8 +12,7 @@ local bi (IProp CppGF)
 
 structure Invocation where
   formal : String
-  call : Info
-  argument : Info
+  (call argument : Info)
   deriving Repr
 
 def Invocation.expr (s : Invocation) (name : String) : Expr :=

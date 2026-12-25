@@ -49,8 +49,7 @@ structure Model (σ α β : Type) where
   retires : α → Nat → Prop
   base : σ → Memory
   activation : σ → Memory
-  extent : Nat
-  width : Nat
+  (extent width : Nat)
   baseSize : ∀ q, (base q).blocks.size = extent
   localSize : ∀ q, (activation q).blocks.size = extent + width
   prior : ∀ q j, j < extent → (activation q).blocks[j]? = (base q).blocks[j]?
@@ -408,8 +407,7 @@ theorem Laws.cleanup (laws : D.Laws γ site) (init : D.Live start)
   refine ⟨ended.result,ended.stop.seen.checked.1,ended.stop.seen.owns,count,
     by rw [finalSize,old],by rw [finalSize,←size,paid]; exact room,history.scopes,?_,
     fun j was => pad.dead j (history.dead j was),?_,?_,?_⟩
-  · intro j lo hi
-    exact pad.retired j (by rw [base]; exact lo) hi
+  · exact fun j lo hi => pad.retired j (by rw [base]; exact lo) hi
   · obtain ⟨gone,eq,released⟩ := history.split
     exact ⟨gone,eq,fun x hx j own => pad.dead j (released x hx j own)⟩
   · intro x hx j own

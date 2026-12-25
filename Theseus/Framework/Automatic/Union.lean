@@ -1,4 +1,4 @@
-import Theseus.Framework.Automatic.Drops
+import Theseus.Framework.Automatic.Table
 
 /-! A lexical inventory for two independent families of resources.
 Each binding retains its owned slots, spatial assertion and destruction

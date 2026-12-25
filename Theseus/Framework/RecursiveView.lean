@@ -24,7 +24,7 @@ def chain (b : Addr) : Description (List α)
   | [] => .unit
   | x::xs => .product (N.member (x,d.front xs b)) (chain b xs)
 
-theorem support : j ∈ (N.chain b xs).support ↔ d.inside xs j := by
+private theorem support : j ∈ (N.chain b xs).support ↔ d.inside xs j := by
   induction xs with
   | nil => simp [chain,Shape.support,Segments.Shape.inside]
   | cons x xs ih =>
@@ -44,8 +44,7 @@ theorem admissible : (N.chain b xs).Valid m ↔
     constructor
     · rintro ⟨h,⟨tail,sep⟩,dis⟩
       refine ⟨List.forall_mem_cons.mpr ⟨h,tail⟩,?_,sep⟩
-      intro y hy k left right
-      exact dis k ((N.blocks ..).mpr left) (N.support.mpr ⟨y,hy,right⟩)
+      exact fun y hy k left right => dis k ((N.blocks ..).mpr left) (N.support.mpr ⟨y,hy,right⟩)
     · rintro ⟨all,apart,sep⟩
       obtain ⟨h,tail⟩ := List.forall_mem_cons.mp all
       refine ⟨h,⟨tail,sep⟩,?_⟩

@@ -14,8 +14,7 @@ a proof and reconstruct its edges using Saturate.Proof.replay alone.
 namespace Theseus.Framework.Saturate.Graph
 
 structure Entry where
-  term : Tree
-  leader : Tree
+  (term leader : Tree)
   path : Option Proof
   deriving Repr
 
@@ -24,25 +23,25 @@ structure Graph where
   edges : List Proof := []
   deriving Repr
 
-def Graph.find (g : Graph) (term : Tree) : Entry :=
+private def Graph.find (g : Graph) (term : Tree) : Entry :=
   (g.members.find? (fun e => decide (e.term = term))).getD ⟨term,term,none⟩
 
-def Graph.add (g : Graph) (term : Tree) : Graph :=
+private def Graph.add (g : Graph) (term : Tree) : Graph :=
   if g.members.any (fun e => decide (e.term = term)) then g else
     {g with members := g.members ++ [⟨term,term,none⟩]}
 
-def register (g : Graph) : Tree → Graph
+private def register (g : Graph) : Tree → Graph
   | t@(.join a b) => register (register (g.add t) a) b
   | t@(.outer a) | t@(.cons a) => register (g.add t) a
   | t => g.add t
 
-def thenPath (p q : Option Proof) : Option Proof :=
+private def thenPath (p q : Option Proof) : Option Proof :=
   match p,q with
   | some l, some r => some (.via l r)
   | _, none => p
   | none, _ => q
 
-def route (g : Graph) (a b : Tree) : Option Proof :=
+private def route (g : Graph) (a b : Tree) : Option Proof :=
   let l := g.find a
   let r := g.find b
   if l.leader = r.leader then thenPath l.path (r.path.map .back) else none
@@ -58,17 +57,17 @@ def merge (g : Graph) (a b : Tree) (proof : Proof) : Graph :=
     else e
   ⟨members,proof :: g.edges⟩
 
-def lift (g : Graph) (frame : Frame) (child : Tree) : List Proof :=
+private def lift (g : Graph) (frame : Frame) (child : Tree) : List Proof :=
   ((g.find child).path.map (Proof.congr frame)).toList
 
-def actions (g : Graph) (t : Tree) : List Proof :=
+private def actions (g : Graph) (t : Tree) : List Proof :=
   .law t :: (match t with
     | .join l r => lift g (.left r) l ++ lift g (.right l) r
     | .outer e => lift g .outer e
     | .cons e => lift g .cons e
     | _ => [])
 
-def candidate (k : Island) (g : Graph) : Option Graph :=
+private def candidate (k : Island) (g : Graph) : Option Graph :=
   let canonical := g.members.filter (fun e => e.path.isNone)
   let others := g.members.filter (fun e => e.path.isSome)
   (canonical ++ others).findSome? fun e =>
@@ -98,9 +97,7 @@ def Graph.checked (k : Island) (g : Graph) : Bool :=
     | some (a,b) => t.check k a b)
 
 structure Result where
-  nodes : Nat
-  classes : Nat
-  merged : Nat
+  (nodes classes merged : Nat)
   certificate : Proof
   deriving Repr, DecidableEq
 

@@ -11,15 +11,13 @@ open Logic Library.Concurrent
 reference, joins them in order and uses one mutex. Names are unqualified
 source spellings in this fragment. -/
 structure ABI where
-  guard : String
-  lock : String
-  unlock : String
+  (guard lock unlock : String)
   start : Bool → String
   join : Bool → String
   worker : Bool → String
   operation : String
 
-def mangle (name : String) := toString name.utf8ByteSize ++ name
+private def mangle (name : String) := toString name.utf8ByteSize ++ name
 def voidKey (name : String) := "_Z" ++ mangle name ++ "v"
 def ABI.ctor (b : ABI) := "_ZN" ++ mangle b.guard ++ "C1Ev"
 def ABI.dtor (b : ABI) := "_ZN" ++ mangle b.guard ++ "D1Ev"
@@ -28,15 +26,12 @@ def ABI.externals (b : ABI) :=
    voidKey (b.join false),voidKey (b.join true)]
 
 structure Section where
-  guardId : String
-  guardLoc : String
-  callLoc : String
-  argLoc : String
+  (guardId guardLoc callLoc argLoc : String)
 
-def Section.invoke (s : Section) (id : String) : Invocation :=
+private def Section.invoke (s : Section) (id : String) : Invocation :=
   ⟨id,⟨.int,.prvalue,s.callLoc⟩,⟨.int,.lvalue,s.argLoc⟩⟩
 
-def Section.stmts (s : Section) (b : ABI) (id : String) :=
+private def Section.stmts (s : Section) (b : ABI) (id : String) :=
   [Stmt.seq [.decl ⟨s.guardId,.record b.guard,false⟩
     (.construct ⟨.record b.guard,.prvalue,s.guardLoc⟩ b.ctor [])],
    .eval ((s.invoke id).expr b.operation)]
@@ -47,11 +42,11 @@ inductive Scopes
   | outer (s : Section)
   | inner (ss : List Section)
 
-def Scopes.script (id : String) : Scopes → List Invocation
+private def Scopes.script (id : String) : Scopes → List Invocation
   | .outer s => [s.invoke id]
   | .inner ss => ss.map (·.invoke id)
 
-def Scopes.body (b : ABI) (id : String) : Scopes → Stmt
+private def Scopes.body (b : ABI) (id : String) : Scopes → Stmt
   | .outer s => .block (s.stmts b id)
   | .inner ss => .block (ss.map fun s => .block (s.stmts b id))
 
@@ -63,9 +58,7 @@ def Thread.fn (s : Thread) (b : ABI) (t : Bool) : Func :=
   ⟨refName (b.worker t),[⟨s.formal,.int,true⟩],.void,s.scope.body b s.formal,false⟩
 
 structure Control where
-  startLoc : String
-  argLoc : String
-  joinLoc : String
+  (startLoc argLoc joinLoc : String)
 
 def Control.start (c : Control) (b : ABI) (t : Bool) (id : String) : Stmt :=
   .eval (.call ⟨.void,.prvalue,c.startLoc⟩ (refName (b.start t))
@@ -75,10 +68,7 @@ def Control.join (c : Control) (b : ABI) (t : Bool) : Stmt :=
   .eval (.call ⟨.void,.prvalue,c.joinLoc⟩ (voidKey (b.join t)) [])
 
 structure Plan where
-  lockLoc : String
-  unlockLoc : String
-  id : String
-  initLoc : String
+  (lockLoc unlockLoc id initLoc : String)
   start : Int
   retLoc : String
   control : Bool → Control
@@ -123,14 +113,14 @@ structure Checked (p : Program) (b : ABI) where
 
 abbrev Parse := Except (List String)
 
-def guardLocation (p : Program) (key name : String) : Parse String := do
+private def guardLocation (p : Program) (key name : String) : Parse String := do
   let d ← definition p key
   let .seq [.block [.eval (.call i fn [])]] := d.fn.body
     | throw [key,"requires exactly one primitive call"]
   unless fn == voidKey name do throw [i.atLoc,"expected call to",name,"found",fn]
   return i.atLoc
 
-def sectionAt (b : ABI) (param : String) (ss : List Stmt) : Parse Section := do
+private def sectionAt (b : ABI) (param : String) (ss : List Stmt) : Parse Section := do
   let [.seq [.decl x (.construct guardInfo ctor [])],.eval (.call i fn [.var j arg])] := ss
     | throw ["expected guard declaration followed by one reference call"]
   unless ctor == b.ctor do throw [guardInfo.atLoc,"expected automatic",b.guard]
@@ -138,7 +128,7 @@ def sectionAt (b : ABI) (param : String) (ss : List Stmt) : Parse Section := do
   unless arg == param do throw [j.atLoc,"expected the worker's borrowed reference"]
   return ⟨x.id,guardInfo.atLoc,i.atLoc,j.atLoc⟩
 
-def threadAt (p : Program) (b : ABI) (t : Bool) : Parse Thread := do
+private def threadAt (p : Program) (b : ABI) (t : Bool) : Parse Thread := do
   let d ← definition p (refName (b.worker t))
   let [param] := d.fn.params | throw [d.key,"expected one parameter"]
   let .block ss := d.fn.body | throw [d.key,"expected a worker block"]
@@ -151,7 +141,7 @@ def threadAt (p : Program) (b : ABI) (t : Bool) : Parse Thread := do
       pure (.inner parts)
   return ⟨param.id,scope⟩
 
-def controlAt (b : ABI) (id : String) (t : Bool) (start join : Stmt) : Parse Control := do
+private def controlAt (b : ABI) (id : String) (t : Bool) (start join : Stmt) : Parse Control := do
   let .eval (.call i fn [.var j arg]) := start
     | throw [statementSite start,"expected a worker launch"]
   let .eval (.call k endFn []) := join
@@ -197,7 +187,7 @@ def Checked.firstCall (w : Checked p b) : String :=
   | none => w.plan.initLoc
 
 open Lean Meta Elab Tactic in
-@[tactic cppClient] def workerClient : Tactic := fun _ => focus do
+@[tactic cppClient] private def workerClient : Tactic := fun _ => focus do
   withMainContext do
     let_expr Checked.Correct p b w f _ := ← instantiateMVars (← getMainTarget)
       | throwUnsupportedSyntax

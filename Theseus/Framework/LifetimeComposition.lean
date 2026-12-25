@@ -1,6 +1,6 @@
 import Theseus.Framework.Activation
 import Theseus.Framework.Boundary
-import Theseus.Framework.FailedDispose
+import Theseus.Framework.FailedScope
 import Theseus.Framework.Renewal
 import Theseus.Logic.SegmentCut
 
@@ -112,14 +112,13 @@ theorem stopped {hist : Word} {post : Post}
     world γ i.mem ∗ P ⊢ wp p i.state hist post :=
   h.act.use (Boundary.boundaryWP allowed)
 
-
 /-- Ended members still have allocated storage. This predicate excludes
     both a live replacement and a released tombstone. -/
 def Ended (m : Memory) (x : Ticket) : Prop :=
   ∃ b, m.blocks[x.addr.block]? = some (some b) ∧ b.storage = .member ∧
     b.phase = .ended ∧ b.generation = x.generation ∧ b.destructor = none
 
-theorem Ended.ineligible {y : Ticket} (h : Ended m x) (same : x.addr.block = y.addr.block) :
+private theorem Ended.ineligible {y : Ticket} (h : Ended m x) (same : x.addr.block = y.addr.block) :
     ¬ y.Eligible m := by
   obtain ⟨_,here,_,ended,_⟩ := h
   rintro ⟨_,there,_,live,_⟩
@@ -201,7 +200,6 @@ theorem Leaf.explicit {g : Nat} (f : Definition p)
   · have finish := Memory.finish_member_spec unchanged storage nz .uninit
     exact ⟨_,finish.2.1,storage,rfl,rfl,rfl⟩
 
-
 /-- The unentered suffix retains its own blocks through the current call.
     The later calls leave the ended block in place until parent teardown. -/
 inductive Sweep (p : Program) : List Ticket → Memory → Memory → Prop where
@@ -256,7 +254,6 @@ theorem Sweep.active (h : Sweep p (x :: xs) m out) :
   | cons head _ tail _ =>
     refine ⟨_,head,tail.ready,tail,sep,fun k vs => ⟨head.dispose _ _,?_⟩⟩
     simpa [job,show Ticket.instr = fun x => Instr.destroy x.dtor (.loc x.addr) from rfl,Function.comp_def] using tail.retire.drain.run (k := k) (vs := vs)
-
 
 /-- Enumerate untouched owned destinations from the actual parent, not
     destructor names. Distinct fields may select the same destructor. -/
@@ -338,7 +335,6 @@ theorem Ordered.retirement (h : Ordered p ex s xs lost idle t) (mem : x ∈ lost
       exact .inr (Memory.finish_owner_released root storage nz).1
     obtain ⟨_,_,_,_,path,done⟩ := ih mem
     exact ⟨_,_,_,_,prior.trans path,done⟩
-
 
 /-- Construction and propagation join at the very same throw state.
     Fresh adoptions are observed in construction order. The exceptional
@@ -425,7 +421,7 @@ theorem Retained.preserves (h : Retained (outside m a) m out) (runtime : out.con
     Preserves m out a :=
   fun j _ _ ne live => live.transport (h.slots j ⟨live.bound,ne⟩) runtime
 
-theorem Caught.handler (h : Caught p goal payload expected m a g xs lost idle ex t) :
+private theorem Caught.handler (h : Caught p goal payload expected m a g xs lost idle ex t) :
     Handler p goal m a g xs lost t := by
   obtain ⟨order,_,_,_,_,_,_,_,_,_,_,_,here,_,live,gen,gone,keep,_,tail⟩ := h
   exact ⟨order,_,_,_,_,_,_,_,here,live,gen,gone,keep.preserves live.runtime,
@@ -462,7 +458,6 @@ theorem Certified.verified (h : Certified p goal payload expected) : Verified p 
   refine Failure.beginMain main (Failure.Begin.step head (Failure.Begin.borrow reference live ?_))
   exact ⟨fresh,lost,dest,introPath.trans order.realize.1,
     order.realize.2.pre introPath,caught.handler⟩
-
 
 /-- A single shared throw point, ordered evidence and live handler cut.
     In particular, the logical frame may contain an unrelated active
@@ -522,9 +517,7 @@ theorem Certified.complete {result : Outcome} (h : Certified p goal payload expe
       fun hit => distinct.2.2 _ (List.mem_map_of_mem hit) _ skipped rfl
     simp [word,absent]
 
-
-
-theorem Ordered.noFailure (h : Ordered p ex s xs [] idle t) :
+private theorem Ordered.noFailure (h : Ordered p ex s xs [] idle t) :
     xs = [] ∧ idle = [] ∧ To p s t := by
   generalize eq : ([] : List Ticket) = gone at h
   induction h with
@@ -561,8 +554,6 @@ theorem Ordered.single (h : Ordered p ex s xs [x] idle t) :
     rw [memberCode,broken.actions,List.map_map,List.append_assoc]
     rfl
 
-
-
 /-- Split at an actual pending instruction, not a rescan of the lexical
     scope. The first fragment can leave outer owners for the second one.
     The physical expiry is paid only by the final fragment. -/
@@ -582,7 +573,7 @@ theorem partialScope {early late : List (String × Value)} {e : Exit}
   | ret => exact Fragment.lift (first.untilJump order rfl) keep change
   | raised => exact Fragment.lift (first.untilRaise order rfl) keep change
 
-theorem expire {late : List (String × Value)} {e : Exit}
+private theorem expire {late : List (String × Value)} {e : Exit}
     (last : Drain p late mid out v) (keep : Retained o mid out.leave)
     (change : world γ mid ∗ Q ⊢ |==> (world γ out.leave ∗ R)) :
     Fragment γ p o (waiting late k vs e mid) ⟨k,vs,e,out.leave⟩ Q R v := by
@@ -638,8 +629,6 @@ theorem cancel {id : String} {site : Info}
     change m.scopes.tail <:+ out.scopes
     rw [frame.scopes]
     exact List.tail_suffix _
-
-
 
 /-- At entry the receiver's lifetime is already in destruction. The
     waiting siblings remain eligible, independently of the body proof. -/

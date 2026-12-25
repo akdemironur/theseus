@@ -17,12 +17,12 @@ def caller (xs : List Int) : Memory :=
   { blocks := ({} : Memory).blocks.push (some (data xs))
     scopes := [{ names := [("input",base)], owned := [base.block] }] }
 
-theorem range (xs : List Int) : Range (caller xs) base xs.length :=
+private theorem range (xs : List Int) : Range (caller xs) base xs.length :=
   ⟨by decide, ⟨data xs, rfl, rfl, rfl, by simp [base,data, Nat.le_max_right]⟩, rfl⟩
 
-def info : Info := ⟨.int,.prvalue,""⟩
+private def info : Info := ⟨.int,.prvalue,""⟩
 
-def operand (n : Nat) : Scalar.Arg → Expr
+private def operand (n : Nat) : Scalar.Arg → Expr
   | .ptr .. => .cast ⟨.ptr .int,.prvalue,""⟩ "ArrayToPointerDecay"
       (.var ⟨.array .int (max 1 n),.lvalue,""⟩ "input")
   | .int _ x => .lit info x
@@ -49,7 +49,7 @@ def observedInt : Option Outcome → Option Int
   | some (.normal n) => some n
   | _ => none
 
-theorem observed_eq {o : Option Outcome} {z : Int} (h : observedInt o = some z) :
+private theorem observed_eq {o : Option Outcome} {z : Int} (h : observedInt o = some z) :
     o = some (.normal z) := by
   match o with
   | none | some (.fault _) | some (.terminated _) => contradiction

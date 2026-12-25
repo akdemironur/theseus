@@ -15,8 +15,7 @@ One source transition includes one administrative action or one computation.
 namespace Theseus.Framework.Lower
 
 structure Binder where
-  id : String
-  owner : String
+  (id owner : String)
   path : List Nat
   deriving DecidableEq, Repr
 
@@ -46,8 +45,7 @@ def Op.text : Op → String
 structure Test where
   site : String
   op : Op
-  lhs : RValue
-  rhs : RValue
+  (lhs rhs : RValue)
 
 structure Init where
   decl : Binder

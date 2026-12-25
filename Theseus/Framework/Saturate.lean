@@ -47,12 +47,12 @@ def Equal (k : Island) (a b : Tree) : Prop :=
   | .offset => ∀ n, 0 < n → ∀ h i, a.index n h i = b.index n h i
   | .sequence => ∀ {α : Type} (x : α) (xs ys : List α), a.chain x xs ys = b.chain x xs ys
 
-theorem Equal.symm {k : Island} {a b : Tree} (eq : Equal k a b) : Equal k b a := by
+private theorem Equal.symm {k : Island} {a b : Tree} (eq : Equal k a b) : Equal k b a := by
   cases k
   · exact fun n pos h i => (eq n pos h i).symm
   · exact fun x xs ys => (eq x xs ys).symm
 
-theorem Equal.trans {k : Island} {a b c : Tree} (e : Equal k a b) (f : Equal k b c) :
+private theorem Equal.trans {k : Island} {a b c : Tree} (e : Equal k a b) (f : Equal k b c) :
     Equal k a c := by
   cases k
   · exact fun n pos h i => (e n pos h i).trans (f n pos h i)
@@ -93,13 +93,13 @@ inductive Frame where
   | cons
   deriving DecidableEq, Repr
 
-def Frame.plug (a : Tree) : Frame → Tree
+private def Frame.plug (a : Tree) : Frame → Tree
   | .left b => .join a b
   | .right b => .join b a
   | .outer => .outer a
   | .cons => .cons a
 
-theorem Equal.congr {k : Island} {a b : Tree} (e : Equal k a b) (f : Frame) :
+private theorem Equal.congr {k : Island} {a b : Tree} (e : Equal k a b) (f : Frame) :
     Equal k (f.plug a) (f.plug b) := by
   cases k
   · intro n pos h i
@@ -159,7 +159,7 @@ private theorem sound {k : Island} {a b : Tree} {t : Proof}
 
 /-- Reject cycles even if their repeated vertex is hidden across two
 transitivity nodes. Only well-typed edges survive the separate run check. -/
-def trail (k : Island) : Proof → List Tree
+private def trail (k : Island) : Proof → List Tree
   | .law t => t :: (root k t).toList
   | .congr f p => (p.trail k).map (fun a => f.plug a)
   | .back p => (p.trail k).reverse

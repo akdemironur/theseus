@@ -14,8 +14,7 @@ local bi (IProp CppGF)
 
 /-- A projection owns one scalar. Other fields remain in the caller's frame. -/
 structure Projection where
-  root : Addr
-  addr : Addr
+  (root addr : Addr)
   generation : Nat
 
 structure Projected (c : Projection) (cls key : String) (m : Memory) (b : Block) : Prop where
@@ -64,6 +63,32 @@ theorem Returning.ret {v : Value} (read : Eval p e m v out) :
     Returning p m [.ret (some e)] out v :=
   fun _ _ => Arguments.ret read
 
+def Guarded (p : Program) (m : Memory) (ss : List Stmt) (out : Memory) (v : Value) :=
+  ∀ k vs, To p (.live (ss.map Instr.exec ++ .leave :: k) vs m)
+    (.live (.jump .ret :: k) (v :: vs) out)
+
+theorem Guarded.invoke {p : Program} {m out : Memory} {cls : String} {a : Addr} {b : Block}
+    {arg : Arg} {v : Value} {ss : List Stmt} {i : Info} (d : Definition p) {barrier : Bool} {result : Ty}
+    {order : List Nat} {stack vs : Stack} {k : Code}
+    (shape : d.fn = ⟨d.key, ⟨"this",.ptr (.record cls),false⟩ :: arg.params,
+      result,.seq [.block ss],barrier⟩)
+    (plain : isVirtual d.key = false) (object : Direct m a b cls) (live : b.phase = .live)
+    (valid : arg.valid m) (phase : Object.Ordinary k) (space : m.blocks.size + arg.cost ≤ 2^31)
+    (hd : gather order stack = (.ptr a :: arg.values,vs))
+    (exec : Guarded p (body cls a arg m) ss (frame cls a arg out) v) :
+    To p (.live (.invoke i d.key order :: k) stack m)
+      (.live k (v :: vs) (padded out arg.cost)) := by
+  have found := d.found
+  rw [shape] at found
+  refine (enter_checked (arg := arg) plain found (phase _ _) object.runtime space valid
+    object.mostDerived (object.checkCall (.inl live)) object.recordName hd).trans ?_
+  refine Arguments.seq.trans (Arguments.block.trans ((exec _ _).trans ?_))
+  refine To.step (u := .live (.leave :: (if barrier then .barrier :: k else k))
+    (v :: vs) (frame cls a arg out)) rfl rfl ?_
+  cases barrier
+  · exact Library.Method.leave
+  · exact Library.Method.leave.trans (Segment.one rfl rfl)
+
 theorem Returning.invoke {d : Definition p} {v : Value} {barrier : Bool}
     {order : List Nat} {stack vs : Stack} {k : Code}
     (shape : d.fn = ⟨d.key, ⟨"this",.ptr (.record cls),false⟩ :: arg.params,
@@ -74,17 +99,8 @@ theorem Returning.invoke {d : Definition p} {v : Value} {barrier : Bool}
     (exec : Returning p (body cls a arg m) ss (body cls a arg out) v) :
     To p (.live (.invoke i d.key order :: k) stack m)
       (.live k (v :: vs) (padded out arg.cost)) := by
-  have defn := d.found
-  rw [shape] at defn
-  refine (enter_checked (arg := arg) plain defn (phase _ _) h.runtime space valid
-    h.mostDerived (h.checkCall (.inl live)) h.recordName hd).trans ?_
-  refine Arguments.seq.trans (Arguments.block.trans ((exec _ _).trans ?_))
-  refine (Arguments.jumpScope rfl).trans ?_
-  refine To.step (u := .live (.leave :: (if barrier then .barrier :: k else k))
-    (v :: vs) (frame cls a arg out)) rfl rfl ?_
-  cases barrier
-  · exact Library.Method.leave
-  · exact Library.Method.leave.trans (Segment.one rfl rfl)
+  apply Guarded.invoke d shape plain h live valid phase space hd
+  exact fun _ _ => (exec _ _).trans (Arguments.jumpScope rfl)
 
 theorem writeReference (h : Slot m a q g .int .live (.num n))
     (value : Eval p e (body cls c.root (.ref id a) m) (.num z) (body cls c.root (.ref id a) m)) :
@@ -131,8 +147,7 @@ theorem OutputReturn.ret {v : Int} (rest : Read p [(.localVar id,n)] e v)
 theorem heap_retired {γ : GName} (runtime : m.constantFloor = none) (count : Nat) :
     heap γ m ⊢ heap γ (padded m count) := by
   refine heap.transport ?_ runtime
-  intro j b hb
-  exact (Object.holes_at (Array.getElem?_eq_some_iff.mp hb).choose count).trans hb
+  exact fun j b hb => (Object.holes_at (Array.getElem?_eq_some_iff.mp hb).choose count).trans hb
 
 theorem Output.prove {d : Definition p} {f : Member p} {barrier : Bool}
     (shape : d.fn = ⟨d.key,[⟨"this",.ptr (.record f.layout.owner),false⟩,⟨id,.int,true⟩],
@@ -169,11 +184,11 @@ theorem Output.prove {d : Definition p} {f : Member p} {barrier : Bool}
 
 open Lean Meta Elab Tactic
 
-@[tactic cppEnter] def enterOutput : Tactic := fun _ => withMainContext do
+@[tactic cppEnter] private def enterOutput : Tactic := fun _ => withMainContext do
   unless (← instantiateMVars (← getMainTarget)).isAppOf ``Output do throwUnsupportedSyntax
   evalTactic (← `(tactic| refine Output.prove rfl rfl rfl ?_))
 
-@[tactic cppStep] def stepOutput : Tactic := fun _ => withMainContext do
+@[tactic cppStep] private def stepOutput : Tactic := fun _ => withMainContext do
   let pending := [``OutputBody, ``OutputReturn]
   match_expr ← instantiateMVars (← getMainTarget) with
   | OutputBody _ _ _ _ _ _ ss _ _ => atStatement ss pending do
