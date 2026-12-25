@@ -397,6 +397,7 @@ class Selection(unittest.TestCase):
         run.return_value.returncode = 0
         base = "verification/deterministic/warm/"
         with tempfile.TemporaryDirectory() as out:
+            out = str(Path(out).resolve())
             support, dest = out + ":" + str(p.HERE), out + "/next"
             self.assertEqual(p.invoke(11, "warm", [support, dest]), 0)
             self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B", base + "trial.py", dest])
@@ -816,6 +817,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(jobs["diagnostic-panel"]["inputs"], ["@invoke", "@paths", "@new"])
         self.assertEqual(jobs["diagnostic-review"]["inputs"], ["@panel"])
         with tempfile.TemporaryDirectory() as root, patch.dict(p.os.environ, LEAN_PATH="ambient"):
+            root = str(Path(root).resolve())
             support = root + ":" + str(p.HERE)
             new = str(Path(root) / "new panel")
             args = [root, support, new]
@@ -920,6 +922,7 @@ class Selection(unittest.TestCase):
         run.return_value.returncode = 7
         jobs = p.description(13)["jobs"]
         with tempfile.TemporaryDirectory() as build:
+            build = str(Path(build).resolve())
             report = Path(build) / "observation"
             report.write_text("{}")
             alias = report.with_suffix(".alias")
@@ -943,6 +946,7 @@ class Selection(unittest.TestCase):
     def test_stress_receipts(self, run):
         run.return_value.returncode = 0
         with tempfile.TemporaryDirectory() as out:
+            out = str(Path(out).resolve())
             book = Path(out) / "catalog.json"
             book.write_text("{}")
             for name in STRESS:
@@ -1070,7 +1074,7 @@ class Diagnostics(unittest.TestCase):
             for i, (stages, expected) in enumerate([([probe, checked], 0), ([error], 12),
                     ([probe, error], 12), ([timeout], 124), ([stderr], None),
                     ([probe, stderr], None), ([probe, wrong], None)]):
-                folder = Path(work) / str(i)
+                folder = Path(work).resolve() / str(i)
                 run.reset_mock()
                 run.side_effect = stages
                 if expected is None:

@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 import catalog as c
 import matching
@@ -24,8 +25,11 @@ def toolchain():
     require(all((p == str(prefix / "lib/lean") or
                  Path(p).is_relative_to(c.ROOT / ".lake/packages")) for p in roots),
             "unexpected external root")
-    clang = shutil.which("clang++-22")
-    require(clang is not None, "missing clang++-22")
+    clang = shutil.which(os.environ.get("CLANGXX", "clang++-22"))
+    require(clang is not None, "missing clang++-22 (set CLANGXX to a Clang 22 executable)")
+    version = subprocess.check_output([clang, "--version"], text=True).splitlines()[0]
+    require(re.search(r"\bclang version 22\.", version), "expected Clang 22")
+    clang = os.path.abspath(clang)
     tools = dict(lean=prefix / "bin/lean", checker=prefix / "bin/leanchecker",
                  lake=prefix / "bin/lake", clang=Path(clang), importer=c.ROOT / c.BINARY)
     return dict(roots=roots, tools={k: dict(path=str(v), sha256=digest(v.resolve()))
@@ -62,9 +66,12 @@ def stage(work, plan, pins):
 def env(work, system):
     require(os.pathsep not in str(work), "separator in object path")
     tools = system["tools"]
+    path = [str(Path(tools["lean"]["path"]).parent), "/usr/bin", "/bin"]
+    if sys.platform == "darwin":
+        path.append("/sbin")  # System sha256sum used by the native importer.
     return dict(LEAN_PATH=os.pathsep.join([str(work), *system["roots"]]),
                 LEAN_NUM_THREADS="1", CLANGXX=tools["clang"]["path"],
-                PATH=os.pathsep.join([str(Path(tools["lean"]["path"]).parent), "/usr/bin", "/bin"]),
+                PATH=os.pathsep.join(path),
                 LANG="C.UTF-8", TZ="UTC")
 
 
@@ -133,7 +140,7 @@ def execute(folder, case, system, pins, limits):
             if tag == "project-OpenEntry":
                 stack.projection(log, Path(output), write=True)
             if stack.active(case) and tag.startswith(("read-", "write-")):
-                same(digest(Path(output)), stack.pin(tag.split("-", 1)[1]), "native stack translation")
+                stack.check_native(Path(output), tag.split("-", 1)[1])
             if tag == "support":
                 verify_support(lines, case, folder, pins)
             if tag.startswith("compile-"):
@@ -287,7 +294,7 @@ def verify(folder, case, context, *, native_origins=None):
             stack.projection(log, Path(output))
         elif tag.startswith(("read-", "write-")):
             if stack.active(case):
-                same(actual, stack.pin(tag.split("-", 1)[1]), "native stack translation")
+                stack.check_native(Path(output), tag.split("-", 1)[1])
             unit = case["native"][tag.split("-", 1)[1]]
             same(lines, [f"Checked {unit['files'][0]} as {unit['definition']} in {output}"],
                  "native acknowledgement")

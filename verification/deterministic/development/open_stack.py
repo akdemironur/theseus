@@ -1,7 +1,8 @@
 """Public stack projection, role boundaries and checks for one development job."""
 from pathlib import Path
 import os
-import runpy
+import re
+from hashlib import sha256
 
 import catalog as c
 from predecessor import digest, require, same
@@ -9,35 +10,16 @@ from predecessor import digest, require, same
 ROOT = "LinkedRows"
 SRC = "tests/framework/finite-open/"
 PROJECT = SRC + "ProjectEntry.lean"
-COST = "verification/deterministic/finite-cost/"
 ROWS = "tests/framework/finite-rows/"
 ROW_MODULES = {"ClientRows": "client", "ProviderRows": "provider", "LinkedRows": "linked"}
 INSPECTIONS = [*ROW_MODULES, "LiveCalls", "LiveInstall"]
-ROW_SOURCES = {
-    ROWS + "LiveCalls.lean": "01b572b490c34aa5c1dae28b394aaf76d931478c6450cd790e4310c8fc1f84b6",
-    ROWS + "LiveInstall.lean": "f18776b77cbeddd94e7af351bcb6dd336a7d8c135a7743bd0e7902f9919fe3f5",
-    ROWS + "ClientRows.lean": "0ba51de87f4aa5549ffa2bd0423e94f94a26596ce51c4dae882576ed0eae2aa3",
-    ROWS + "ProviderRows.lean": "f735c2fed6494d064df316f31be722b0579fe65cecfb9c07bc5fbe0443a63c1b",
-    ROWS + "LinkedRows.lean": "674d67fb45bd0bdcb0690365c64a27f6bd3a3934f2d293da73be6ee557bee48d",
-}
 ABSTRACT = "tests/framework/finite-hidden/"
-HIDDEN_SOURCES = {
-    "Theseus/Framework/PublicEntry.lean": "78c6e391842df7c043b9a8ae4e47d8a084be8e86d5974997a3570c8cfc4b2043",
-    ABSTRACT + "HiddenAudit.lean": "dbdf16e14c29cf1a086f70ebc1b5fcc2f9858707b29691e1410da281a77826e4",
-    ABSTRACT + "HiddenClient.lean": "b7f26950fd44c6a944c1b98d7012a4f894f8e7b955a0187b87bd34c531761c0a",
-    ABSTRACT + "HiddenControls.lean": "e2968f9c9d0b48ce39aafce60bf15bba7b3f78255437562d3b961fb4ab68a4c2",
-    ABSTRACT + "HiddenInstall.lean": "c694cbad241cfb8bc816abe9ed6fb6512cb3c325a0ebaf487c799e8eaa86e63b",
-    ABSTRACT + "HiddenLink.lean": "116fbe42ab747a4a20bc17f461e900002bb373054f1a54bcbce4e2e33b6085a8",
-    ABSTRACT + "HiddenOutcome.lean": "260a81429c2f6031c194933dd760a51cab3153082de1022a304b67d1d71264f7",
-    ABSTRACT + "HiddenSequences.lean": "85408058f91fd1285ca627f12c92918f76ea5d4df4a5e815f727c3e085cefc39",
-    ABSTRACT + "HiddenTable.lean": "716054340aa1eac5618fee4b25e39aafec16cd5dc8271c04c13386ea494b5e09",
-    ABSTRACT + "StackCalls.lean": "5884fc5034c8bd019909f01214986bf311d05ad929f138d0c556bfe538feaac6",
-    ABSTRACT + "StackConsumer.lean": "ebb3cb2224d809f1c0d53e95e542492ec7d180fcc6a047f58973247ef6ff4717",
-    ABSTRACT + "StackContract.lean": "d91b0d3c6dd33eb17eaca608342cbd2b027466531cf748b9e59c38c26197e639",
-    ABSTRACT + "StackIsolation.lean": "cf9b360a220c615195b8ad7e046ecf48f618c3306821701f6aee9ee1cc5ae6ca",
-    ABSTRACT + "StackLibrary.lean": "bc0aa94a4b97be123817ee70bbefbc92b0c7af6d7c37ad64834b4998b069e868",
-    ABSTRACT + "StackRepresentation.lean": "b9231e6ea5f73a324211383b92eb90ea033fc0e0ec4b20670143c6520bfedd2c",
-}
+CLIENT = "tests/framework/finite/client.cpp"
+PROVIDER = ROWS + "provider.txt"
+FIXTURES = "verification/deterministic/development/finite-open.sha256"
+INVENTORY = "1bae55146ad89906dc97e25ae35f1984753cbe461cc06ced06e03a93ca879943"
+GENERATED = ("BitStack.entryBody", [PROJECT], [])
+
 # Resolve each flat module against its reviewed dependencies only. Never generate
 # the visibility policy from the graph that the submitted proof supplies.
 HIDDEN = {
@@ -56,15 +38,6 @@ HIDDEN = {
     "StackCalls": "HiddenLink",
     "HiddenAudit": "HiddenSequences HiddenControls StackCalls tests.framework.PackageScope",
 }
-ROW_TOOLS = {
-    COST + "rows.py": "9d26696a1227c677155563fb096752fd95b13db2551e3562bec4f2d7793c4874",
-    COST + "open.py": "03573404b976df23f846fc2943bef799da9a679e2b2df4a9875b945f2eba80fc",
-    # Pinned by open.sha256 and checked before the reader imports them.
-    COST + "stack.py": None, COST + "check.py": None,
-}
-PINS = [COST + "inputs.sha256", COST + "open.sha256"]
-INVENTORY = "d69e30e6e424c21bad8083defc2e93fdb47d5fe1d7c06e4b207c5f36bfcc8204"
-GENERATED = ("BitStack.entryBody", [PROJECT, *PINS], [])
 GROUPS = {
     "program": "StackProgram",
     "header": "StackHeader",
@@ -158,7 +131,10 @@ def worker(work, case, system, tag, default):
     if not active(case):
         return default
     roots = [str(work / sub) for sub in paths(tag)]
-    return dict(default, LEAN_PATH=os.pathsep.join(roots + system["roots"]))
+    # leanchecker resolves every library file against the search path for
+    # each target. Keep the large external roots first for all stages so
+    # the inventory and replay see the same paths and reject shadowing.
+    return dict(default, LEAN_PATH=os.pathsep.join(system["roots"] + roots))
 
 
 def check_plan(case):
@@ -205,31 +181,47 @@ def check_plan(case):
             same(sorted(m for m in GROUP if group(m) in allowed), sorted(seen.intersection(GROUP)),
                  name + " flat visibility")
         done.add(name)
-    pins = inventory() | ROW_SOURCES | HIDDEN_SOURCES
-    for path, pin in ROW_TOOLS.items():
-        same(digest(c.ROOT / path), pin or pins[path], "stack reader " + path)
-    files = {desc["path"] for name, desc in graph.items() if name not in case["native"]}
-    files.update(f for unit in case["native"].values() for f in unit["files"])
-    require(HIDDEN_SOURCES.keys() <= files, "missing hidden stack input")
-    for path in sorted(files):
-        same(digest(c.ROOT / path), pins.get(path), "stack input " + path)
+    # Only the example and its independent observations are fixed across runs.
+    # The driver binds every current dependency, object and trace to this run.
+    fixtures = {PROVIDER}
+    for name, desc in graph.items():
+        if name in case["native"]:
+            fixtures.update(case["native"][name]["files"])
+            continue
+        same([desc["base"], desc["path"]], list(c.source(name)), "stack source " + name)
+        if name in GROUP:
+            fixtures.add(desc["path"])
+        require(not name.startswith("Theseus.Applications.") and
+                (not name.startswith("Theseus.Library.") or name == "Theseus.Library.Execution"),
+                "unexpected stack proof dependency " + name)
+    pins = inventory()
+    same(sorted(pins), sorted(fixtures | {"@" + n + ".lean" for n in case["native"]}),
+         "stack fixture inventory")
+    for path in sorted(fixtures):
+        same(digest(c.ROOT / path), pins[path], "stack input " + path)
 
 
 def inventory():
-    # The open inventory also pins the original inventory of shared inputs.
-    pins = {PINS[1]: INVENTORY}
-    for rel in reversed(PINS):
-        path = c.ROOT / rel
-        same(digest(path), pins[rel], "stack inventory " + rel)
-        for line in path.read_text().splitlines():
-            sha, name = line.split("  ")
-            require(name not in pins, f"duplicate stack input {name}")
-            pins[name] = sha
-    return pins
+    path = c.ROOT / FIXTURES
+    same(digest(path), INVENTORY, "stack inventory")
+    return {name: stamp for stamp, name in (row.split("  ") for row in path.read_text().splitlines())}
 
 
 def pin(name):
     return inventory()["@" + name + ".lean"]
+
+
+def native_stamp(payload):
+    """Compare all bytes except the single Clang 22 distributor/version comment."""
+    lines = payload.split(b"\n", 4)
+    require(len(lines) == 5 and re.fullmatch(rb"-- Clang (?:[^\r\n]* )?clang version 22\.[^\r\n]+", lines[3]),
+            "unexpected stack compiler banner")
+    lines[3] = b"-- Clang 22"
+    return sha256(b"\n".join(lines)).hexdigest()
+
+
+def check_native(path, name):
+    same(native_stamp(path.read_bytes()), pin(name), "native stack translation")
 
 
 def projection(log, output, write=False):
@@ -269,27 +261,48 @@ def reports(tag):
             for n in names]
 
 
-def row_reader():
-    # Only the finite-open job uses this reader. Review its entire code
-    # path before loading it, including the imports under finite-cost.
-    pins = inventory()
-    for path, expected in ROW_TOOLS.items():
-        source = c.ROOT / path
-        require(source.resolve() == source, "indirect stack reader " + path)
-        same(digest(source), expected or pins[path], "stack reader " + path)
-    return runpy.run_path(str(c.ROOT / COST / "rows.py"))
+def expected_rows():
+    """Follow the nine C++ calls through the reviewed two-bit transition table."""
+    provider = (c.ROOT / PROVIDER).read_text().splitlines()
+    rows = {}
+    for i, line in enumerate(provider[:36]):
+        key, before, after, reply, route = line.split()
+        rows[key, int(before)] = i, int(after), int(reply), route
+    require(len(rows) == 36, "incomplete provider table")
+    clients, calls = [], []
+    state = 0
+    for line, source in enumerate((c.ROOT / CLIENT).read_text().splitlines(), 1):
+        match = re.fullmatch(r"    int \w+ = (\w+)\(storage\);", source)
+        if not match:
+            continue
+        op = match[1]
+        row, after, reply, route = rows[op, state]
+        field = {"stack_open": "create", "stack_close": "release"}.get(op, "step")
+        if op.startswith("push_") and not reply:
+            clients.append("rejected successful full push and same-type table swap with dead reference")
+        site = f"{CLIENT}:{line}:{match.start(1)+1}"
+        clients.append(f"{len(calls)} {site} Theseus.Framework.Finite.Table.{field} {op} "
+                       f"{state} -> {after} returns {reply}")
+        calls.append(dict(site=site, row=row, route=route, reply=reply))
+        state = after
+    answer = sum(v["reply"] * 10**i for i, v in enumerate(calls))
+    require(len(calls) == 9 and state == 0 and answer == 20120111, "stack result or storage")
+    clients.append("BitStack.caller checked 9 public calls through Resume.finish and Finish.ret")
+    linked = ["BitStack.linked checked the live caller, provider, projections, sequences and safety",
+              "rejected two table proxies, a sequence proxy and a normal-result proxy"]
+    return {"provider": provider, "client": clients, "linked": linked}, dict(
+        calls=calls, answer=answer, rows=len(rows), entry=pin("OpenEntry"), scope="public stack proof structure")
 
 
 def compile_output(tag, lines, folder=None):
     name = tag.removeprefix("compile-")
     if name in ROW_MODULES or name in {"StackCalls", "HiddenAudit"}:
         require(folder is not None, "missing stack trial directory")
-        reader = row_reader()
         # Check the raw log at compilation and again before reporting either result.
         def check(module, part, expected):
             log = folder / f"compile-{module}.log"
             require(log.is_file() and log.resolve() == log.absolute(), "indirect row log")
-            reader["check"](part, log.read_bytes(), expected)
+            require(log.read_bytes() == ("\n".join(expected) + "\n").encode(), part + " stream mismatch")
             if module == name:
                 same(lines, expected, "stack compiler output for " + tag)
 
@@ -297,8 +310,7 @@ def compile_output(tag, lines, folder=None):
             check("HiddenAudit", "abstract audit", reports("compile-HiddenAudit"))
             if name == "HiddenAudit":
                 return
-        native = folder / "translations"
-        streams, report = reader["expected"](native, native / "OpenEntry.lean")
+        streams, report = expected_rows()
         if name in {"StackCalls", ROOT}:
             # The same nine calls, source coordinates, rejection and replies come
             # from the checked main projection. Only the proven caller changes.

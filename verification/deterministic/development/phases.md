@@ -217,15 +217,36 @@ The following source jobs compare proofs under the same hypotheses.
   [outcome rule](../../../tests/framework/finite-automatic/README.md)
   separate from the original client controls.
 
-### Project the entry before checking the client
+### Run the current finite-open regression
 
 The Phase 12 [`finite-open` job](../../../tests/framework/finite-open/README.md)
 uses the same two native imports as `finite`. Its `project-OpenEntry`
 stage runs the Lean emitter against the program and copies its entire
 output into a new translation only if it matches the reviewed digest.
-The plan checks the native inputs, projected input and Lean sources
-against the [original inventory](../finite-cost/open.md) and the
-additional source pins for the [hidden representation](../finite-cost/hidden.md).
+
+```bash
+dev=verification/deterministic/development
+out="$(cd "$(mktemp -d)" && pwd -P)/finite-open"
+python3 -IB -W error "$dev/phases.py" run 12 finite-open "$out" --fresh
+python3 -IB -W error "$dev/phases.py" check 12 finite-open "$out" --fresh
+```
+
+The [regression inventory](finite-open.sha256) fixes the example C++ and
+Lean files, the [expected provider log](../../../tests/framework/finite-rows/provider.txt)
+and the three generated Lean modules. The expected log records the 36
+transitions of the independent stack model and eight negative controls.
+The checker follows the nine calls in `client.cpp` through that table.
+For comparisons across runs only, the two native translations normalize
+the Clang 22 version comment on line four. The entry must match byte for
+byte. Each run records the full translation hashes and binds all current
+shared Lean sources, tools and supporting objects to its own manifest.
+Changing shared code requires a new run.
+
+The [original measurements](../finite-cost/README.md) keep their own
+source and compiler pins. Use checkout `e874690` and the original toolchain
+for the `finite-cost` and `open-cost` jobs, their controls and the
+[hidden representation measurement](../finite-cost/hidden.md). The
+development regression does not load those readers or inventories.
 
 Inspect `objectRoots` in `details`. The worker paths in `environment.json`
 are specific to each stage. The client sees the projected entry and

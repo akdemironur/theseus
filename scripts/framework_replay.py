@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
@@ -73,12 +74,13 @@ def environment():
 
 
 def invoke(log, cmd, env, args, stages):
-    """Measure a single Linux child, including kernel replay failures and timeouts."""
+    """Measure a single child, including kernel replay failures and timeouts."""
     started = monotonic()
     timed = dict(log=log.name, command=list(map(str, cmd)))
     stages.append(timed)
     with log.open("xb") as out:
-        child = subprocess.Popen(cmd, env=env, stdout=out, stderr=subprocess.STDOUT)
+        child = subprocess.Popen(cmd, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                 pass_fds=getattr(args, "pass_fds", ()))
         try:
             while True:
                 pid, status, usage = os.wait4(child.pid, os.WNOHANG)
@@ -87,7 +89,7 @@ def invoke(log, cmd, env, args, stages):
                     break
                 if monotonic() - started > args.seconds:
                     timed["limit"] = "time"
-                if args.rss_mib:
+                if args.rss_mib and sys.platform != "darwin":
                     try:
                         resident = Path(f"/proc/{child.pid}/statm").read_text().split()
                     except (FileNotFoundError, ProcessLookupError):
@@ -101,7 +103,13 @@ def invoke(log, cmd, env, args, stages):
             if child.returncode is None:
                 child.kill()
                 child.wait()
-    timed.update(status=child.returncode, wall_s=monotonic() - started, peak_kib=usage.ru_maxrss,
+    peak = usage.ru_maxrss
+    if sys.platform == "darwin":
+        # On macOS wait4 reports the peak in bytes and /proc is unavailable.
+        peak = (peak + 1023) // 1024
+        if args.rss_mib and peak > args.rss_mib * 1024:
+            timed.setdefault("limit", "rss")
+    timed.update(status=child.returncode, wall_s=monotonic() - started, peak_kib=peak,
                  log_sha256=digest(log))
     require(not child.returncode and "limit" not in timed,
             f"{log}: exit {child.returncode}, {timed.get('limit', 'check failed')}")

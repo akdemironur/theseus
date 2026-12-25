@@ -660,7 +660,7 @@ def register(name):
                 c.ENGINES |= {"PublicEntry"}
                 c.SUPPORT = c.SUPPORT + ["tests.framework.PackageScope"]
                 c.NATIVE = dict(c.NATIVE, OpenEntry=stack.GENERATED)
-                c.TOOLS = c.TOOLS + list(stack.ROW_TOOLS)
+                c.TOOLS = c.TOOLS + [stack.FIXTURES, stack.PROVIDER]
             if name in INFERENCE:
                 register_inference(name)
             if name == "erase-helper":

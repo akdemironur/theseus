@@ -96,7 +96,7 @@ class Registration(unittest.TestCase):
 
     def test_interrupted(self):
         with TemporaryDirectory() as temp:
-            path = Path(temp)
+            path = Path(temp).resolve()
             interrupted = Journal(path, {}, driver.Snapshot, writing=True)
             attempt, _ = interrupted.lookup("tree-stack", {})
             (attempt.path / "attempt.log").write_text("before interruption")
@@ -116,7 +116,7 @@ class Registration(unittest.TestCase):
 
     def test_changed_artifact(self):
         with TemporaryDirectory() as temp:
-            path = Path(temp)
+            path = Path(temp).resolve()
             writer = Journal(path, {}, driver.Snapshot, writing=True)
             trial, _ = writer.lookup("tree-stack", {})
             obj = trial.path / "objects"

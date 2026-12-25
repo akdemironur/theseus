@@ -96,8 +96,8 @@ def drive(args):
         labels = selection(args)
         plan = context(labels, args.fresh, out)
         out.mkdir(mode=0o700)
-    with lock(out / "lock", create=create):
-        if writing:
+    with lock(out / "lock", create=create) as lock_fd:
+        if writing and sys.platform != "darwin":
             supervise()
         if create:
             publish(out / "manifest.json", plan)
@@ -124,6 +124,10 @@ def drive(args):
             require(sealed.is_file(), "incomplete evidence, use resume")
         journal = Journal(out, plan, Snapshot, writing=writing)
         limits = argparse.Namespace(**plan["limits"])
+        if sys.platform == "darwin":
+            # Darwin has no Linux child subreaper. Keep the run locked in
+            # the current worker if the coordinator exits before it does.
+            limits.pass_fds = (lock_fd,)
         rows = []
         for label in labels:
             rows.append(job(journal, label, plan, limits))

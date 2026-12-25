@@ -1,8 +1,11 @@
 # Focused public development replay
 
-Run from the repository root on Linux, with the selected Lean toolchain,
-Clang 22, native importer and ordinary project dependencies already built
-by Lake in this checkout. No older run directory or naming prefix is needed.
+Run from the repository root with the selected Lean toolchain, Clang 22
+and the native importer and project dependencies built by Lake in this
+checkout. The driver looks for `clang++-22` by default. Set `CLANGXX` to
+the Clang 22 C++ executable if it has another name. On macOS the importer
+also needs the system `sha256sum` on its isolated search path.
+No older run directory or naming prefix is needed.
 This command checks public development only. It gives no coverage of the
 predecessor, clean acceptance, unseen transfer or paired measurements.
 
@@ -14,7 +17,7 @@ dev=verification/deterministic/development
 python3 -IB "$dev/test_driver.py" -v
 python3 -IB "$dev/driver.py" plan
 python3 -IB "$dev/driver.py" plan --details --fresh
-parent=$(mktemp -d)
+parent=$(cd "$(mktemp -d)" && pwd -P)
 out="$parent/smoke"
 python3 -IB "$dev/driver.py" run "$out" --suite smoke
 python3 -IB "$dev/driver.py" check "$out" --suite smoke
@@ -57,6 +60,10 @@ provider or its separately generated header before the open client. This
 checks both the import graph and order. The Lean audit checks actual proof
 dependencies.
 
+For the separate [Phase 12 `finite-open` regression](phases.md#run-the-current-finite-open-regression),
+use `phases.py`. It builds both callers against the current framework and
+checks their installed proofs without reading the historical cost records.
+
 ## Evidence and boundaries
 
 * `manifest.json` contains a content revision, ordered jobs, exact source
@@ -80,6 +87,10 @@ dependencies.
   RSS. Timings exclude coordinator work. Commands run serially with one Lean
   thread, 600 seconds and 6144 MiB RSS per child. This is a development
   policy, independent of any final measurement.
+* On Linux the coordinator acts as a child subreaper and samples RSS during
+  execution. On macOS the direct worker inherits the run lock, and the driver
+  checks peak RSS at exit. The macOS driver cannot stop a child early for
+  excess RSS or supervise orphaned grandchildren.
 * The driver reuses `scripts/framework_replay.py`, `scripts/ReplayInventory.lean`
   and the continuation checkpoint library. The import scanner supports the
   project's current single literal import per line. The compiled graph is

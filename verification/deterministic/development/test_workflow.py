@@ -132,7 +132,7 @@ class Ordered(unittest.TestCase):
 
     def test_nested(self):
         with TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             jobs = ["nativeReplay", "Accumulator"]
             (root / "nativeReplay").mkdir()
             gate.write(root / "nativeReplay/status.json", dict(startMs=3, endMs=4, elapsedMs=1, exit=0))
@@ -157,7 +157,7 @@ class Ordered(unittest.TestCase):
         step = dict(name="example", argv=["example"], env={}, outputs=["missing"])
         for failure, code in (("launch", None), ("missing", 0), ("stderr", 0), ("exit", 1)):
             with self.subTest(failure=failure), TemporaryDirectory() as tmp:
-                out = Path(tmp)
+                out = Path(tmp).resolve()
 
                 def child(argv, *, stderr, **kwargs):
                     if failure == "launch":
@@ -181,7 +181,7 @@ class Ordered(unittest.TestCase):
 
     def test_ledger(self):
         with TemporaryDirectory() as tmp:
-            out = Path(tmp)
+            out = Path(tmp).resolve()
             data = out / "data"
             plan = dict(steps=gate.commands(data, ["/external"]), revision="fixture", environment={"fixture": "only"})
             docs = fixtures(data)
