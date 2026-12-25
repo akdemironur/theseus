@@ -7,46 +7,21 @@ namespace Theseus.Framework.Automatic.Table.Inclusion
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 variable {α β : Type} {T : Table α} {S : Table β} {f : α → β}
-  {old new : List α} {m out : Memory} {a b : α} {n cost : Nat} {p : Program}
+  {a b : α} {n cost : Nat} {p : Program}
   {s : Stmt} {e : Expr} {v : Value} {key : String}
-
-theorem inward (h : Inclusion T S f) (change : Patch S.book (old.map f) (new.map f) m out cost) :
-    Patch T.book old new m out cost := by
-  refine ⟨?_,change.size,fun j lt away => change.idle j lt (mt h.owns.mp away),?_,?_⟩
-  · intro x hx
-    exact Eq.mp (h.valid out x) (change.live (f x) (List.mem_map_of_mem hx))
-  · exact fun _ owned => (change.paid _ (h.owns.mpr owned)).imp_left h.owns.mp
-  · exact fun _ _ ge live => h.owns.mp (change.added _ _ ge live)
 
 theorem introduce (h : Inclusion T S f) (start : S.Introduction p n s (f a) cost) :
     T.Introduction p n s a cost := by
   intro m sc rest γ k scopes size zero rt keep ordinary
-  refine Rule.consequence (start γ k scopes size zero rt keep ordinary) .rfl ?_
-  intro exit out events
   rw [h.extend]
-  iintro ⟨%facts,A⟩
-  obtain ⟨rfl,rfl,scope,runtime,change⟩ := facts
-  isplitl []
-  · ipureintro
-    exact ⟨rfl,rfl,scope,runtime,h.inward change⟩
-  rw [← h.bundle,List.map_cons,List.map_nil]
-  iexact A
+  exact (h.transfer [] [a]).mp (start γ k scopes size zero rt keep ordinary)
 
 theorem invoke (h : Inclusion T S f) (call : S.Operation p key (f a) n e v (f b) cost) :
     T.Operation p key a n e v b cost := by
   intro m γ k vs valid lookup size zero rt ordinary
   have loc : S.loc (f a) = T.loc a := by simp only [Table.loc,h.root]
   rw [← loc] at lookup
-  refine Rule.consequence (call γ k vs (Eq.mpr (h.valid m a) valid) lookup size zero rt ordinary)
-    (by rw [← h.bundle]; exact .rfl) ?_
-  intro exit out events
-  iintro ⟨%facts,A⟩
-  obtain ⟨rfl,rfl,scope,runtime,change⟩ := facts
-  isplitl []
-  · ipureintro
-    exact ⟨rfl,rfl,scope,runtime,h.inward change⟩
-  rw [← h.bundle,List.map_cons,List.map_nil]
-  iexact A
+  exact (h.transfer [a] [b]).mp (call γ k vs (Eq.mpr (h.valid m a) valid) lookup size zero rt ordinary)
 
 theorem drop (h : Inclusion T S f) (finish : S.Destructor p) : T.Destructor p := by
   intro m γ k vs a valid room

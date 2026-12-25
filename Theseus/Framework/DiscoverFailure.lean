@@ -1,4 +1,5 @@
 import Theseus.Framework.DiscoverDivision
+import Batteries.Data.List.Basic
 
 /-! Validate counterexamples to one affine implication. A witness refutes
 the projected initiation, preservation or exit condition. It does not

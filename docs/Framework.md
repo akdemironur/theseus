@@ -326,6 +326,22 @@ require a separate rule for the actual context and barriers.
 
 ## Automatic objects and abstract cleanup
 
+For a local initializer or method, state the bindings consumed and
+produced, the exit, and the physical scopes on return.
+[`Table.localEffect`](../Theseus/Framework/Automatic/Cut.lean) pairs
+that statement with the resources owned after the operation.
+[`Inclusion.transfer`](../Theseus/Framework/Automatic/Composition.lean)
+transports the rule in either direction along a proved inclusion of
+tables. It keeps the same machine state, continuation and cost.
+An initializer consumes the empty list. A method replaces its receiver.
+
+When returning an expression, finish the evaluation first.
+[`Cleanup.returned`](../Theseus/Framework/Automatic/Finish.lean) needs
+the frame and the remaining slot budget **after** evaluation. A method
+can change ownership or allocate private slots before the return jump.
+[`Run.innerCall`](../Theseus/Framework/Automatic/Nested.lean) specializes
+`Run.innerExpression` after proving the inner scope has been retired.
+
 With [Construct](../Theseus/Framework/Construct.lean), `cpp_construct`
 proves an `Exec` judgment for an automatic record initialized by a direct
 one-argument constructor. It checks reservation, argument evaluation,
@@ -412,6 +428,31 @@ generation or phase, or two copies of a cell.
   applies at the entry of this statement with arbitrary stack and
   continuation. Reaching that point, lifetime and cleanup of the
   enclosing scope and the caller's obligations remain separate.
+
+## Choosing a buffer rule
+
+* For free functions, prove argument binding once. Use
+  [`Scalar.enterBound`](../Theseus/Framework/ScalarBind.lean) with the
+  resulting memory, or `Scalar.invoke` for a list of scalar arguments.
+  The latter checks the selected result type. `Frame.returnTo` retires
+  the body and parameters, including the optional call barrier.
+* For a local declaration, update or branch, use the same
+  [machine rules](../Theseus/Framework/RangeRules.lean) in either
+  proof style. `Frame.initialize` reserves the slot, `Frame.modify`
+  checks the writable binding and `branchTo` uses the evaluated guard.
+  [`Scalar.Run`](../Theseus/Framework/ScalarRead.lean) builds a finite
+  execution with a fixed input. `Runs` proves an indexed weakest
+  precondition and tracks ownership across writes.
+* For an indexed loop, `Runs.iterate` separates the test for another
+  iteration from the order used for descent. `Runs.loop` continues
+  while a natural rank is positive. [`Runs.discover`](../Theseus/Framework/DiscoverLoop.lean)
+  permits other well-founded ranks and can exit above the minimum.
+
+[`LoopSyntax`](../Theseus/Framework/LoopSyntax.lean) visits both arms
+of each branch for the two proposal generators. Scalar analysis keeps
+source names. Mutable analysis records which writes preceded a read.
+The [dependency tests](../tests/LogicDependencies.lean) check that the
+execution rules work independently of this analysis.
 
 ## Updating a range in a loop
 

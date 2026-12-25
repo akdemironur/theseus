@@ -54,7 +54,7 @@ REVIEWED = {
         "8605ca832b11a092e296d606ea85dfd49ebf89460d34726d866029ab2df9d2a6",
         {(93, 32): "axiom"}),
     "tests/framework/mutable/AuditMutable.lean": (
-        "e302655bb216803189b26f644eb543aa0b310ed403184e4c90cb06a64ddf515d",
+        "f6378f4e1942736dd25c1824fc5a3fdc672950d51f44793313482a89fff47873",
         {(169, 50): "ofReduceBool", (169, 70): "ofReduceNat"}),
     "tests/framework/mutable/Consumer.lean": (
         "9f9719ba1eb7928fbda9ff820cd43589f2a524c09fe8bdf636632d6b3803b1b9",
@@ -90,7 +90,7 @@ REVIEWED = {
         "0adee934f419f26e3321c7d58cb3d0ee2fb6f2ce56f0eb5332d7cd8c947bad39",
         {(66, 81): "ofReduceBool", (67, 11): "ofReduceNat"}),
     "tests/framework/scalar-auto/AuditInference.lean": (
-        "6c48a419ccd8e616558cea7a1ca572b600bd1b937743265fff6cbcf2f3aa818a",
+        "d23a911c060bbe32f7b8a851ae707089c4e978b677c33f69a3a111c7cfbb5d1a",
         {(118, 64): "ofReduceBool"}),
     "tests/framework/synthesis/AuxiliaryTreeCellsAudit.lean": (
         "4e2e008ab78e15cd7da7ad4030970fa2329b004472a5a5d545dcf2081d2354fe",

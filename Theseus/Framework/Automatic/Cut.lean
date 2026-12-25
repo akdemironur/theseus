@@ -38,10 +38,16 @@ theorem join : T.bundle γ xs ∗ T.bundle γ ys ⊢ T.bundle γ (xs ++ ys) := b
     ihave B := ih $$ [$X $Y]
     iframe
 
-def effect (T : Table α) (old new ys : List α) (m : Memory) (rest : List Scope)
+/-- A local operation specifies the scopes it leaves behind. Its patch and
+    resources mention only the bindings that it consumes and produces. -/
+abbrev localEffect (T : Table α) (old new : List α) (m : Memory) (scopes : List Scope)
     (cost : Nat) (γ : GName) (e : Exit) : Ensures := fun actual out events =>
-  iprop(⌜actual = e ∧ events = [] ∧ out.scopes = T.scope ys :: rest ∧ out.constantFloor = none ∧
+  iprop(⌜actual = e ∧ events = [] ∧ out.scopes = scopes ∧ out.constantFloor = none ∧
       Patch T.book old new m out cost⌝ ∗ T.bundle γ new)
+
+def effect (T : Table α) (old new ys : List α) (m : Memory) (rest : List Scope)
+    (cost : Nat) (γ : GName) (e : Exit) : Ensures :=
+  T.localEffect old new m (T.scope ys :: rest) cost γ e
 
 /-- The right time to run an exit can depend on the older bindings.
 A policy supplies only a proposition about a complete inventory. The

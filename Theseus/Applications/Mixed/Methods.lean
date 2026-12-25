@@ -52,7 +52,7 @@ theorem empty (call : Empty p V) (type : i.ty = Unique.ty) (space : n+3 ≤ 2^31
   refine Rule.consequence rule .rfl ?_
   intro e out ev
   rw [← name]
-  dsimp only [created,Table.bundle]
+  dsimp only [created,Table.localEffect,Table.bundle]
   iintro ⟨%facts,A⟩
   obtain ⟨rfl,rfl,created,live⟩ := facts
   have patch := added (f := f) zero created live
@@ -97,7 +97,7 @@ theorem get (call : Get p V) (ty : i.ty = .ptr Unique.ty) (cast : l.ty = Unique.
     iintro ⟨A,-⟩
     iexact A
   intro e out events
-  dsimp only [Unique.observed,Table.bundle]
+  dsimp only [Unique.observed,Table.localEffect,Table.bundle]
   iintro ⟨⟨%facts,H⟩,A⟩
   obtain ⟨rfl,rfl,live,target,post⟩ := facts
   have runtime : out.constantFloor = none := by

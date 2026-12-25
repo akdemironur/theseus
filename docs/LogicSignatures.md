@@ -237,9 +237,38 @@ Theseus.Framework.Buffer.Scalar.bindAll {m cur : Memory} {a : Addr} {n : Nat} {d
           ((List.map Framework.Buffer.Scalar.Arg.param args).zip (List.map Framework.Buffer.Scalar.Arg.value args)) =
         Except.ok out
 
-Theseus.Framework.Buffer.Scalar.invoke {p : Program} {m : Memory} {a : Addr} {k : Code} {vs : Stack}
+Theseus.Framework.Buffer.Scalar.enterBound {p : Program} {m : Memory} {k : Code} {vs : Stack} {out : Memory}
   (d : Framework.Definition p) (args : List Framework.Buffer.Scalar.Arg)
-  (ps : d.fn.params = List.map Framework.Buffer.Scalar.Arg.param args) (result : d.fn.result = Ty.int)
+  (ps : d.fn.params = List.map Framework.Buffer.Scalar.Arg.param args) (direct : isVirtual d.key = false)
+  (plain : Option.map (fun x => x.param.id) args.head? ≠ some "this") (runtime : m.constantFloor = none)
+  (called :
+    List.foldlM
+        (fun mem x =>
+          match x with
+          | (param, v) => bindParam mem param v)
+        m.enter
+        ((List.map Framework.Buffer.Scalar.Arg.param args).zip (List.map Framework.Buffer.Scalar.Arg.value args)) =
+      Except.ok out)
+  {info : Info} {order : List Nat} {stack : Stack}
+  (gathered : gather order stack = (List.map Framework.Buffer.Scalar.Arg.value args, vs)) :
+  Logic.To p (State.live (Instr.invoke info d.key order :: k) stack m)
+    (State.live (Instr.exec d.fn.body :: Instr.endCall d.key d.fn.result :: Framework.Buffer.barrier d.fn.nonThrowing k)
+      vs out)
+
+Theseus.Framework.Buffer.Frame.popCall {p : Program} {m store cur : Memory} {a : Addr} {n : Nat} {vs : Stack} {k : Code}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n [ds]) (nt : Bool) :
+  Logic.To p (State.live (Instr.leave :: Framework.Buffer.barrier nt k) vs cur) (State.live k vs cur.leave)
+
+Theseus.Framework.Buffer.Frame.returnTo {p : Program} {m store cur : Memory} {a : Addr} {n : Nat} {vs : Stack}
+  {k : Code} {ds ps : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n [ds, ps])
+  {name : String} {ty : Ty} {nt : Bool} :
+  Logic.To p
+    (State.live (Instr.jump Jump.ret :: Instr.leave :: Instr.endCall name ty :: Framework.Buffer.barrier nt k) vs cur)
+    (State.live k vs cur.leave.leave)
+
+Theseus.Framework.Buffer.Scalar.invoke {p : Program} {m : Memory} {a : Addr} {ty : Ty} {k : Code} {vs : Stack}
+  (d : Framework.Definition p) (args : List Framework.Buffer.Scalar.Arg)
+  (ps : d.fn.params = List.map Framework.Buffer.Scalar.Arg.param args) (result : d.fn.result = ty)
   (direct : isVirtual d.key = false) (plain : Option.map (fun x => x.param.id) args.head? ≠ some "this")
   (start : Framework.Buffer.Frame m m m a 0 []) (room : m.blocks.size + args.length ≤ 2 ^ 31) {info : Info}
   {order : List Nat} {stack : Stack}
@@ -247,8 +276,8 @@ Theseus.Framework.Buffer.Scalar.invoke {p : Program} {m : Memory} {a : Addr} {k 
   ∃ cur,
     Framework.Buffer.Frame m m cur a args.length (Framework.Buffer.Scalar.env args) ∧
       Logic.To p (State.live (Instr.invoke info d.key order :: k) stack m)
-        (State.live (Instr.exec d.fn.body :: Instr.endCall d.key Ty.int :: Framework.Buffer.barrier d.fn.nonThrowing k)
-          vs cur)
+        (State.live (Instr.exec d.fn.body :: Instr.endCall d.key ty :: Framework.Buffer.barrier d.fn.nonThrowing k) vs
+          cur)
 
 Theseus.Framework.Buffer.Scalar.View.start (c : Framework.Buffer.Scalar.View) :
   Framework.Buffer.Scalar.StateAt c c.caller 0 []
@@ -3574,6 +3603,14 @@ Theseus.Framework.Automatic.Table.Inclusion.bundle {α β : Type} {T : Framework
   {S : Framework.Automatic.Table β} {f : α → β} (h : T.Inclusion S f) (γ : Iris.GName) (xs : List α) :
   S.bundle γ (List.map f xs) = T.bundle γ xs
 
+Theseus.Framework.Automatic.Table.Inclusion.transfer {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {m : Memory} {γ : Iris.GName} {cost : Nat}
+  (h : T.Inclusion S f) (old new : List α) {scopes : List Scope} {exit : Logic.Exit} {start : State} {k : Code}
+  {vs : Stack} :
+  Logic.Indexed.Rule γ p start m (S.bundle γ (List.map f old)) k vs
+      (S.localEffect (List.map f old) (List.map f new) m scopes cost γ exit) ↔
+    Logic.Indexed.Rule γ p start m (T.bundle γ old) k vs (T.localEffect old new m scopes cost γ exit)
+
 Theseus.Framework.Automatic.Table.Operation.liftWith {α β : Type} {T : Framework.Automatic.Table α}
   {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {n cost : Nat} {a b : α} {xs ys zs : List β} {e : Expr}
   {v : Value} {key : String} {ready : List β → Prop} (op : T.Operation p key a n e v b cost) (h : T.Inclusion S f)
@@ -3953,7 +3990,7 @@ Theseus.Framework.Automatic.Class.Embeds.inclusion {σ α : Type} {D : Framework
   (h : Framework.Automatic.Class.Embeds D S f) : (Framework.Automatic.Class.table h.view).Inclusion S f
 
 Theseus.Framework.Automatic.Table.Inclusion.inward {α β : Type} {T : Framework.Automatic.Table α}
-  {S : Framework.Automatic.Table β} {f : α → β} {old new : List α} {m out : Memory} {cost : Nat} (h : T.Inclusion S f)
+  {S : Framework.Automatic.Table β} {f : α → β} {m out : Memory} {cost : Nat} {old new : List α} (h : T.Inclusion S f)
   (change : Framework.Automatic.Patch S.book (List.map f old) (List.map f new) m out cost) :
   Framework.Automatic.Patch T.book old new m out cost
 
@@ -4796,6 +4833,15 @@ Theseus.Framework.Borrowed.Effect.literal {α : Type} {api : Framework.Borrowed.
   {n : Nat} {ds : List (Framework.Borrowed.Asset α)} {z : Int} {expr : Info} (ok : literal expr z = Value.num z) :
   Framework.Borrowed.Effect p api s n ds (Expr.lit expr z) (Value.num z) n ds
 
+Theseus.Framework.Borrowed.Effect.ofRead {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {ds rest : List (Framework.Borrowed.Asset α)} {name : String} {z : Int} {e : Expr} {expr other : Info}
+  {v : Value} (nameAt : Framework.Borrowed.Located s name j)
+  (sel : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.data j [z]) rest)
+  (use :
+    ∀ (m : Memory),
+      Logic.Eval p (Expr.cast expr "LValueToRValue" (Expr.var other name)) m (Value.num z) m → Logic.Eval p e m v m) :
+  Framework.Borrowed.Effect p api s n ds e v n ds
+
 Theseus.Framework.Borrowed.Effect.read {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
   {n j : Nat} {ds rest : List (Framework.Borrowed.Asset α)} {name : String} {z : Int} {expr other : Info}
   (nameAt : Framework.Borrowed.Located s name j)
@@ -5236,6 +5282,13 @@ Theseus.Framework.Automatic.Run.ret {α : Type} {L : Framework.Automatic.Ledger 
   (read : Framework.Automatic.Expression L p xs n e (Value.num z) ys cost) (answer : z = x)
   (cleanup : Framework.Automatic.Cleanup L p ys d) (space : n + cost + d ≤ 2 ^ 31) :
   Framework.Automatic.Run L p Framework.Automatic.End.normal xs n [Stmt.ret (some e)] x
+
+Theseus.Framework.Automatic.Cleanup.returned {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {m : Memory}
+  {xs : List α} {n cost : Nat} {x : Int} {γ : Iris.GName} {Q : Logic.Post} {word : Logic.Word}
+  (cleanup : Framework.Automatic.Cleanup L p xs cost) (frame : Framework.Automatic.Frame L xs [{ }] n m)
+  (space : n + cost ≤ 2 ^ 31) (finish : Framework.Automatic.Finish p γ x Q) :
+  Logic.Indexed.heap γ m ∗ L.resources γ xs ⊢
+    Logic.wp p (State.live (Instr.leave :: Instr.jump Jump.ret :: Framework.Automatic.endCall) [Value.num x] m) word Q
 
 Theseus.Framework.Automatic.recovered {m : Memory} {j : Nat} {x : Int}
   (live : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x)))
@@ -7336,8 +7389,8 @@ Theseus.Framework.Automatic.Inside.returning {α : Type} {L : Framework.Automati
   {xs ys : List α} {e : Expr} {v : Value} (read : Framework.Automatic.Inside L p xs n e v ys cost) :
   Framework.Automatic.Returning L p xs n e v ys cost
 
-Theseus.Framework.Automatic.Run.innerExpression {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
-  {n cost d : Nat} {xs ys : List α} {e : Expr} {ss : List Stmt} {x z : Int}
+Theseus.Framework.Automatic.Run.innerExpression {β : Type} {L : Framework.Automatic.Ledger β} {p : Program}
+  {n cost d : Nat} {xs ys : List β} {e : Expr} {ss : List Stmt} {x z : Int}
   (read : Framework.Automatic.Returning L p xs n e (Value.num z) ys cost) (answer : z = x)
   (cleanup : Framework.Automatic.Cleanup L p ys d) (space : n + cost + d ≤ 2 ^ 31) :
   Framework.Automatic.Run L p Framework.Automatic.End.normal xs n (Stmt.block [Stmt.ret (some e)] :: ss) x
@@ -8895,6 +8948,9 @@ Theseus.Applications.Range.automatedResult (o : Outcome) : OutcomeOf Library.Rev
 Theseus.Framework.Buffer.Frame.start {m : Memory} {a : Addr} {len : Nat} (r : Logic.Indexed.Range m a len) :
   Framework.Buffer.Frame m m m a 0 []
 
+Theseus.Framework.Buffer.Frame.empty {m : Memory} {a : Addr} (runtime : m.constantFloor = none)
+  (within : a.block < m.blocks.size) : Framework.Buffer.Frame m m m a 0 []
+
 Theseus.Framework.Buffer.Frame.enter {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
   (f : Framework.Buffer.Frame m store cur a n env) : Framework.Buffer.Frame m store cur.enter a n ([] :: env)
 
@@ -8971,6 +9027,11 @@ Theseus.Framework.Buffer.Frame.declare {m cur store : Memory} {a : Addr} {n : Na
 
 Theseus.Framework.Buffer.Holds.values {c : Framework.Buffer.Input} {ys : List Int} {store : Memory} :
   Framework.Buffer.Holds c ys store ⊢ ⌜Framework.Buffer.Values c store ys⌝
+
+Theseus.Framework.Buffer.sliceValues {ys : List Int} {store : Memory} {γ : Iris.GName} {a : Addr} {g : Nat} :
+  Logic.Indexed.heap γ store ∗ Logic.Indexed.slice γ a g ys ⊢
+    ⌜∀ (j : Nat) (x : Int),
+        ys[j]? = some x → ∃ b, Logic.Indexed.Slot store (Logic.Indexed.advance a j) b g Ty.int Phase.live (Value.num x)⌝
 
 Theseus.Framework.Buffer.Read.localVar {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {i h : Info} {v : Value} {id : String} {d : Framework.Buffer.Binding}
@@ -9073,6 +9134,48 @@ Theseus.Framework.Buffer.Runs.branch {p : Program} {c : Framework.Buffer.Input} 
   (negative : ¬path → Framework.Buffer.Runs p c env n ys (no :: ss) Q) :
   Framework.Buffer.Runs p c env n ys (Stmt.branch test yes no :: ss) Q
 
+Theseus.Framework.Buffer.Frame.initialize {p : Program} {env : Framework.Buffer.Env} {e : Expr} {x : Int} {n : Nat}
+  {id : String} {store cur : Memory} {ds : List Framework.Buffer.Binding} {m : Memory} {a : Addr}
+  (f : Framework.Buffer.Frame m store cur a n (ds :: env)) (room : m.blocks.size + n < 2 ^ 31)
+  (plain :
+    (match e with
+      | Expr.cleanup info e => false
+      | x => true) =
+      true)
+  (read :
+    have reserved := Framework.Buffer.declare m cur ds env id n none;
+    Logic.Eval p e reserved (Value.num x) reserved) :
+  ∃ out,
+    Logic.Exec p (Stmt.decl { id := id, ty := Ty.int } e) cur out ∧
+      Framework.Buffer.Frame m store out a (n + 1)
+        (({ id := id, pos := n, ty := Ty.int, val := some (Value.num x) } :: ds) :: env)
+
+Theseus.Framework.Buffer.Frame.modify {p : Program} {env : Framework.Buffer.Env} {h : Info} {x y : Int} {n : Nat}
+  {id : String} {d : Framework.Buffer.Binding} {store cur m : Memory} {a : Addr} {s : Stmt}
+  (f : Framework.Buffer.Frame m store cur a n env) (hit : Framework.Buffer.resolve env id = some d) (ty : d.ty = Ty.int)
+  (old : d.val = some (Value.num x))
+  (effect :
+    Logic.Eval p (Expr.var h id) cur (Value.loc (d.addr m)) cur →
+      Logic.Indexed.Slot cur (d.addr m) d.block 0 d.ty Phase.live (Value.num x) →
+        Logic.Exec p s cur (Logic.Indexed.put cur (d.addr m) d.block (Value.num y))) :
+  ∃ out,
+    Logic.Exec p s cur out ∧ Framework.Buffer.Frame m store out a n (Framework.Buffer.assign env d.pos (Value.num y))
+
+Theseus.Framework.Buffer.branchTo {p : Program} {e : Expr} {cur : Memory} {yes no : Stmt} {k : Code} {vs : Stack}
+  {path : Prop} [Decidable path] (guard : Logic.Eval p e cur (boolean (decide path)) cur) :
+  Logic.To p (State.live (Instr.exec (Stmt.branch e yes no) :: k) vs cur)
+    (State.live (Instr.exec (if path then yes else no) :: k) vs cur)
+
+Theseus.Framework.Buffer.Runs.prepend {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {s : Stmt} {ρ : Framework.Buffer.Env}
+  {t : Nat}
+  (step :
+    ∀ (store cur : Memory),
+      Framework.Buffer.Frame c.caller store cur c.base n env →
+        Framework.Buffer.Values c store ys →
+          ∃ out, Logic.Exec p s cur out ∧ Framework.Buffer.Frame c.caller store out c.base t ρ)
+  (rest : Framework.Buffer.Runs p c ρ t ys ss Q) : Framework.Buffer.Runs p c env n ys (s :: ss) Q
+
 Theseus.Framework.Buffer.Runs.loop {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {test : Expr} {step : Stmt}
   (inv : Framework.Buffer.Invariant) (rank : Nat) (start : inv rank env n ys)
@@ -9085,6 +9188,22 @@ Theseus.Framework.Buffer.Runs.loop {p : Program} {c : Framework.Buffer.Input} {e
         0 < rank → Framework.Buffer.Runs p c ρ t xs [step] fun ρ' t' xs' => ∃ rank', rank' < rank ∧ inv rank' ρ' t' xs')
   (exit :
     ∀ (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int), inv 0 ρ t xs → Framework.Buffer.Runs p c ρ t xs ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.loop test step Stmt.skip true :: ss) Q
+
+Theseus.Framework.Buffer.Runs.iterate {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {α : Type} {test : Expr} {step : Stmt}
+  (inv : α → Framework.Buffer.PostState) (active : α → Prop) [DecidablePred active] (lt : α → α → Prop)
+  (induct : ∀ (x : α) (P : α → Prop), (∀ (a : α), (∀ (b : α), lt b a → P b) → P a) → P x) (x : α)
+  (start : inv x env n ys)
+  (guard :
+    ∀ (a : α) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
+      inv a ρ t xs → Framework.Buffer.Read p c ρ xs test (boolean (decide (active a))))
+  (body :
+    ∀ (a : α) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
+      inv a ρ t xs → active a → Framework.Buffer.Runs p c ρ t xs [step] fun ρ' t' xs' => ∃ b, lt b a ∧ inv b ρ' t' xs')
+  (exit :
+    ∀ (a : α) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
+      inv a ρ t xs → ¬active a → Framework.Buffer.Runs p c ρ t xs ss Q) :
   Framework.Buffer.Runs p c env n ys (Stmt.loop test step Stmt.skip true :: ss) Q
 
 Theseus.Framework.Buffer.invoke {p : Program} {m : Memory} {a : Addr} {data len : String} {n : Nat} {k : Code}

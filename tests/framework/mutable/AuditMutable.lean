@@ -168,7 +168,7 @@ run_meta do
   let blocked := [`Theseus.Library, `Theseus.Applications, `Theseus.run, `Theseus.initial_sound,
     `Theseus.outcomes, `Theseus.OutcomeOf, `Lean.ofReduceBool, `Lean.ofReduceNat, `Lean.trustCompiler,
     `Theseus.Framework.Pure.Hints, `Theseus.Framework.Separation.Hints, `Theseus.Framework.Buffer.Mutable.Flow,
-    ``Scalar.implement, ``Buffer.implement, ``Scalar.Run.loop]
+    `Theseus.Framework.Buffer.LoopSyntax, ``Scalar.implement, ``Buffer.implement, ``Scalar.Run.loop]
   checkParts env apps blocked []
   let common := [``Framework.definition, ``Framework.checked, ``Scalar.layoutOf, ``Mutable.implement,
     ``wp_call_args, ``call_args_order, ``Mutable.invoke, ``Scalar.bindAll, ``Mutable.Body.finish,

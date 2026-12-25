@@ -117,7 +117,7 @@ run_meta do
   let blocked := [`Theseus.Library, `Theseus.Applications, `Theseus.initial_sound,
     `Theseus.run, `Theseus.outcomes, `Theseus.OutcomeOf, `Lean.ofReduceBool, `Lean.trustCompiler,
     `Demo.CountEqual, `Demo.LowerBound, `Demo.exampleMain, `First, ``Runs.write,
-    ``Logic.Indexed.slice.update]
+    ``Logic.Indexed.slice.update, `Theseus.Framework.Buffer.LoopSyntax]
   for (mod, inputs) in [(`Automatic, [`Theseus.Framework.ScalarInfer, `Program]),
       (`OtherLoops, [`Theseus.Framework.ScalarInfer, `Variants]),
       (`ThreePaths, [`Theseus.Framework.ScalarInfer, `Distinct]), (`Distinct, [`Theseus.Syntax]),

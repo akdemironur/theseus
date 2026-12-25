@@ -34,8 +34,8 @@ MANUAL = {
 GUIDANCE = {"CountEqual": (41, 52), "LowerBound": (75, 88)}
 AUTO = {"Automatic": ["Count", "Lower"], "OtherLoops": ["Below", "After", "Length"],
         "ThreePaths": ["Different"]}
-BASE = ["ScalarBind", "ScalarOrders", "ScalarRead", "ScalarCall"]
-EXTRA = ["ScalarFlow", "ScalarLaws", "ScalarInfer"]
+BASE = ["ScalarBind", "RangeCall", "RangeMode", "ScalarOrders", "ScalarRead", "ScalarCall"]
+EXTRA = ["LoopSyntax", "ScalarFlow", "ScalarLaws", "ScalarInfer"]
 PATHS = {**{n: "tests/framework/scalar/" + n + ".lean" for n in MANUAL},
          **{n: "tests/framework/scalar-auto/" + n + ".lean" for n in AUTO},
          **{n: "Theseus/Framework/" + n + ".lean" for n in BASE + EXTRA}}
@@ -45,13 +45,16 @@ PINS = {
     "Automatic": "9fffe1ba2c386222c07955a59b71d30ab785abfee9487aa9455733145350c2af",
     "OtherLoops": "f989c0508c982478cf00f5ab6722e525b8e2e51bbdb0f9eef785745a289b6e07",
     "ThreePaths": "8aad1ee37baf95f74ef8cb04578c2c59daa991774abec238433821ad7ca47adb",
-    "ScalarBind": "e159ed3e6bb060b57341857461cdd6922828de025419ea8980b78d7c7ef17da4",
+    "ScalarBind": "41557c3f15754b27cdd9146fc8f665e6293d7ca62a06395174e8885f485f823a",
+    "RangeCall": "07be47fab4cc09bf5bf2814e2f044ab05c49c2859c73f12ff9df7a4e928262ac",
+    "RangeMode": "d5f4bd1693440d8ded5f1bf8d6424cc4df7718c1ed14070e94e536ae2b697dbf",
     "ScalarOrders": "8bc4a4ead836a17a589ed7e8b76336e542e2556bea87cffa8bbf268b569a6571",
-    "ScalarRead": "90f1883f7b4c46cfb164b67607fcf33a667609b752002ed7d1b5e15ab13ea035",
-    "ScalarCall": "aa3251d51fac1c8ded7dccc77ed76e5b50388dcc23bd8067dbc54668dde4a42d",
-    "ScalarFlow": "2d5d836a6577066aecdbb30825b3490d69ed7bf3a51b8a3ec12d7c82e403b84d",
+    "ScalarRead": "60cd3c2d00b43f743d647804a274d0e4ab95ffeb1ca3480055cfb32068ed3779",
+    "ScalarCall": "710415368e921a4e775c658134acc51ad114b312e2d95e73c72ac93ac678cb50",
+    "LoopSyntax": "7f65413d66d4a4110a408d8ca9a454605679853905f8dc2b6d25f6b751489045",
+    "ScalarFlow": "b69efac10d3cb0b89511f717d5123bda5b5098675cb3f9106c4b4495f999c245",
     "ScalarLaws": "f5887aa449cd05ef3937f92f85ccc8d29d08e4f75fabdb0db3e51c59154ae04e",
-    "ScalarInfer": "76063e9eaee9dcfa1a09125253484a7c9e78c911d4f791cc5b653107bd8a23d4",
+    "ScalarInfer": "f66c96d4433464c77d7dbe7c07122c9ff6d75fc0a019de6d0345774fe6d1a7cc",
 }
 TRACES = {"Automatic": "21b25565a85be9bf841d520f1839f7b283408efa9c71732dba1a29b968003c9e",
           "OtherLoops": "8e8eca58d5ce41726f04306621c83addb5f70db39e025d05677011b31f2049b9",

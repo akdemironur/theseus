@@ -44,17 +44,13 @@ variable {p : Program} {c : Input} {env : Env} {ys : List Int} {e l r : Expr}
   {i h : Info} {x y z : Int} {n j : Nat} {v : Value} {id : String} {d : Binding}
   {store cur : Memory} {op : String} {Q : PostState} {ss body : List Stmt} {ds : List Binding}
 
-theorem Holds.values : Holds c ys store ⊢ ⌜Values c store ys⌝ := by
-  unfold Values
-  apply BIBase.Entails.trans _ pure_forall.mpr
-  apply forall_intro
-  intro j
-  apply BIBase.Entails.trans _ pure_forall.mpr
-  apply forall_intro
-  intro x
-  apply BIBase.Entails.trans _ pure_forall.mpr
-  apply forall_intro
-  exact fun eq => slice.lookup eq
+theorem sliceValues {γ : GName} {a : Addr} {g : Nat} :
+    heap γ store ∗ slice γ a g ys ⊢
+      ⌜∀ j x, ys[j]? = some x → ∃ b, Slot store (advance a j) b g .int .live (.num x)⌝ := by
+  repeat' (apply BIBase.Entails.trans _ pure_forall.mpr; apply forall_intro; intro)
+  exact slice.lookup (by assumption)
+
+theorem Holds.values : Holds c ys store ⊢ ⌜Values c store ys⌝ := sliceValues
 
 theorem Read.localVar (hit : resolve env id = some d) (has : d.val = some v)
     (typed : Shape d.ty v) (readable : v ≠ .uninit) :
@@ -98,6 +94,51 @@ theorem Read.atIndex (ptr : Read p c env ys l (.ptr c.base))
   exact eval_read (eval_subscript (ptr _ _ _ f vals) (idx _ _ _ f vals) slot scalar)
     slot (by intro h; cases h)
 
+/- A private step preserves the caller's store. Prove it once on Frame,
+   then compose it either with a finite execution or with an indexed WP. -/
+section
+variable {m : Memory} {a : Addr} {s : Stmt}
+
+theorem Frame.initialize (f : Frame m store cur a n (ds::env))
+    (room : m.blocks.size + n < 2^31)
+    (plain : (match e with | .cleanup .. => false | _ => true) = true)
+    (read : let reserved := Buffer.declare m cur ds env id n none
+      Eval p e reserved (.num x) reserved) :
+    ∃ out, Exec p (.decl ⟨id,.int,false⟩ e) cur out ∧
+      Frame m store out a (n+1) ((⟨id,n,.int,some (.num x),false⟩::ds)::env) := by
+  refine ⟨_,?_,f.declare id _⟩
+  intro code stack
+  refine To.step (u := .live (.eval e :: .initLocal e.info ⟨id,.int,false⟩
+    ⟨m.blocks.size+n,0⟩ :: code) stack (Buffer.declare m cur ds env id n none)) ?_ rfl ?_
+  · change [startLocal ⟨id,.int,false⟩ e code stack cur] = _
+    cases e <;> first | contradiction | simp [startLocal,arrayType,f.reserve room]
+  exact (read _ _).trans (Arguments.initInt (f.init id x))
+
+/-- The effect must write the resolved slot, without touching any other cell. -/
+theorem Frame.modify (f : Frame m store cur a n env) (hit : resolve env id = some d)
+    (ty : d.ty = .int) (old : d.val = some (.num x))
+    (effect : Eval p (.var h id) cur (.loc (d.addr m)) cur →
+      Slot cur (d.addr m) d.block 0 d.ty .live (.num x) →
+      Exec p s cur (put cur (d.addr m) d.block (.num y))) :
+    ∃ out, Exec p s cur out ∧ Frame m store out a n (assign env d.pos (.num y)) := by
+  have typed : Shape d.ty (.num x) := by rw [ty]; trivial
+  have slot := f.slot hit old typed
+  have eq := Except.ok.inj ((slot.write (.num y)).symm.trans (f.scalarWrite hit old typed _))
+  exact ⟨_,effect (Eval.var (f.lookup hit)) slot,eq.symm ▸ f.save (List.mem_of_find?_eq_some hit) _⟩
+
+theorem branchTo {yes no : Stmt} {k : Code} {vs : Stack} {path : Prop} [Decidable path]
+    (guard : Eval p e cur (boolean (decide path)) cur) :
+    To p (.live (.exec (.branch e yes no) :: k) vs cur)
+      (.live (.exec (if path then yes else no) :: k) vs cur) := by
+  refine To.step rfl rfl ((guard _ _).trans ?_)
+  by_cases h : path
+  · rw [decide_eq_true h, ite_eq_left h]
+    exact To.choose (b := true) rfl
+  · rw [decide_eq_false h, ite_eq_right h]
+    exact To.choose (b := false) rfl
+
+end
+
 theorem Runs.done (post : Q env n ys) : Runs p c env n ys [] Q :=
   fun _ _ _ _ _ _ _ f next => next _ _ _ _ _ post f
 
@@ -119,6 +160,16 @@ theorem Runs.block (run : Runs p c ([]::env) n ys body (fun env' n' ys' =>
   rintro _ _ _ _ _ ⟨ds,tail,rfl,rest⟩ f'
   exact To.wp (To.leave f'.noDtor) (rest _ _ _ _ _ _ _ f'.leave next)
 
+theorem Runs.prepend {s : Stmt} {ρ : Env} {t : Nat}
+    (step : ∀ store cur, Frame c.caller store cur c.base n env → Values c store ys →
+      ∃ out, Exec p s cur out ∧ Frame c.caller store out c.base t ρ)
+    (rest : Runs p c ρ t ys ss Q) : Runs p c env n ys (s :: ss) Q := by
+  intro store cur R k vs w Φ f next
+  apply Indexed.inspect Holds.values
+  intro vals
+  obtain ⟨_,path,g⟩ := step store cur f vals
+  exact To.wp (path _ _) (rest _ _ _ _ _ _ _ g next)
+
 /-- Reservation makes the name visible, but the cell cannot be read until
     after initialization. The premise excludes expressions that require a
     separate temporary scope. -/
@@ -126,58 +177,34 @@ theorem Runs.localInt (room : c.caller.blocks.size + n < 2^31)
     (plain : (match e with | .cleanup .. => false | _ => true) = true)
     (read : Read p c ((⟨id,n,.int,none,false⟩::ds)::env) ys e (.num x))
     (rest : Runs p c ((⟨id,n,.int,some (.num x),false⟩::ds)::env) (n+1) ys ss Q) :
-    Runs p c (ds::env) n ys (.decl ⟨id,.int,false⟩ e :: ss) Q := by
-  intro store cur R k vs w Φ f next
-  apply Indexed.inspect Holds.values
-  intro vals
-  have path : Exec p (.decl ⟨id,.int,false⟩ e) cur
-      (declare c.caller cur ds env id n (some (.num x))) := by
-    intro code stack
-    refine To.step (u := .live (.eval e :: .initLocal e.info ⟨id,.int,false⟩
-      ⟨c.caller.blocks.size+n,0⟩ :: code) stack (declare c.caller cur ds env id n none)) ?_ rfl ?_
-    · change [startLocal ⟨id,.int,false⟩ e code stack cur] = _
-      cases e <;> first | contradiction | simp [startLocal,arrayType,f.reserve room]
-    exact (read _ _ _ (f.declare id none) vals _ _).trans (Arguments.initInt (f.init id x))
-  exact To.wp (path _ _) (rest _ _ _ _ _ _ _ (f.declare id _) next)
+    Runs p c (ds::env) n ys (.decl ⟨id,.int,false⟩ e :: ss) Q :=
+  prepend (fun _ _ f vals => f.initialize room plain (read _ _ _ (f.declare id none) vals)) rest
 
 theorem Runs.increase (hit : resolve env id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
     (room : Fits (x+1))
     (rest : Runs p c (assign env d.pos (.num (x+1))) n ys ss Q) :
-    Runs p c env n ys (.eval (.unary i "++" false (.var h id)) :: ss) Q := by
-  intro store cur R k vs w Φ f next
-  have typed : Shape d.ty (.num x) := by rw [ty]; trivial
-  have slot := f.slot hit old typed
-  apply To.wp (Exec.discard (Eval.preinc (Eval.var (f.lookup hit)) result slot.modifiable
-    (slot.load (by intro h; cases h)) room (f.scalarWrite hit old typed _)) _ _)
-  exact rest _ _ _ _ _ _ _ (f.save (List.mem_of_find?_eq_some hit) _) next
+    Runs p c env n ys (.eval (.unary i "++" false (.var h id)) :: ss) Q :=
+  prepend (fun _ _ f _ => f.modify hit ty old fun loc slot =>
+    Exec.discard (Eval.preinc loc result slot.modifiable
+      (slot.load (by intro h; cases h)) room (slot.write _))) rest
 
 theorem Runs.decrease (hit : resolve env id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
     (room : Fits (x-1))
     (rest : Runs p c (assign env d.pos (.num (x-1))) n ys ss Q) :
-    Runs p c env n ys (.eval (.unary i "--" false (.var h id)) :: ss) Q := by
-  intro store cur R k vs w Φ f next
-  have typed : Shape d.ty (.num x) := by rw [ty]; trivial
-  have slot := f.slot hit old typed
-  apply To.wp (Exec.discard (Eval.dec (post := false) (Eval.var (f.lookup hit)) result slot.modifiable
-    (slot.load (by intro h; cases h)) room (f.scalarWrite hit old typed _)) _ _)
-  exact rest _ _ _ _ _ _ _ (f.save (List.mem_of_find?_eq_some hit) _) next
+    Runs p c env n ys (.eval (.unary i "--" false (.var h id)) :: ss) Q :=
+  prepend (fun _ _ f _ => f.modify hit ty old fun loc slot =>
+    Exec.discard (Eval.dec (post := false) loc result slot.modifiable
+      (slot.load (by intro h; cases h)) room (slot.write _))) rest
 
 theorem Runs.localWrite (hit : resolve env id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x))
     (rhs : Read p c env ys e (.num y))
     (rest : Runs p c (assign env d.pos (.num y)) n ys ss Q) :
-    Runs p c env n ys (.eval (.binary i "=" (.var h id) e) :: ss) Q := by
-  intro store cur R k vs w Φ f next
-  apply Indexed.inspect Holds.values
-  intro vals
-  have typed : Shape d.ty (.num x) := by rw [ty]; trivial
-  have slot := f.slot hit old typed
-  apply To.wp (Exec.discard (eval_assign (rhs _ _ _ f vals) (Eval.var (f.lookup hit)) slot) _ _)
-  have eq := Except.ok.inj ((slot.write (.num y)).symm.trans (f.scalarWrite hit old typed _))
-  rw [eq]
-  exact rest _ _ _ _ _ _ _ (f.save (List.mem_of_find?_eq_some hit) _) next
+    Runs p c env n ys (.eval (.binary i "=" (.var h id) e) :: ss) Q :=
+  prepend (fun _ _ f vals => f.modify hit ty old fun loc slot =>
+    Exec.discard (eval_assign (rhs _ _ _ f vals) loc slot)) rest
 
 theorem Runs.write (rhs : Read p c env ys e (.num y))
     (ptr : Read p c env ys l (.ptr c.base)) (idx : Read p c env ys r (.num z))
@@ -210,17 +237,45 @@ theorem Runs.branch {test : Expr} {yes no : Stmt} (path : Prop) [Decidable path]
   intro store cur R k vs w Φ f next
   apply Indexed.inspect Holds.values
   intro vals
-  apply To.wp (t := .live (.eval test :: .choose test.info [.exec yes] [.exec no] ::
-    (ss.map Instr.exec ++ k)) vs cur)
-  · exact Segment.one rfl rfl
-  apply To.wp (guard _ _ _ f vals _ _)
-  by_cases h : path
-  · rw [decide_eq_true h]
-    exact To.wp (To.choose (b := true) rfl) (positive h _ _ _ _ _ _ _ f next)
-  · rw [decide_eq_false h]
-    exact To.wp (To.choose (b := false) rfl) (negative h _ _ _ _ _ _ _ f next)
+  apply To.wp (branchTo (guard _ _ _ f vals))
+  split
+  · exact positive (by assumption) _ _ _ _ _ _ _ f next
+  · exact negative (by assumption) _ _ _ _ _ _ _ f next
 
 abbrev Invariant := Nat → PostState
+
+/-- An iteration inspects the current slice, chooses one branch, and restores
+    the frame before testing again. The exit condition need not be minimal
+    in the descent order. The induction principle supplies that order. -/
+theorem Runs.iterate {α : Type} {test : Expr} {step : Stmt}
+    (inv : α → PostState) (active : α → Prop) [DecidablePred active]
+    (lt : α → α → Prop)
+    (induct : ∀ x (P : α → Prop), (∀ a, (∀ b, lt b a → P b) → P a) → P x)
+    (x : α) (start : inv x env n ys)
+    (guard : ∀ a ρ t xs, inv a ρ t xs → Read p c ρ xs test (boolean (decide (active a))))
+    (body : ∀ a ρ t xs, inv a ρ t xs → active a →
+      Runs p c ρ t xs [step] (fun ρ' t' xs' => ∃ b, lt b a ∧ inv b ρ' t' xs'))
+    (exit : ∀ a ρ t xs, inv a ρ t xs → ¬active a → Runs p c ρ t xs ss Q) :
+    Runs p c env n ys (.loop test step .skip true :: ss) Q := by
+  intro store cur R k vs w Φ f next
+  let tail := ss.map Instr.exec ++ k
+  apply To.wp (t := .live (loopTest test step .skip ++ tail) vs cur)
+  · exact Segment.one rfl rfl
+  induction x using induct generalizing store cur env n ys with
+  | _ a ih =>
+    apply Indexed.inspect Holds.values
+    intro vals
+    apply To.wp (guard _ _ _ _ start _ _ _ f vals _ _)
+    by_cases go : active a
+    · rw [decide_eq_true go]
+      apply To.wp (To.choose (b := true) rfl)
+      apply body _ _ _ _ start go _ _ R (.again test step .skip :: tail) _ _ _ f
+      rintro _ _ _ _ cur' ⟨b,less,h⟩ f'
+      apply To.wp _ (ih b less h _ _ f')
+      exact To.step (u := .live (.exec .skip :: (loopTest test step .skip ++ tail)) vs cur')
+        rfl rfl (Exec.skip _ _)
+    · rw [decide_eq_false go]
+      exact To.wp (To.choose (b := false) rfl) (exit _ _ _ _ start go _ _ _ _ _ _ _ f next)
 
 /-- A ranked invariant may inspect the processed range and private
     variables. The body can reduce its rank by more than one. It can
@@ -233,25 +288,9 @@ theorem Runs.loop {test : Expr} {step : Stmt} (inv : Invariant) (rank : Nat)
       Runs p c ρ t xs [step] (fun ρ' t' xs' => ∃ rank', rank' < rank ∧ inv rank' ρ' t' xs'))
     (exit : ∀ ρ t xs, inv 0 ρ t xs → Runs p c ρ t xs ss Q) :
     Runs p c env n ys (.loop test step .skip true :: ss) Q := by
-  intro store cur R k vs w Φ f next
-  let tail := ss.map Instr.exec ++ k
-  apply To.wp (t := .live (loopTest test step .skip ++ tail) vs cur)
-  · exact Segment.one rfl rfl
-  induction rank using Nat.strongRecOn generalizing store cur env n ys with
-  | ind rank ih =>
-    apply Indexed.inspect Holds.values
-    intro vals
-    apply To.wp (guard _ _ _ _ start _ _ _ f vals _ _)
-    cases rank with
-    | zero =>
-      exact To.wp (To.choose (b := false) rfl) (exit _ _ _ start _ _ _ _ _ _ _ f next)
-    | succ r =>
-      apply To.wp (To.choose (b := true) rfl)
-      apply body _ _ _ _ start (Nat.succ_pos _) _ _ _ (.again test step .skip :: tail) _ _ _ f
-      rintro ρ t xs store' cur' ⟨rank',lt,h⟩ f'
-      apply To.wp _ (ih rank' lt h _ _ f')
-      refine To.step (u := .live (.exec .skip :: (loopTest test step .skip ++ tail)) vs cur')
-        rfl rfl ?_
-      exact Exec.skip _ _
+  refine Runs.iterate inv (0 < ·) (· < ·) (fun r P => Nat.strongRecOn (motive := P) r)
+    rank start guard body ?_
+  intro r ρ t xs h stop
+  exact exit ρ t xs (Nat.eq_zero_of_not_pos stop ▸ h)
 
 end Theseus.Framework.Buffer

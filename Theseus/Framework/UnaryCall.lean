@@ -25,8 +25,7 @@ variable {m cur out : Memory} {p : Program} {id key : String}
 
 theorem initial (runtime : m.constantFloor = none) (pos : 0 < m.blocks.size) :
     Preserves m m 0 :=
-  ⟨⟨rfl,rfl,.nil,by simp,by intros; omega⟩,pos,runtime,runtime,rfl,
-    fun _ _ => rfl,fun _ _ _ => rfl,fun b h => ⟨b.cells,h⟩⟩
+  Frame.empty runtime pos
 
 private theorem resume {ρ : Env} (outer : Frame m m cur .null n ρ)
     (inner : Preserves cur out slots) : Frame m m out .null (n + slots) ρ := by
@@ -70,16 +69,11 @@ theorem implementWith (selected : Selected p key id ret e nt)
   let tail := Instr.endCall key ret :: barrier nt k
   have enter : To p (.live (.invoke i key [0] :: k) (.num x :: vs) m)
       (.live (.exec (.block [.ret (some e)]) :: tail) vs cur) := by
-    apply Segment.one _ rfl
-    unfold Selected at selected
-    have free : isMethod p key = false := by simp [isMethod,direct,selected,plain]
-    have rt : m.inConstant = false := by simp [Memory.inConstant,runtime]
-    have args : gather [0] (.num x :: vs) = ([.num x],vs) := rfl
-    change [(dispatch p (.invoke i key [0]) k (.num x :: vs) m).2] = _
-    simp only [dispatch,direct,Bool.false_eq_true,ite_false,Theseus.invoke,args,free]
-    change bindParam m.enter ⟨id,.int,false⟩ (.num x) = .ok cur at bound
-    simp [enterFunction,selected,rt,plain,List.foldlM,bound,Bind.bind,Except.bind,
-      Pure.pure,Except.pure]
+    let target : Definition p := ⟨key,⟨key,[arg.param],ret,.block [.ret (some e)],nt⟩,selected⟩
+    refine Scalar.enterBound target [arg] rfl direct (by simpa [arg,Scalar.Arg.param] using plain)
+      runtime ?_ rfl
+    simp only [List.map_cons,List.map_nil,List.zip_cons_cons,List.zip_nil_left,List.foldlM_cons,
+      List.foldlM_nil,bound,Bind.bind,Except.bind,Pure.pure,Except.pure]
     rfl
   have hit : resolve [[],[d]] id = some d := by
     simp [resolve,d,arg,Scalar.Arg.binding,Scalar.Arg.param]
@@ -92,12 +86,7 @@ theorem implementWith (selected : Selected p key id ret e nt)
   refine ⟨_,g.leave.leave,enter.trans (Arguments.block.trans ?_)⟩
   refine To.step (u := .live (.eval e :: .jump .ret :: .leave :: tail) vs cur.enter)
     rfl rfl (eval.trans ?_)
-  refine (Arguments.jumpScope g.noDtor).trans ?_
-  refine To.step (u := .live (.leave :: barrier nt k) (answer x :: vs) out.leave) rfl rfl ?_
-  refine (To.leave g.leave.noDtor).trans ?_
-  cases nt
-  · exact .refl
-  · exact Segment.one rfl rfl
+  exact g.returnTo
 
 /-- A pure return expression needs just the parameter slot. -/
 theorem implement (selected : Selected p key id ret e nt)

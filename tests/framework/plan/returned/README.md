@@ -30,12 +30,12 @@ and its checked proof cannot use the concrete provider theorem.
   value-producing observation in one empty lexical scope. It exposes the
   actual outer memory after evaluation, the new inventory and exact spent
   slots. `Inside.deref` borrows the designated result from that inventory.
-  `Inside.returning` removes precisely the empty scope. `Run.innerExpression`
-  skips the surrounding suffix and starts the original cleanup on the
-  resulting frame. Its exit argument generalizes the existing
-  [direct-call proof](../../../../Theseus/Framework/Automatic/Nested.lean)
-  to a return expression with a supplied `Returning` proof. The short
-  final cleanup argument is repeated here and charged to the extension.
+  `Inside.returning` removes precisely the empty scope.
+  [`Run.innerExpression`](../../../../Theseus/Framework/Automatic/Nested.lean)
+  skips the surrounding suffix and passes the resulting frame to
+  [`Cleanup.returned`](../../../../Theseus/Framework/Automatic/Finish.lean).
+  `Run.innerCall` specializes this rule to a direct call. The original
+  measurements below include the formerly separate cleanup proof.
 * [OwnerInside](../../../../Theseus/Applications/OwnerInside.lean) uses
   the public getter's `Post`. It strips one scope from the post-memory
   and keeps its blocks, including the new retired slot.
@@ -104,7 +104,8 @@ lake env bash tests/framework/plan/returned/check.sh "$out"
 the actual project header. It imports each, checks readback, builds the
 clients before the providers, compiles their printed proofs, and checks
 the exact named replay streams. The synthetic tests have two names.
-Each application has sixteen names plus the separate printed proof.
+Each application has eighteen names including the shared return and
+cleanup modules, plus the separate printed proof.
 The common engine is the same in both applications. Inspect
 `read/open/ReturnOpen.log` and `literal/open/ReturnLiteral.log` under
 the result directory, with the corresponding `printed` and `audit` logs.

@@ -20,9 +20,9 @@ else
 fi
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
-shared=(RangeFrame RangeRules RangeCall RangeLocals RangeReads RangeMode
-        ScalarBind ScalarOrders ScalarRead ScalarCall ScalarLaws
-        MutableCall MutableFlow MutableLaws MutableVC MutableInfer
+shared=(RangeFrame RangeRules ScalarBind RangeCall RangeLocals RangeReads RangeMode
+        ScalarOrders ScalarRead ScalarCall ScalarLaws
+        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer
         DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 # Resolve base dependencies in place, keeping the current modules separate.
 for item in "$lib"/Theseus/*; do

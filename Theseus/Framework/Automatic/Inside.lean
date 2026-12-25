@@ -82,30 +82,4 @@ theorem Inside.returning (read : Inside L p xs n e v ys cost) :
   ipureintro
   exact ⟨rfl,rfl,after⟩
 
-/-- The same early exit as Run.innerCall, without a .call shape premise.
-    Cleanup receives the actual post-frame and its updated size. -/
-theorem Run.innerExpression (read : Returning L p xs n e (.num z) ys cost)
-    (answer : z = x) (cleanup : Cleanup L p ys d) (space : n + cost + d ≤ 2^31) :
-    Run L p .normal xs n (.block [.ret (some e)] :: ss) x := by
-  subst z
-  intro γ Q m finish before
-  let k := ss.map Instr.exec ++ End.normal.suffix
-  have go : To p (.live (.exec (.block [.ret (some e)]) :: k) [] m)
-      (.live (.eval e :: .jump .ret :: .leave :: k) [] m.enter) :=
-    Arguments.block.trans (Segment.one rfl rfl)
-  apply go.wp
-  refine (read γ k [] before (End.normal.ordinary ss)).use ?_
-  intro exit mid w
-  unfold result
-  iintro ⟨W,%facts,A⟩
-  obtain ⟨rfl,rfl,current⟩ := facts
-  have leave := cleanup (γ := γ) (k := .jump .ret :: endCall) (vs := [.num x])
-    current.live current.scopes rfl (by rwa [current.size])
-  simp only [resume,List.append_nil]
-  iapply (earlyJump ss).wp (leave.use (fun exit out w => by
-    iintro ⟨W,%done⟩
-    obtain ⟨rfl,after⟩ := done
-    simp only [resume,List.nil_append]
-    iapply finish _ _ after.scopes (after.empty current) $$ W)) $$ [$W $A]
-
 end Theseus.Framework.Automatic

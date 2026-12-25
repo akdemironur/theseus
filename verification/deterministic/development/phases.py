@@ -74,6 +74,15 @@ FAMILIES = {
     }, "ProtocolRealize ProtocolCases ProtocolCompressed Theseus.Framework.ProtocolTotals"),
 }
 
+BASE_MODULES = "ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall".split()
+SCALAR_MODULES = BASE_MODULES + "LoopSyntax ScalarFlow ScalarLaws ScalarInfer".split()
+MUTABLE_MODULES = BASE_MODULES + "ScalarLaws MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer".split()
+
+
+def framework_inputs(modules):
+    return " ".join("Theseus.Framework." + m for m in modules)
+
+
 # (phase, affected matrix rows, root, mandatory applications and controls).
 # These are source/command selections, never assertions that a row passed.
 JOBS = {
@@ -123,15 +132,10 @@ JOBS = {
     "recurrence": (5, "recurrence", "RecurrenceAudit", "RecurrenceControls RecurrenceSeriesCall RecurrenceCall"),
     "invariant": (5, "infer candidate", "InvariantAudit", "InvariantControls"),
     "scalar-infer": (5, "infer candidate", "AuditInference", "Program Automatic Variants OtherLoops "
-                     "Distinct ThreePaths tests.framework.PackageScope Theseus.Framework.ScalarBind "
-                     "Theseus.Framework.ScalarOrders Theseus.Framework.ScalarRead Theseus.Framework.ScalarCall "
-                     "Theseus.Framework.ScalarFlow Theseus.Framework.ScalarLaws Theseus.Framework.ScalarInfer"),
+                     "Distinct ThreePaths tests.framework.PackageScope " + framework_inputs(SCALAR_MODULES)),
     "mutable-vc": (5, "infer", "AuditMutable", "FlagProgram TransferProgram FrameProgram "
                    "Flag Reverse Partition Remove Fill Frame tests.framework.PackageScope "
-                   "Theseus.Framework.ScalarBind Theseus.Framework.ScalarOrders Theseus.Framework.ScalarRead "
-                   "Theseus.Framework.ScalarCall Theseus.Framework.ScalarLaws Theseus.Framework.MutableCall "
-                   "Theseus.Framework.MutableFlow Theseus.Framework.MutableLaws Theseus.Framework.MutableVC "
-                   "Theseus.Framework.MutableInfer"),
+                   + framework_inputs(MUTABLE_MODULES)),
     "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
     "auxiliary-binary": (5, "lemma", "AuxiliaryTreeCellsAudit",
                          "Theseus.Framework.AuxiliaryBinary AuxiliaryTree AuxiliaryTreeRun "
@@ -452,12 +456,10 @@ MUTABLE_INPUTS = {
                         {m: "Demo.Transfer." + m for m in ("Reverse", "Partition", "Remove", "Fill")}),
     "FrameProgram": ("Demo.Frame.program", MUTABLE + "frame.cpp", {"Frame": "Demo.Frame"}),
 }
-# Manifest order differs from traversal order for ScalarLaws in mutable-vc.
-BASE_MODULES = "ScalarBind ScalarOrders ScalarRead ScalarCall".split()
+# Source manifest order. The import traversal below checks build order independently.
 INFERENCE = {
-    "scalar-infer": (SCALAR, SCALAR_INPUTS, BASE_MODULES + "ScalarFlow ScalarLaws ScalarInfer".split()),
-    "mutable-vc": (MUTABLE, MUTABLE_INPUTS,
-                   BASE_MODULES + "ScalarLaws MutableCall MutableFlow MutableLaws MutableVC MutableInfer".split()),
+    "scalar-infer": (SCALAR, SCALAR_INPUTS, SCALAR_MODULES),
+    "mutable-vc": (MUTABLE, MUTABLE_INPUTS, MUTABLE_MODULES),
 }
 
 
@@ -495,16 +497,22 @@ def inference_roles(name, case):
     same(case["native"], {n: dict(definition=d, files=[src], flags=[])
                           for n, (d, src, _) in inputs.items()}, kind + " translations")
     shared = ["Theseus.Framework." + m for m in modules]
-    bind, orders, read, call, *rest = shared
-    engine = {m: ["Theseus.Framework.RangeMode"] for m in (bind, orders, read)}
-    engine[call] = [bind, orders, read]
+    bind, range_call, mode, orders, read, call, *rest = shared
     if mutable:
-        laws, entry, flow, arrays, vc, infer = rest
-        engine.update({entry: [call], flow: [call], arrays: ["Std"], vc: [arrays, "Lean"], laws: [call],
-                       infer: [entry, flow, vc, laws, "Lean.Elab.ConfigEval.Instances"]})
+        laws, entry, syntax, flow, arrays, vc, infer = rest
     else:
-        flow, laws, infer = rest
-        engine.update({flow: [call], laws: [call], infer: [flow, laws, "Lean.Elab.ConfigEval.Instances"]})
+        syntax, flow, laws, infer = rest
+    analysis = {syntax: ["Theseus.Syntax", "Lean.Elab.ConfigEval.Instances", "Lean.Meta.Reduce"],
+                flow: [syntax]}
+    rules = {bind: ["Theseus.Framework.RangeFrame", "Theseus.Framework.Select", "Theseus.Logic.ReturnRules"],
+             range_call: ["Theseus.Framework.RangeRules", bind],
+             mode: [range_call, "Theseus.Framework.SelectionMode"],
+             orders: [mode], read: [mode], call: [bind, orders, read]}
+    if mutable:
+        engine = {**rules, entry: [call], **analysis, arrays: ["Std"], vc: [arrays, "Lean"],
+                  laws: [call], infer: [entry, flow, vc, laws]}
+    else:
+        engine = {**analysis, **rules, laws: [call], infer: [flow, laws]}
     for mod, deps in engine.items():
         same(graph[mod]["imports"], deps, mod + " inputs")
         path = mod.replace(".", "/") + ".lean"

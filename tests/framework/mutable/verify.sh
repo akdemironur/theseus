@@ -14,8 +14,8 @@ export PATH="$prefix/bin:$PATH"
 out=$(mktemp -d)
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
-shared=(ScalarBind ScalarOrders ScalarRead ScalarCall ScalarLaws
-        MutableCall MutableFlow MutableLaws MutableVC MutableInfer MutableBridge)
+shared=(ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall ScalarLaws
+        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer MutableBridge)
 # Resolve base dependencies in place, keeping the current modules separate.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
@@ -37,9 +37,10 @@ sources() {
 sources
 for m in "${shared[@]}"; do build . "Theseus/Framework/$m"; done
 for m in KernelDeps AuditModules AuditParts PackageScope; do build . "tests/framework/$m"; done
-(cd "$out" && sha256sum Theseus/Framework/{ScalarBind,ScalarOrders,ScalarRead,ScalarCall,ScalarLaws,MutableCall,MutableFlow,MutableLaws,MutableVC,MutableInfer,MutableBridge}.olean > shared.sha256)
+(cd "$out" && for m in "${shared[@]}"; do sha256sum "Theseus/Framework/$m.olean"; done > shared.sha256)
 for name in Flag Transfer Frame; do
-  (cd "$src" && "$cli" import "${name,,}.cpp" "${name}Program.lean" --name "Demo.$name.program")
+  file=$(printf %s "$name" | tr '[:upper:]' '[:lower:]')
+  (cd "$src" && "$cli" import "$file.cpp" "${name}Program.lean" --name "Demo.$name.program")
   build "$src" "${name}Program"
 done
 for m in Flag Reverse Partition Remove Fill Frame AuditMutable Consumer; do
@@ -47,10 +48,10 @@ for m in Flag Reverse Partition Remove Fill Frame AuditMutable Consumer; do
   (cd "$out" && sha256sum -c --quiet shared.sha256)
   opts=()
   if [[ $m != AuditMutable && $m != Consumer ]]; then opts=(-Dtrace.Theseus.mutable.infer=true); fi
-  build "$src" "$m" "${opts[@]}" | tee "$out/$m.log"
+  build "$src" "$m" ${opts[@]+"${opts[@]}"} | tee "$out/$m.log"
 done
 (cd "$out" && sha256sum -c "$src/emitted.sha256" "$src/downstream.sha256")
-modules=(Theseus.Framework.Mutable{Call,Flow,Laws,VC,Infer,Bridge}
+modules=(Theseus.Framework.LoopSyntax Theseus.Framework.Mutable{Call,Flow,Laws,VC,Infer,Bridge}
          FlagProgram TransferProgram FrameProgram Flag Reverse Partition Remove Fill Frame AuditMutable Consumer)
 leanchecker -v "${modules[@]}" > "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"

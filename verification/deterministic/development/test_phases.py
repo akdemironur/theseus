@@ -191,7 +191,7 @@ class Selection(unittest.TestCase):
         plan = selected["result"]
         case = plan["cases"]["scalar-infer"]
         self.assertEqual(case["root"], "AuditInference")
-        self.assertEqual(len(case["order"]), 18)
+        self.assertEqual(len(case["order"]), 21)
         self.assertFalse({"Parity", "Check", "CountEqual", "LowerBound"} & case["graph"].keys())
         commands = plan["commands"]["scalar-infer"]
         stages = {s["stage"]: s["argv"] for s in commands}
@@ -231,7 +231,7 @@ class Selection(unittest.TestCase):
     def test_scalar_mutations(self):
         prior = p.c.imports
         for target in ["Program", "Variants", "Distinct", "Automatic", "OtherLoops", "ThreePaths",
-                       "Theseus.Framework.ScalarFlow", "AuditInference", "native", "order", "prebuilt"]:
+                       "Theseus.Framework.LoopSyntax", "Theseus.Framework.ScalarFlow", "AuditInference", "native", "order", "prebuilt"]:
             with self.subTest(target=target):
                 with p.register("scalar-infer") as case:
                     if target == "native":
@@ -279,8 +279,8 @@ class Selection(unittest.TestCase):
         plan = result["result"]
         case = plan["cases"]["mutable-vc"]
         self.assertEqual(case["root"], "AuditMutable")
-        self.assertEqual(len(case["order"]), 24)
-        self.assertEqual(case["order"][10:19],
+        self.assertEqual(len(case["order"]), 27)
+        self.assertEqual(case["order"][13:22],
             "FlagProgram Flag TransferProgram Reverse Partition Remove Fill FrameProgram Frame".split())
         self.assertFalse({"Consumer", "Theseus.Framework.MutableBridge", "Program", "Transfer",
                           "Theseus.Framework.ScalarInfer"} & case["graph"].keys())
@@ -325,7 +325,7 @@ class Selection(unittest.TestCase):
             with self.subTest(file=file), patch.object(Path, "read_text", changed), self.assertRaisesRegex(
                     ValueError, error), p.register("mutable-vc"):
                 self.fail()
-        for mod in ("FlagProgram", "Reverse", "Frame", "Theseus.Framework.MutableInfer",
+        for mod in ("FlagProgram", "Reverse", "Frame", "Theseus.Framework.LoopSyntax", "Theseus.Framework.MutableInfer",
                     "tests.framework.PackageScope", "AuditMutable"):
             with p.register("mutable-vc") as case:
                 case["graph"][mod]["imports"].append("Consumer")

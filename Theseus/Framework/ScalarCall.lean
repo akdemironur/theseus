@@ -67,14 +67,7 @@ theorem Body.finish (body : Body p c args n x s)
       simp only [List.dropLast_concat] at t
       refine Arguments.block.trans ?_
       simp only [List.map_append,List.map_cons,List.map_nil,List.append_assoc,List.singleton_append]
-      refine t.trans ((To.ret (read _ _ g)).trans ?_)
-      change To p (.live (.leave :: .jump .ret :: tail) (.num x :: vs) mid) _
-      refine (To.leave g.noDtor).trans ?_
-      refine To.step (u := .live (.leave :: barrier nt k) (.num x :: vs) mid.leave) rfl rfl ?_
-      refine (To.leave g.leave.noDtor).trans ?_
-      cases nt
-      · exact .refl
-      · exact Segment.one rfl rfl
+      exact t.trans ((Arguments.ret (read _ _ g)).trans g.returnTo)
     next => contradiction
 
 /-- A contract quantifies over all valid views, parameters, evaluation
@@ -127,19 +120,6 @@ theorem Contract.order (contract : Contract p name layout domain cost result)
   obtain ⟨fits,_,g,done⟩ := contract c input valid room i k vs _ stack eq
   exact ⟨fits,_,g,path.trans done⟩
 
-private theorem positions {γ : GName} {m : Memory} {a : Addr} {g : Nat} {xs : List Int} :
-    heap γ m ∗ slice γ a g xs ⊢
-      ⌜∀ j x, xs[j]? = some x → ∃ b, Slot m (advance a j) b g .int .live (.num x)⌝ := by
-  apply BIBase.Entails.trans _ pure_forall.mpr
-  apply forall_intro
-  intro j
-  apply BIBase.Entails.trans _ pure_forall.mpr
-  apply forall_intro
-  intro x
-  apply BIBase.Entails.trans _ pure_forall.mpr
-  apply forall_intro
-  exact fun eq => slice.lookup eq
-
 /-- Obtain the slots from the borrow. For zero elements no slot or
     allocation is needed, including when the pointer is null. -/
 theorem Contract.call (contract : Contract p name layout domain cost result)
@@ -155,7 +135,7 @@ theorem Contract.call (contract : Contract p name layout domain cost result)
         Fits (result xs input) ∧ events = [] ∧ Footprint m out a (cost xs.length) ∧
         (∀ j, j < m.blocks.size → out.blocks[j]? = m.blocks[j]?)⌝ ∗ slice γ a g xs)) := by
   intro k vs
-  apply Rule.inspect positions
+  apply Rule.inspect sliceValues
   intro slots
   have live : ∀ j x, xs[j]? = some x →
       ∃ b g, Slot m (advance a j) b g .int .live (.num x) ∧ b.elements = none := by

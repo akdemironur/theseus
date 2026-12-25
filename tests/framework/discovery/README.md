@@ -388,8 +388,9 @@ and the composition of the scalar and pointwise proposals. Inspect
 `FinalNegative2.log` to see the branch trying to replace a running
 maximum with a value only known to be above the initial floor.
 
-The [current source list](inference.sha256) includes the shared plan decoder
-and per-conjunct projection. The latter adds 20 lines and 166 tokens to
+The [current source list](inference.sha256) includes `LoopSyntax`, shared
+by scalar and mutable analysis. Rebuild `ScalarBind` before `RangeCall`.
+The earlier per-conjunct projection added 20 lines and 166 tokens to
 the discovery modules, then 1,813 lines and 20,340 tokens.
 The [additional parameter study](strong/arguments/README.md) includes
 the subsequent role and initial-bound extensions. See the

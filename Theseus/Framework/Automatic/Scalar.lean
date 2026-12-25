@@ -151,6 +151,7 @@ theorem read {p : Program} {i l : Info} {n j : Nat} {id : String} {x : Int} :
   apply Rule.inspect access
   intro proof
   refine Rule.lift (out := m) (exit := .value (.num x)) (proof k vs) ?_
+  unfold Table.localEffect
   iintro ⟨W,A⟩
   imodintro
   iframe W A

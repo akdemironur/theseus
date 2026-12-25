@@ -135,7 +135,7 @@ a manual Lean proof body, helper lemma, hint, branch plan or slot table.
 
 The prior independent hand-written Dutch flag comparison has 211
 lines and 2,154 tokens across its proof and zone definitions. It
-supplies no proof inputs to this engine. The five added framework
+supplies no proof inputs to this engine. At the decoder revision the five added framework
 modules cost [924 lines and 10,777 tokens](../../../verification/deterministic/scalar-cost/total.md). Five reused scalar modules
 cost 743 lines and 9,597 tokens. The additional projection library,
 consumer including checks, and provider audit cost 93 / 1,217,
@@ -144,7 +144,12 @@ have 105 lines and the imported Lean programs have 1,590 lines.
 There is no demonstrated reduction in total project cost here.
 
 [The source meter](../../../verification/deterministic/scalar-cost/mutable.py)
-checks the source and trace inventories and reports the components.
+checks the source and trace inventories. The current inventory separates
+the five mutable modules (770 lines, 8,950 tokens), five scalar modules
+(740 lines, 9,415 tokens), `RangeCall` and `RangeMode` (343 lines, 3,828
+tokens), and `LoopSyntax` (187 lines, 1,914 tokens). The last three groups
+are shared with read-only inference. Count each shared file once when
+comparing both engines together.
 Use the printed output directory as `$out`.
 
 ```sh

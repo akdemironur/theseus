@@ -33,35 +33,20 @@ theorem Runs.discover [WellFoundedRelation β] (ann : Discovery α β) (start : 
     (exit : ∀ s, ann.valid s → ¬ ann.active s →
       Runs p c (fill (ann.locals s) env) (ann.slots s) (ann.data s) ss Q) :
     Runs p c env n ys (.loop test step .skip true :: ss) Q := by
-  intro store cur R k vs w Φ f next
-  let tail := ss.map Instr.exec ++ k
-  apply To.wp (t := .live (loopTest test step .skip ++ tail) vs cur)
-  · exact Segment.one rfl rfl
-  suffices walk : ∀ s, ann.valid s → ∀ store cur,
-      Frame c.caller store cur c.base (ann.slots s) (fill (ann.locals s) env) →
-      (Holds c (ann.data s) store ∗ R ⊢ wp p (.live (loopTest test step .skip ++ tail) vs cur) w Φ) by
-    rw [locals, cost] at f
-    rw [content]
-    exact walk start initial store cur f
-  intro s
-  induction s using (InvImage.wf ann.rank WellFoundedRelation.wf).induction with
-  | h s ih =>
-    intro valid store cur frame
-    apply Indexed.inspect Holds.values
-    intro vals
-    apply To.wp (guard s valid _ _ _ frame vals _ _)
-    letI := ann.dec s
-    by_cases active : ann.active s
-    · rw [decide_eq_true active]
-      apply To.wp (To.choose (b := true) rfl)
-      apply body s valid active _ _ R (.again test step .skip :: tail) _ _ _ frame
-      rintro _ _ _ store' cur' ⟨t,ok,smaller,rfl,rfl,rfl⟩ frame'
-      apply To.wp _ (ih t smaller ok store' cur' frame')
-      refine To.step (u := .live (.exec .skip :: (loopTest test step .skip ++ tail)) vs cur')
-        rfl rfl ?_
-      exact Exec.skip _ _
-    · rw [decide_eq_false active]
-      exact To.wp (To.choose (b := false) rfl) (exit s valid active _ _ _ _ _ _ _ frame next)
+  let inv : α → PostState := fun s ρ t xs =>
+    ann.valid s ∧ ρ = fill (ann.locals s) env ∧ t = ann.slots s ∧ xs = ann.data s
+  letI := ann.dec
+  have wf := InvImage.wf ann.rank WellFoundedRelation.wf
+  refine Runs.iterate inv ann.active _ (fun x P => wf.induction (C := P) x)
+    start ⟨initial,locals,cost,content⟩ ?_ ?_ ?_
+  · rintro s _ _ _ ⟨valid,rfl,rfl,rfl⟩
+    exact guard s valid
+  · rintro s _ _ _ ⟨valid,rfl,rfl,rfl⟩ active store cur R k vs w Φ f next
+    apply body s valid active _ _ R _ _ _ _ f
+    rintro _ _ _ _ _ ⟨t,ok,lt,rfl,rfl,rfl⟩ g
+    exact next _ _ _ _ _ ⟨t,lt,ok,rfl,rfl,rfl⟩ g
+  · rintro s _ _ _ ⟨valid,rfl,rfl,rfl⟩
+    exact exit s valid
 
 theorem Discovery.natRank {t s : Nat} : WellFoundedRelation.rel t s ↔ t < s :=
   Iff.rfl

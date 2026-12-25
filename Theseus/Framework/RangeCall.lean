@@ -1,5 +1,5 @@
 import Theseus.Framework.RangeRules
-import Theseus.Framework.Select
+import Theseus.Framework.ScalarBind
 
 /-! Free functions taking a mutable pointer and a length. The caller
     receives the transformed range, all unrelated resources and exact
@@ -29,8 +29,6 @@ def withData (m : Memory) (data : String) (a : Addr) :=
 def withArgs (m : Memory) (data len : String) (a : Addr) (n : Nat) :=
   grow m (withData m data a) (args data len a n) (argSize len n)
 
-def barrier (nonThrowing : Bool) (k : Code) := if nonThrowing then Instr.barrier :: k else k
-
 variable {p : Program} {m store cur : Memory} {a : Addr} {data len : String}
   {n : Nat} {k : Code} {vs : Stack} {γ : GName}
 
@@ -42,33 +40,16 @@ theorem invoke (d : Definition p) (ps : d.fn.params = [⟨data,.ptr .int,false�
     To p (.live (.invoke info d.key order :: k) stack m)
       (.live (.exec d.fn.body :: .endCall d.key .void :: barrier d.fn.nonThrowing k)
         vs (withArgs m data len a n)) := by
-  have free : isMethod p d.key = false := by
-    simp only [isMethod,direct,d.found]
-    cases hd : d.fn
-    rw [hd] at ps
-    simp only at ps
-    subst_vars
-    simp [plain]
-  have runtime : m.inConstant = false := by simp [Memory.inConstant,r.runtime]
-  have ptr : bindParam m.enter ⟨data,.ptr .int,false⟩ (.ptr a) = .ok (withData m data a) := by
-    have space : ¬ m.blocks.size ≥ 2^31 := by omega
-    simp [bindParam, Memory.bind, Memory.enter, Memory.reserve,space,
-      Bind.bind, Except.bind, Pure.pure, Except.pure]
-    rfl
-  have count : bindParam (withData m data a) ⟨len,.int,false⟩ (.num n) =
-      .ok (withArgs m data len a n) := by
-    have first : (withData m data a).blocks.size = m.blocks.size+1 :=
-      Array.size_push ..
-    have space : ¬ (withData m data a).blocks.size ≥ 2^31 := by omega
-    simp [bindParam, Memory.bind,Memory.reserve,space,
-      Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [first]
-    rfl
-  refine Segment.one ?_ rfl
-  change [(dispatch p (.invoke info d.key order) k stack m).2] = _
-  simp only [dispatch,direct,Bool.false_eq_true,ite_false,Theseus.invoke,gathered,free]
-  simp [enterFunction,d.found,runtime,ps,result,plain,List.foldlM,ptr,count,
-    Bind.bind,Except.bind,Pure.pure,Except.pure]
+  let pointer := Scalar.Arg.ptr data a
+  let count := Scalar.Arg.int len n
+  have first := (Frame.start r).enter
+  have ptr := Scalar.bindOne pointer first (by omega)
+  have sz := Scalar.bindOne count (first.allocate (d := pointer.binding 0) rfl) (by omega)
+  rw [← result]
+  refine Scalar.enterBound d [pointer,count] ps direct (by simpa [pointer,Scalar.Arg.param] using plain)
+    r.runtime ?_ gathered
+  simp only [List.map_cons,List.map_nil,List.zip_cons_cons,List.zip_nil_left,List.foldlM_cons,
+    List.foldlM_nil,ptr,sz,Bind.bind,Except.bind,Pure.pure,Except.pure]
   rfl
 
 theorem leave {ds : List Binding} (f : Frame m store cur a n [ds])
@@ -79,10 +60,7 @@ theorem leave {ds : List Binding} (f : Frame m store cur a n [ds])
   · change [fallthrough name .void _ _ _] = _
     simp [fallthrough,notMain]
     rfl
-  apply Segment.trans (To.leave f.noDtor) (w := [])
-  cases noThrow
-  · exact .refl
-  · exact Segment.one rfl rfl
+  exact f.popCall noThrow
 
 theorem Frame.restore (f : Frame m store cur a n []) : heap γ store ⊢ heap γ cur := by
   apply heap.transport _ f.runtimeNow

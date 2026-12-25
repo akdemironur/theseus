@@ -17,16 +17,14 @@ export PATH="$prefix/bin:$PATH"
 out=$(mktemp -d)
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
-# Resolve all the existing dependencies in place. Compile the four shared
-# modules once, inside this output directory. Never write into the project.
+shared=(ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall)
+# Build fresh objects for the shared modules and link their dependencies.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
 done
 for item in "$lib"/Theseus/Framework/*; do
-  case "${item##*/}" in
-    ScalarBind.*|ScalarOrders.*|ScalarRead.*|ScalarCall.*) continue ;;
-  esac
-  ln -s "$item" "$out/Theseus/Framework/"
+  file=${item##*/}
+  [[ " ${shared[*]} " == *" ${file%%.*} "* ]] || ln -s "$item" "$out/Theseus/Framework/"
 done
 packages="$repo/.lake/packages"
 export LEAN_PATH="$out:$packages/Qq/.lake/build/lib/lean:$packages/batteries/.lake/build/lib/lean:$packages/iris/Iris/.lake/build/lib/lean:$lib:$prefix/lib/lean"
@@ -34,11 +32,11 @@ build() {
   lean -j1 -DElab.async=false -R "$1" -o "$out/$2.olean" "$1/$2.lean"
 }
 sha256sum -c "$src/framework.sha256"
-for mod in ScalarBind ScalarOrders ScalarRead ScalarCall; do
+for mod in "${shared[@]}"; do
   if [[ -e "$src/$mod.lean" ]]; then cmp "$src/$mod.lean" "Theseus/Framework/$mod.lean"; fi
   build . "Theseus/Framework/$mod"
 done
-(cd "$out" && sha256sum Theseus/Framework/Scalar{Bind,Call,Orders,Read}.olean > shared.sha256)
+(cd "$out" && for m in "${shared[@]}"; do sha256sum "Theseus/Framework/$m.olean"; done > shared.sha256)
 unchanged() {
   sha256sum -c --quiet "$src/framework.sha256"
   (cd "$out" && sha256sum -c --quiet shared.sha256)

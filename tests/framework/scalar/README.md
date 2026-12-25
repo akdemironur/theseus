@@ -50,8 +50,9 @@ proofs do not use this execution.
 
 The common rules were committed at
 `f832e0ca34f0819727ceaeb3a945ce3366bc6d2e` before the two application proofs.
-[framework.sha256](framework.sha256) identifies the four shared modules.
-`ScalarBind` binds a list of pointer and integer arguments. `ScalarOrders`
+The current [framework.sha256](framework.sha256) covers six shared modules.
+`ScalarBind` binds a list of pointer and integer arguments. The driver
+rebuilds `RangeCall` and `RangeMode` against that same entry rule. `ScalarOrders`
 checks indexed permutations and puts values back in declaration order.
 `ScalarRead` proves expression, local update, branch and ranked loop rules
 over a fixed caller memory. `ScalarCall` handles the trailing return, both
@@ -71,7 +72,7 @@ the execution rules, independently of the spelling of `const`.
 
 ## Reproduce offline
 
-Use the pinned Theseus checkout containing the four modules, its existing
+Use the pinned Theseus checkout containing the shared modules, its existing
 Lean toolchain and dependencies, and the configured Clang 22 importer.
 From the project root, with the dependencies already installed, the build
 targets are `lake build theseus Theseus.Framework.RangeMode Theseus.Library.Execution`.

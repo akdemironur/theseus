@@ -1,9 +1,15 @@
-import Theseus.Framework.RangeMode
+import Theseus.Framework.RangeFrame
+import Theseus.Framework.Select
+import Theseus.Logic.ReturnRules
 
-/-! Entry for ordinary integer functions with scalar by-value parameters.
+/-! Entry for ordinary free functions with scalar by-value parameters.
     Parameter order determines the slot. Lexical lookup sees the last
     allocated binding first. Even the empty list introduces a scope. -/
-namespace Theseus.Framework.Buffer.Scalar
+namespace Theseus.Framework.Buffer
+
+def barrier (nonThrowing : Bool) (k : Code) := if nonThrowing then Instr.barrier :: k else k
+
+namespace Scalar
 open Logic Logic.Indexed
 
 inductive Arg where
@@ -52,19 +58,19 @@ theorem bindAll (args : List Arg) (f : Frame m m cur a n [ds])
         Bind.bind,Except.bind]
       exact called
 
-theorem invoke {k : Code} {vs : Stack}
+/-- Once binding succeeds, dispatch does not depend on the return type. -/
+theorem enterBound {k : Code} {vs : Stack} {out : Memory}
     (d : Definition p) (args : List Arg) (ps : d.fn.params = args.map Arg.param)
-    (result : d.fn.result = .int) (direct : isVirtual d.key = false)
+    (direct : isVirtual d.key = false)
     (plain : args.head?.map (fun x => x.param.id) ≠ some "this")
-    (start : Frame m m m a 0 []) (room : m.blocks.size + args.length ≤ 2^31)
+    (runtime : m.constantFloor = none)
+    (called : ((args.map Arg.param).zip (args.map Arg.value)).foldlM
+      (fun mem (param,v) => bindParam mem param v) m.enter = .ok out)
     {info : Info} {order : List Nat} {stack : Stack}
     (gathered : gather order stack = (args.map Arg.value,vs)) :
-    ∃ cur, Frame m m cur a args.length (env args) ∧
-      To p (.live (.invoke info d.key order :: k) stack m)
-        (.live (.exec d.fn.body :: .endCall d.key .int :: barrier d.fn.nonThrowing k) vs cur) := by
-  obtain ⟨out,frame,called⟩ := bindAll args start.enter room
-  rw [Nat.zero_add] at frame
-  refine ⟨out,frame,Segment.one ?_ rfl⟩
+    To p (.live (.invoke info d.key order :: k) stack m)
+      (.live (.exec d.fn.body :: .endCall d.key d.fn.result :: barrier d.fn.nonThrowing k) vs out) := by
+  refine Segment.one ?_ rfl
   have free : isMethod p d.key = false := by
     simp only [isMethod,direct,d.found]
     cases hd : d.fn
@@ -76,20 +82,57 @@ theorem invoke {k : Code} {vs : Stack}
     | cons x xs =>
       have hx : x.param.id ≠ "this" := fun h => plain (congrArg some h)
       simp [hx]
-  have runtime : m.inConstant = false := by simp [Memory.inConstant,start.runtime]
+  have ordinary : m.inConstant = false := by simp [Memory.inConstant,runtime]
   change [(dispatch p (.invoke info d.key order) k stack m).2] = _
   simp only [dispatch,direct,Bool.false_eq_true,ite_false,Theseus.invoke,gathered,free]
   cases args with
   | nil =>
     change Except.ok m.enter = Except.ok out at called
     cases called
-    simp [enterFunction,d.found,runtime,ps,result,Bind.bind,Except.bind,Pure.pure,Except.pure]
+    simp [enterFunction,d.found,ordinary,ps,Bind.bind,Except.bind,Pure.pure,Except.pure]
     rfl
   | cons x xs =>
     have hx : x.param.id ≠ "this" := fun h => plain (congrArg some h)
     simp only [List.map_cons,List.zip_cons_cons,List.foldlM_cons,Bind.bind,Except.bind] at called
-    simp [enterFunction,d.found,runtime,ps,result,hx,Bind.bind,Except.bind,Pure.pure,Except.pure]
+    simp [enterFunction,d.found,ordinary,ps,hx,Bind.bind,Except.bind,Pure.pure,Except.pure]
     rw [called]
     rfl
 
-end Theseus.Framework.Buffer.Scalar
+theorem invoke {ty : Ty} {k : Code} {vs : Stack}
+    (d : Definition p) (args : List Arg) (ps : d.fn.params = args.map Arg.param)
+    (result : d.fn.result = ty) (direct : isVirtual d.key = false)
+    (plain : args.head?.map (fun x => x.param.id) ≠ some "this")
+    (start : Frame m m m a 0 []) (room : m.blocks.size + args.length ≤ 2^31)
+    {info : Info} {order : List Nat} {stack : Stack}
+    (gathered : gather order stack = (args.map Arg.value,vs)) :
+    ∃ cur, Frame m m cur a args.length (env args) ∧
+      To p (.live (.invoke info d.key order :: k) stack m)
+        (.live (.exec d.fn.body :: .endCall d.key ty :: barrier d.fn.nonThrowing k) vs cur) := by
+  obtain ⟨out,frame,called⟩ := bindAll args start.enter room
+  rw [Nat.zero_add] at frame
+  rw [← result]
+  exact ⟨out,frame,enterBound d args ps direct plain start.runtime called gathered⟩
+
+end Scalar
+
+open Logic
+variable {p : Program} {m store cur : Memory} {a : Addr} {n : Nat} {vs : Stack} {k : Code}
+
+/-- Both forms of return retire the parameters and remove a possible barrier. -/
+theorem Frame.popCall {ds : List Binding} (f : Frame m store cur a n [ds])
+    (nt : Bool) :
+    To p (.live (.leave :: barrier nt k) vs cur) (.live k vs cur.leave) := by
+  apply Segment.trans (To.leave f.noDtor) (w := [])
+  cases nt
+  · exact .refl
+  · exact Segment.one rfl rfl
+
+/-- Retire the body and parameter scopes after the return expression.
+    That expression may itself have allocated and retired private slots. -/
+theorem Frame.returnTo {ds ps : List Binding} (f : Frame m store cur a n [ds,ps])
+    {name : String} {ty : Ty} {nt : Bool} :
+    To p (.live (.jump .ret :: .leave :: .endCall name ty :: barrier nt k) vs cur)
+      (.live k vs cur.leave.leave) :=
+  (Arguments.jumpScope f.noDtor).trans (To.step rfl rfl (f.leave.popCall nt))
+
+end Theseus.Framework.Buffer

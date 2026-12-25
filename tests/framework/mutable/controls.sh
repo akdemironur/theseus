@@ -80,7 +80,8 @@ reject overflow Reverse '' 's/tmp = a\[lo\];/tmp = 2147483647; ++tmp; tmp = a[lo
 reject wrong-filter Remove '' 's/a\[i\] != key/a[i] == key/' "$open" \
     'rest.rest.rest.refine_1.right.right.right.right.left' \
     'List.take (s.snd.snd + 1) (s.fst.set s.snd.snd (cell s.fst s.snd.fst)) = List.filter (fun x => decide (x ≠ key)) (List.take (s.snd.fst + 1) xs)'
-reject outside Frame '' '/data\[cursor\] = cursor;/a\        else data[cursor] = data[cursor];' \
+reject outside Frame '' '/data\[cursor\] = cursor;/a\
+        else data[cursor] = data[cursor];' \
     'Tactic `cpp_mutable` failed: unproved write outside modifies before successor' \
     '_permission' 'Within (writes xs key) s.snd'
 reject stalled Fill '' '/^int fill_count/,/^}/ { s/++i;/i = i;/; s/++hits;/hits = hits;/; }' \

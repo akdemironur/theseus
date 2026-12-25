@@ -34,6 +34,19 @@ theorem Remaining.empty (h : Remaining L xs rest m out cost) (before : Frame L x
   obtain ⟨was,outside⟩ := h.only _ _ alive
   exact outside (before.cover _ _ was)
 
+/-- Cleanup starts from the actual post-expression inventory and passes
+    the reclaimed outer scope to the caller, preserving the event history. -/
+theorem Cleanup.returned (cleanup : Cleanup L p xs cost) (frame : Frame L xs [{}] n m)
+    (space : n + cost ≤ 2^31) (finish : Finish p γ x Q) :
+    heap γ m ∗ L.resources γ xs ⊢
+      wp p (.live (.leave :: .jump .ret :: endCall) [.num x] m) word Q := by
+  refine (cleanup frame.live frame.scopes rfl (by rwa [frame.size])).use ?_
+  intro exit out w
+  iintro ⟨W,%done⟩
+  obtain ⟨rfl,after⟩ := done
+  simp only [resume]
+  iapply finish _ _ after.scopes (after.empty frame) $$ W
+
 theorem Run.ret {d : Nat} {z : Int} (read : Expression L p xs n e (.num z) ys cost)
     (answer : z = x) (cleanup : Cleanup L p ys d) (space : n + cost + d ≤ 2^31) :
     Run L p .normal xs n [.ret (some e)] x := by
@@ -50,14 +63,8 @@ theorem Run.ret {d : Nat} {z : Int} (read : Expression L p xs n e (.num z) ys co
   obtain ⟨rfl,rfl,current⟩ := facts
   have jump : To p (.live k [.num x] mid)
       (.live (.leave :: .jump .ret :: endCall) [.num x] mid) := Segment.one rfl rfl
-  have leave := cleanup (γ := γ) (k := .jump .ret :: endCall) (vs := [.num x])
-    current.live current.scopes rfl (by rwa [current.size])
   simp only [resume,List.append_nil]
-  iapply jump.wp (leave.use (fun exit out w => by
-    iintro ⟨W,%done⟩
-    obtain ⟨rfl,after⟩ := done
-    simp only [resume,List.nil_append]
-    iapply finish _ _ after.scopes (after.empty current) $$ W)) $$ [$W $A]
+  iapply jump.wp (cleanup.returned current space finish) $$ [$W $A]
 
 theorem recovered (live : m.blocks[j]? = some (some (errorBlock x)))
     (only : ∀ l b, m.blocks[l]? = some (some b) → l = j) :

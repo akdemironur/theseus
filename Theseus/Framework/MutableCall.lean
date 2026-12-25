@@ -68,8 +68,7 @@ private theorem Body.supported (body : Body p c xs key args cost post ty s) :
   · exact .inl rfl
   · contradiction
 
-/-- Scalar.invoke handles integer calls. For a void result use the same
-    argument binding lemma, retaining the actual endCall instruction. -/
+/-- Restrict the ordinary entry rule to the result types supported by Body. -/
 theorem invoke (d : Definition p) (actual : List Scalar.Arg)
     (params : d.fn.params = actual.map Scalar.Arg.param)
     (result : d.fn.result = .int ∨ d.fn.result = .void)
@@ -82,38 +81,8 @@ theorem invoke (d : Definition p) (actual : List Scalar.Arg)
       To p (.live (.invoke info d.key order :: k) stack m)
         (.live (.exec d.fn.body :: .endCall d.key d.fn.result :: barrier d.fn.nonThrowing k)
           vs out) := by
-  rcases result with int | void
-  · rw [int]
-    exact Scalar.invoke d actual params int direct plain start room gathered
-  obtain ⟨out,f,called⟩ := Scalar.bindAll actual start.enter room
-  rw [Nat.zero_add] at f
-  refine ⟨out,f,Segment.one ?_ rfl⟩
-  have free : isMethod p d.key = false := by
-    simp only [isMethod,direct,d.found]
-    cases hd : d.fn
-    rw [hd] at params
-    simp only at params
-    subst_vars
-    cases actual with
-    | nil => rfl
-    | cons x _ =>
-      have hx : x.param.id ≠ "this" := fun h => plain (congrArg some h)
-      simp [hx]
-  have runtime : m.inConstant = false := by simp [Memory.inConstant,start.runtime]
-  change [(dispatch p (.invoke info d.key order) k stack m).2] = _
-  simp only [dispatch,direct,Bool.false_eq_true,ite_false,Theseus.invoke,gathered,free]
-  cases actual with
-  | nil =>
-    change Except.ok m.enter = Except.ok out at called
-    cases called
-    simp [enterFunction,d.found,runtime,params,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rfl
-  | cons x _ =>
-    have hx : x.param.id ≠ "this" := fun h => plain (congrArg some h)
-    simp only [List.map_cons,List.zip_cons_cons,List.foldlM_cons,Bind.bind,Except.bind] at called
-    simp [enterFunction,d.found,runtime,params,hx,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [called]
-    rfl
+  rcases result with ret | ret <;> rw [ret] <;>
+    exact Scalar.invoke d actual params ret direct plain start room gathered
 
 /-- Evaluate against the final contents and then leave both scopes. -/
 theorem Body.finish (body : Body p c xs key args cost post ty s)
@@ -143,15 +112,8 @@ theorem Body.finish (body : Body p c xs key args cost post ty s)
       rintro _ _ ys store' mid ⟨_,_,rfl,rfl,len,z,read,fits,ok⟩ f
       apply Indexed.inspect Holds.values
       intro vals
-      apply To.wp (Arguments.ret (read _ _ _ f vals))
-      apply To.wp (Arguments.jumpScope f.noDtor)
-      apply To.wp (t := .live (.leave :: barrier nt k) (.num z :: vs) mid.leave)
-        (Segment.one rfl rfl)
-      apply To.wp (To.leave f.leave.noDtor)
-      have done := next ys (.num z) _ _ ok (.inr ⟨_,rfl,fits⟩) len f.leave.leave
-      cases nt
-      · exact done
-      · exact To.wp (Segment.one rfl rfl) done
+      apply To.wp ((Arguments.ret (read _ _ _ f vals)).trans f.returnTo)
+      exact next ys (.num z) _ _ ok (.inr ⟨_,rfl,fits⟩) len f.leave.leave
     next => contradiction
   · contradiction
 

@@ -30,20 +30,40 @@ theorem Inclusion.patch (h : Inclusion T S f) (change : Patch T.book old new m o
   · exact fun j hj => (change.paid j (h.owns.mp hj)).imp_left h.owns.mpr
   · exact fun j block ge live => h.owns.mpr (change.added j block ge live)
 
+theorem Inclusion.inward (h : Inclusion T S f) (change : Patch S.book (old.map f) (new.map f) m out cost) :
+    Patch T.book old new m out cost := by
+  refine ⟨?_,change.size,fun j lt away => change.idle j lt (mt h.owns.mp away),?_,?_⟩
+  · intro x hx
+    exact Eq.mp (h.valid out x) (change.live (f x) (List.mem_map_of_mem hx))
+  · exact fun _ owned => (change.paid _ (h.owns.mpr owned)).imp_left h.owns.mp
+  · exact fun _ _ ge live => h.owns.mp (change.added _ _ ge live)
+
 theorem Inclusion.bundle (h : Inclusion T S f) (γ : GName) (xs : List α) :
     S.bundle γ (xs.map f) = T.bundle γ xs := by
   induction xs with
   | nil => rfl
   | cons _ _ ih => simp only [List.map_cons,Table.bundle,ih,h.resource]
 
+/-- Changing the inventory representation preserves a local rule in
+    either direction. The machine state, continuation, cost, exit and
+    physical scopes stay fixed, even when no bindings are consumed. -/
+theorem Inclusion.transfer (h : Inclusion T S f) (old new : List α)
+    {scopes : List Scope} {exit : Exit} {start : State} {k : Code} {vs : Stack} :
+    Rule γ p start m (S.bundle γ (old.map f)) k vs
+      (S.localEffect (old.map f) (new.map f) m scopes cost γ exit) ↔
+    Rule γ p start m (T.bundle γ old) k vs (T.localEffect old new m scopes cost γ exit) := by
+  have eq (out : Memory) : Patch S.book (old.map f) (new.map f) m out cost =
+      Patch T.book old new m out cost := propext ⟨h.inward,h.patch⟩
+  unfold localEffect
+  simp only [h.bundle,eq]
+
 /-- One method, independent of the types and ordering of every other binding. -/
 def Operation (T : Table α) (p : Program) (key : String) (a : α) (n : Nat)
     (e : Expr) (v : Value) (b : α) (cost : Nat) :=
   ∀ {m : Memory} γ k vs, T.valid m a → m.lookup key = .ok (.loc (T.loc a)) →
     m.blocks.size = n → m.blocks[0]? = some none → m.constantFloor = none → Object.Ordinary k →
-    Rule γ p (.live (.eval e :: k) vs m) m (T.bundle γ [a]) k vs fun actual out events =>
-      iprop(⌜actual = .value v ∧ events = [] ∧ out.scopes = m.scopes ∧
-        out.constantFloor = none ∧ Patch T.book [a] [b] m out cost⌝ ∗ T.bundle γ [b])
+    Rule γ p (.live (.eval e :: k) vs m) m (T.bundle γ [a]) k vs
+      (T.localEffect [a] [b] m m.scopes cost γ (.value v))
 
 theorem Operation.liftWith {ready : List β → Prop} (op : T.Operation p key a n e v b cost) (h : Inclusion T S f)
     (cut : Edit S.id key (f a) (f b) xs zs zs ys)
@@ -58,20 +78,10 @@ theorem Operation.liftWith {ready : List β → Prop} (op : T.Operation p key a 
   rw [loc] at located
   have live := extract cut.before (forget ok)
   rw [h.valid] at live
-  refine Rule.consequence (op γ k vs live located ok.size ok.zero ok.runtime ordinary) ?_ ?_
-  · exact (h.bundle γ [a]).symm ▸ .rfl
-  intro actual out events
-  unfold effect
-  iintro ⟨%facts,R⟩
-  obtain ⟨rfl,rfl,sc,rt,change⟩ := facts
-  isplitl []
-  · ipureintro
-    have names : m.scopes = S.scope xs :: rest := ok.scopes
-    rw [same] at names
-    exact ⟨rfl,rfl,sc.trans names,rt,h.patch change⟩
-  have eq : S.bundle γ [f b] = T.bundle γ [b] := h.bundle γ [b]
-  rw [eq]
-  iexact R
+  have rule := (h.transfer [a] [b]).mpr (op γ k vs live located ok.size ok.zero ok.runtime ordinary)
+  have names : m.scopes = S.scope ys :: rest := ok.scopes.trans (congrArg (· :: rest) same)
+  rw [names] at rule
+  exact rule
 
 theorem Operation.lift (op : T.Operation p key a n e v b cost) (h : Inclusion T S f)
     (cut : Edit S.id key (f a) (f b) xs zs zs ys)
@@ -101,9 +111,8 @@ def Introduction (T : Table α) (p : Program) (n : Nat) (s : Stmt) (a : α) (cos
   ∀ {m : Memory} {sc rest} γ k, m.scopes = sc :: rest →
     m.blocks.size = n → m.blocks[0]? = some none → m.constantFloor = none →
     sc.exits.filter (·.2 != .loc ⟨n,0⟩) = sc.exits → Object.Ordinary k →
-    Rule γ p (.live (.exec s :: k) [] m) m iprop(emp) k [] fun actual out events =>
-      iprop(⌜actual = .fall ∧ events = [] ∧ out.scopes = T.extend a sc :: rest ∧
-        out.constantFloor = none ∧ Patch T.book [] [a] m out cost⌝ ∗ T.bundle γ [a])
+    Rule γ p (.live (.exec s :: k) [] m) m (T.bundle γ []) k []
+      (T.localEffect [] [a] m (T.extend a sc :: rest) cost γ .fall)
 
 theorem Introduction.liftWith {ready : List β → Prop} (op : T.Introduction p n s a cost) (h : Inclusion T S f)
     (apart : S.separate (f a::xs)) (order : ready (f a::xs)) :
@@ -120,19 +129,10 @@ theorem Introduction.liftWith {ready : List β → Prop} (op : T.Introduction p 
     simp [Nat.ne_of_lt prior]
   refine transactWith (T := S) (ready := ready) (old := []) (new := [f a]) (zs := xs) ok (.refl _) (.refl _) apart order ?_
   intro _
-  refine Rule.consequence (op γ k (forget ok).scopes ok.size ok.zero ok.runtime keep ordinary) .rfl ?_
-  intro actual out events
-  unfold effect
-  iintro ⟨%facts,R⟩
-  obtain ⟨rfl,rfl,sc,rt,change⟩ := facts
-  isplitl []
-  · ipureintro
-    change out.scopes = T.extend a (S.scope xs) :: rest at sc
-    rw [h.extend,extend_scope] at sc
-    exact ⟨rfl,rfl,sc,rt,h.patch change⟩
-  have eq : S.bundle γ [f a] = T.bundle γ [a] := h.bundle γ [a]
-  rw [eq]
-  iexact R
+  have rule := (h.transfer [] [a]).mpr
+    (op (sc := S.scope xs) γ k ok.scopes ok.size ok.zero ok.runtime keep ordinary)
+  rw [h.extend,extend_scope] at rule
+  exact rule
 
 theorem Introduction.lift (op : T.Introduction p n s a cost) (h : Inclusion T S f)
     (apart : S.separate (f a::xs)) (order : S.ordered (f a::xs)) :

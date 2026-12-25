@@ -97,7 +97,7 @@ and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
 bash verify-auto.sh /absolute/path/to/theseus
 ```
 
-[verify-auto.sh](verify-auto.sh) checks [seven source hashes](inference.sha256),
+[verify-auto.sh](verify-auto.sh) checks [ten source hashes](inference.sha256),
 builds the modules once, checks the same object hashes around each consumer
 and compares three translations using the native importer. Lean tracing in
 `Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,
@@ -108,9 +108,9 @@ invariants and proof scripts. [Command hashes](commands.sha256) and
 and objective use, required dependencies and axiom closures before the
 manual proofs are built. [Parity.lean](Parity.lean) then checks both
 original contracts, two framed calls and two empty calls. Its dependency
-checks exclude the earlier solutions. The script checks eleven named
-kernel acknowledgements for the three inference modules and eight new
-example and audit modules. The four base modules and `Program` are inputs
+checks exclude the earlier solutions. The script checks twelve named
+kernel acknowledgements for `LoopSyntax`, three scalar inference modules
+and eight example and audit modules. The six base modules and `Program` are inputs
 to those checks.
 
 [controls.sh](controls.sh) checks seven failures and saves full Lean goals

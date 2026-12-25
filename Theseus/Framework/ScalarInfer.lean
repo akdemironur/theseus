@@ -1,6 +1,5 @@
 import Theseus.Framework.ScalarFlow
 import Theseus.Framework.ScalarLaws
-import Lean.Elab.ConfigEval.Instances
 
 /-! Infer read-only loop annotations from an imported definition and an
     extensional result. All data from the analysis are proposals. The
@@ -9,37 +8,7 @@ namespace Theseus.Framework.Buffer.Scalar.Flow
 
 open Lean Meta Elab Command ConfigEval.EvalExpr
 
-private def fields (v : Lean.Expr) (name : Name) (arity : Nat) : MetaM (Array Lean.Expr) := do
-  let v ← whnf v
-  unless v.isAppOfArity name arity do throwError "expected {name} in loop proposal"
-  return v.getAppArgs
-
-private def pair {α β : Type} (a : Lean.Expr → MetaM α) (b : Lean.Expr → MetaM β)
-    (e : Lean.Expr) : MetaM (α × β) := do
-  let vs ← fields e ``Prod.mk 4
-  return (← a vs[2]!, ← b vs[3]!)
-
-/-- The plan is computed by reduction. Bound recursion by its own tree
-    height, since the unreduced expression can be just a name. -/
-private def valueHeight : Val → Nat
-  | .var _ | .lit _ => 1
-  | .op _ l r => max (valueHeight l) (valueHeight r) + 1
-
-private def readValAt : Nat → Lean.Expr → MetaM Val
-  | 0, _ => throwError "inconsistent value depth in loop proposal"
-  | n+1, e => do
-    let v ← whnf e
-    if v.isAppOfArity ``Val.var 1 then return .var (← evalStringExpr v.appArg!)
-    if v.isAppOfArity ``Val.lit 1 then return .lit (← evalIntExpr v.appArg!)
-    let xs ← fields v ``Val.op 3
-    return .op (← evalStringExpr xs[0]!) (← readValAt n xs[1]!) (← readValAt n xs[2]!)
-
-private def readVal (e : Lean.Expr) : MetaM Val := do
-  let h ← Lean.Meta.reduce (mkApp (mkConst ``valueHeight) e)
-  readValAt (← evalNatExpr h) e
-
-private def readStore (e : Lean.Expr) := evalListExpr (pair evalStringExpr readVal) e
-private def readTests (e : Lean.Expr) := evalListExpr (pair readVal evalBoolExpr) e
+open LoopSyntax
 
 private def readPath (e : Lean.Expr) : MetaM Path := do
   let a ← fields e ``Path.mk 3
@@ -108,6 +77,7 @@ private def coord (c : Candidate) (id : String) : Except String String := do
 private def number (c : Candidate) (xs : String) : Val → Except String String
   | .var id => if id == c.flow.len then pure (xs ++ ".length") else coord c id
   | .lit n => if n < 0 then throw "negative induction coordinate" else pure (toString n)
+  | .read .. => throw "expected a scalar induction coordinate"
   | .op op x y => do
     unless ["+", "-", "/", "*", "%"].contains op do throw s!"unsupported induction operation {op}"
     return "(" ++ (← number c xs x) ++ " " ++ op ++ " " ++ (← number c xs y) ++ ")"
@@ -148,20 +118,6 @@ private def value (c : Candidate) : Val → Except String String
   | .var id => if id == c.flow.arg then pure "key" else return "(↑" ++ (← coord c id) ++ " : Int)"
   | x => return "(↑" ++ (← number c "c.xs" x) ++ " : Int)"
 
-private def predicate (c : Candidate) (v : Val) : Except String String := do
-  let .op op l r := v | throw "expected a path comparison"
-  let symbol ← match op with
-    | "==" => pure "="
-    | "!=" => pure "≠"
-    | "<" => pure "<"
-    | ">" => pure ">"
-    | "<=" => pure "≤"
-    | ">=" => pure "≥"
-    | _ => throw s!"no checked comparison rule for {op}"
-  return "(" ++ (← value c l) ++ " " ++ symbol ++ " " ++ (← value c r) ++ ")"
-
-private def indent (lines : List String) := lines.map ("  " ++ ·)
-
 private def closeStep (c : Candidate) (q : Path) : Except String (List String) := do
   let next ← values c q.values
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
@@ -178,17 +134,9 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
     if let [q] := paths then
       unless q.resolved.isEmpty do throw "uncovered path"
       return ["scalar_sweep"] ++ (← closeStep c q)
-    let some ((test,_) :: _) := paths.head?.map (·.resolved) | throw "no common guard"
-    let mut yes := []
-    let mut no := []
-    for q in paths do
-      let (v,b) :: tail := q.resolved | throw "unbalanced paths"
-      unless v == test do throw "paths disagree on the branch operand"
-      let rest := {q with resolved := tail}
-      if b then yes := rest :: yes else no := rest :: no
-    unless !yes.isEmpty && !no.isEmpty do throw "incomplete guard alternatives"
+    let (test,yes,no) ← splitPaths paths Path.resolved fun q tail => {q with resolved := tail}
     let mut lines := []
-    let cond ← predicate c test
+    let cond ← predicate (value c) test
     for (index,j) in (accesses test).eraseDups.zipIdx do
       let i ← number c "c.xs" index
       let h := "inside" ++ toString j
@@ -204,8 +152,8 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
           ["  | " ++ cut ++ "¬ " ++ cond ++ " := by"] ++ indent byOrder ++
           ["  | fail \"the result predicate must partition the observed comparison at the read index\""]
     return lines ++ ["scalar_sweep", "scalar_split " ++ cond, "case positive =>"] ++
-      indent (← discharge c fuel yes.reverse) ++ ["case negative =>"] ++
-      indent (← discharge c fuel no.reverse)
+      indent (← discharge c fuel yes) ++ ["case negative =>"] ++
+      indent (← discharge c fuel no)
 
 private def propagate (c : Candidate) : Except String (List String) := do
   let p := c.flow
@@ -242,16 +190,6 @@ private def proof (c : Candidate) : Except String String := do
     "theorem correct : spec := by"] ++ indent actions)
 
 initialize registerTraceClass `Theseus.scalar.infer
-
-private def atSource (info : SourceInfo) (s : Syntax) : Syntax :=
-  match s with
-  | .node _ kind args =>
-    .node info kind (args.attach.map fun child => atSource info child.val)
-  | other => other.setInfo info
-termination_by sizeOf s
-decreasing_by
-  apply Nat.lt_of_lt_of_le (Array.sizeOf_lt_of_mem child.property)
-  simp +arith
 
 /-- All generated identifiers are fixed or positional. Source IDs and
     user input are never spliced as strings into the tactic script. -/

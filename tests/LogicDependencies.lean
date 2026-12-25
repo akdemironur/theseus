@@ -797,7 +797,7 @@ private def checkQueue (bounded executions : List Name) (isolated : NameSet) : C
   let qCallRules := [``Framework.Borrowed.verify,``Framework.Borrowed.contractOf,
     ``Applications.Bounded.expose,``Framework.Borrowed.Plan.array,``Framework.Borrowed.Plan.scalar,
     ``Framework.Borrowed.Plan.construct,``Framework.Borrowed.Plan.guard,``Framework.Borrowed.Plan.returnValue,
-    ``Framework.Borrowed.Effect.output,``Framework.Borrowed.Effect.pass,``Framework.Borrowed.Return.prove,
+    ``Framework.Borrowed.Effect.ofRead,``Framework.Borrowed.Effect.output,``Framework.Borrowed.Effect.pass,``Framework.Borrowed.Return.prove,
     ``Framework.Borrowed.Finish.object,``Framework.Borrowed.Finish.last,``Framework.Borrowed.Sweep.data,
     ``Indexed.retire_array,``Indexed.Method.unary,``Indexed.wp_call2]
   let qBlocked := noQueueScript ++ qNoClient ++ [``Library.Queue.concrete,``Library.Queue.library,
@@ -902,11 +902,16 @@ private def checkMixed (bounded executions : List Name) (isolated : NameSet) : C
      ``Framework.Automatic.Table.Operation.lift,``Framework.Automatic.Table.Destructor.cleanup,
      ``Framework.Automatic.Run.branch,``Framework.Automatic.Run.inner,
      ``Framework.Automatic.Run.ret,``Framework.Automatic.Run.normal] isolated
+  for ruleName in [``Framework.Automatic.Table.Operation.liftWith,
+      ``Framework.Automatic.Table.Introduction.liftWith,``Framework.Automatic.Table.Inclusion.introduce,
+      ``Framework.Automatic.Table.Inclusion.invoke] do
+    audit s!"Inventory transfer {ruleName}" [ruleName] hidden
+      [``Framework.Automatic.Table.Inclusion.transfer] isolated
   audit "Method at a nested return"
     [``Framework.Automatic.Table.Operation.returning,``Framework.Automatic.Run.innerCall] hidden
-    [``Framework.Automatic.Table.transactWith,``Framework.Automatic.Table.accessed,
-     ``Framework.Automatic.Table.Inclusion.patch,``Framework.Automatic.Frame.update,
-     ``Framework.Automatic.earlyJump,``Logic.Indexed.heap.transport,``Logic.Arguments.jumpScope,
+    [``Framework.Automatic.Run.innerExpression,``Framework.Automatic.Table.transactWith,
+     ``Framework.Automatic.Table.accessed,``Framework.Automatic.Table.Inclusion.patch,
+     ``Framework.Automatic.Frame.update,``Framework.Automatic.earlyJump,``Logic.Indexed.heap.transport,``Logic.Arguments.jumpScope,
      ``Memory.enter,``Memory.leave,``Step] isolated
   audit "Read an outer integer after entering an empty scope"
     [``Framework.Automatic.WithInt.outer] hidden
@@ -1071,7 +1076,7 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
   audit "Return an expression through cleanup" [``Framework.Automatic.Run.innerExpression]
     (``Framework.Automatic.Run.innerCall :: `Theseus.Applications :: noBodies)
     [``Framework.Automatic.Returning,``Framework.Automatic.Cleanup,
-     ``Arguments.block,``Framework.Automatic.earlyJump] isolated
+     ``Framework.Automatic.Cleanup.returned,``Arguments.block,``Framework.Automatic.earlyJump] isolated
   audit "Owner observation in a returning scope" [``Applications.Owning.getInside]
     (``Applications.Owning.get :: noBodies)
     [``Applications.Owning.nestedStable,``Applications.Owning.stable,``Applications.Owning.observe,
@@ -1739,6 +1744,7 @@ private def checkFailedConstruction (bounded executions : List Name) (isolated :
 -- In particular, immutable coordinates added for search buy no stack slots.
 private def checkDiscovery (isolated : NameSet) : CoreM Unit := do
   let physical := [`Theseus.Library,`Theseus.Applications,``Theseus.run,
+    `Theseus.Framework.Buffer.LoopSyntax,
     ``Framework.Buffer.Discovery.suggest,``Framework.Buffer.Discovery.readQuery,
     ``Framework.Buffer.Discovery.Space.ofScalars,``Framework.Buffer.Mutable.Flow.discoverScalars]
   let readOnly := [``Framework.Buffer.Runs.write,``Indexed.slice.update] ++ physical
@@ -1756,12 +1762,23 @@ private def checkDiscovery (isolated : NameSet) : CoreM Unit := do
      ``Framework.Buffer.Runs.discover]
     [``Framework.Buffer.Mutable.Flow.Plan.scalarIds,``Framework.Buffer.Discovery.Space.classify,
      ``Framework.Buffer.Discovery.Space.edges,``Framework.Buffer.Discovery.Space.initialBounds] isolated
+  for (finiteName, indexedName, ruleName) in
+      [(``Framework.Buffer.Scalar.Run.localInt, ``Framework.Buffer.Runs.localInt, ``Framework.Buffer.Frame.initialize),
+       (``Framework.Buffer.Scalar.Run.localWrite, ``Framework.Buffer.Runs.localWrite, ``Framework.Buffer.Frame.modify),
+       (``Framework.Buffer.Scalar.Run.increase, ``Framework.Buffer.Runs.increase, ``Framework.Buffer.Frame.modify),
+       (``Framework.Buffer.Scalar.Run.branch, ``Framework.Buffer.Runs.branch, ``Framework.Buffer.branchTo)] do
+    audit s!"Finite rule {finiteName}" [finiteName] readOnly [ruleName] isolated
+    audit s!"Indexed rule {indexedName}" [indexedName] readOnly [ruleName] isolated
+  audit "Natural rank loop" [``Framework.Buffer.Runs.loop]
+    (``Framework.Buffer.Runs.discover :: physical)
+    [``Framework.Buffer.Runs.iterate,``Nat.strongRecOn] isolated
   audit "Well-founded physical loop" [``Framework.Buffer.Runs.discover] physical
-    [``Framework.Buffer.Holds.values,``Indexed.inspect,``To.choose,
+    [``Framework.Buffer.Runs.iterate,``Framework.Buffer.Holds.values,``Indexed.inspect,``To.choose,
      ``Framework.Buffer.Discovery.rank,``WellFounded.induction] isolated
   audit "Mutable call and return" [``Framework.Buffer.Mutable.implement] physical
     [``Framework.Buffer.wp_call_args,``Framework.Buffer.Mutable.invoke,
      ``Framework.Buffer.Scalar.bindAll,``Framework.Buffer.Mutable.Body.finish,
+     ``Framework.Buffer.Scalar.enterBound,``Framework.Buffer.Frame.returnTo,
      ``Framework.Buffer.Frame.restore,``Framework.Buffer.Frame.visible] isolated
   audit "Determined update and prefix frame"
     [``Framework.Buffer.Mutable.Contract.project,``Framework.Buffer.Contract.onPrefix]
@@ -2204,6 +2221,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Read-only scalar entry" [``Framework.Buffer.Scalar.implement]
     [`Theseus.Library,`Theseus.Applications,`Theseus.run,``Framework.Buffer.Runs.write]
     [``Framework.Buffer.Scalar.Body.finish,``Framework.Buffer.Scalar.invoke,
+     ``Framework.Buffer.Scalar.enterBound,``Framework.Buffer.Frame.returnTo,
      ``Framework.Buffer.Scalar.bindAll,``Framework.Buffer.Scalar.bindOne,``Framework.Buffer.Frame.leave]
   audit "Read-only argument order" [``Framework.Buffer.Scalar.Contract.order]
     [`Theseus.run,``Framework.Buffer.Scalar.implement]

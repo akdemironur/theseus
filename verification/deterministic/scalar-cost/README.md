@@ -42,15 +42,19 @@ measured for those four.
 |---|---:|---:|
 | Manual application pair | 160 | 1,408 |
 | Automatic application pair | 18 | 129 |
-| Common binding, orders, read and call rules | 650 | 8,564 |
-| Added data flow | 176 | 1,990 |
+| Common binding, range calls and tactics, orders, reads and returns | 990 | 12,210 |
+| Syntax and plan decoding shared with mutable inference | 187 | 1,914 |
+| Scalar data flow | 107 | 1,173 |
 | Added mathematical laws | 93 | 1,033 |
-| Added candidate construction and proof automation | 289 | 3,768 |
-| Manual pair with support once | 810 | 9,972 |
-| Automatic pair with support once | 1,226 | 15,484 |
+| Added candidate construction and proof automation | 246 | 3,176 |
+| Manual pair with support once | 1,150 | 13,618 |
+| Automatic pair with support once | 1,641 | 19,635 |
 
-The two applications save 1,279 tokens. Adding the 6,791 tokens of shared
-inference increases the combined source by 5,512 tokens. This comparison
+The two applications save 1,279 tokens. Adding the 7,296 tokens of shared
+inference increases the combined source by 6,017 tokens. The current
+inventory charges both arms for rebuilding `RangeCall` and `RangeMode`
+over `ScalarBind`. Previous measurements used prebuilt range rules.
+Count `LoopSyntax` only once across scalar and mutable inference. This comparison
 covers the listed files only. Both arms share the C++ input, translation
 and prior logic. It excludes those dependencies, audit and caller tests,
 downstream linking, compiled object sizes, timing and maintenance work.
@@ -78,7 +82,7 @@ python3 -IB "$dir/count.py" "${logs[@]}" --check "$out/count.json"
 python3 -IB "$dir/test_count.py" "${logs[@]}"
 ```
 
-The [reader](count.py) pins twelve source files and three traces. It
+The [reader](count.py) pins fifteen source files and three traces. It
 partitions the active lines, counts lexical tokens using the existing
 project meter and checks trace boundaries and root names. Blank and comment
 lines contribute only to whole-file physical lengths. The four

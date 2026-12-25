@@ -11,7 +11,8 @@ out=$(cd "$out" && pwd -P)
 cli=$(realpath "${THESEUS:-.lake/build/bin/theseus}")
 base=${LEAN_PATH:?use lake env bash}
 header=examples/library/unique_int.hpp
-engine=(Theseus.Framework.DischargePlan Theseus.Framework.Automatic.Inside Theseus.Applications.OwnerInside)
+engine=(Theseus.Framework.DischargePlan Theseus.Framework.Automatic.{Finish,Nested,Inside}
+        Theseus.Applications.OwnerInside)
 
 compile() {
   local dest=$1 from=$2 unit=$3

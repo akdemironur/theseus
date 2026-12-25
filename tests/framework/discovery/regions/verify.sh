@@ -15,9 +15,9 @@ export PATH="$prefix/bin:$PATH"
 out=$1
 mkdir -- "$out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
-shared=(RangeFrame RangeRules RangeCall RangeLocals RangeReads RangeMode
-        ScalarBind ScalarOrders ScalarRead ScalarCall ScalarLaws
-        MutableCall MutableFlow MutableLaws MutableVC MutableInfer
+shared=(RangeFrame RangeRules ScalarBind RangeCall RangeLocals RangeReads RangeMode
+        ScalarOrders ScalarRead ScalarCall ScalarLaws
+        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer
         DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 shared+=(EmptyCall EmptyMode)
 core=(RegionOrigins RegionZones RegionTransfer RegionProject RegionSlices RegionNormalize RegionDiscover)

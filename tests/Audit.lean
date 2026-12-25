@@ -1544,6 +1544,9 @@ open Theseus
 #print axioms Framework.Buffer.wp_call_args
 #print axioms Framework.Buffer.Scalar.bindOne
 #print axioms Framework.Buffer.Scalar.bindAll
+#print axioms Framework.Buffer.Scalar.enterBound
+#print axioms Framework.Buffer.Frame.popCall
+#print axioms Framework.Buffer.Frame.returnTo
 #print axioms Framework.Buffer.Scalar.invoke
 #print axioms Framework.Buffer.Scalar.View.start
 #print axioms Framework.Buffer.Scalar.Reads.localVar
@@ -2100,6 +2103,7 @@ open Theseus
 #print axioms Framework.Automatic.Table.Inclusion.owns
 #print axioms Framework.Automatic.Table.Inclusion.patch
 #print axioms Framework.Automatic.Table.Inclusion.bundle
+#print axioms Framework.Automatic.Table.Inclusion.transfer
 #print axioms Framework.Automatic.Table.Operation.liftWith
 #print axioms Framework.Automatic.Table.Operation.lift
 #print axioms Framework.Automatic.Table.extend_scope
@@ -2306,6 +2310,7 @@ open Theseus
 #print axioms Framework.Borrowed.decay
 #print axioms Framework.Borrowed.Plan.construct
 #print axioms Framework.Borrowed.Effect.literal
+#print axioms Framework.Borrowed.Effect.ofRead
 #print axioms Framework.Borrowed.Effect.read
 #print axioms Framework.Borrowed.Effect.notTrue
 #print axioms Framework.Borrowed.Effect.no
@@ -2394,6 +2399,7 @@ open Theseus
 #print axioms Framework.Automatic.Run.catching
 #print axioms Framework.Automatic.Remaining.empty
 #print axioms Framework.Automatic.Run.ret
+#print axioms Framework.Automatic.Cleanup.returned
 #print axioms Framework.Automatic.recovered
 #print axioms Framework.Automatic.receive
 #print axioms Framework.Automatic.startUnwind
@@ -3095,6 +3101,7 @@ open Theseus
 #print axioms Applications.Range.reachable
 #print axioms Applications.Range.automatedResult
 #print axioms Framework.Buffer.Frame.start
+#print axioms Framework.Buffer.Frame.empty
 #print axioms Framework.Buffer.Frame.enter
 #print axioms Framework.Buffer.Frame.runtimeNow
 #print axioms Framework.Buffer.Frame.range
@@ -3113,6 +3120,7 @@ open Theseus
 #print axioms Framework.Buffer.Frame.init
 #print axioms Framework.Buffer.Frame.declare
 #print axioms Framework.Buffer.Holds.values
+#print axioms Framework.Buffer.sliceValues
 #print axioms Framework.Buffer.Read.localVar
 #print axioms Framework.Buffer.Read.literal
 #print axioms Framework.Buffer.Read.binary
@@ -3128,7 +3136,12 @@ open Theseus
 #print axioms Framework.Buffer.Runs.localWrite
 #print axioms Framework.Buffer.Runs.write
 #print axioms Framework.Buffer.Runs.branch
+#print axioms Framework.Buffer.Frame.initialize
+#print axioms Framework.Buffer.Frame.modify
+#print axioms Framework.Buffer.branchTo
+#print axioms Framework.Buffer.Runs.prepend
 #print axioms Framework.Buffer.Runs.loop
+#print axioms Framework.Buffer.Runs.iterate
 #print axioms Framework.Buffer.invoke
 #print axioms Framework.Buffer.leave
 #print axioms Framework.Buffer.Frame.restore

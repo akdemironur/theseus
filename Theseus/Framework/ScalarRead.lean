@@ -19,8 +19,7 @@ abbrev StateAt (c : View) (cur : Memory) (n : Nat) (ρ : Env) :=
   Frame c.caller c.caller cur c.base n ρ
 
 theorem View.start (c : View) : StateAt c c.caller 0 [] :=
-  ⟨⟨rfl,rfl,.nil,by simp,by intros; omega⟩,c.within,
-    c.runtime,c.runtime,rfl,fun _ _ => rfl,fun _ _ _ => rfl,fun b _ => ⟨b.cells,by assumption⟩⟩
+  Frame.empty c.runtime c.within
 
 def Reads (p : Program) (c : View) (ρ : Env) (e : Expr) (v : Value) : Prop :=
   ∀ cur n, StateAt c cur n ρ → Eval p e cur v cur
@@ -111,43 +110,25 @@ theorem Run.localInt (room : c.caller.blocks.size + n < 2^31)
     (plain : (match e with | .cleanup .. => false | _ => true) = true)
     (read : Reads p c ((⟨id,n,.int,none,false⟩::ds)::ρ) e (.num x))
     (rest : Run p c ((⟨id,n,.int,some (.num x),false⟩::ds)::ρ) (n+1) ss Q) :
-    Run p c (ds::ρ) n (.decl ⟨id,.int,false⟩ e :: ss) Q := by
-  refine prepend ?_ rest
-  intro cur f
-  refine ⟨_,?_,f.declare id _⟩
-  intro code stack
-  refine To.step (u := .live (.eval e :: .initLocal e.info ⟨id,.int,false⟩
-    ⟨c.caller.blocks.size+n,0⟩ :: code) stack (declare c.caller cur ds ρ id n none)) ?_ rfl ?_
-  · change [startLocal ⟨id,.int,false⟩ e code stack cur] = _
-    cases e <;> first | contradiction | simp [startLocal,arrayType,f.reserve room]
-  exact (read _ _ (f.declare id none) _ _).trans (Arguments.initInt (f.init id x))
+    Run p c (ds::ρ) n (.decl ⟨id,.int,false⟩ e :: ss) Q :=
+  prepend (fun _ f => f.initialize room plain (read _ _ (f.declare id none))) rest
 
 theorem Run.increase (hit : resolve ρ id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
     (room : Fits (x+1))
     (rest : Run p c (assign ρ d.pos (.num (x+1))) n ss Q) :
-    Run p c ρ n (.eval (.unary i "++" false (.var h id)) :: ss) Q := by
-  refine prepend ?_ rest
-  intro cur f
-  have typed : Shape d.ty (.num x) := by rw [ty]; trivial
-  have slot := f.slot hit old typed
-  exact ⟨_,Exec.discard (Eval.preinc (Eval.var (f.lookup hit)) result slot.modifiable
-    (slot.load (by intro h; cases h)) room (f.scalarWrite hit old typed _)),
-    f.save (List.mem_of_find?_eq_some hit) _⟩
+    Run p c ρ n (.eval (.unary i "++" false (.var h id)) :: ss) Q :=
+  prepend (fun _ f => f.modify hit ty old fun loc slot =>
+    Exec.discard (Eval.preinc loc result slot.modifiable
+      (slot.load (by intro h; cases h)) room (slot.write _))) rest
 
 theorem Run.localWrite (hit : resolve ρ id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x))
     (rhs : Reads p c ρ e (.num y))
     (rest : Run p c (assign ρ d.pos (.num y)) n ss Q) :
-    Run p c ρ n (.eval (.binary i "=" (.var h id) e) :: ss) Q := by
-  refine prepend ?_ rest
-  intro cur f
-  have typed : Shape d.ty (.num x) := by rw [ty]; trivial
-  have slot := f.slot hit old typed
-  have eq := Except.ok.inj ((slot.write (.num y)).symm.trans (f.scalarWrite hit old typed _))
-  refine ⟨_,?_,f.save (List.mem_of_find?_eq_some hit) _⟩
-  rw [← eq]
-  exact Exec.discard (eval_assign (rhs _ _ f) (Eval.var (f.lookup hit)) slot)
+    Run p c ρ n (.eval (.binary i "=" (.var h id) e) :: ss) Q :=
+  prepend (fun _ f => f.modify hit ty old fun loc slot =>
+    Exec.discard (eval_assign (rhs _ _ f) loc slot)) rest
 
 theorem Run.branch {test : Expr} {yes no : Stmt} (path : Prop) [Decidable path]
     (guard : Reads p c ρ test (boolean (decide path)))
@@ -155,19 +136,12 @@ theorem Run.branch {test : Expr} {yes no : Stmt} (path : Prop) [Decidable path]
     (negative : ¬path → Run p c ρ n (no::ss) Q) :
     Run p c ρ n (.branch test yes no :: ss) Q := by
   intro cur k vs f
-  have t : To p (.live (.exec (.branch test yes no) :: (ss.map Instr.exec ++ k)) vs cur)
-      (.live (.choose test.info [.exec yes] [.exec no] :: (ss.map Instr.exec ++ k))
-        (boolean (decide path) :: vs) cur) :=
-    To.step rfl rfl (guard _ _ f _ _)
-  by_cases h : path
-  · obtain ⟨_,_,_,q,g,u⟩ := positive h cur k vs f
-    rw [decide_eq_true h] at t
-    refine ⟨_,_,_,q,g,t.trans ?_⟩
-    exact (To.choose (b := true) rfl).trans u
-  · obtain ⟨_,_,_,q,g,u⟩ := negative h cur k vs f
-    rw [decide_eq_false h] at t
-    refine ⟨_,_,_,q,g,t.trans ?_⟩
-    exact (To.choose (b := false) rfl).trans u
+  have chosen : Run p c ρ n ((if path then yes else no)::ss) Q := by
+    split
+    · exact positive (by assumption)
+    · exact negative (by assumption)
+  obtain ⟨_,_,_,q,g,t⟩ := chosen cur k vs f
+  exact ⟨_,_,_,q,g,(branchTo (guard _ _ f)).trans t⟩
 
 /-- Integer bindings are listed nearest first, with pointer bindings
     skipped. The read-only data is fixed by the enclosing view. -/

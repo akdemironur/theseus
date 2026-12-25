@@ -60,10 +60,13 @@ structure Frame (m store cur : Memory) (a : Addr) (n : Nat) (env : Env) : Prop e
 variable {m cur store out : Memory} {a : Addr} {n len : Nat} {env : Env}
   {ds : List Binding} {d e : Binding} {b : Block} {v : Value} {j : Nat}
 
-theorem Frame.start (r : Range m a len) : Frame m m m a 0 [] := by
-  obtain ⟨b,h,_⟩ := r.allocated
-  exact ⟨⟨rfl,rfl,.nil,by simp,by intros; omega⟩,(Array.getElem?_eq_some_iff.mp h).choose,
-    r.runtime,r.runtime,rfl,fun _ _ => rfl,fun _ _ _ => rfl,fun b hb => ⟨b.cells,hb⟩⟩
+theorem Frame.empty (runtime : m.constantFloor = none) (within : a.block < m.blocks.size) :
+    Frame m m m a 0 [] :=
+  ⟨⟨rfl,rfl,.nil,by simp,by intros; omega⟩,within,runtime,runtime,rfl,
+    fun _ _ => rfl,fun _ _ _ => rfl,fun b hb => ⟨b.cells,hb⟩⟩
+
+theorem Frame.start (r : Range m a len) : Frame m m m a 0 [] :=
+  Frame.empty r.runtime (Array.getElem?_eq_some_iff.mp r.allocated.choose_spec.1).choose
 
 theorem Frame.enter (f : Frame m store cur a n env) :
     Frame m store cur.enter a n ([]::env) := by

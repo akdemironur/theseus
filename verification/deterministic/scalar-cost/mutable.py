@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE))
 from count import ROOT, counts, partition, pinned, read, require, strip_comments, total
 
 EXAMPLES = ROOT / "tests/framework/mutable"
-LOCK = "119c2a9307e1d46854198d7bec92f1d3721d1c81c68ade6a7b99a84727682c75"
+LOCK = "f00b8db262516f7cb115ef3a2c6d4219a504a3b293ead853228964ae20ec90a1"
 TRACE = "[Theseus.mutable.infer] "
 
 
@@ -61,8 +61,10 @@ def report(output):
     apps = {name: charge(lines, files["emitted"][name]) for name, lines in files["commands"].items()}
     modules = {name: counts(lean(lines)) for name, lines in files["inference"].items()}
     totals = {kind: total(row[kind] for row in apps.values()) for kind in ("file", "command", "emitted")}
-    for prefix in ("Mutable", "Scalar"):
+    for prefix in ("Mutable", "Scalar", "Range", "LoopSyntax"):
         totals[prefix] = total(row for name, row in modules.items() if name.startswith(prefix))
+    require(total(totals[p] for p in ("Mutable", "Scalar", "Range", "LoopSyntax")) == total(modules.values()),
+            "unclassified shared module")
     return dict(modules=modules, apps=apps, totals=totals,
                 importedLines={name: len(lines) for name, lines in files["imports"].items()})
 

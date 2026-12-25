@@ -2,7 +2,6 @@ import Theseus.Framework.MutableCall
 import Theseus.Framework.MutableFlow
 import Theseus.Framework.MutableVC
 import Theseus.Framework.ScalarLaws
-import Lean.Elab.ConfigEval.Instances
 
 /-! Construct proof scripts from a symbolic pass over the selected function.
     Slots, locals and writes are inferred. Every access and scalar operation
@@ -92,40 +91,7 @@ elab "mut_ready " stage:str : tactic => withMainContext do
       else "execution premise"
     throwTacticEx `cpp_mutable goal m!"unproved {why} before {stage.getString}"
 
-private def fields (v : Lean.Expr) (name : Name) (arity : Nat) : MetaM (Array Lean.Expr) := do
-  let v ← whnf v
-  unless v.isAppOfArity name arity do throwError "expected {name} in loop proposal"
-  return v.getAppArgs
-
-private def pair {α β : Type} (a : Lean.Expr → MetaM α) (b : Lean.Expr → MetaM β)
-    (e : Lean.Expr) : MetaM (α × β) := do
-  let vs ← fields e ``Prod.mk 4
-  return (← a vs[2]!, ← b vs[3]!)
-
-/-- The plan is computed by reduction. Bound recursion by its own tree
-    height, since the unreduced expression can be just a name. -/
-private def valueHeight : Val → Nat
-  | .var _ | .lit _ => 1
-  | .read _ idx => valueHeight idx + 1
-  | .op _ l r => max (valueHeight l) (valueHeight r) + 1
-
-private def readValAt : Nat → Lean.Expr → MetaM Val
-  | 0, _ => throwError "inconsistent value depth in loop proposal"
-  | n+1, e => do
-    let v ← whnf e
-    if v.isAppOfArity ``Val.var 1 then return .var (← evalStringExpr v.appArg!)
-    if v.isAppOfArity ``Val.lit 1 then return .lit (← evalIntExpr v.appArg!)
-    if v.isAppOfArity ``Val.read 2 then
-      return .read (← evalNatExpr v.appFn!.appArg!) (← readValAt n v.appArg!)
-    let xs ← fields v ``Val.op 3
-    return .op (← evalStringExpr xs[0]!) (← readValAt n xs[1]!) (← readValAt n xs[2]!)
-
-private def readVal (e : Lean.Expr) : MetaM Val := do
-  let h ← Lean.Meta.reduce (mkApp (mkConst ``valueHeight) e)
-  readValAt (← evalNatExpr h) e
-
-private def readStore (e : Lean.Expr) := evalListExpr (pair evalStringExpr readVal) e
-private def readTests (e : Lean.Expr) := evalListExpr (pair readVal evalBoolExpr) e
+open LoopSyntax
 
 private def readPath (e : Lean.Expr) : MetaM Path := do
   let a ← fields e ``Path.mk 3
@@ -230,20 +196,6 @@ private def annotation (c : Coordinates) : Except String String := do
     "  data s := s.1",
     "  rank s := measure " ++ args]
 
-private def predicate (c : Coordinates) (vs : Array String) (v : Val) : Except String String := do
-  let .op op l r := v | throw "expected a path comparison"
-  let symbol ← match op with
-    | "==" => pure "="
-    | "!=" => pure "≠"
-    | "<" => pure "<"
-    | ">" => pure ">"
-    | "<=" => pure "≤"
-    | ">=" => pure "≥"
-    | _ => throw s!"no checked comparison rule for {op}"
-  return "(" ++ (← out c vs true l) ++ " " ++ symbol ++ " " ++ (← out c vs true r) ++ ")"
-
-private def indent (lines : List String) := lines.map ("  " ++ ·)
-
 private def closeStep (c : Coordinates) (q : Path) : Except String (List String) := do
   let next ← state c (← versions c q.writes) q.values
   return ["refine ⟨" ++ next ++ ", ?_, ?_, ?_, rfl, rfl⟩",
@@ -258,20 +210,12 @@ private def discharge (c : Coordinates) : Nat → List Path → Except String (L
     if let [q] := paths then
       unless q.tests.isEmpty do throw "uncovered path"
       return ["mut_sweep writes xs key", "mut_ready \"successor\""] ++ (← closeStep c q)
-    let some ((test,_) :: _) := paths.head?.map (·.tests) | throw "no common guard"
-    let mut yes := []
-    let mut no := []
-    for q in paths do
-      let (v,b) :: tail := q.tests | throw "unbalanced paths"
-      unless v == test do throw "paths disagree on the branch operand"
-      let rest := {q with tests := tail}
-      if b then yes := rest :: yes else no := rest :: no
-    unless !yes.isEmpty && !no.isEmpty do throw "incomplete guard alternatives"
+    let (test,yes,no) ← splitPaths paths Path.tests fun q tail => {q with tests := tail}
     let some head := paths.head? | throw "empty paths"
-    let cond ← predicate c (← versions c head.writes) test
+    let cond ← predicate (out c (← versions c head.writes) true) test
     return ["mut_sweep writes xs key", "mut_ready \"branch\"", "apply Runs.branch " ++ cond, "case guard => mut_sweep writes xs key",
-      "case positive =>", "  intro"] ++ indent (← discharge c fuel yes.reverse) ++
-      ["case negative =>", "  intro"] ++ indent (← discharge c fuel no.reverse)
+      "case positive =>", "  intro"] ++ indent (← discharge c fuel yes) ++
+      ["case negative =>", "  intro"] ++ indent (← discharge c fuel no)
 
 private def proof (c : Coordinates) : Except String String := do
   let p := c.plan
@@ -293,15 +237,7 @@ private def proof (c : Coordinates) : Except String String := do
 
 initialize registerTraceClass `Theseus.mutable.infer
 
-def atSource (info : SourceInfo) (s : Syntax) : Syntax :=
-  match s with
-  | .node _ kind args =>
-    .node info kind (args.attach.map fun child => atSource info child.val)
-  | other => other.setInfo info
-termination_by sizeOf s
-decreasing_by
-  apply Nat.lt_of_lt_of_le (Array.sizeOf_lt_of_mem child.property)
-  simp +arith
+export LoopSyntax (atSource)
 
 /-- All generated identifiers are fixed or positional. Source IDs and
     user input are never spliced as strings into the tactic script. -/

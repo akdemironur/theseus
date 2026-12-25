@@ -19,16 +19,15 @@ export PATH="$prefix/bin:$PATH"
 out=$(mktemp -d)
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
-# Resolve all the existing dependencies in place. Compile the seven shared
-# modules once, inside this output directory. Never write into the project.
+shared=(ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall
+        LoopSyntax ScalarFlow ScalarLaws ScalarInfer)
+# Build fresh objects for the shared modules and link their dependencies.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
 done
 for item in "$lib"/Theseus/Framework/*; do
-  case "${item##*/}" in
-    ScalarBind.*|ScalarOrders.*|ScalarRead.*|ScalarCall.*|ScalarFlow.*|ScalarLaws.*|ScalarInfer.*) continue ;;
-  esac
-  ln -s "$item" "$out/Theseus/Framework/"
+  file=${item##*/}
+  [[ " ${shared[*]} " == *" ${file%%.*} "* ]] || ln -s "$item" "$out/Theseus/Framework/"
 done
 packages="$repo/.lake/packages"
 export LEAN_PATH="$out:$packages/Qq/.lake/build/lib/lean:$packages/batteries/.lake/build/lib/lean:$packages/iris/Iris/.lake/build/lib/lean:$lib:$prefix/lib/lean"
@@ -39,11 +38,11 @@ build() {
 }
 sha256sum -c "$src/inference.sha256"
 (cd "$src" && sha256sum -c commands.sha256)
-for mod in ScalarBind ScalarOrders ScalarRead ScalarCall ScalarFlow ScalarLaws ScalarInfer; do
+for mod in "${shared[@]}"; do
   if [[ -e "$src/$mod.lean" ]]; then cmp "$src/$mod.lean" "Theseus/Framework/$mod.lean"; fi
   build . "Theseus/Framework/$mod"
 done
-(cd "$out" && sha256sum Theseus/Framework/Scalar{Bind,Orders,Read,Call,Flow,Laws,Infer}.olean > shared.sha256)
+(cd "$out" && for m in "${shared[@]}"; do sha256sum "Theseus/Framework/$m.olean"; done > shared.sha256)
 unchanged() {
   sha256sum -c --quiet "$src/inference.sha256"
   (cd "$out" && sha256sum -c --quiet shared.sha256)
@@ -71,7 +70,7 @@ for mod in Program Variants Distinct Automatic OtherLoops ThreePaths FlowControl
     Program|LowerBound|CountEqual|Check) root="$prior" ;;
     Automatic|OtherLoops|ThreePaths) opts=(-Dtrace.Theseus.scalar.infer=true) ;;
   esac
-  build "$root" "$mod" "${opts[@]}" | tee "$out/$mod.log"
+  build "$root" "$mod" ${opts[@]+"${opts[@]}"} | tee "$out/$mod.log"
   unchanged
 done
 (cd "$out" && sha256sum -c "$src/emitted.sha256")
@@ -82,7 +81,7 @@ done | cmp - "$out/AuditInference.log"
 for name in countOriginal lowerOriginal lowerQuery countQuery lowerEmpty countEmpty; do
   echo "'Demo.Auto.$name' depends on axioms: $axioms"
 done | cmp - "$out/Parity.log"
-mods=(Theseus.Framework.ScalarLaws Theseus.Framework.ScalarFlow Theseus.Framework.ScalarInfer
+mods=(Theseus.Framework.LoopSyntax Theseus.Framework.ScalarLaws Theseus.Framework.ScalarFlow Theseus.Framework.ScalarInfer
       Automatic Variants OtherLoops Distinct ThreePaths AuditInference FlowControls Parity)
 leanchecker -v "${mods[@]}" > "$out/auto-replay.txt"
 LC_ALL=C sort "$out/auto-replay.txt" > "$out/actual"

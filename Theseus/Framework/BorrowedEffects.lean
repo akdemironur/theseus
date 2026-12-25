@@ -26,8 +26,11 @@ theorem Effect.literal (ok : Theseus.literal expr z = .num z) :
   rw [← ok] at tail
   exact To.wp (Eval.lit k []) (tail m ctx)
 
-theorem Effect.read (nameAt : Located s name j) (sel : Select j ds (.data j [z]) rest) :
-    Effect p api s n ds (.cast expr "LValueToRValue" (.var other name)) (.num z) n ds := by
+/-- Read one live scalar from the wallet. A pure expression using that
+    read must leave the memory and the complete wallet unchanged. -/
+theorem Effect.ofRead (nameAt : Located s name j) (sel : Select j ds (.data j [z]) rest)
+    (use : ∀ m, Eval p (.cast expr "LValueToRValue" (.var other name)) m (.num z) m →
+      Eval p e m v m) : Effect p api s n ds e v n ds := by
   intro _ γ m k Φ ctx _ tail
   have get : heap γ m ∗ Wallet api.family γ ds ⊢
       ⌜∃ b, Slot m (atSlot j) b 0 .int .live (.num z)⌝ := by
@@ -40,7 +43,11 @@ theorem Effect.read (nameAt : Located s name j) (sel : Select j ds (.data j [z])
   obtain ⟨b,cell⟩ := found
   have read : Eval p (.cast expr "LValueToRValue" (.var other name)) m (.num z) m :=
     Indexed.eval_read (Eval.var (ctx.lookup nameAt)) cell (by intro h; cases h)
-  iapply (read k []).wp (tail m ctx) $$ H
+  iapply (use m read k []).wp (tail m ctx) $$ H
+
+theorem Effect.read (nameAt : Located s name j) (sel : Select j ds (.data j [z]) rest) :
+    Effect p api s n ds (.cast expr "LValueToRValue" (.var other name)) (.num z) n ds :=
+  ofRead (expr := expr) (other := other) nameAt sel (fun _ read => read)
 
 theorem Effect.notTrue (step : Effect p api s n ds e (.num 1) i next) :
     Effect p api s n ds (.unary expr "!" false e) (.num 0) i next := by
@@ -66,25 +73,12 @@ theorem Effect.equal (nameAt : Located s name j) (sel : Select j ds (.data j [u]
     Effect p api s n ds (.binary ⟨.bool,.prvalue,loc⟩ "!="
       (.cast expr "LValueToRValue" (.var other name)) (.lit arg z)) (.num 0) n ds := by
   subst u
-  intro _ γ m k Φ ctx _ tail
-  have get : heap γ m ∗ Wallet api.family γ ds ⊢
-      ⌜∃ b, Slot m (atSlot j) b 0 .int .live (.num z)⌝ := by
-    refine BIBase.Entails.trans (sep_mono_right sel.get) ?_
-    rw [Token,slice]
-    iintro ⟨W,⟨-,A,-⟩,-⟩
-    iapply Indexed.agreement $$ [$W $A]
-  iintro H
-  ihave %found := get $$ H
-  obtain ⟨b,cell⟩ := found
-  have read : Eval p (.cast expr "LValueToRValue" (.var other name)) m (.num z) m :=
-    Indexed.eval_read (Eval.var (ctx.lookup nameAt)) cell (by intro h; cases h)
-  have test : Eval p (.binary ⟨.bool,.prvalue,loc⟩ "!="
-      (.cast expr "LValueToRValue" (.var other name)) (.lit arg z)) m (.num 0) m := by
-    refine Eval.binary read (by rw [←lit]; exact Eval.lit) rfl rfl ord ?_
-    have ok : comparison "!=" z z = .ok (.num 0) := by simp [comparison,boolean]
-    simp [binaryOp,show isAssign "!=" = false from rfl,binaryValue,integerOp,ok,
-      Bind.bind,Except.bind,Pure.pure,Except.pure]
-  iapply (test k []).wp (tail m ctx) $$ H
+  refine ofRead (expr := expr) (other := other) nameAt sel ?_
+  intro m read
+  refine Eval.binary read (by rw [←lit]; exact Eval.lit) rfl rfl ord ?_
+  have ok : comparison "!=" z z = .ok (.num 0) := by simp [comparison,boolean]
+  simp [binaryOp,show isAssign "!=" = false from rfl,binaryValue,integerOp,ok,
+    Bind.bind,Except.bind,Pure.pure,Except.pure]
 
 theorem ordinary (ss : List Stmt) : Object.Ordinary (code ss) := by
   intro m v

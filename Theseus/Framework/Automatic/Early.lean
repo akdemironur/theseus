@@ -33,17 +33,11 @@ theorem Run.inner (read : Local L p xs n e z) (answer : z = x)
     Run L p .normal xs n (.block [.ret (some e)] :: ss) x := by
   subst z
   intro γ Q m finish frame
-  have leave := cleanup (γ := γ) (k := .jump .ret :: endCall) (vs := [.num x])
-    frame.live frame.scopes rfl (by rwa [frame.size])
   iintro ⟨W,A⟩
   ihave %load := read frame $$ [$W $A]
   have path : To p (.live ((.block [.ret (some e)] :: ss).map Instr.exec ++ End.normal.suffix) [] m)
       (.live (.leave :: .jump .ret :: endCall) [.num x] m) :=
     Arguments.block.trans ((Arguments.ret load).trans ((Arguments.jumpScope rfl).trans (earlyJump ss)))
-  iapply path.wp (leave.use (fun e out v => by
-    iintro ⟨W,%facts⟩
-    obtain ⟨rfl,done⟩ := facts
-    simp only [resume,List.nil_append]
-    iapply finish _ _ done.scopes (done.empty frame) $$ W)) $$ [$W $A]
+  iapply path.wp (cleanup.returned frame space finish) $$ [$W $A]
 
 end Theseus.Framework.Automatic

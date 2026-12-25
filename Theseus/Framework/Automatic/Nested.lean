@@ -50,7 +50,7 @@ theorem Operation.returning {ready : List β → Prop} (op : T.Operation p key a
   iapply (op γ (.jump .ret :: .leave :: k) vs inner located ok.size ok.zero ok.runtime
     ordinary hist post R ?_) $$ [$H $A $Z]
   intro actual out events
-  unfold effect at next
+  unfold effect localEffect at next
   iintro ⟨W,⟨%facts,B⟩,Z⟩
   obtain ⟨rfl,rfl,sc,rt,patch⟩ := facts
   obtain ⟨blocks,scopes⟩ := out
@@ -75,14 +75,14 @@ theorem Operation.returning {ready : List β → Prop} (op : T.Operation p key a
 
 end Table
 
-theorem Run.innerCall {i : Info} {name : String} {args : List Expr}
-    (read : Returning L p xs n (.call i name args) (.num z) ys cost)
+/-- The nested return consumes any expression producing a return value,
+    including calls which change ownership or allocate private slots. -/
+theorem Run.innerExpression (read : Returning L p xs n e (.num z) ys cost)
     (answer : z = x) (cleanup : Cleanup L p ys d) (space : n + cost + d ≤ 2^31) :
-    Run L p .normal xs n (.block [.ret (some (.call i name args))] :: ss) x := by
+    Run L p .normal xs n (.block [.ret (some e)] :: ss) x := by
   subst z
   intro γ Q m finish before
   let k := ss.map Instr.exec ++ End.normal.suffix
-  let e := Expr.call i name args
   have go : To p (.live (.exec (.block [.ret (some e)]) :: k) [] m)
       (.live (.eval e :: .jump .ret :: .leave :: k) [] m.enter) :=
     Arguments.block.trans (Segment.one rfl rfl)
@@ -92,13 +92,13 @@ theorem Run.innerCall {i : Info} {name : String} {args : List Expr}
   unfold result
   iintro ⟨W,%facts,A⟩
   obtain ⟨rfl,rfl,current⟩ := facts
-  have leave := cleanup (γ := γ) (k := .jump .ret :: endCall) (vs := [.num x])
-    current.live current.scopes rfl (by rwa [current.size])
   simp only [resume,List.append_nil]
-  iapply (earlyJump ss).wp (leave.use (fun exit out w => by
-    iintro ⟨W,%done⟩
-    obtain ⟨rfl,after⟩ := done
-    simp only [resume,List.nil_append]
-    iapply finish _ _ after.scopes (after.empty current) $$ W)) $$ [$W $A]
+  iapply (earlyJump ss).wp (cleanup.returned current space finish) $$ [$W $A]
+
+theorem Run.innerCall {i : Info} {name : String} {args : List Expr}
+    (read : Returning L p xs n (.call i name args) (.num z) ys cost)
+    (answer : z = x) (cleanup : Cleanup L p ys d) (space : n + cost + d ≤ 2^31) :
+    Run L p .normal xs n (.block [.ret (some (.call i name args))] :: ss) x :=
+  Run.innerExpression read answer cleanup space
 
 end Theseus.Framework.Automatic
