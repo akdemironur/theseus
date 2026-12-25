@@ -3,7 +3,8 @@ import Theseus.Applications.Mixed.ClassProviders
 import Theseus.Applications.ChainAPI
 import Theseus.Applications.Mixed.Witness
 
-import Lean
+import Theseus.Explore
+import Theseus.ProofAudit
 
 namespace Theseus.Tests.Together
 open Applications Framework.Automatic Library Logic
@@ -22,7 +23,7 @@ theorem exactResult (o : Outcome) : OutcomeOf IntList.withValue o ↔ o = .norma
 end Theseus.Tests.Together
 
 open Lean Theseus Theseus.Logic
--- DEPENDENCY CHECKS
+open Theseus.ProofAudit
 
 open Framework.Automatic Tests.Together
 

@@ -16,15 +16,8 @@ theorem eval_read (e : Eval p l m (.loc a) m) (h : Slot m a b g t .live w)
   e.cast (by decide) (h.load readable)
 
 theorem eval_assign (hr : Eval p r m v m) (hl : Eval p l m (.loc a) m)
-    (h : Slot m a b g t .live w) : Eval p (.binary i "=" l r) m (.loc a) (put m a b v) := by
-  intro k vs
-  refine To.step (u := .live (.eval r :: .eval l :: .binary i "=" true :: k) vs m) rfl rfl ?_
-  refine (hr _ _).trans ((hl _ _).trans (Segment.one ?_ rfl))
-  change [applyBinary i "=" true k (.loc a :: v :: vs) m] = _
-  have ok : binaryOp m i.ty "=" (.loc a) v = .ok (put m a b v, .loc a) := by
-    simp [binaryOp, show isAssign "=" = true by rfl, h.modifiable, h.write,
-      Bind.bind, Except.bind, Pure.pure, Except.pure]
-  simp [applyBinary, operands, ok]
+    (h : Slot m a b g t .live w) : Eval p (.binary i "=" l r) m (.loc a) (put m a b v) :=
+  hr.assignAt hl h.modifiable (h.write _)
 
 /-- A continuation can depend on the returned exit, memory and added
 events. Both it and the caller's frame are quantified before the proof

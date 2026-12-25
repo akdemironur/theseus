@@ -1,3 +1,5 @@
+import Theseus.ArrayLaws
+import Theseus.ClassStorage
 import Theseus.Library.IntList.Automatic
 import Theseus.Library.IntList.Access
 import Theseus.Library.RecordLocal
@@ -64,7 +66,8 @@ theorem beginRecord (g : Guarded f.before) (room : f.bs.size + 3 ≤ 2^31) :
     simp [Memory.retainedMember?,site,Site.loc,destination,reserved]
   have layout : Memory.layout p.records (p.records.length+1) Source.record.fields =
       .ok ⟨8,8,[(0,8)]⟩ := rfl
-  rw [Memory.beginRecord,held]
+  apply Memory.beginRecord_iff.mp
+  refine .ordinary (by simp [Memory.retainedMember_iff,held]) ?_
   simp only [Memory.record,show f.destination.scopes = f.named :: f.rest by rfl,
     Bind.bind,Except.bind,Pure.pure,Except.pure,layout,elem,storage,
     Option.isSome_none,Bool.false_eq_true,↓reduceIte]

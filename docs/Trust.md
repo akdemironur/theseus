@@ -60,6 +60,18 @@ Importing a helper in a proof does not enlarge the statement. Using that
 helper in the claim selects the `library` profile, even if its namespace
 also contains model definitions.
 
+The default SDK includes the rules used in program proofs. For example,
+`MemoryRules` supplies scalar initialization and frame lemmas,
+`ClassSlots` contains the slot properties needed by construction, and
+`CallStages` implements argument scheduling. Additional properties of these
+operations live in `MemoryLaws`, `ClassStorage` and `CallChains`. For
+instance, `chain_projection` recovers each argument’s own ordered stages
+from any permitted interleaving. These theorems and their supporting
+definitions are available through `import Theseus.ModelLaws` in the
+[extended SDK](Terminal.md#include-standalone-model-theorems). The full
+build and axiom audit include both sets. Neither installation changes
+the import closure of `Theseus.Behavior`.
+
 Existing proofs may need an explicit import from the last column. For
 `FP.pack`, `FP.Category` and `FP.classify`, import `Theseus.FloatLaws`.
 The interpreter imports storage operations from `Theseus.MemoryOps`. Proofs

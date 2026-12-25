@@ -28,39 +28,6 @@ theorem promotion_iff : Promotion m obj result ↔ m.promote obj = result := by
     · exact .error h
     · exact .move h (separated_iff.mpr rfl) (separated_iff.mpr rfl)
 
-theorem target_scopes {m : Memory}
-    (h : m.extensionTarget obj = .ok (rootId, inner, outer, rest)) :
-    m.scopes = inner :: outer :: rest ∧ rootId ∈ inner.owned := by
-  unfold extensionTarget at h
-  split at h <;> try contradiction
-  cases hs : m.scopes <;> simp [Bind.bind, Except.bind, hs] at h
-  all_goals
-    repeat' first | contradiction | split at h
-    all_goals cases h; simp_all
-
-/-- Nothing has moved yet. In particular an exceptional exit at this
-    point sees exactly the old sequence of destructor calls. -/
-theorem mark_preserves_cleanup {m out : Memory} (h : m.markExtension obj = .ok out) :
-    out.blocks = m.blocks ∧ out.actions = m.actions ∧ out.leave = m.leave := by
-  cases mark_iff.mpr h with
-  | remember he =>
-    simp [actions, leave, (target_scopes he).1]
-
-/-- A successful commit preserves every storage coordinate. Filtering
-    the original lists gives the exact new cleanup order in each scope. -/
-theorem promote_spec {m out : Memory} (h : m.promote obj = .ok out) :
-    out.blocks = m.blocks ∧ ∃ rootId inner outer rest,
-      m.scopes = inner :: outer :: rest ∧ rootId ∈ inner.owned ∧
-      out.scopes =
-        {inner with owned := inner.owned.filter (not ∘ movesWith inner rootId),
-                    exits := inner.exits.filter (not ∘ cleanupMoves inner rootId), extended := []} ::
-        {outer with owned := inner.owned.filter (movesWith inner rootId) ++ outer.owned,
-                    exits := inner.exits.filter (cleanupMoves inner rootId) ++ outer.exits} :: rest := by
-  cases promotion_iff.mpr h with
-  | move he ho hx =>
-    obtain ⟨hs, hi⟩ := target_scopes he
-    exact ⟨rfl, _, _, _, _, hs, hi, by rw [← ho.filters.1, ← ho.filters.2, ← hx.filters.1, ← hx.filters.2]⟩
-
 theorem markedPromotion_iff : MarkedPromotion m result ↔ m.commitMarked = result := by
   constructor
   · intro h
@@ -80,42 +47,6 @@ theorem markedPromotion_iff : MarkedPromotion m result ↔ m.commitMarked = resu
         cases ss with
         | nil => exact .single he
         | cons x xs => exact False.elim (h s x xs he)
-
-/-- An unselected temporary arm cannot change either scope. -/
-theorem unmarked_unchanged {m : Memory} {inner outer : Scope}
-    (hs : m.scopes = inner :: outer :: rest) (hn : inner.extended = []) :
-    m.commitMarked = .ok m := by
-  have no : ∀ entry, selectedCleanup (fun _ => false) entry = false := by
-    rintro ⟨_, v⟩
-    cases v <;> simp [selectedCleanup]
-    split <;> rfl
-  have empty : ([] : List Nat).contains = fun _ => false := by funext; simp
-  have splitEmpty {α : Type} (xs : List α) : xs.partition (fun _ => false) = ([], xs) := by
-    apply separated_iff.mp
-    induction xs with
-    | nil => exact .nil
-    | cons _ _ ih => exact .skip rfl ih
-  simp only [commitMarked, hs, moveSelected, hn, empty, funext no, splitEmpty, List.nil_append]
-  rw [← hn]
-  change (Except.ok {m with scopes := inner :: outer :: rest} : Checked Memory) = .ok m
-  rw [← hs]
-
-/-- The exact prefix added to the outer ownership list consists of all
-    and only marked roots. Its order follows the original ownership list. -/
-theorem marked_owners {m out : Memory} {inner outer : Scope}
-    (hs : m.scopes = inner :: outer :: rest) (h : m.commitMarked = .ok out) :
-    out.blocks = m.blocks ∧ ∃ localScope parent,
-      out.scopes = localScope :: parent :: rest ∧ localScope.extended = [] ∧
-      parent.owned = inner.owned.filter inner.extended.contains ++ outer.owned ∧
-      localScope.owned = inner.owned.filter (not ∘ inner.extended.contains) ∧
-      parent.exits = inner.exits.filter (selectedCleanup inner.extended.contains) ++ outer.exits ∧
-      localScope.exits = inner.exits.filter (not ∘ selectedCleanup inner.extended.contains) := by
-  cases markedPromotion_iff.mpr h with
-  | move he ho hx =>
-    rw [hs] at he
-    cases he
-    exact ⟨rfl, _, _, rfl, rfl, by rw [ho.filters.1], ho.filters.2,
-      by rw [hx.filters.1], hx.filters.2⟩
 
 end Theseus.Memory
 

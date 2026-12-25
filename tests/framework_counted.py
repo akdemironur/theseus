@@ -9,13 +9,10 @@ from framework_measure import explicit_invocation
 
 
 def audit():
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     return """import CountedLink
 import CountedWitness
-import Lean
-open Lean Theseus Theseus.Logic
-""" + traversal + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let prior := [`Theseus.Logic.Many,`Theseus.Logic.LoopClient,`Theseus.Logic.LoopLink,

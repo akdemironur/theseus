@@ -31,6 +31,12 @@ private theorem wp_sync
   rw [← obs u]
   iapply H $$ %u %orig
 
+private theorem resume_cont (exit : Exit) {u : Word} :
+    world γ m ∗ Q exit m u ∗ cont γ p k vs Q w Φ ⊢ wp p (resume k vs exit m) (w ++ u) Φ := by
+  unfold cont
+  iintro ⟨W,H,K⟩
+  iapply K $$ %exit %m %u W H
+
 def sequencePost (M : Memory → Word → Assertion) (Q : Ensures) : Ensures
   | .fall => M
   | .value _ => fun _ _ => iprop(False)
@@ -61,19 +67,11 @@ theorem StmtWP.seq {M : Memory → Word → Assertion}
   | ret v =>
     simp only [resume, sequencePost]
     apply BIBase.Entails.trans _ (wp_sync (k := .jump .ret :: k) (l := .jump .ret :: .exec t :: k) rfl (fun _ => rfl))
-    unfold cont
-    iintro ⟨W,H,K⟩
-    ispecialize K $$ %(.ret v) %mid %u W H
-    simp only [resume]
-    iexact K
+    exact resume_cont (Q := Q) (.ret v)
   | raised ex =>
     simp only [resume, sequencePost]
     apply BIBase.Entails.trans _ (wp_sync (k := .propagate ex :: k) (l := .propagate ex :: .exec t :: k) rfl (fun _ => rfl))
-    unfold cont
-    iintro ⟨W,H,K⟩
-    ispecialize K $$ %(.raised ex) %mid %u W H
-    simp only [resume]
-    iexact K
+    exact resume_cont (Q := Q) (.raised ex)
 
 def returnPost (Q : Ensures) : Ensures
   | .value v => Q (.ret v)
@@ -89,19 +87,11 @@ theorem StmtWP.ret (expr : ExprWP γ p e m P (returnPost Q)) :
   cases exit with
   | value v =>
     simp only [returnPost]
-    unfold cont
-    iintro ⟨W,H,K⟩
-    ispecialize K $$ %(.ret v) %mid %u W H
-    simp only [resume]
-    iexact K
+    exact resume_cont (Q := Q) (.ret v)
   | raised ex =>
     simp only [resume, returnPost]
     apply BIBase.Entails.trans _ (wp_sync (k := .propagate ex :: k) (l := .propagate ex :: .jump .ret :: k) rfl (fun _ => rfl))
-    unfold cont
-    iintro ⟨W,H,K⟩
-    ispecialize K $$ %(.raised ex) %mid %u W H
-    simp only [resume]
-    iexact K
+    exact resume_cont (Q := Q) (.raised ex)
   | _ =>
     simp only [returnPost]
     iintro ⟨-,%bad,-⟩

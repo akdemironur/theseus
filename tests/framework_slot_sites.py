@@ -53,13 +53,10 @@ def mount(folder, project, docs):
 
 
 def generated():
-    audit = (ROOT / "tests/LogicDependencies.lean").read_text()
-    decls = audit[audit.index("private def dependencies"):audit.index("/-- A public tactic")]
     return """import Program
 import Theseus.Applications.Slots.Selected
-import Lean
-open Lean Theseus Theseus.Logic
-""" + decls + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 namespace Probe
 open Library.RefArray Applications.Slots
 set_option maxRecDepth 8192 in
@@ -108,14 +105,15 @@ def verify(folder, case, project, docs):
         return check(str(module), "lean", "-j1", "-R", ".", "-o", f"{module}.olean",
                      f"{module}.lean", error=error)
 
-    def refresh(src, target, name, *flags):
+    def refresh(src, target, name, *flags, initial=False):
         cmd = (cli, "import", src, target, "--name", f"Theseus.Library.RefArray.{name}",
                *flags, "--include", INC)
         path = folder / target
-        earlier = path.read_bytes()
-        stale = check(f"stale-{name}", *cmd, error=True)
-        if not stale.startswith("Missing or stale translation ") or path.read_bytes() != earlier:
-            raise ValueError(f"missing stale control for {target}")
+        if not initial:
+            earlier = path.read_bytes()
+            stale = check(f"stale-{name}", *cmd, error=True)
+            if not stale.startswith("Missing or stale translation ") or path.read_bytes() != earlier:
+                raise ValueError(f"missing stale control for {target}")
         check(f"write-{name}", *cmd, "--write")
         text = path.read_text()
         check(f"fresh-{name}", *cmd)
@@ -125,14 +123,14 @@ def verify(folder, case, project, docs):
         return text
 
     (folder / INC).mkdir(parents=True)
-    for p in (HEADER, MINI, CLIENT):
+    for p in (HEADER, MINI, CLIENT, DEFS):
         (folder / p).write_bytes((ROOT / p).read_bytes())
+    # Exercise native refresh on native output. The checkout shares its literal lists.
+    lib = LIB.with_suffix(".lean")
+    old = refresh(HEADER, lib, "library", "--library", initial=True)
+    refresh(CLIENT, "Program.lean", "numbers", "--link", HEADER, initial=True)
     moved = render(case)
     (folder / DEFS).write_text(moved)
-    lib = LIB.with_suffix(".lean")
-    old = (ROOT / lib).read_text()
-    (folder / lib).write_text(old)
-    (folder / "Program.lean").write_bytes((ROOT / LIB.with_name("Numbers.lean")).read_bytes())
     new = refresh(HEADER, lib, "library", "--library")
     refresh(CLIENT, "Program.lean", "numbers", "--link", HEADER)
     for pattern in [r'name := "borrowed::RefArray<int, 2>",\s+fields := \[\{ id := "(d\d+)"',

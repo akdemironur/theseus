@@ -1,3 +1,4 @@
+import Theseus.ReplacementLaws
 import Theseus.Framework.Settle
 import Theseus.Framework.Store
 import Theseus.Logic.ReturnRules

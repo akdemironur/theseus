@@ -1,100 +1,6 @@
-import Theseus.MemberReentry
+import Theseus.ClassShape
 
 namespace Theseus.Memory
-
-def classOwner? (m : Memory) (p : Program) (id name : String) : Option (ClassKey × Block × Record) := do
-  let .ok (.loc a) := m.lookup id | none
-  let some b ← m.blocks[a.block]? | none
-  let r ← p.records.find? (·.name == name)
-  if m.inConstant = false ∧ a.block ≠ 0 ∧ a.index = 0 ∧ b.storage = .auto ∧
-      b.localDecl = some id ∧ b.ty = some (.record name) ∧ b.size = 1 ∧
-      b.elements.isNone = true ∧ b.position = none ∧ b.arraySite = none ∧ b.scalarPrefix = none ∧
-      m.scheduled a (r.dtor.getD "") then
-    some (⟨a, id, name, r.dtor.getD ""⟩, b, r)
-  else none
-
-theorem classOwner_iff {id name : String} :
-    ClassOwner p m id name key b r ↔ m.classOwner? p id name = some (key, b, r) := by
-  constructor
-  · intro h
-    cases h with
-    | localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due =>
-      simp [classOwner?, hx, hb, hr, rt, nz, ix, kind, own, ty, len, elems, pos, arr, pref, due]
-  · intro h
-    unfold classOwner? at h
-    split at h <;> try contradiction
-    rename_i a hx
-    rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [hb] at h
-    cases hr : p.records.find? (·.name == name) with
-    | none => simp [hr] at h
-    | some r =>
-      simp [hr] at h
-      obtain ⟨⟨rt, nz, ix, kind, own, ty, len, elems, pos, arr, pref, due⟩, rfl, rfl, rfl⟩ := h
-      exact .localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due
-
-def classSlot? (m : Memory) (p : Program) (id name : String) : Option ClassKey := do
-  let (key, b, r) ← m.classOwner? p id name
-  if m.flatFields key.addr b r then some key else none
-
-theorem classSlot_iff {id name : String} :
-    ClassSlot p m id name key ↔ m.classSlot? p id name = some key := by
-  constructor
-  · intro h
-    cases h with
-    | @localSlot a b r hx hb hr rt nz ix kind own ty len elems pos arr pref flat due =>
-      have owner : ClassOwner p m id name ⟨a, id, name, r.dtor.getD ""⟩ b r :=
-        .localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due
-      simp [classSlot?, classOwner_iff.mp owner, flat]
-  · intro h
-    unfold classSlot? at h
-    rcases he : m.classOwner? p id name with _ | ⟨key', b, r⟩ <;> simp [he] at h
-    obtain ⟨flat, rfl⟩ := h
-    cases classOwner_iff.mpr he with
-    | localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due =>
-      exact .localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref flat due
-
-theorem classAllowed_iff : AllowedClassAction phase op ↔ classAllowed phase op = true := by
-  constructor
-  · intro h; cases h <;> rfl
-  · cases phase <;> cases op <;> intro h <;> first | contradiction | constructor
-
-theorem classImage_iff {m out : Memory} {key : ClassKey}
-    (present : m.blocks[key.addr.block]? = some (some b)) :
-    ClassImage m out key b op ↔ m.editClass key b op = out := by
-  constructor
-  · intro h
-    have blocks : (m.editClass key b op).blocks = out.blocks := by
-      apply Array.ext_getElem?
-      intro j
-      by_cases root : j = key.addr.block
-      · subst j; simp [editClass, present, h.root]
-      cases member : ownsField b j with
-      | false => simp [editClass, root, member, h.other j root member]
-      | true => simp [editClass, root, member, h.members j root member]
-    have scopes : (m.editClass key b op).scopes = out.scopes := h.scopes.symm
-    generalize m.editClass key b op = mid at *
-    cases mid; cases out; congr
-  · rintro rfl
-    refine ⟨rfl, by simp [editClass, present], ?_, ?_⟩
-    · intro j ne member; simp [editClass, ne, member]
-    · intro j ne other; simp [editClass, ne, other]
-
-theorem classTransition_iff :
-    ClassTransition m key op result ↔ m.changeClass key op = result := by
-  constructor
-  · intro h
-    cases h with
-    | change hb ha hi => simp [changeClass, hb, classAllowed_iff.mp ha, (classImage_iff hb).mp hi]
-    | invalid bad =>
-      rcases hb : m.blocks[key.addr.block]? with _ | (_ | b) <;> simp [changeClass, hb]
-      simpa using mt classAllowed_iff.mpr (bad b hb)
-  · rintro rfl
-    rcases hb : m.blocks[key.addr.block]? with _ | (_ | b) <;> simp only [changeClass, hb]
-    · exact .invalid (by simp [hb])
-    · exact .invalid (by simp [hb])
-    split
-    · exact .change hb (classAllowed_iff.mpr (by assumption)) ((classImage_iff hb).mpr rfl)
-    · exact .invalid (by simp [classAllowed_iff, *])
 
 /-- The first construction of a member still allocates its fields.
     Replacement has already reserved an entire tree of member storage. -/
@@ -238,5 +144,76 @@ theorem BeginRecord.retained_frame {m out : Memory}
           simp [claimMember, editClass]
         intro j c ne owned current
         simpa only [claimMember, classField, current, Option.map_some] using image.members j ne owned
+
+/-- No block can be reached along two different ordinary field paths. -/
+theorem NestedFields.nodup (shape : NestedFields m p a b r ids) : ids.Nodup := by
+  cases shape
+  assumption
+
+private theorem ChildSlot.canonical (edge : ChildSlot m a f t x c) :
+    ChildSlot m a f t ⟨x.block, 0⟩ c := by
+  rw [← edge.start]
+  exact edge
+
+private theorem recordShape_descendant (shape : RecordShape m p fuel a b r ids) (mem : j ∈ ids) :
+    ∃ parent f t c, a.block ≤ parent.block ∧ ChildSlot m parent f t ⟨j, 0⟩ c := by
+  induction fuel generalizing a b r ids with
+  | zero => cases shape
+  | succ n ih =>
+    obtain ⟨_, _, _, _, members⟩ := shape
+    generalize b.fields = fs, r.fields = ts at members
+    induction members with
+    | nil => contradiction
+    | cons head _ tail =>
+      rcases List.mem_append.mp mem with here | later
+      · cases head with
+        | reference => contradiction
+        | scalar _ _ edge _ _ _ =>
+          obtain rfl := List.mem_singleton.mp here
+          exact ⟨_, _, _, _, Nat.le_refl _, edge.canonical⟩
+        | record _ _ edge _ _ _ sub =>
+          rcases List.mem_cons.mp here with rfl | inside
+          · exact ⟨_, _, _, _, Nat.le_refl _, edge.canonical⟩
+          · obtain ⟨parent, f, t, c, ge, child⟩ := ih sub inside
+            exact ⟨parent, f, t, c, Nat.le_trans (Nat.le_of_lt edge.later) ge, child⟩
+      · exact tail later
+
+/-- Every entry is backed by a checked member block at the indicated
+    coordinate. A reference binding alone cannot justify an entry. -/
+theorem NestedFields.descendant (shape : NestedFields m p a b r ids) (mem : j ∈ ids) :
+    ∃ parent f t c, a.block ≤ parent.block ∧ ChildSlot m parent f t ⟨j, 0⟩ c := by
+  cases shape with
+  | checked _ tree _ => exact recordShape_descendant tree mem
+
+theorem NestedFields.later (shape : NestedFields m p a b r ids) (mem : j ∈ ids) :
+    a.block < j := by
+  obtain ⟨_, _, _, _, ge, edge⟩ := shape.descendant mem
+  exact Nat.lt_of_le_of_lt ge edge.later
+
+theorem NestedFields.not_mem (shape : NestedFields m p a b r ids) : a.block ∉ ids :=
+  fun mem => (Nat.lt_irrefl _) (shape.later mem)
+
+private theorem MembersShape.covers (shape : MembersShape m p a sub fs ts ids)
+    (mem : f ∈ fs) (ref : f.isRef = false) (binding : f.binding = some x) : x.block ∈ ids := by
+  induction shape with
+  | nil => contradiction
+  | cons head _ tail =>
+    rcases List.mem_cons.mp mem with rfl | later
+    · apply List.mem_append_left
+      cases head with
+      | reference _ yes _ => simp [yes] at ref
+      | scalar _ _ edge _ _ _ | record _ _ edge _ _ _ _ =>
+        cases Option.some.inj (edge.binding.symm.trans binding)
+        exact List.mem_cons_self
+    · exact List.mem_append_right _ (tail later)
+
+/-- In particular the complete direct ordinary footprint is included. -/
+theorem NestedFields.covers (shape : NestedFields m p a b r ids)
+    (owns : ownsField b j = true) : j ∈ ids := by
+  obtain ⟨_, ⟨_, _, _, _, fields⟩, _⟩ := shape
+  simp only [ownsField, List.any_eq_true, Bool.and_eq_true, Bool.not_eq_true',
+    Option.any_eq_true, beq_iff_eq] at owns
+  obtain ⟨f, mem, ref, x, binding, rfl⟩ := owns
+  exact fields.covers mem ref binding
 
 end Theseus.Memory

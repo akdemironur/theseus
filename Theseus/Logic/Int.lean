@@ -28,6 +28,12 @@ theorem HasInt.put (h : HasInt m a b n) (z : Int) :
   · simp [putInt, Array.setIfInBounds, h.bound]
   · simp
 
+theorem HasInt.put_current (h : HasInt m a b n)
+    (shape : b.cells = (∅ : Std.TreeMap Nat Value).insert 0 (.num n)) : putInt m a b n = m := by
+  have same : b.cells.insert 0 (.num n) = b.cells := by rw [shape]; rfl
+  obtain ⟨lt, get⟩ := Array.getElem?_eq_some_iff.mp h.present
+  simp [putInt, same, Array.setIfInBounds, lt, ← get]
+
 theorem arithmetic_int (h : Fits n) : arithmetic .int n = .ok (.num n) := by
   have mod : Ty.int.modulus = 4294967296 := rfl
   have sign : Ty.int.signed = true := rfl

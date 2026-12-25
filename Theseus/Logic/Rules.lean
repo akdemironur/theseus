@@ -73,17 +73,20 @@ theorem Eval.add {y : Int} (ty : i.ty = .int)
     change [applyBinary i "+" true k (.num n :: .num y :: vs) m] = _
     simp [applyBinary, operands, ok]
 
-theorem Eval.assign {z : Int} (hr : Eval p r m (.num z) m') (hl : Eval p l m' (.loc a) m')
-    (h : HasInt m' a b n) :
-    Eval p (.binary i "=" l r) m (.loc a) (putInt m' a b z) := by
+theorem Eval.assignAt (hr : Eval p r m v m') (hl : Eval p l m' (.loc a) m')
+    (canWrite : m'.modifiable (.loc a) = .ok ()) (write : m'.write (.loc a) v = .ok m'') :
+    Eval p (.binary i "=" l r) m (.loc a) m'' := by
   intro k vs
   refine To.step (u := .live (.eval r :: .eval l :: .binary i "=" true :: k) vs m) rfl rfl ?_
   refine (hr _ _).trans ((hl _ _).trans (Segment.one ?_ rfl))
-  change [applyBinary i "=" true k (.loc a :: .num z :: vs) m'] = _
-  have ok : binaryOp m' i.ty "=" (.loc a) (.num z) = .ok (putInt m' a b z, .loc a) := by
-    simp [binaryOp, show isAssign "=" = true by rfl, h.modifiable, h.write,
-      Bind.bind, Except.bind, Pure.pure, Except.pure]
-  simp [applyBinary, operands, ok]
+  change [applyBinary i "=" true k (.loc a :: v :: vs) m'] = _
+  simp [applyBinary, operands, binaryOp, show isAssign "=" = true by rfl, canWrite, write,
+    Bind.bind, Except.bind, Pure.pure, Except.pure]
+
+theorem Eval.assign {z : Int} (hr : Eval p r m (.num z) m') (hl : Eval p l m' (.loc a) m')
+    (h : HasInt m' a b n) :
+    Eval p (.binary i "=" l r) m (.loc a) (putInt m' a b z) :=
+  hr.assignAt hl h.modifiable (h.write _)
 
 theorem Exec.skip : Exec p .skip m m := fun _ _ => Segment.one rfl rfl
 

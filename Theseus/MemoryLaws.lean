@@ -1,14 +1,8 @@
-import Theseus.MemoryOps
+import Theseus.MemoryRules
 
-/-! Storage laws and proofs that the interpreter implements the memory relations. -/
+/-! Additional laws for the C++ storage model. -/
 
 namespace Theseus.Memory
-
-theorem constantContext_active (m : Memory) : m.constantContext.inConstant = true := by
-  simp [constantContext, inConstant, constantFloor]
-
-theorem relative_self (m : Memory) (a : Addr) :
-    m.relative a a = some (a.index, a.index) := by simp [relative]
 
 private theorem exits_sublist (ids : List Nat) (pending : List (String × Value)) :
     pending.Sublist (interleaveExits ids pending) := by
@@ -42,24 +36,6 @@ theorem owed_actions {m : Memory} {s : Scope} {ss : List Scope} {a : Addr} {d : 
   apply (active_exits scopes).subset
   exact List.mem_filter.mpr ⟨pending, by simp [present, due]⟩
 
-theorem completed_iff : m.completed? obj = some t ↔ Completed m obj t := by
-  constructor
-  · intro h
-    cases obj <;> try contradiction
-    rename_i a
-    cases hs : m.scopes with
-    | nil => simp [completed?, hs] at h
-    | cons scope rest =>
-      rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [completed?, hs, hb] at h
-      obtain ⟨⟨nz, first, single, root, auto, live, owned⟩, h⟩ := h
-      cases hd : scope.exits.find? (exitsAt a) <;> simp [hd] at h
-      cases h
-      exact ⟨rfl, hs, hb, nz, first, single, root, auto, live, owned, by simp [hd]⟩
-  · cases t
-    rintro ⟨rfl, hs, hb, nz, first, single, root, auto, live, owned, hd⟩
-    simp only at hs hb nz first single root auto live owned hd
-    simp [completed?, hs, hb, nz, first, single, root, auto, live, owned, hd]
-
 /-- Transfer changes just the storage authority and schedules exactly
     the same destructor under its new owner. An empty name still calls
     for subobject cleanup. -/
@@ -87,26 +63,6 @@ theorem baseCast_shared (m : Memory) (x y : Addr) (name : String) (tail : List (
     m.baseCast ((name, true) :: tail) (.loc x) = m.baseCast ((name, true) :: tail) (.loc y) := by
   simp [baseCast, List.foldlM_cons, Memory.baseStep, sameRoot]
 
-theorem completeExtent_iff {m : Memory} {id root n : Nat} :
-    m.completeExtent id = some (root, n) ↔ CompleteExtent m id root n := by
-  constructor
-  · intro h
-    rcases hb : m.blocks[id]? with _ | (_ | b) <;> simp [completeExtent, hb] at h
-    cases hp : b.position with
-    | none =>
-      simp [hp] at h
-      obtain ⟨pos, rfl, rfl⟩ := h
-      exact .direct hb hp pos
-    | some pos =>
-      obtain ⟨parent, offset⟩ := pos
-      rcases ho : m.blocks[parent]? with _ | (_ | owner) <;> simp [hp, ho] at h
-      obtain ⟨⟨rfl, size, back, top, pos⟩, rfl, rfl⟩ := h
-      exact .whole hb hp size ho back top pos
-  · intro h
-    cases h with
-    | direct hb hp pos => simp [completeExtent, hb, hp, pos]
-    | whole hv hp size ho back top pos => simp [completeExtent, hv, hp, size, ho, back, top, pos]
-
 /-- The first successful address-of on a complete array installs an
     extent-one view and leaves the original element extent intact. -/
 theorem arrayAddress_extent {m out : Memory} {a view : Addr} {b : Block}
@@ -117,50 +73,22 @@ theorem arrayAddress_extent {m out : Memory} {a view : Addr} {b : Block}
     CompleteExtent out a.block a.block b.size := by
   obtain ⟨ha, get⟩ := Array.getElem?_eq_some_iff.mp hb
   have nz : m.blocks.size ≠ 0 := by omega
-  by_cases zero : a.block = 0
-  · simp [arrayAddress, element, storageAt, zero, Bind.bind, Except.bind] at h
-  by_cases within : a.index < b.size
-  · by_cases bad : (a.index == 0 && b.ty == some elem && b.size == n) = false
-    · simp [arrayAddress, element, storageAt, zero, hb, within, bad, Bind.bind, Except.bind] at h
-    have good : (a.index == 0 && b.ty == some elem && b.size == n) = true := by simpa [and_assoc] using bad
-    by_cases full : 2^31 ≤ m.blocks.size
-    · simp [arrayAddress, element, storageAt, zero, hb, within, good, row, fresh,
-        reserve, Bind.bind, Except.bind, full] at h
-    simp [arrayAddress, element, storageAt, zero, hb, within, good, row, fresh,
-      reserve, Bind.bind, Except.bind, pure, Except.pure, full, nz] at h
-    obtain ⟨rfl, rfl⟩ := h
-    have pos : 0 < b.size := by omega
-    simp [← completeExtent_iff, completeExtent, Nat.lt_succ_of_lt ha, top, pos, Nat.ne_of_lt ha]
-  · simp [arrayAddress, element, storageAt, zero, hb, within, Bind.bind, Except.bind] at h
-
-theorem unspecifiedEq_iff {m : Memory} {a b : Addr} :
-    m.unspecifiedEq a b = true ↔ UnspecifiedEquality m a b := by
-  constructor
-  · intro h
-    unfold unspecifiedEq at h
-    split at h
-    · rename_i x n y k ha hb
-      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, bne_iff_ne] at h
-      rcases h with ⟨ne, ⟨l, r⟩ | ⟨r, l⟩⟩
-      · exact .startEnd (completeExtent_iff.mp ha) (completeExtent_iff.mp hb) ne l r
-      · exact .endStart (completeExtent_iff.mp ha) (completeExtent_iff.mp hb) ne l r
-    · contradiction
-  · intro h
-    cases h with
-    | startEnd ha hb ne l r | endStart ha hb ne l r =>
-      simp [unspecifiedEq, completeExtent_iff.mpr ha, completeExtent_iff.mpr hb, ne, l, r]
+  cases he : m.element a <;> simp only [arrayAddress, he, Bind.bind, Except.bind] at h
+  · contradiction
+  obtain ⟨_, hblock, within⟩ := element_ok he
+  cases hblock.symm.trans hb
+  by_cases full : 2^31 ≤ m.blocks.size <;>
+    simp [row, fresh, reserve, full, storageAt, nz, Bind.bind, Except.bind, Pure.pure, Except.pure] at h <;>
+    split at h <;> try contradiction
+  obtain ⟨rfl, rfl⟩ := h
+  have pos : 0 < b.size := by omega
+  simp [← completeExtent_iff, completeExtent, Nat.lt_succ_of_lt ha, top, pos, Nat.ne_of_lt ha]
 
 theorem unspecifiedEq_symm (m : Memory) (a b : Addr) :
     m.unspecifiedEq a b = m.unspecifiedEq b a := by
   unfold unspecifiedEq
   rcases m.completeExtent a.block with _ | ⟨x, n⟩ <;>
     rcases m.completeExtent b.block with _ | ⟨y, k⟩ <;> simp [bne_comm, Bool.or_comm]
-
-/-- No two views of the same allocation introduce an extra alternative. -/
-theorem same_owner_fixed {m : Memory} {a b : Addr}
-    (ha : CompleteExtent m a.block owner n) (hb : CompleteExtent m b.block owner k) :
-    m.unspecifiedEq a b = false := by
-  simp [unspecifiedEq, completeExtent_iff.mpr ha, completeExtent_iff.mpr hb]
 
 private theorem decode_token (a : Addr) (h : a.index < 2^32) : Memory.decode (Memory.token a) = a := by
   simp [Memory.decode, Memory.token, Nat.mul_add_div (by decide : 2^32 > 0),
@@ -191,32 +119,14 @@ theorem load_write {m m' : Memory} {loc val : Value}
     (h : m.write loc val = .ok m') (init : val ≠ .uninit) : m'.load loc = .ok val := by
   cases loc <;> simp [write] at h
   case loc a =>
-    cases he : m.element a with
-    | error _ => simp [he] at h
-    | ok b =>
-      simp [he] at h
-      cases ready : accessFault b a.index <;> simp [ready] at h
-      have ready' : accessFault {b with cells := b.cells.insert a.index val} a.index = none := ready
-      subst m'
-      unfold element storageAt at he
-      split at he
-      · contradiction
-      · rename_i hn
-        split at he
-        · rename_i b' hb
-          simp at he
-          subst b'
-          split at hn
-          · contradiction
-          · rename_i hnz
-            split at hn
-            · rename_i b' hb'
-              cases hn
-              have hsize := (Array.getElem?_eq_some_iff.mp hb').choose
-              simp [load, element, storageAt, hnz, hsize, hb, ready',
-                Std.TreeMap.getD_insert_self]
-            · contradiction
-        · contradiction
+    cases he : m.element a <;> simp [he] at h
+    rename_i b
+    cases ready : accessFault b a.index <;> simp [ready] at h
+    have ready' : accessFault {b with cells := b.cells.insert a.index val} a.index = none := ready
+    subst m'
+    obtain ⟨nz, block, within⟩ := element_ok he
+    have bound := (Array.getElem?_eq_some_iff.mp block).choose
+    simp [load, element, storageAt, nz, bound, within, ready', Std.TreeMap.getD_insert_self]
 
 /-- An element outside the initialized prefix cannot be read or assigned
     through any glvalue naming its cell, even when it has pre-zeroed storage. -/
@@ -231,44 +141,15 @@ theorem scalar_before_lifetime {m : Memory} {a : Addr} {b : Block} {n : Nat}
 /-- Each completed scalar initializer is visible to the following clause. -/
 theorem load_initItem {m m' : Memory} {a : Addr} {v : Value}
     (h : m.initItem a v = .ok m') (init : v ≠ .uninit) : m'.load (.loc a) = .ok v := by
-  cases he : m.element a with
-  | error e => simp [initItem, he] at h
-  | ok b =>
-    cases hp : b.scalarPrefix with
-    | none =>
-      simp [initItem, he, hp] at h
-      exact load_write h init
-    | some n =>
-      by_cases hn : a.index = n
-      · simp [initItem, he, hp, hn] at h
-        exact load_write h init
-      · simp [initItem, he, hp, hn] at h
+  cases he : m.element a <;> simp [initItem, he] at h
+  rename_i b
+  cases hp : b.scalarPrefix <;> simp [hp] at h
+  · exact load_write h init
+  split at h <;> first | exact load_write h init | contradiction
 
 section ScalarPrefix
 
 variable {m : Memory} {a : Addr} {b : Block} {k : Nat} {v : Value}
-
-/-- [dcl.init.aggr], [basic.life]/1. For an in-bounds scalar array slot
-    with a tracked prefix, only the next initializer can start a lifetime.
-    It changes just one cell and the length of the completed prefix. -/
-theorem initItem_prefix (nz : a.block ≠ 0) (present : m.blocks[a.block]? = some (some b))
-    (within : a.index < b.size) (progress : b.scalarPrefix = some k) (v : Value) :
-    m.initItem a v =
-      if a.index = k then
-        .ok {m with
-          blocks := m.blocks.setIfInBounds a.block
-            (some {b with scalarPrefix := some (k+1), cells := b.cells.insert k v})}
-      else .error (.unsupported "out-of-order array initialization") := by
-  unfold initItem
-  simp [element, storageAt, nz, present, within, progress]
-  split
-  · rename_i eq
-    have bound := (Array.getElem?_eq_some_iff.mp present).choose
-    rw [eq] at within
-    rw [write]
-    simp [element, storageAt, nz, bound, within, accessFault, cellPhase, eq,
-      Array.setIfInBounds_setIfInBounds]
-  · rfl
 
 theorem initItem_prefix_iff (nz : a.block ≠ 0) (present : m.blocks[a.block]? = some (some b))
     (within : a.index < b.size) (progress : b.scalarPrefix = some k) (v : Value) :
@@ -294,31 +175,10 @@ theorem reference_alias {m m' : Memory} {id : String} {v : Value} {ty : Option T
     m'.lookup id = .ok v ∧ m'.blocks = m.blocks := by
   cases v <;> simp [bind] at h
   case loc a =>
-    cases he : m.element a with
-    | error _ =>
-      simp [he] at h
-      cases h
-    | ok b =>
-      simp [he] at h
-      cases hs : m.scopes with
-      | nil =>
-        simp [Memory.name, hs] at h
-        cases h
-      | cons s ss =>
-        simp [Memory.name, hs] at h
-        cases h
-        simp [lookup, List.lookup_cons_self]
-        rfl
-
-/-- Extending a declaration list prepends exactly the new cleanup actions. -/
-theorem fieldActions_append (m : Memory) (first last : List Member) :
-    m.fieldActions (first ++ last) = m.fieldActions last ++ m.fieldActions first := by
-  simp [fieldActions, List.filterMap_append]
-
-/-- A borrowed field never produces a destructor call for the referent. -/
-theorem fieldActions_reference (m : Memory) (f : Member) (h : f.isRef = true) :
-    m.fieldActions [f] = [] := by
-  simp [fieldActions, h, guard]
+    cases he : m.element a <;> cases hs : m.scopes <;>
+      simp [he, Memory.name, hs] at h <;> cases h
+    simp [lookup, List.lookup_cons_self]
+    rfl
 
 /-- The last fully constructed element is the first one to be destroyed,
     even if there is also a pending element. -/
@@ -357,16 +217,9 @@ theorem attachElement_commit {m out : Memory} {parent a : Addr} {b child : Block
       unfold orderRollback
       split <;> rfl
     simp only [recordElement, start, Bind.bind, Except.bind] at hrec
-    have get : m.element a = .ok child := by
-      cases h : m.element a with
-      | error => rw [h] at hrec; contradiction
-      | ok c =>
-        by_cases hn : a.block = 0
-        · simp [element, storageAt, hn] at h
-        simp [element, storageAt, hn, present] at h
-        split at h <;> cases h
-        rfl
-    simp [get] at hrec
+    cases get : m.element a <;> simp [get] at hrec
+    have eq := (element_ok get).2.1.symm.trans present
+    cases eq
     rcases hd : detach a m.scopes with f | ⟨fn, scopes⟩ <;> simp [hd] at hrec
     all_goals split at hrec <;> try contradiction
     rename_i valid
@@ -374,11 +227,10 @@ theorem attachElement_commit {m out : Memory} {parent a : Addr} {b child : Block
       have h := valid.1.2
       cases he : child.phase <;> simp [he] at h ⊢ <;> contradiction
     have distinct : parent.block ≠ a.block := by
-      intro eq
+      rintro eq
       rw [eq, present] at owner
       cases owner
-      rw [buildingPhase] at live
-      contradiction
+      exact absurd live (by simp [buildingPhase])
     have pb := (Array.getElem?_eq_some_iff.mp owner).choose
     have ab := (Array.getElem?_eq_some_iff.mp present).choose
     cases hrec
@@ -464,22 +316,13 @@ theorem finishMemberArray {m m' : Memory} {a : Addr} {b : Block} {v : Value}
   · simp [finishArray, Memory.building, storageAt, h] at done
     cases done
   have bound := (Array.getElem?_eq_some_iff.mp ha).choose
-  have hl : m.storageAt a = .ok b := by simp [storageAt, h, ha]
-  cases he : b.elements with
-  | none =>
-    have bad : m.building (.loc a) = .error (.unsupported "expected a record array") := by
-      simp [Memory.building, hl, Bind.bind, Except.bind, he, hc]
-      rfl
-    rw [finishArray, bad] at done
-    contradiction
-  | some xs =>
-    have good : m.building (.loc a) = .ok (a, b, false, xs) := by
-      simp [Memory.building, hl, Bind.bind, Except.bind, hb, he, hc]
-      rfl
-    rw [finishArray, good] at done
-    simp [Bind.bind, Except.bind, hb] at done
-    split at done <;> cases done
-    simp [bound, he, hb]
+  cases he : b.elements <;>
+    simp [finishArray, Memory.building, storageAt, h, ha, he, hc, hb,
+      show (Phase.constructing == Phase.constructing) = true from rfl,
+      show (Storage.member == Storage.dynamic true) = false from rfl,
+      Bind.bind, Except.bind, Pure.pure, Except.pure] at done
+  split at done <;> cases done
+  simp [bound, hb]
 
 /-- Exception storage starts at a fresh block and belongs to no lexical
     scope, so popping an initiating handler cannot destroy it. -/
@@ -502,12 +345,9 @@ theorem reserveLocal_spec {m m' : Memory} {x : Param} {a : Addr}
     m'.address (.loc a) = .ok (.ptr a) ∧
     m'.load (.loc a) = .error (.ub "object outside its lifetime") ∧
     m'.write (.loc a) v = .error (.ub "object outside its lifetime") := by
-  by_cases limit : 2147483648 ≤ m.blocks.size
-  · simp [reserveLocal, reserve, limit] at h
-    contradiction
-  cases hs : m.scopes <;> simp [reserveLocal, reserve, limit, Memory.name, hs] at h
-  · contradiction
-  cases h
+  cases hs : m.scopes <;>
+    simp [reserveLocal, reserve, Memory.name, hs] at h <;>
+    split at h <;> cases h
   simp [address, lookup, phaseAt, load, write, element, storageAt, Nat.ne_of_gt nonempty,
     accessFault, cellPhase, List.lookup_cons_self]
   exact ⟨rfl, rfl⟩
@@ -516,25 +356,10 @@ theorem reserveLocal_block {m mid : Memory} {x : Param} {a : Addr}
     (h : m.reserveLocal x = .ok (mid, a)) :
     ∃ b, mid.blocks[a.block]? = some (some b) ∧ b.size = 1 ∧
       b.scalarPrefix = none ∧ b.arraySite = none ∧ b.phase = .reserved := by
-  by_cases limit : 2147483648 ≤ m.blocks.size
-  · simp [reserveLocal, reserve, limit] at h
-    contradiction
-  cases hs : m.scopes <;> simp [reserveLocal, reserve, limit, Memory.name, hs] at h
-  · contradiction
-  cases h
+  cases hs : m.scopes <;>
+    simp [reserveLocal, reserve, Memory.name, hs] at h <;>
+    split at h <;> cases h
   simp
-
-/-- Allocation preserves *all* old storage, including tombstones. -/
-theorem reserveLocal_preserves {m m' : Memory} {x : Param} {a : Addr}
-    (h : m.reserveLocal x = .ok (m', a)) {j : Nat} (old : j < m.blocks.size) :
-    m'.blocks[j]? = m.blocks[j]? := by
-  by_cases limit : 2147483648 ≤ m.blocks.size
-  · simp [reserveLocal, reserve, limit] at h
-    contradiction
-  cases hs : m.scopes <;> simp [reserveLocal, reserve, limit, Memory.name, hs] at h
-  · contradiction
-  cases h
-  simp [Array.getElem?_push, old, Nat.ne_of_lt old]
 
 /-- A local array receives fresh storage and a single lexical owner.
     Its initial prefix is empty and its name shadows earlier bindings. -/
@@ -546,12 +371,9 @@ theorem reserveLocalArray_spec {m mid : Memory} {id : String} {t : Ty} {n : Nat}
       size := n, ty := some t, fill := .uninit, cells := ∅ }) ∧
     ∃ s rest, m.scopes = s :: rest ∧
       mid.scopes = {s with names := (id, a) :: s.names, owned := a.block :: s.owned} :: rest := by
-  by_cases limit : 4294967296 ≤ n ∨ 2147483648 ≤ m.blocks.size
-  · simp [reserveLocalArray, reserve, limit] at h
-    contradiction
-  cases hs : m.scopes <;> simp [reserveLocalArray, reserve, limit, Memory.name, hs] at h
-  · contradiction
-  cases h
+  cases hs : m.scopes <;>
+    simp [reserveLocalArray, reserve, Memory.name, hs] at h <;>
+    split at h <;> cases h
   exact ⟨rfl, rfl, _, _, rfl, rfl⟩
 
 theorem reserveLocalArray_lookup {m mid : Memory} {id : String} {t : Ty} {n : Nat} {a : Addr}
@@ -659,37 +481,6 @@ theorem reserveLocalArray_default {m mid : Memory} {id : String} {t : Ty} {n : N
       intro i _
       simp [Std.TreeMap.getD_filter])
 
-/-- [basic.life]/1. Both explicit and vacuous initialization start the
-    lifetime and preserve the frame. Only the former supplies a value. -/
-theorem initScalar_effect {m m' : Memory} {a : Addr} {v : Value}
-    (h : m.initScalar a v = .ok m') :
-    m.phaseAt a.block = some .reserved ∧ m'.phaseAt a.block = some .live ∧
-    m'.scopes = m.scopes ∧ m'.blocks.size = m.blocks.size ∧
-    m'.address (.loc a) = m.address (.loc a) ∧
-    m'.load (.loc a) = (match (generalizing := false) v with
-      | .uninit => .error (.ub "read of indeterminate value")
-      | x => .ok x) ∧
-    (∀ w, m'.initScalar a w = .error (.unsupported "invalid scalar initialization")) ∧
-    ∀ j, j ≠ a.block → m'.blocks[j]? = m.blocks[j]? := by
-  by_cases hz : a.block = 0
-  · simp [initScalar, element, storageAt, hz, Bind.bind, Except.bind] at h
-  cases hb : m.blocks[a.block]? with
-  | none => simp [initScalar, element, storageAt, hz, hb, Bind.bind, Except.bind] at h
-  | some entry =>
-    cases entry with
-    | none => simp [initScalar, element, storageAt, hz, hb, Bind.bind, Except.bind] at h
-    | some b =>
-      obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp hb
-      by_cases within : a.index < b.size
-      · simp [initScalar, element, storageAt, hz, hb, within, Bind.bind, Except.bind] at h
-        split at h <;> try contradiction
-        rename_i ready
-        cases h
-        simp [phaseAt, address, initScalar, load, element, storageAt, accessFault, cellPhase,
-          hz, get, bound, ready, Bind.bind, Except.bind, Std.TreeMap.getD_insert_self]
-        exact ⟨rfl, fun _ => rfl, fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩
-      · simp [initScalar, element, storageAt, hz, hb, within, Bind.bind, Except.bind] at h
-
 /-- A successful scalar initialization preserves names, ownership and
     address identity. It changes only the targeted cell and cannot repeat. -/
 theorem initScalar_spec {m m' : Memory} {a : Addr} {v : Value}
@@ -741,18 +532,6 @@ theorem inactive_scalar {m : Memory} {a : Addr} {b : Block}
     size, single, direct, inactive, Bind.bind, Except.bind]
   rfl
 
-/-- The initialized object keeps the exact slot and generation selected
-    at reservation. No new allocation or second generation is needed. -/
-theorem initScalar_ready {m : Memory} {a : Addr} {b : Block}
-    (hb : m.blocks[a.block]? = some (some b)) (nz : a.block ≠ 0)
-    (start : a.index = 0) (size : b.size = 1) (single : b.scalarPrefix = none)
-    (ready : b.phase = .reserved) (v : Value) :
-    ∃ out, m.initScalar a v = .ok out ∧
-      out.blocks[a.block]? = some (some {b with phase := .live, cells := b.cells.insert 0 v}) := by
-  obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp hb
-  simp [initScalar, element, storageAt, get, nz, start, size, single, ready,
-    Bind.bind, Except.bind, pure, Except.pure, bound]
-
 /-- A destructor starts exactly once. Class lifetime ends at this boundary,
     while the storage, fields and ownership remain available to its body. -/
 theorem beginDestruction_spec {m m' : Memory} {a : Addr} {b : Block}
@@ -795,74 +574,12 @@ theorem registration_spec {m : Memory} {a : Addr} {b : Block} {s : Scope} {ss : 
     simp [onExit, hs, markLive, phaseAt, nz, actions, schedule, bound, get, hc,
       yes, show (Phase.live != Phase.ended) = true from rfl, interleaveExits, self]
 
-private theorem clear_preserves_tombstone {bs : Array (Option Block)} {dead : Nat}
-    (id : Nat) (h : bs[dead]? = some none) :
-    (bs.setIfInBounds id none)[dead]? = some none := by
-  by_cases eq : id = dead
-  · subst id
-    obtain ⟨within, _⟩ := Array.getElem?_eq_some_iff.mp h
-    simp [within]
-  · rw [Array.getElem?_setIfInBounds_ne eq, h]
-
-/-- Retirement first clears its own slot and then visits the owned subobjects.
-    A descendant cannot revive a slot, even in a cyclic ownership graph. -/
-private theorem retire_clears (fuel : Nat) (bs : Array (Option Block)) (id dead : Nat)
-    (h : bs[dead]? = some none ∨ (0 < fuel ∧ id = dead ∧ dead < bs.size)) :
-    (retire fuel bs id)[dead]? = some none := by
-  induction fuel generalizing bs id with
-  | zero => simpa [retire] using h
-  | succ fuel ih =>
-    rw [retire]
-    cases he : bs[id]? with
-    | none =>
-      rcases h with h | ⟨_, rfl, within⟩
-      · exact h
-      · simp [within] at he
-    | some entry =>
-      cases entry with
-      | none =>
-        rcases h with h | ⟨_, rfl, _⟩
-        · exact h
-        · exact he
-      | some b =>
-        have cleared : (bs.setIfInBounds id none)[dead]? = some none := by
-          rcases h with h | ⟨_, rfl, within⟩
-          · exact clear_preserves_tombstone id h
-          · simp [within]
-        refine List.foldlRecOn (motive := fun xs : Array (Option Block) =>
-          xs[dead]? = some none) b.fields _ ?_ ?_
-        · refine Array.foldl_induction (fun _ xs : _ => xs[dead]? = some none) ?_ ?_
-          · cases b.whole with
-            | none => exact cleared
-            | some a => exact clear_preserves_tombstone a.block cleared
-          · intro i xs hx
-            exact ih xs _ (.inl hx)
-        · intro xs hx f _
-          cases f.binding with
-          | none => exact hx
-          | some a =>
-            by_cases ref : f.isRef
-            · simpa [ref] using hx
-            · simpa [ref] using ih xs a.block (.inl hx)
-
-theorem retire_preserves_tombstone (fuel : Nat) (bs : Array (Option Block))
-    (id dead : Nat) (h : bs[dead]? = some none) :
-    (retire fuel bs id)[dead]? = some none :=
-  retire_clears fuel bs id dead (.inl h)
-
 /-- Finishing destruction of another object cannot reopen an expired block. -/
 theorem endRecord_preserves_tombstone (m : Memory) (obj : Value) (dead : Nat)
     (h : m.blocks[dead]? = some none) :
     (m.endRecord obj).blocks[dead]? = some none := by
   cases obj <;> try exact h
   case loc a => exact retire_preserves_tombstone m.blocks.size m.blocks a.block dead h
-
-/-- Ending an allocated record marks the block as ended, including when
-    an earlier cleanup has already retired the same block. -/
-theorem endRecord_tombstone (m : Memory) (a : Addr) (within : a.block < m.blocks.size) :
-    (m.endRecord (.loc a)).blocks[a.block]? = some none :=
-  retire_clears m.blocks.size m.blocks a.block a.block
-    (.inr ⟨Nat.zero_lt_of_lt within, rfl, within⟩)
 
 theorem endRecord_ended (m : Memory) (a : Addr) (nonnull : a.block ≠ 0)
     (within : a.block < m.blocks.size) :
@@ -957,9 +674,10 @@ theorem newLengthException_fresh {m m' : Memory} {obj : Value}
   simp [newLengthException, reserve] at h
   split at h <;> cases h
   refine ⟨rfl, rfl, rfl, ?_⟩
-  simp [endException, expire]
-  apply retire_clears
-  exact .inr ⟨by simp, rfl, by simp⟩
+  simp only [endException, expire, show (Storage.exception == Storage.exception) = true from rfl, ite_true,
+    Array.getElem?_push_size]
+  apply retire_self
+  simp
 
 /-- Only the exact completed prefix can be extended by the sparse
     suffix update. The operation keeps the same dynamic storage and
@@ -991,125 +709,30 @@ theorem releaseScalarArray_spec {m m' : Memory} {a : Addr}
   by_cases null : a.block = 0
   · simp [releaseScalarArray, storageAt, null] at h
     contradiction
-  cases present : m.blocks[a.block]? with
-  | none => simp [releaseScalarArray, storageAt, null, present] at h; contradiction
-  | some slot =>
-    cases slot with
-    | none => simp [releaseScalarArray, storageAt, null, present] at h; contradiction
-    | some b =>
-      cases hs : m.scopes <;>
-        simp [releaseScalarArray, storageAt, null, present, hs, Bind.bind, Except.bind] at h
-      · split at h <;> contradiction
-      split at h <;> try contradiction
-      split at h <;> cases h
-      rename_i s rest valid owns
-      obtain ⟨⟨⟨⟨⟨⟨⟨first, dyn⟩, live⟩, _⟩, _⟩, scalar⟩, _⟩, _⟩ := valid
-      have phase : b.phase = .live := by
-        cases hp : b.phase <;> simp [hp] at live ⊢ <;> contradiction
-      have kind : b.storage = .dynamic true := by
-        cases hk : b.storage <;> simp [hk] at dyn ⊢ <;> try contradiction
-        cases ‹Bool› <;> cases dyn
-        rfl
-      refine ⟨rfl, by simp [phaseAt, null, present, phase], ?_, _, _, rfl, owns, rfl⟩
-      have nz : (a == Addr.null) = false := by
-        change (a.block == 0 && a.index == 0) = false
-        simp [null]
-      simp [deletingArray, Memory.deleteTarget, storageAt, null, present, phase, kind, first, nz,
-        show (Phase.live == Phase.destroying) = false from rfl,
-        show (Phase.live != Phase.live) = false from rfl,
-        show (Storage.dynamic true != Storage.dynamic true) = false from rfl,
-        Bind.bind, Except.bind, Pure.pure, Except.pure, scalar]
-
-/-- A cleanup may follow an alias to a different owner. At any other
-    allocated slot its only possible effect is to leave a tombstone. -/
-private theorem retire_frame (fuel : Nat) (bs : Array (Option Block)) (id j : Nat)
-    (b : Block) (h : bs[j]? = some (some b) ∨ bs[j]? = some none) :
-    (retire fuel bs id)[j]? = some (some b) ∨ (retire fuel bs id)[j]? = some none := by
-  let P := fun xs : Array (Option Block) => xs[j]? = some (some b) ∨ xs[j]? = some none
-  have clear (xs : Array (Option Block)) (i : Nat) (hx : P xs) : P (xs.setIfInBounds i none) := by
-    by_cases eq : i = j
-    · subst i
-      have within : j < xs.size := by
-        rcases hx with hx | hx <;> exact (Array.getElem?_eq_some_iff.mp hx).choose
-      exact .inr (by simp [within])
-    · unfold P
-      rw [Array.getElem?_setIfInBounds_ne eq]
-      exact hx
-  induction fuel generalizing bs id with
-  | zero => exact h
-  | succ fuel ih =>
-    rw [retire]
-    split
-    · exact h
-    · exact h
-    · rename_i owner _
-      refine List.foldlRecOn (motive := P) owner.fields _ ?_ ?_
-      · refine Array.foldl_induction (fun _ xs => P xs) ?_ ?_
-        · cases owner.whole with
-          | none => exact clear bs id h
-          | some a => exact clear _ a.block (clear bs id h)
-        · intro i xs hx
-          exact ih xs _ hx
-      · intro xs hx f _
-        cases f.binding with
-        | none => exact hx
-        | some a =>
-          by_cases ref : f.isRef
-          · simpa [ref] using hx
-          · simpa [ref] using ih xs a.block hx
-
-/-- [expr.new]/25. Exiting with a provisional dynamic array always
-    retires it, even when newer temporaries precede it in the scope.
-    No assumption about the number of initialized elements is needed. -/
-theorem leave_dynamic_array {m : Memory} {s : Scope} {rest : List Scope} {id : Nat} {b : Block}
-    (hs : m.scopes = s :: rest) (owner : id ∈ s.owned)
-    (present : m.blocks[id]? = some (some b)) (dyn : b.storage = .dynamic true) :
-    m.leave.blocks[id]? = some none := by
-  let step (mem : Memory) (i : Nat) :=
-    match mem.blocks[i]? with
-    | some (some {storage := .member, ..}) => mem
-    | _ => mem.expire i
-  let dead := fun mem : Memory => mem.blocks[id]? = some none
-  have stays (mem : Memory) (i : Nat) (h : dead mem) : dead (step mem i) := by
-    unfold step
-    split
-    · exact h
-    · exact retire_preserves_tombstone _ _ _ _ h
-  suffices ∀ ids : List Nat, ∀ mem : Memory,
-      (mem.blocks[id]? = some (some b) ∧ id ∈ ids) ∨ dead mem →
-      dead (ids.foldl step mem) by
-    rw [leave, hs]
-    exact this s.owned {m with scopes := rest} (.inl ⟨present, owner⟩)
-  intro ids
-  induction ids with
-  | nil =>
-    intro mem h
-    simpa using h
-  | cons i ids ih =>
-    intro mem h
-    apply ih
-    rcases h with ⟨alive, owns⟩ | past
-    · rcases List.mem_cons.mp owns with rfl | later
-      · right
-        have bound := (Array.getElem?_eq_some_iff.mp alive).choose
-        have same : step mem id = mem.expire id := by
-          unfold step
-          rw [alive]
-          split
-          · rename_i bad
-            cases bad
-            contradiction
-          · rfl
-        rw [same]
-        exact retire_clears _ _ _ _ (.inr ⟨Nat.zero_lt_of_lt bound, rfl, bound⟩)
-      · unfold step
-        split
-        · exact .inl ⟨alive, later⟩
-        · rcases retire_frame mem.blocks.size mem.blocks i id b (.inl alive) with now | gone
-          · exact .inl ⟨now, later⟩
-          · exact .inr gone
-    · exact .inr (stays mem i past)
-
+  rcases present : m.blocks[a.block]? with _ | (_ | b) <;>
+    simp [releaseScalarArray, storageAt, null, present, Bind.bind, Except.bind] at h
+  cases hs : m.scopes <;>
+    simp [hs] at h
+  · split at h <;> contradiction
+  split at h <;> try contradiction
+  split at h <;> cases h
+  rename_i s rest valid owns
+  obtain ⟨⟨⟨⟨⟨⟨⟨first, dyn⟩, live⟩, _⟩, _⟩, scalar⟩, _⟩, _⟩ := valid
+  have phase : b.phase = .live := by
+    cases hp : b.phase <;> simp [hp] at live ⊢ <;> contradiction
+  have kind : b.storage = .dynamic true := by
+    cases hk : b.storage <;> simp [hk] at dyn ⊢ <;> try contradiction
+    cases ‹Bool› <;> cases dyn
+    rfl
+  refine ⟨rfl, by simp [phaseAt, null, present, phase], ?_, _, _, rfl, owns, rfl⟩
+  have nz : (a == Addr.null) = false := by
+    change (a.block == 0 && a.index == 0) = false
+    simp [null]
+  simp [deletingArray, Memory.deleteTarget, storageAt, null, present, phase, kind, first, nz,
+    show (Phase.live == Phase.destroying) = false from rfl,
+    show (Phase.live != Phase.live) = false from rfl,
+    show (Storage.dynamic true != Storage.dynamic true) = false from rfl,
+    Bind.bind, Except.bind, Pure.pure, Except.pure, scalar]
 /-- In particular, throwing in the very first initializer releases even
     an array whose elements have never started their lifetimes. -/
 theorem reserveScalarArray_rollback {m m' : Memory} {t : Ty} {n : Nat} {a : Addr}

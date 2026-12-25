@@ -1,5 +1,5 @@
 import Theseus.Logic.Branches
-import Theseus.Logic.Rules
+import Theseus.Logic.PreInc
 
 /-! Continuation-polymorphic expression rules. They expose neither the
 operand stack layout nor the instruction at which a pure load is taken.
@@ -16,15 +16,8 @@ theorem Eval.postinc (h : Eval p e m (.loc a) mid)
     (ty : i.ty = .int) (writable : mid.modifiable (.loc a) = .ok ())
     (read : mid.load (.loc a) = .ok (.num x)) (bounded : Fits (x+1))
     (store : mid.write (.loc a) (.num (x+1)) = .ok out) :
-    Eval p (.unary i "++" true e) m (.num x) out := by
-  intro k vs
-  refine To.step (u := .live (.eval e :: .unary i "++" true :: k) vs m) rfl rfl ?_
-  refine (h _ _).trans (Segment.one ?_ rfl)
-  change [applyUnary i "++" true k (.loc a :: vs) mid] = _
-  have add : binaryValue mid .int "+" (.num x) (.num 1) = .ok (.num (x+1)) :=
-    arithmetic_int bounded
-  simp [applyUnary, pop, unaryOp, ty, checked, Bind.bind, Except.bind, writable, read,
-    Pure.pure, Except.pure, add, store]
+    Eval p (.unary i "++" true e) m (.num x) out :=
+  Eval.inc (post := true) h ty writable read bounded store
 
 /-- Reversible read-only operands may be evaluated in either order.
 Both invocation-based schedulers must be inapplicable. -/

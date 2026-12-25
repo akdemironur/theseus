@@ -14,14 +14,9 @@ private def readPath (e : Lean.Expr) : MetaM Path := do
   let a ← fields e ``Path.mk 3
   return ⟨← readTests a[0]!, ← readStore a[1]!, ← readTests a[2]!⟩
 
-private def analyze (d : Ident) : CommandElabM Plan := liftTermElabM do
-  let q ← Term.elabTermAndSynthesize (← `(infer (Definition.fn $d))) none
-  withTransparency .all do
-    let e ← whnf (← instantiateMVars q)
-    if e.isAppOf ``Except.error then
-      throwError "scalar analysis failed: {← evalStringExpr e.appArg!}"
-    unless e.isAppOf ``Except.ok do throwError "expected a concrete scalar definition"
-    let a ← fields e.appArg! ``Plan.mk 10
+private def analyze (d : Ident) : CommandElabM Plan := do
+  analyzePlanTerm "scalar" "scalar" (← `(infer (Definition.fn $d))) fun e => do
+    let a ← fields e ``Plan.mk 10
     return ⟨← evalStringExpr a[0]!, ← evalStringExpr a[1]!, ← evalStringExpr a[2]!,
       ← evalListExpr evalStringExpr a[3]!, ← readStore a[4]!, ← evalStringExpr a[5]!,
       ← evalStringExpr a[6]!, ← evalStringExpr a[7]!, ← evalListExpr readPath a[8]!,

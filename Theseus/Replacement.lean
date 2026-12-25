@@ -1,5 +1,5 @@
 import Theseus.ObjectStorage
-import Theseus.MemoryLaws
+import Theseus.MemoryRules
 
 namespace Theseus.Memory
 
@@ -90,7 +90,7 @@ def liveScalar? (m : Memory) (id : String) : Option (Addr × Nat) := do
   let (a, b) ← m.intSlot? id
   if b.phase = .live then some (a, b.generation) else none
 
-private theorem update_slot {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat)
+theorem IntSlot.update {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat)
     (cells : Std.TreeMap Nat Value) (fill : Value) :
     let next := {b with phase := p, generation := g, cells, fill}
     let out := {m with blocks := m.blocks.setIfInBounds a.block (some next)}
@@ -100,11 +100,11 @@ private theorem update_slot {id : String} (slot : IntSlot m id a b) (p : Phase) 
     slot.owner, slot.kind, slot.whole, slot.scalar, slot.direct, slot.size, slot.type⟩,
     ⟨rfl, by simp, fun j hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩⟩
 
-private theorem clear_slot {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat) :
+theorem IntSlot.clear {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat) :
     let next := {b with phase := p, generation := g, cells := ∅, fill := .uninit}
     let out := {m with blocks := m.blocks.setIfInBounds a.block (some next)}
     IntSlot out id a next ∧ SlotFrame m out a :=
-  update_slot slot p g ∅ .uninit
+  slot.update p g ∅ .uninit
 
 theorem changeScalar_spec {id : String} (h : m.changeScalar id action = .ok (out, a)) :
     ∃ b next, IntSlot m id a b ∧ IntSlot out id a next ∧ SlotFrame m out a ∧
@@ -113,120 +113,11 @@ theorem changeScalar_spec {id : String} (h : m.changeScalar id action = .ok (out
       next.cells = ∅ ∧ next.fill = .uninit := by
   cases scalarTransition_iff.mpr h with
   | destroy slot _ =>
-    obtain ⟨hs, hf⟩ := clear_slot slot .ended _
+    obtain ⟨hs, hf⟩ := slot.clear .ended _
     exact ⟨_, _, slot, hs, hf, rfl, rfl, rfl, rfl⟩
   | reuse slot _ =>
-    obtain ⟨hs, hf⟩ := clear_slot slot .reserved _
+    obtain ⟨hs, hf⟩ := slot.clear .reserved _
     exact ⟨_, _, slot, hs, hf, rfl, rfl, rfl, rfl⟩
-
-theorem changeScalar_gap {m out : Memory} {id : String} (h : m.changeScalar id action = .ok (out, a)) (v : Value) :
-    out.liveScalar? id = none ∧ out.address (.loc a) = .ok (.ptr a) ∧
-    out.load (.loc a) = .error (.ub "object outside its lifetime") ∧
-    out.write (.loc a) v = .error (.ub "object outside its lifetime") := by
-  obtain ⟨_, next, _, t, _, phase, _⟩ := changeScalar_spec h
-  have dead : next.phase ≠ .live := by rw [phase]; split <;> decide
-  exact ⟨by simp [liveScalar?, intSlot_iff.mpr t, dead],
-    inactive_scalar t.block t.nonnull t.start t.size t.scalar t.direct dead v⟩
-
-private theorem complete_replacement {id : String}
-    (h : m.changeScalar id .reuse = .ok (mid, a)) (v : Value) :
-    ∃ b out, IntSlot m id a b ∧ mid.initScalar a v = .ok out ∧
-      out.liveScalar? id = some (a, b.generation + 1) ∧
-      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
-      out.load (.loc a) = (match v with
-        | .uninit => .error (.ub "read of indeterminate value")
-        | x => .ok x) := by
-  obtain ⟨b, next, before, slot, frame, phase, gen, _⟩ := changeScalar_spec h
-  obtain ⟨out, init, stored⟩ := initScalar_ready slot.block slot.nonnull slot.start
-    slot.size slot.scalar phase v
-  obtain ⟨_, _, scopes, size, addr, value, _, other⟩ := initScalar_effect init
-  have preserved : SlotFrame mid out a := ⟨scopes, size, other⟩
-  have live : IntSlot out id a {next with phase := .live, cells := next.cells.insert 0 v} :=
-    ⟨by simpa [inConstant, constantFloor, scopes] using slot.runtime,
-      (preserved.lookup id).trans slot.name, slot.nonnull, slot.start, stored, slot.owner,
-      slot.kind, slot.whole, slot.scalar, slot.direct, slot.size, slot.type⟩
-  exact ⟨b, out, before, init, by simp [liveScalar?, intSlot_iff.mpr live, gen],
-    frame.trans preserved, addr.trans (changeScalar_gap h .unit).2.1, value⟩
-
-/-- A successful reservation admits initialization with any supplied integer.
-    The new live object has the old address and a strictly later generation.
-    All existing names continue to resolve as before, and a read through
-    the old coordinate observes the value of the replacement. -/
-theorem transparent_replacement {id : String}
-    (h : m.changeScalar id .reuse = .ok (mid, a)) (n : Int) :
-    ∃ b out, IntSlot m id a b ∧ mid.initScalar a (.num n) = .ok out ∧
-      out.liveScalar? id = some (a, b.generation + 1) ∧
-      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
-      out.load (.loc a) = .ok (.num n) :=
-  complete_replacement h (.num n)
-
-/-- [expr.new]/22.1, [dcl.init]/7.3, [basic.indet]/1–2. With no initializer,
-    the new int is live but indeterminate. Reuse ended the old lifetime
-    before initialization (CWG 2721, see also the discussion in CWG 1997). -/
-theorem default_replacement {id : String}
-    (h : m.changeScalar id .reuse = .ok (mid, a)) :
-    ∃ b out, IntSlot m id a b ∧ mid.initScalar a .uninit = .ok out ∧
-      out.liveScalar? id = some (a, b.generation + 1) ∧
-      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
-      out.load (.loc a) = .error (.ub "read of indeterminate value") :=
-  complete_replacement h .uninit
-
-/-- An ordinary store supplies a value to a live int without replacing
-    it. There is no premise requiring a determinate previous value. -/
-theorem liveScalar_write {m : Memory} {id : String}
-    (live : m.liveScalar? id = some (a, g)) (n : Int) :
-    ∃ out, m.write (.loc a) (.num n) = .ok out ∧ out.liveScalar? id = some (a, g) ∧
-      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
-      out.load (.loc a) = .ok (.num n) := by
-  rcases hs : m.intSlot? id with _ | ⟨dest, b⟩ <;> simp [liveScalar?, hs] at live
-  obtain ⟨phase, rfl, rfl⟩ := live
-  have slot := intSlot_iff.mp hs
-  obtain ⟨write, addr⟩ := writeScalar_ready slot.block slot.nonnull slot.start slot.size
-    slot.scalar slot.direct phase (.num n)
-  obtain ⟨after, frame⟩ := update_slot slot b.phase b.generation (b.cells.insert 0 (.num n)) b.fill
-  exact ⟨_, write, by rw [liveScalar?, intSlot_iff.mpr after]; simp [phase], frame, addr,
-    load_write write (by simp)⟩
-
-/-- [basic.life]/8. An old reference names the indeterminate replacement
-    and can supply its first value. The write leaves its generation intact. -/
-theorem default_replacement_alias {m mid out : Memory} {id alias : String}
-    (reserve : m.changeScalar id .reuse = .ok (mid, a))
-    (init : mid.initScalar a .uninit = .ok out)
-    (binding : m.lookup alias = .ok (.loc a)) (n : Int) :
-    out.lookup alias = .ok (.loc a) ∧
-    out.load (.loc a) = .error (.ub "read of indeterminate value") ∧
-    ∃ written, out.write (.loc a) (.num n) = .ok written ∧
-      written.lookup alias = .ok (.loc a) ∧ written.liveScalar? id = out.liveScalar? id ∧
-      SlotFrame m written a ∧ written.load (.loc a) = .ok (.num n) := by
-  obtain ⟨_, _, _, done, live, frame, _, read⟩ := default_replacement reserve
-  rw [init] at done
-  cases done
-  obtain ⟨_, write, same, stable, _, value⟩ := liveScalar_write live n
-  have both := frame.trans stable
-  exact ⟨(frame.lookup alias).trans binding, read, _, write, (both.lookup alias).trans binding,
-    same.trans live.symm, both, value⟩
-
-/-- Replacing a live object directly advances its generation exactly once.
-    This law can be applied again to the resulting live object. -/
-theorem generation_succ {m mid out : Memory} {id : String}
-    (before : m.liveScalar? id = some (a, g))
-    (reserve : m.changeScalar id .reuse = .ok (mid, a))
-    (init : mid.initScalar a (.num n) = .ok out) :
-    out.liveScalar? id = some (a, g + 1) := by
-  obtain ⟨b, out', old, done, current, _⟩ := transparent_replacement reserve n
-  rw [init] at done
-  cases done
-  simp [liveScalar?, intSlot_iff.mpr old] at before
-  exact before.2 ▸ current
-
-/-- Released storage is never a candidate, even if a stale name remains. -/
-theorem no_revival {m out : Memory} {id : String}
-    (released : m.blocks[a.block]? = some none) :
-    m.changeScalar id action ≠ .ok (out, a) := by
-  intro h
-  obtain ⟨_, _, slot, _⟩ := changeScalar_spec h
-  have live := slot.block
-  simp [released] at live
 
 def cancelPlacement (m : Memory) (id : String) (a : Addr) : Except Fault Memory :=
   match m.intSlot? id with
@@ -273,46 +164,7 @@ theorem cancelPlacement_spec {m out : Memory} {id : String}
       next.cells = ∅ ∧ next.fill = .uninit := by
   cases cancelPlacement_iff.mpr h with
   | cancel slot phase =>
-    obtain ⟨after, frame⟩ := clear_slot slot .ended _
+    obtain ⟨after, frame⟩ := slot.clear .ended _
     exact ⟨_, _, slot, after, frame, phase, rfl, rfl, rfl, rfl⟩
-
-/-- Designating the storage remains possible. An ordinary access cannot
-    start the lifetime of a replacement. -/
-theorem cancelPlacement_gap {m out : Memory} {id : String}
-    (h : m.cancelPlacement id a = .ok out) (v : Value) :
-    out.liveScalar? id = none ∧ out.address (.loc a) = .ok (.ptr a) ∧
-    out.load (.loc a) = .error (.ub "object outside its lifetime") ∧
-    out.write (.loc a) v = .error (.ub "object outside its lifetime") := by
-  obtain ⟨_, next, _, slot, _, _, phase, _⟩ := cancelPlacement_spec h
-  have dead : next.phase ≠ .live := by simp [phase]
-  exact ⟨by simp [liveScalar?, intSlot_iff.mpr slot, dead],
-    inactive_scalar slot.block slot.nonnull slot.start slot.size slot.scalar slot.direct dead v⟩
-
-/-- A reference bound before the throw still designates the same storage. -/
-theorem cancelPlacement_alias {m out : Memory} {id alias : String}
-    (h : m.cancelPlacement id a = .ok out) (binding : m.lookup alias = .ok (.loc a)) :
-    out.lookup alias = .ok (.loc a) ∧ out.address (.loc a) = .ok (.ptr a) := by
-  obtain ⟨_, _, _, _, frame, _⟩ := cancelPlacement_spec h
-  exact ⟨(frame.lookup alias).trans binding, (cancelPlacement_gap h .unit).2.1⟩
-
-/-- A throw immediately after the placement allocation can always cancel
-    the reservation at the address returned by that allocation. -/
-theorem reuse_cancelPlacement {m mid : Memory} {id : String}
-    (h : m.changeScalar id .reuse = .ok (mid, a)) :
-    ∃ out, mid.cancelPlacement id a = .ok out := by
-  obtain ⟨_, _, _, slot, _, phase, _⟩ := changeScalar_spec h
-  exact ⟨_, cancelPlacement_iff.mp (.cancel slot phase)⟩
-
-/-- Retrying after a throw reserves a fresh generation at exactly the
-    failed coordinates, preserving every intervening alias and other slot. -/
-theorem cancelPlacement_reuse {m out : Memory} {id : String}
-    (h : m.cancelPlacement id a = .ok out) :
-    ∃ b again next, IntSlot m id a b ∧ out.changeScalar id .reuse = .ok (again, a) ∧
-      IntSlot again id a next ∧ next.phase = .reserved ∧
-      next.generation = b.generation + 1 ∧ SlotFrame m again a := by
-  obtain ⟨b, ended, before, slot, frame, _, phase, gen, _⟩ := cancelPlacement_spec h
-  obtain ⟨after, nextFrame⟩ := clear_slot slot .reserved (ended.generation + 1)
-  exact ⟨b, _, _, before, scalarTransition_iff.mp (.reuse slot (.inr phase)),
-    after, rfl, congrArg Nat.succ gen, frame.trans nextFrame⟩
 
 end Theseus.Memory

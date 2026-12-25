@@ -9,7 +9,7 @@ def commands := ["doctor","install","init","inspect","generate","check","goals",
   "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"]
 
 def guide := "Theseus terminal (theseus.project/v1)
-  theseus doctor | install NEW_DIRECTORY
+  theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus init [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
@@ -34,6 +34,7 @@ structure Options where
   fresh : Bool := false
   detail : Bool := false
   native : Bool := false
+  modelLaws : Bool := false
   timeout : Nat := 240
   lock : String := "lock"
   expectedLock : Option String := none
@@ -62,6 +63,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--function" :: v :: xs =>
     if op == "inspect" then parse op {o with query := v} xs else reject "invalid_input" guide
   | "--apply" :: xs => if op == "generate" then parse op {o with apply := true} xs else reject "invalid_input" guide
+  | "--with-model-laws" :: xs =>
+    if op == "install" && !o.modelLaws then parse op {o with modelLaws := true} xs
+    else reject "invalid_input" "Use install NEW_DIRECTORY [--with-model-laws]"
   | "--native" :: xs => if op == "playback" then parse op {o with native := true} xs else reject "invalid_input" guide
   | "--fresh" :: xs => parse op {o with fresh := true} xs
   | "--changed" :: xs => parse op o xs
@@ -89,8 +93,8 @@ def dispatch (op : String) (o : Options) : IO Json := do
       ["state","goals","inspect","why","explain","suggest","branches","ask","step","try","fork","abandon",
        "diff","commit","reload","replay","profile","close"])])
   if op == "install" then
-    let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY"
-    return ← install rt dir
+    let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY [--with-model-laws]"
+    return ← install rt dir o.modelLaws
   if op == "init" then return ← init o.file o.unit o.index
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""

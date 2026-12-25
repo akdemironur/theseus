@@ -116,6 +116,15 @@ def share(family, header, source, base=None):
     return data, code
 
 
+def check_header(root, family, source):
+    """Check a native header against both files of its shared translation."""
+    data, code = share(family, source, source)
+    for path, text in ((root / "Inputs" / f"{family}.lean", data),
+                       (root / "Library" / family / "Library.lean", code)):
+        if path.read_bytes() != text.encode():
+            raise ValueError(f"translation differs from {path}")
+
+
 def check_shared(family, name, source, headers):
     parent = INCLUDES.get(family)
     data, code = share(family, headers[family], source, headers.get(parent))

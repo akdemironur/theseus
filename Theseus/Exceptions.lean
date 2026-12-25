@@ -1,6 +1,6 @@
 import Theseus.Unwinding
 import Theseus.ControlSteps
-import Theseus.MemoryLaws
+import Theseus.MemoryRules
 
 namespace Theseus
 
@@ -107,58 +107,5 @@ theorem handlerExit_iff : HandlerExit ex k vs m s ↔ releaseException ex k vs m
       cases hd : exceptionDtor m ex with
       | none => exact .scalar no hd
       | some d => exact .destroy no hd
-
-theorem failed_constructor_cleanup (ex : ExceptionObject) (d : String) (obj : Value) (k : Code) :
-    nextUnwind ex (.register d obj :: k) = .cleanup [.destroyMembers obj] k := rfl
-
-theorem rethrow_identity (ex : ExceptionObject) (k : Code) (vs : Stack) (m : Memory) :
-    rethrow (.endCatch ex :: k) vs m = .live (.propagate ex :: .endCatch ex :: k) vs m := rfl
-
-/-- A completed class result keeps its exact address, field bindings and
-    live phase when the exception mechanism takes over its cleanup. -/
-theorem exception_transfer (h : Memory.Completed m obj t) (ty : Ty) :
-    let out := m.transfer t .exception
-    out.phaseAt t.addr.block = some .live ∧
-    exceptionDtor out ⟨ty, obj⟩ = some t.dtor ∧
-    out.blocks[t.addr.block]? = some (some
-      {t.block with storage := .exception, destructor := some t.dtor}) ∧
-    ∀ j, j ≠ t.addr.block → out.blocks[j]? = m.blocks[j]? := by
-  have hs := Memory.transfer_spec h .exception
-  exact ⟨by simp [Memory.phaseAt, h.nonnull, hs.1, h.live],
-    by simp [exceptionDtor, h.location, hs.1], hs.1, hs.2.2.2.2.2⟩
-
-private theorem loc_same {a b : Addr} :
-    (Value.loc a == Value.loc b) = true ↔ a = b := by
-  obtain ⟨x, i⟩ := a
-  obtain ⟨y, j⟩ := b
-  change ((x == y) && (i == j)) = true ↔ _
-  simp
-
-/-- The first handler to finish cannot prematurely destroy a class
-    exception when an outer handler still refers to the same location. -/
-theorem outer_handler_retains (a : Addr) (active : Instr.endCatch ⟨ty, .loc a⟩ ∈ k) :
-    releaseException ⟨ty, .loc a⟩ k vs m = .live k vs m :=
-  handlerExit_iff.mp (.retain (.active active (by simp [loc_same])))
-
-/-- A final handler hands the original destructor to the normal cleanup
-    machine with its own marker removed, even on a pending jump. -/
-theorem last_handler_cleanup (h : Memory.Completed m obj t)
-    (last : ¬Held ⟨ty, obj⟩ k) :
-    releaseException ⟨ty, obj⟩ k vs (m.transfer t .exception) =
-      .live (.destroy t.dtor obj :: k) vs (m.transfer t .exception) :=
-  handlerExit_iff.mp (.destroy last (exception_transfer h ty).2.1)
-
-theorem rethrow_skips_exit (ty : Ty) (a : Addr) (k : Code) :
-    nextUnwind ⟨ty, .loc a⟩ (.endCatch ⟨ty, .loc a⟩ :: k) =
-      nextUnwind ⟨ty, .loc a⟩ k := by
-  simp [nextUnwind, loc_same]
-
-theorem distinct_handler_cleanup {a b : Addr} (different : a ≠ b) (k : Code) :
-    nextUnwind ⟨newTy, .loc b⟩ (.endCatch ⟨oldTy, .loc a⟩ :: k) =
-      .cleanup [.endCatch ⟨oldTy, .loc a⟩] k := by
-  simp [nextUnwind, loc_same, different]
-
-theorem handler_preserves_jump (j : Jump) (ex : ExceptionObject) (k : Code) :
-    unwind j (.endCatch ex :: k) = .endCatch ex :: .jump j :: k := rfl
 
 end Theseus

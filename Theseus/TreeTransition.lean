@@ -1,4 +1,4 @@
-import Theseus.ClassStorage
+import Theseus.ClassSlots
 
 namespace Theseus.Memory
 

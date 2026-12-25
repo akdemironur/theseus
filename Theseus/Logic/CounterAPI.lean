@@ -83,14 +83,9 @@ variable {p : Program} {name id fn cls : String} {c : View} {n y z : Int}
 theorem View.element (c : View) (n : Int) (d : Nat) (sc : List Scope) :
     ∃ b, (c.mem n d sc).element c.loc = .ok b ∧ b.arraySite = none := by
   obtain ⟨b,elem,_,noArr⟩ := c.valid n
-  refine ⟨b,?_,noArr⟩
-  have bound : c.loc.block < (c.image n).size := by
-    apply Classical.byContradiction
-    intro bad
-    have absent : (c.image n)[c.loc.block]? = none := Array.getElem?_eq_none (Nat.le_of_not_gt bad)
-    simp [Memory.element, Memory.storageAt, absent] at elem
-    split at elem <;> first | contradiction | (rename_i he; split at he <;> contradiction)
-  simpa only [View.mem, Memory.element, Memory.storageAt, holes_at bound] using elem
+  obtain ⟨_,present,_⟩ := Memory.element_ok elem
+  have bound := (Array.getElem?_eq_some_iff.mp present).choose
+  exact ⟨b, by simpa only [View.mem, Memory.element, Memory.storageAt, holes_at bound] using elem, noArr⟩
 
 theorem View.address (c : View) (n : Int) (d : Nat) (sc : List Scope) :
     (c.mem n d sc).address (.loc c.loc) = .ok (.ptr c.loc) := by

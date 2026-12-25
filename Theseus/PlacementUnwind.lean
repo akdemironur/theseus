@@ -1,3 +1,4 @@
+import Theseus.ReplacementLaws
 import Theseus.Placement
 import Theseus.Semantics
 

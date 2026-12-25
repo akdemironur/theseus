@@ -1,4 +1,4 @@
-import Theseus.ClassStorage
+import Theseus.ClassSlots
 
 namespace Theseus.Memory
 
@@ -164,77 +164,6 @@ theorem nestedFields_iff {m : Memory} {p : Program} {a : Addr} {b : Block} {r : 
     obtain ⟨distinct, eq⟩ := guard_iff.mp h
     cases eq
     exact .checked nested (recordShape_iff.mpr tree) distinct
-
-/-- No block can be reached along two different ordinary field paths. -/
-theorem NestedFields.nodup (shape : NestedFields m p a b r ids) : ids.Nodup := by
-  cases shape
-  assumption
-
-private theorem ChildSlot.canonical (edge : ChildSlot m a f t x c) :
-    ChildSlot m a f t ⟨x.block, 0⟩ c := by
-  rw [← edge.start]
-  exact edge
-
-private theorem recordShape_descendant (shape : RecordShape m p fuel a b r ids) (mem : j ∈ ids) :
-    ∃ parent f t c, a.block ≤ parent.block ∧ ChildSlot m parent f t ⟨j, 0⟩ c := by
-  induction fuel generalizing a b r ids with
-  | zero => cases shape
-  | succ n ih =>
-    obtain ⟨_, _, _, _, members⟩ := shape
-    generalize b.fields = fs, r.fields = ts at members
-    induction members with
-    | nil => contradiction
-    | cons head _ tail =>
-      rcases List.mem_append.mp mem with here | later
-      · cases head with
-        | reference => contradiction
-        | scalar _ _ edge _ _ _ =>
-          obtain rfl := List.mem_singleton.mp here
-          exact ⟨_, _, _, _, Nat.le_refl _, edge.canonical⟩
-        | record _ _ edge _ _ _ sub =>
-          rcases List.mem_cons.mp here with rfl | inside
-          · exact ⟨_, _, _, _, Nat.le_refl _, edge.canonical⟩
-          · obtain ⟨parent, f, t, c, ge, child⟩ := ih sub inside
-            exact ⟨parent, f, t, c, Nat.le_trans (Nat.le_of_lt edge.later) ge, child⟩
-      · exact tail later
-
-/-- Every entry is backed by a checked member block at the indicated
-    coordinate. A reference binding alone cannot justify an entry. -/
-theorem NestedFields.descendant (shape : NestedFields m p a b r ids) (mem : j ∈ ids) :
-    ∃ parent f t c, a.block ≤ parent.block ∧ ChildSlot m parent f t ⟨j, 0⟩ c := by
-  cases shape with
-  | checked _ tree _ => exact recordShape_descendant tree mem
-
-theorem NestedFields.later (shape : NestedFields m p a b r ids) (mem : j ∈ ids) :
-    a.block < j := by
-  obtain ⟨_, _, _, _, ge, edge⟩ := shape.descendant mem
-  exact Nat.lt_of_le_of_lt ge edge.later
-
-theorem NestedFields.not_mem (shape : NestedFields m p a b r ids) : a.block ∉ ids :=
-  fun mem => (Nat.lt_irrefl _) (shape.later mem)
-
-private theorem MembersShape.covers (shape : MembersShape m p a sub fs ts ids)
-    (mem : f ∈ fs) (ref : f.isRef = false) (binding : f.binding = some x) : x.block ∈ ids := by
-  induction shape with
-  | nil => contradiction
-  | cons head _ tail =>
-    rcases List.mem_cons.mp mem with rfl | later
-    · apply List.mem_append_left
-      cases head with
-      | reference _ yes _ => simp [yes] at ref
-      | scalar _ _ edge _ _ _ | record _ _ edge _ _ _ _ =>
-        cases Option.some.inj (edge.binding.symm.trans binding)
-        exact List.mem_cons_self
-    · exact List.mem_append_right _ (tail later)
-
-/-- In particular the complete direct ordinary footprint is included. -/
-theorem NestedFields.covers (shape : NestedFields m p a b r ids)
-    (owns : ownsField b j = true) : j ∈ ids := by
-  obtain ⟨_, ⟨_, _, _, _, fields⟩, _⟩ := shape
-  simp only [ownsField, List.any_eq_true, Bool.and_eq_true, Bool.not_eq_true',
-    Option.any_eq_true, beq_iff_eq] at owns
-  obtain ⟨f, mem, ref, x, binding, rfl⟩ := owns
-  exact fields.covers mem ref binding
 
 /-- The flat and nested routes cannot accept the same class slot. -/
 theorem NestedFields.not_flat (shape : NestedFields m p a b r ids) :

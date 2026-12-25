@@ -17,10 +17,7 @@ def run(directory):
     output = work / source.with_suffix(".olean")
     output.parent.mkdir(parents=True)
     subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "-o", output, source], check=True)
-    driver = Path("tests/framework/TogetherLink.lean.in").read_text()
-    logic = Path("tests/LogicDependencies.lean").read_text()
-    helpers = logic[logic.index("private def dependencies"):logic.index("/-- A public tactic")]
-    code = driver.replace("-- DEPENDENCY CHECKS", helpers)
+    code = Path("tests/framework/TogetherLink.lean.in").read_text()
     target = work / "TogetherLink.lean"
     target.write_text(code)
     env = dict(os.environ, LEAN_PATH=directory)

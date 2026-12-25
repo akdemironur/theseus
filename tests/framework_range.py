@@ -47,17 +47,14 @@ end Campaign
 
 
 def audit(kind, answer, check_controls):
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     result = "Campaign.paintNative" if kind == "paint" else "Applications.Range.reverseNative"
     required = ("[``Framework.Buffer.Runs.branch,``Framework.Buffer.Runs.localWrite,"
                 "``Campaign.blankStep,``Campaign.tintStep]" if kind == "paint" else
                 "[``Applications.Range.sweep,``Library.Reverse.Invariant.step]")
     extra = "import Refute\n" if check_controls else ""
     verdict = "#print axioms badPreservation\n" if check_controls else ""
-    return "import Body\nimport Witness\nimport Lean\n" + extra + """
-open Lean Theseus Theseus.Logic
-""" + traversal + f"""
+    return "import Body\nimport Witness\nimport Theseus.ProofAudit\n" + extra + f"""
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header

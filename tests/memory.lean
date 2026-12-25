@@ -1,10 +1,8 @@
+import Theseus.ModelLaws
 import Theseus.ClassIndependence
 import Theseus.TreePath
-import Theseus.ScalarTarget
 import Theseus.DefaultDeclaration
-import Theseus.ArrayDeclaration
 import Theseus.ExceptionSearch
-import Theseus.UnionData
 
 open Theseus
 

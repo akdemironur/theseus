@@ -61,10 +61,8 @@ def prove(module):
 
 
 def audit():
-    checks = Path("tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
-    src = ("import Nested\nimport Allocate\nimport Reading\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
-           traversal + (FIX / "Uses.lean").read_text())
+    src = ("import Nested\nimport Allocate\nimport Reading\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Theseus.ProofAudit\nopen Lean Theseus Theseus.Logic Theseus.ProofAudit\n" +
+           (FIX / "Uses.lean").read_text())
     result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
                             capture_output=True, env=env)
     if result.returncode:

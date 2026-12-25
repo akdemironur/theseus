@@ -12,12 +12,9 @@ TESTS = ROOT / 'tests/framework'
 
 
 def audit():
-    checks = (ROOT / 'tests/LogicDependencies.lean').read_text()
-    traversal = checks[checks.index('private def dependencies'):checks.index('/-- A public tactic')]
     return """import BranchProof
-import Lean
-open Lean Theseus Theseus.Logic
-""" + traversal + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 run_cmd Lean.Elab.Command.liftCoreM do
   let banned := [`Theseus.run,`Theseus.explore,`Theseus.traverse,`Theseus.Reaches,
     `Theseus.OutcomeOf,`Theseus.Examples,`Theseus.Applications,`Theseus.Trial,`Theseus.Logic.Witnesses]

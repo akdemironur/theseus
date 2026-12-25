@@ -38,6 +38,51 @@ structure Plan where
   ret : Option Val
   deriving Repr, BEq, Inhabited, Lean.ToExpr
 
+/-- Both the user-supplied invariant and discovery use this positional
+    layout. Each write sees only the preceding versions of the array. -/
+def Path.renderState (q : Path) (origin : String) (signed : List String)
+    (render : Array String → Bool → Val → Except String String) :
+    Except String (Array String × String) := do
+  let mut vs := #[origin]
+  for (i,x) in q.writes do
+    vs := vs.push ("(" ++ vs.back! ++ ".set " ++ (← render vs false i) ++ " " ++ (← render vs true x) ++ ")")
+  let values ← q.values.mapM fun (id,v) => render vs (signed.contains id) v
+  return (vs, "(" ++ String.intercalate ", " (vs.back! :: values) ++ ")")
+
+/-- Reconstruct the branch tree in source order. Every leaf must account
+    for its entire path and both continuations of a split must exist. -/
+def branches (sweep : String) (finish : Path → Except String (List String))
+    (branch : Path → Val → Except String (List String × String)) :
+    Nat → List Path → Except String (List String)
+  | 0, _ => throw "path depth limit"
+  | fuel+1, paths => do
+    if let [q] := paths then
+      unless q.tests.isEmpty do throw "uncovered path"
+      return [sweep, "mut_ready \"successor\""] ++ (← finish q)
+    let (test,yes,no) ← splitPaths paths Path.tests fun q tail => {q with tests := tail}
+    let some q := paths.head? | throw "empty paths"
+    let (cuts,cond) ← branch q test
+    return [sweep, "mut_ready \"branch\""] ++ cuts ++ ["apply Runs.branch " ++ cond,
+      "case guard => " ++ sweep, "case positive =>", "  intro"] ++
+      indent (← branches sweep finish branch fuel yes) ++ ["case negative =>", "  intro"] ++
+      indent (← branches sweep finish branch fuel no)
+
+/-- Propagate signedness along loop-carried copies. A value loaded
+    from the array may contain arbitrary signed data. -/
+def Plan.signedLocals (p : Plan) (seed : List String) (initial := true) : List String := Id.run do
+  let updates := (if initial then p.locals else []) ++ p.paths.flatMap (·.values)
+  let mut ints := seed
+  for _ in p.locals do
+    for (id,v) in updates do
+      if !ints.contains id && signed ints v then ints := id :: ints
+  return ints
+where
+  signed (ids : List String) : Val → Bool
+    | .var id => ids.contains id
+    | .read .. => true
+    | .lit n => n < 0
+    | .op _ l r => signed ids l || signed ids r
+
 private def value (c : Context) (p : Path) := scalar c p.values (some p.writes.length)
 
 private def fork (c : Context) (p : Path) (e : Expr) : Except String (Bool → Path) := do

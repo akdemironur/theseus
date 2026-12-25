@@ -1,3 +1,4 @@
+import Theseus.ClassStorage
 import Theseus.NestedSlot
 
 namespace Theseus.Memory

@@ -39,12 +39,11 @@ private def exactLeaf (depth : Nat) (src need : Lean.Expr) : MetaM (Option Lean.
     return some (← mkAppM name #[a,p])
   return none
 
-private def obligations (depth : Nat) (src : Lean.Expr) : List Lean.Expr := Id.run do
+private def leaves (keep : Lean.Expr → Bool) (depth : Nat) (p : Lean.Expr) : List Lean.Expr := Id.run do
   let depth+1 := depth | return []
-  return if src.isAppOf ``BIBase.forall then [src]
-  else match components src with
-  | some (a,b) => obligations depth a ++ obligations depth b
-  | none => []
+  if keep p then return [p]
+  let some (a,b) := components p | return []
+  return leaves keep depth a ++ leaves keep depth b
 
 /-- The fuel bounds the depth of registered transformations, independently
     of the number of ordinary separating conjunctions. -/
@@ -82,7 +81,7 @@ private def search (depth : Nat) (src need : Lean.Expr) (laws : Array Lean.Expr)
   if fuel == 0 then return none
   -- A focus law returns a universally quantified wand. Remove that
   -- particular wand first so it cannot be used to prove its own input.
-  for token in obligations 128 src do
+  for token in leaves (·.isAppOf ``BIBase.forall) 128 src do
     if let some proof ← attempt do
       let_expr BIBase.forall _ _ α phi := token | return none
       let x ← mkFreshExprMVar α
@@ -134,31 +133,30 @@ private def search (depth : Nat) (src need : Lean.Expr) (laws : Array Lean.Expr)
     then return some proof
   return none
 
+private def bindings := leaves (fun p => p.isAppOf ``BIBase.pure || p.isAppOf ``BIBase.exists) 128
+
+private def extraction (target : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr × Option Lean.Expr) :=
+  match_expr target with
+  | BIBase.Entails _ _ p q => pure (p,q,none)
+  | Take p q f => pure (p,q,some f)
+  | _ => throwError "expected P ⊢ Q or Take P Q F"
+
 private def solve (g : MVarId) (extra : Array Lean.Expr) : MetaM (List MVarId) := g.withContext do
   let laws := extra ++ (← (← labelled `cpp_resource).mapM mkConstWithFreshMVarLevels)
   let target ← instantiateMVars (← g.getType)
-  let (src,need,complete) ← match_expr target with
-    | BIBase.Entails _ _ a b => pure (a,b,true)
-    | Take a b _ => pure (a,b,false)
-    | _ => throwError "expected P ⊢ Q or Take P Q F"
+  let (src,need,out) ← extraction target
   let some p ← search 128 src need laws 8 [] |
     throwError "missing resource or rule for {need}\navailable resources: {src}"
   let rest ← frame p
-  if complete && !rest.isAppOf ``BIBase.emp then
+  if out.isNone && !rest.isAppOf ``BIBase.emp then
     throwError "unused frame {rest}\nrequested resources: {need}"
-  let result ← if complete then mkAppM ``Take.finish #[p] else pure p
+  let result ← if out.isNone then mkAppM ``Take.finish #[p] else pure p
   unless ← isDefEq target (← inferType result) do
     throwError "computed frame {rest} does not match {target}"
   let result ← instantiateMVars result
   let pending ← getMVarsNoDelayed result
   g.assign result
   return pending.toList
-
-private def bindings (depth : Nat) (p : Lean.Expr) : List Lean.Expr := Id.run do
-  let depth+1 := depth | return []
-  if p.isAppOf ``BIBase.pure || p.isAppOf ``BIBase.exists then return [p]
-  let some (a,b) := components p | return []
-  return bindings depth a ++ bindings depth b
 
 section
 open Logic Iris
@@ -176,12 +174,8 @@ private theorem unpackExists {P Q F G : Assertion} {α : Type} {Φ : α → Asse
 end
 
 private def unpack (index : Nat) : TacticM Unit := liftMetaTactic fun g => g.withContext do
-  let target ← instantiateMVars (← g.getType)
-  let (src,q,out) ← match_expr target with
-    | BIBase.Entails _ _ p q => pure (p,q,none)
-    | Take p q f => pure (p,q,some f)
-    | _ => throwError "expected P ⊢ Q or Take P Q F"
-  let some leaf := (bindings 128 src)[index]? | throwError "no pure or existential premise"
+  let (src,q,out) ← extraction (← instantiateMVars (← g.getType))
+  let some leaf := (bindings src)[index]? | throwError "no pure or existential premise"
   let some proof ← exactLeaf 128 src leaf | throwError "could not expose {leaf}"
   let rest ← frame proof
   let pureLeaf := leaf.isAppOf ``BIBase.pure
@@ -219,7 +213,7 @@ private def expose (finish : Syntax) (fuel : Nat) : TacticM Unit := do
   if (← observing? (evalTactic finish)).isSome then return
   let fuel+1 := fuel | throwError "resource opening budget reached"
   let_expr Take p _ _ := ← instantiateMVars (← getMainTarget) | throwUnsupportedSyntax
-  let n := (bindings 128 p).length
+  let n := (bindings p).length
   for i in [0:min n (fuel+1)] do
     if (← observing? do
       unpack i
@@ -236,7 +230,7 @@ elab_rules : tactic
   let target ← instantiateMVars (← getMainTarget)
   if target.isAppOfArity ``Take 3 then
     let p := target.getAppArgs[0]!
-    unless (bindings 128 p).isEmpty do
+    unless (bindings p).isEmpty do
       let finish ← `(tactic| solve | ($gather:tactic))
       if (← observing? do
         evalTactic (← `(tactic| subst_vars))

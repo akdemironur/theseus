@@ -59,8 +59,8 @@ theorem checkedWrite {p : Program} {c : Input} {env : Env} {ys : List Int} {e l 
     Runs p c env n ys (.eval (.binary i "=" (.binary h "[]" l r) e)::ss) Q :=
   Buffer.Runs.write rhs ptr idx nonnegative index rest
 
-macro "mut_sweep " rights:ident xs:term:arg k:term:arg : tactic =>
-  `(tactic| repeat' first
+macro "mut_effect_step " rights:ident xs:term:arg k:term:arg : tactic =>
+  `(tactic| first
     | apply Runs.returnInt
     | apply Runs.returnVoid
     | apply (Scalar.equal (t := .bool))
@@ -69,11 +69,17 @@ macro "mut_sweep " rights:ident xs:term:arg k:term:arg : tactic =>
     | apply (Scalar.atMost (t := .bool))
     | apply (Scalar.atLeast (t := .bool))
     | apply checkedWrite ($rights $xs $k)
-    | (unfold Within $rights; first | trivial | omega | mut_pointwise)
+    | (unfold Within $rights; first | trivial | omega | mut_pointwise))
+
+macro "mut_buffer_step" : tactic =>
+  `(tactic| first
     | cpp_range_command
     | cpp_range_read_step
     | (apply cell_eq; try simp only [List.length_set])
     | cpp_range_pure)
+
+macro "mut_sweep " rights:ident xs:term:arg k:term:arg : tactic =>
+  `(tactic| repeat' first | mut_effect_step $rights $xs $k | mut_buffer_step)
 
 namespace Flow
 open Lean Meta Elab Command Tactic ConfigEval.EvalExpr
@@ -102,15 +108,10 @@ private def optional {α : Type} (read : Lean.Expr → MetaM α) (e : Lean.Expr)
   if v.isAppOf ``Option.none then return none
   return some (← read (← fields v ``Option.some 2)[1]!)
 
-private def analyzeWith (label : String) (d : Ident) (many : Bool) : CommandElabM Plan := liftTermElabM do
+private def analyzeWith (label : String) (d : Ident) (many : Bool) : CommandElabM Plan := do
   let t ← if many then `(discoverScalars (Definition.fn $d)) else `(discover (Definition.fn $d))
-  let q ← Term.elabTermAndSynthesize t none
-  withTransparency .all do
-    let e ← whnf (← instantiateMVars q)
-    if e.isAppOf ``Except.error then
-      throwError "{label} analysis failed: {← evalStringExpr e.appArg!}"
-    unless e.isAppOf ``Except.ok do throwError "expected a concrete mutable definition"
-    let a ← fields e.appArg! ``Plan.mk 9
+  analyzePlanTerm label "mutable" t fun e => do
+    let a ← fields e ``Plan.mk 9
     return ⟨← evalListExpr evalStringExpr a[0]!, ← evalStringExpr a[1]!,
       ← evalStringExpr a[2]!, ← optional evalStringExpr a[3]!, ← readStore a[4]!,
       ← readVal a[5]!, ← evalListExpr readPath a[6]!, ← evalNatExpr a[7]!,
@@ -123,27 +124,14 @@ def analyzePlan (label : String) (d : Ident) : CommandElabM Plan :=
 def analyzeScalars (label : String) (d : Ident) : CommandElabM Plan :=
   analyzeWith label d true
 
-/-- A local that can receive general signed data cannot be used as a
-    natural coordinate. Propagate this fact along loop-carried copies. -/
-private def signed (ids : List String) : Val → Bool
-  | .var id => ids.contains id
-  | .read .. => true
-  | .lit n => n < 0
-  | .op _ l r => signed ids l || signed ids r
-
 private structure Coordinates where
   plan : Plan
   ids : List String
   ints : List String
   deriving Inhabited
 
-private def coordinates (p : Plan) : Coordinates := Id.run do
-  let ids := p.locals.map Prod.fst
-  let mut ints := p.arg.toList
-  for _ in ids do
-    for (id,v) in p.locals ++ p.paths.flatMap (·.values) do
-      if !ints.contains id && signed ints v then ints := id :: ints
-  return ⟨p, ids, ints⟩
+private def coordinates (p : Plan) : Coordinates :=
+  ⟨p, p.locals.map Prod.fst, p.signedLocals p.arg.toList⟩
 
 private def Coordinates.types (c : Coordinates) :=
   c.ids.map fun i => if c.ints.contains i then "Int" else "Nat"
@@ -170,17 +158,6 @@ private def out (c : Coordinates) (arrays : Array String) (asInt : Bool) :
     let some a := arrays[version]? | throw "invalid array version"
     return "(cell " ++ a ++ " " ++ (← out c arrays false i) ++ ")"
 
-private def versions (c : Coordinates) (writes : List (Val × Val)) : Except String (Array String) := do
-  let mut vs := #["s.1"]
-  for (i,v) in writes do
-    vs := vs.push ("(" ++ vs.back! ++ ".set " ++ (← out c vs false i) ++ " " ++ (← out c vs true v) ++ ")")
-  return vs
-
-private def state (c : Coordinates) (vs : Array String) (values : List (String × Val)) :
-    Except String String := do
-  let args ← values.mapM fun (id,v) => out c vs (c.ints.contains id) v
-  return "(" ++ String.intercalate ", " (vs.back! :: args) ++ ")"
-
 private def annotation (c : Coordinates) : Except String String := do
   let p := c.plan
   unless !c.ids.isEmpty do throw "expected at least one loop coordinate"
@@ -197,29 +174,19 @@ private def annotation (c : Coordinates) : Except String String := do
     "  rank s := measure " ++ args]
 
 private def closeStep (c : Coordinates) (q : Path) : Except String (List String) := do
-  let next ← state c (← versions c q.writes) q.values
+  let (_,next) ← q.renderState "s.1" c.ints (out c)
   return ["refine ⟨" ++ next ++ ", ?_, ?_, ?_, rfl, rfl⟩",
     "· mut_pure", "· (try dsimp only); first | omega | fail \"strict decrease\"",
     "· first | rfl | (repeat rw [predIndex (by omega)] <;> try rfl)"]
 
-/-- Rebuild the branch tree from the substituted paths. Each recursive
-    call consumes a comparison. Both sides must have at least one path. -/
-private def discharge (c : Coordinates) : Nat → List Path → Except String (List String)
-  | 0, _ => throw "path depth limit"
-  | fuel+1, paths => do
-    if let [q] := paths then
-      unless q.tests.isEmpty do throw "uncovered path"
-      return ["mut_sweep writes xs key", "mut_ready \"successor\""] ++ (← closeStep c q)
-    let (test,yes,no) ← splitPaths paths Path.tests fun q tail => {q with tests := tail}
-    let some head := paths.head? | throw "empty paths"
-    let cond ← predicate (out c (← versions c head.writes) true) test
-    return ["mut_sweep writes xs key", "mut_ready \"branch\"", "apply Runs.branch " ++ cond, "case guard => mut_sweep writes xs key",
-      "case positive =>", "  intro"] ++ indent (← discharge c fuel yes) ++
-      ["case negative =>", "  intro"] ++ indent (← discharge c fuel no)
+private def discharge (c : Coordinates) :=
+  branches "mut_sweep writes xs key" (closeStep c) fun q test => do
+    let (vs,_) ← q.renderState "s.1" c.ints (out c)
+    return ([], ← predicate (out c vs true) test)
 
 private def proof (c : Coordinates) : Except String String := do
   let p := c.plan
-  let start ← state c #["xs"] p.locals
+  let (_,start) ← Path.renderState ⟨[],p.locals,[]⟩ "xs" c.ints (out c)
   let actions := [
     "apply Mutable.implement selected (by decide) (by decide)",
     "intro c xs key len dom room", "unfold allowed at dom",

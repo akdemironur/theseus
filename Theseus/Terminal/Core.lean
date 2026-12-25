@@ -107,7 +107,7 @@ def runtime : IO Runtime := do
     reject "missing_input" s!"Expected {toolchain} with leanchecker, found {version}"
   return ⟨root,paths,lean,version.trimAscii.toString,env,installed⟩
 
-private def Runtime.probe (rt : Runtime) (installing : Bool) : IO (Json × String) := do
+private def Runtime.probe (rt : Runtime) (installing : Bool) (modelLaws := false) : IO (Json × String) := do
   let version (cmd : String) : IO String := do
     try IO.Process.run {cmd, args := #["--version"]}
     catch _ => reject "missing_input" s!"Cannot run {cmd} --version. Check the installation and PATH."
@@ -116,7 +116,7 @@ private def Runtime.probe (rt : Runtime) (installing : Bool) : IO (Json × Strin
   unless clang.contains "version 22." &&
       (clang.contains "Target: x86_64" || clang.contains "Target: arm64-apple-darwin") do
     reject "unsupported" s!"Expected LP64 Clang 22, found {clang}"
-  let imports := "import Theseus.SDK\n"
+  let imports := "import Theseus.SDK\n" ++ (if modelLaws then "import Theseus.ModelLaws\n" else "")
   let query := if installing then include_str "SDKImports.lean.in" else ""
   let probe ← IO.Process.output {cmd := rt.lean.toString, args := #["--stdin"], env := rt.env}
     (some (imports ++ query))
@@ -188,8 +188,8 @@ private def sdkFiles : List String :=
   sample "tasks/stamp" (proof ++ ["main.cpp", "stamp.hpp", "tasks.json", "TaskClient.lean",
     "TaskProvider.lean", "TaskRepresentation.lean", "TaskStore.lean"])
 
-private def Runtime.packageFiles (rt : Runtime) : IO (Array (FilePath × FilePath)) := do
-  let (_, output) ← rt.probe true
+private def Runtime.packageFiles (rt : Runtime) (modelLaws : Bool) : IO (Array (FilePath × FilePath)) := do
+  let (_, output) ← rt.probe true modelLaws
   let .ok modules := Json.parse output >>= fromJson? (α := Array (String × Bool))
     | reject "missing_input" s!"Cannot read the compiled SDK imports. {output}"
   let mut files := sdkFiles.toArray.map fun (path : String) => (rt.root / path, FilePath.mk path)
@@ -207,10 +207,10 @@ private def Runtime.packageFiles (rt : Runtime) : IO (Array (FilePath × FilePat
       reject "missing_input" s!"Expected a regular SDK input at {src}"
   return files
 
-def install (rt : Runtime) (dst : FilePath) : IO Json := do
+def install (rt : Runtime) (dst : FilePath) (modelLaws := false) : IO Json := do
   if rt.installed then reject "invalid_input" "Run install from the build tree"
   if ← dst.pathExists then reject "invalid_input" "Choose a new installation directory"
-  let files ← rt.packageFiles
+  let files ← rt.packageFiles modelLaws
   IO.FS.createDirAll (dst/"bin")
   let copyExecutable (src out : FilePath) : IO Unit := do
     discard <| IO.Process.run {cmd := "cp", args := #["--", src.toString, out.toString]}

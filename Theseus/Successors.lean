@@ -1,4 +1,5 @@
 import Theseus.Permutations
+import Theseus.Shuffles
 import Theseus.Run
 
 namespace Theseus

@@ -49,11 +49,8 @@ def verify(folder):
     for mod in ("SeriesOpen", "SeriesControls", "SeriesLink", "SeriesWitness"):
         shutil.copyfile(FIX / f"{mod}.lean", folder / f"{mod}.lean")
         build(mod)
-    common = (ROOT / "tests/LogicDependencies.lean").read_text()
-    walk = common[common.index("private def dependencies"):common.index("/-- A public tactic")]
-    template = (FIX / "SeriesAudit.lean.in").read_text()
-    screen(template)
-    code = template.replace("-- DEPENDENCY CHECKS", walk)
+    code = (FIX / "SeriesAudit.lean.in").read_text()
+    screen(code)
     (folder / "SeriesAudit.lean").write_text(code)
     if check_axioms(code, build("SeriesAudit"), "Series") != 11:
         raise ValueError("incomplete series axiom inventory")

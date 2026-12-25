@@ -23,21 +23,11 @@ structure Space where
 
 namespace Space
 
-private def data (ints : List String) : Val → Bool
-  | .var id => ints.contains id
-  | .read .. => true
-  | .lit n => n < 0
-  | .op _ l r => data ints l || data ints r
-
 /-- Positions zero and one denote size and the optional scalar. The
     remaining coordinates follow the actual local declaration order. -/
 private def prepare (p : Plan) (extra : List String) : Space := Id.run do
-  let locals := p.locals.map Prod.fst
-  let mut ints := p.arg.getD "" :: extra
-  for _ in locals do
-    for (id,v) in p.locals ++ p.paths.flatMap (·.values) do
-      if !ints.contains id && data ints v then ints := id :: ints
-  return ⟨p,p.len :: p.arg.getD "" :: locals,ints,false⟩
+  let ids := p.len :: p.arg.getD "" :: p.locals.map Prod.fst
+  return ⟨p,ids,p.signedLocals (p.arg.getD "" :: extra),false⟩
 
 def ofPlan (p : Plan) : Space := prepare p []
 
@@ -63,6 +53,14 @@ def minus (a b : Form) : Form := a.plus (b.mul (-1))
 def offset (a : Form) (k : Int) : Form := {a with bias := a.bias + k}
 
 def closed (a : Form) := a.coeffs.all (· == 0)
+
+def combine (op : String) (l r : Form) : Option Form :=
+  match op with
+  | "+" => some (l.plus r)
+  | "-" => some (l.minus r)
+  | "*" => if l.closed then some (r.mul l.bias) else if r.closed then some (l.mul r.bias) else none
+  | _ => none
+
 def showAs (a : Form) (vars : List String) : String := Id.run do
   let mut parts := []
   for (n,k) in vars.zip a.coeffs do
@@ -88,13 +86,7 @@ def affine (s : Space) : Val → Option Form
   | .var name => if s.ids.contains name then some (s.axis (s.ids.idxOf name)) else none
   | .lit n => some (s.lit n)
   | .op op x y => do
-    let l ← s.affine x
-    let r ← s.affine y
-    match op with
-    | "+" => return l.plus r
-    | "-" => return l.minus r
-    | "*" => if l.closed then return r.mul l.bias else if r.closed then return l.mul r.bias else none
-    | _ => none
+    Form.combine op (← s.affine x) (← s.affine y)
   | .read .. => none
 
 /-- Coordinates whose initial values may be negative stay signed.
@@ -105,10 +97,7 @@ def classify (s : Space) : Space := Id.run do
     if let some e := s.affine init then
       if !entails [(s.axis 0).mul (-1)] (e.mul (-1)) && !ints.contains name then
         ints := name :: ints
-  for _ in s.plan.locals do
-    for (name,v) in s.plan.paths.flatMap (·.values) do
-      if !ints.contains name && data ints v then ints := name :: ints
-  return {s with signed := ints}
+  return {s with signed := s.plan.signedLocals ints false}
 
 /-- Analysis only. Append signed, identity-mapped coordinates after
     the real locals for the remaining immutable parameters. Use the original

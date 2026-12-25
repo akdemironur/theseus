@@ -1,3 +1,5 @@
+import Theseus.ArrayLaws
+import Theseus.ClassStorage
 import Theseus.Library.IntList.Addition
 import Theseus.Library.IntList.Calls
 import Theseus.Library.IntList.Detach
@@ -59,10 +61,11 @@ theorem start (nz : f.node.root ≠ 0) (space : f.node.root + 6 ≤ 2^31) :
     have bound : first.blocks.size = f.node.root+2 := by simp [first,before,node]
     simp [Memory.reserveMember,Memory.reserve,bound,show ¬f.node.root+2 ≥ 2147483648 by omega,ptrTy]
     rfl
-  rw [Memory.beginRecord]
+  apply Memory.beginRecord_iff.mp
+  refine .ordinary (by simp [Memory.retainedMember_iff,Memory.retainedMember?]) ?_
   have alloc : f.mem.enter.reserve .auto 1 [] .uninit (some nodeTy) = .ok (before,f.node.loc) :=
     reserve space
-  simp only [Memory.retainedMember?,Memory.record,show f.mem.enter.scopes = {} :: f.mem.scopes from rfl,
+  simp only [Memory.record,show f.mem.enter.scopes = {} :: f.mem.scopes from rfl,
     Bind.bind,Except.bind,Pure.pure,Except.pure,layout,alloc,storage,Option.isSome_none,
     Bool.false_eq_true,↓reduceIte]
   simp only [Source.element,List.zip_cons_cons,List.zip_nil_left,List.foldlM_cons,List.foldlM_nil,

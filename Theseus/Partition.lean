@@ -26,20 +26,4 @@ theorem separated_iff : Separated p xs yes no ↔ xs.partition p = (yes, no) := 
       | false => simpa [List.filter_cons, hx] using Separated.skip hx ih
       | true => simpa [List.filter_cons, hx] using Separated.take hx ih
 
-theorem Separated.mem_selected (h : Separated p xs yes no) :
-    x ∈ yes ↔ x ∈ xs ∧ p x = true := by
-  rw [h.filters.1, List.mem_filter]
-
-theorem Separated.mem_retained (h : Separated p xs yes no) :
-    x ∈ no ↔ x ∈ xs ∧ p x = false := by
-  simp [h.filters.2]
-
-/-- Recombining the outputs preserves multiplicity, including duplicate
-    actions. Nothing depends on deciding equality of list elements. -/
-theorem Separated.perm (h : Separated p xs yes no) : (yes ++ no).Perm xs := by
-  induction h with
-  | nil => exact .nil
-  | take _ _ ih => exact ih.cons _
-  | skip _ _ ih => exact List.perm_middle.trans (ih.cons _)
-
 end Theseus

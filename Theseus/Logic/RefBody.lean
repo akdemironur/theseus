@@ -26,22 +26,7 @@ def atValue (n : Int) := putInt u.mem u.addr u.block n
 
 def cell (n : Int) := {u.block with cells := u.block.cells.insert 0 (.num n)}
 
-theorem current : u.atValue u.old = u.mem := by
-  have back : u.cell u.old = u.block := by
-    have same : u.block.cells.insert 0 (.num u.old) = u.block.cells := by
-      rw [u.shape]; rfl
-    unfold cell
-    rw [same]
-  have eq : u.mem.blocks.setIfInBounds u.addr.block (some u.block) = u.mem.blocks := by
-    apply Array.ext_getElem?
-    intro j
-    rw [Array.getElem?_setIfInBounds]
-    split
-    · subst j
-      rw [ite_eq_left u.live.bound, u.live.present]
-    · rfl
-  change Memory.mk (u.mem.blocks.setIfInBounds u.addr.block (some (u.cell u.old))) _ = _
-  rw [back,eq]
+theorem current : u.atValue u.old = u.mem := u.live.put_current u.shape
 
 theorem access (n : Int) : HasInt (u.atValue n) u.addr (u.cell n) n := u.live.put n
 
@@ -84,9 +69,7 @@ theorem Updates.inc {post : Bool} (ty : i.ty = .int) (bound : Fits (n+1)) :
   intro u
   rw [← u.overwrite n (n+1)]
   have h := u.access n
-  cases post
-  · exact Exec.discard (Eval.preinc (Eval.var u.get) ty h.modifiable h.load bound (h.write _))
-  · exact Exec.discard (Eval.postinc (Eval.var u.get) ty h.modifiable h.load bound (h.write _))
+  exact Exec.discard (Eval.inc (Eval.var u.get) ty h.modifiable h.load bound (h.write _))
 
 theorem Updates.dec {post : Bool} (ty : i.ty = .int) (bound : Fits (n-1)) :
     Updates p id n (.eval (.unary i "--" post (.var j id))) (n-1) := by

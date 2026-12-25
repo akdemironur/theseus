@@ -62,8 +62,7 @@ private def numeric (c : Inputs) (e : Lean.Expr) : Option Form :=
               let some ty := e.getAppArgs[2]? | none
               if ty.isConstOf ``Int then return a.minus b
             if e.isAppOf ``HMul.hMul then
-              if a.closed then return b.mul a.bias
-              if b.closed then return a.mul b.bias
+              return ← Form.combine "*" a b
             none
         | _ => none
       else none
@@ -87,10 +86,12 @@ def Space.projects (s : Space) (xs key current answer leaf : Lean.Expr)
     (cut : Option Lean.Expr := none) : Bool :=
   !(combine {space := s, xs, key, current := some current, answer := some answer, cut} leaf).isEmpty
 
-private def leaves : Lean.Expr → List Lean.Expr
-  | .mdata _ e => leaves e
-  | .app (.app (.const ``And _) l) r => leaves l ++ leaves r
-  | e => [e]
+def conjuncts (e : Lean.Expr) : List Lean.Expr := collect e []
+where
+  collect : Lean.Expr → List Lean.Expr → List Lean.Expr
+    | .mdata _ e, acc => collect e acc
+    | .app (.app (.const ``And _) l) r, acc => collect l (collect r acc)
+    | e, acc => e :: acc
 
 /-- Open one natural witness only when the same conjunction binds its
 numeric value to this return. Do not combine evidence across existentials,
@@ -100,7 +101,7 @@ def withResultWitness {α : Type} (ret leaf : Lean.Expr) (fallback : α)
   unless leaf.isAppOfArity ``Exists 2 do return fallback
   unless ← isDefEq leaf.appFn!.appArg! (mkConst ``Nat) do return fallback
   withLocalDeclD `witness (mkConst ``Nat) fun t => do
-    let parts := leaves (leaf.appArg!.beta #[t])
+    let parts := conjuncts (leaf.appArg!.beta #[t])
     let num ← mkAppM ``Value.num #[← mkAppM ``Int.ofNat #[t]]
     for part in parts do
       unless part.isAppOfArity ``Eq 3 do continue
@@ -129,10 +130,10 @@ def readQuery (s : Space) (allowed post : Name) : MetaM Query := do
     let c : Inputs := {space := s, xs, key := k, current := some a, answer := some v, cut}
     let observation := s.axis s.ids.length
     let facts := if s.observed then [observation.mul (-1),observation.minus (s.axis 0)] else []
-    let domain := facts ++ (leaves (pre.beta #[xs,k])).flatMap (combine c)
+    let domain := facts ++ (conjuncts (pre.beta #[xs,k])).flatMap (combine c)
     let mut goals := []
     let mut perm := false
-    for h in leaves body do
+    for h in conjuncts body do
       goals := goals ++ (← conclusion c h)
       if h.isAppOf ``List.Perm && h.appArg! == xs && h.appFn!.appArg! == a then perm := true
     return ⟨domain,(goals.filter (!·.closed)).eraseDups,perm⟩

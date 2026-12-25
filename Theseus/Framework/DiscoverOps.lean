@@ -38,23 +38,12 @@ theorem nonnegative {x : Int} (h : 0 ≤ x) : x = ↑x.toNat :=
 macro "discover_steps " rights:ident xs:term:arg k:term:arg : tactic =>
   `(tactic| focus
     repeat' first
-      | apply Mutable.Runs.returnInt
-      | apply Mutable.Runs.returnVoid
-      | apply (Scalar.equal (t := .bool))
-      | apply (Scalar.different (t := .bool))
-      | apply (Scalar.greater (t := .bool))
-      | apply (Scalar.atMost (t := .bool))
-      | apply (Scalar.atLeast (t := .bool))
-      | apply Mutable.checkedWrite ($rights $xs $k)
-      | (unfold Mutable.Within $rights; first | trivial | omega | mut_pointwise)
+      | mut_effect_step $rights $xs $k
       | apply diffQuotient
       | apply quotient
       | apply product
       | apply sum
-      | cpp_range_command
-      | cpp_range_read_step
-      | (apply Mutable.cell_eq; try simp only [List.length_set])
-      | cpp_range_pure
+      | mut_buffer_step
       | (apply nonnegative; omega)
     all_goals try (simp only [Int.reduceToNat]; omega)
     all_goals try (unfold Logic.Fits; mut_instances; mut_pointwise))

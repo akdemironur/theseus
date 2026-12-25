@@ -1,3 +1,4 @@
+import Theseus.ModelLaws
 import Theseus.Framework.AlgorithmTemplate
 import Theseus.Framework.Assembly
 import Theseus.Framework.AuxiliaryBinary
@@ -322,14 +323,9 @@ import Theseus.UnwindBoundary
 import Theseus.MemberRollback
 import Theseus.NestedLifetime
 import Theseus.NestedSlot
-import Theseus.ClassStorage
-import Theseus.FloatLaws
-import Theseus.SemanticLaws
 import Theseus.ClassIndependence
 import Theseus.ClassLifetime
-import Theseus.ScalarPrefix
 import Theseus.DefaultLifetime
-import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus

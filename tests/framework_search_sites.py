@@ -7,6 +7,9 @@ import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from library_imports import check_header
+
 sys.path.insert(0, str(ROOT / "fuzz"))
 from search_clients import caller, link
 from search_launch import witness
@@ -40,7 +43,7 @@ inline int untouched(int extra) { return extra; }
 def overlay(folder, project, docs):
     """Shadow only the selected library and its proof modules. Omit prior proofs."""
     allowed = set(("Model Public RangeLayout Syntax Layout Cost Window CursorState Contract "
-                   "Cleanup Aggregate RangeInit RangeOwnership RangeStorage RangeExit ClientSyntax").split())
+                   "Cleanup Aggregate RangeInit RangeOwnership RangeStorage RangeExit ClientSyntax ClientStorage").split())
 
     def mount(stem):
         for old in (project / stem).iterdir():
@@ -62,13 +65,10 @@ def overlay(folder, project, docs):
 
 
 def audit():
-    source = (ROOT / "tests/LogicDependencies.lean").read_text()
-    checks = source[source.index("private def dependencies"):source.index("/-- A public tactic")]
     return """import Link
 import Witness
-import Lean
-open Lean Theseus Theseus.Logic
-""" + checks + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
@@ -81,7 +81,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier modules (callers ++ [`Program,`Caller,`Link,`Witness,`Theseus.Applications.Seek.Selected,
     `Theseus.Applications.Seek.Implementation,
     `Theseus.Library.Search.Translation,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Operators,
-    `Theseus.Library.Search.Raw,`Theseus.Library.Search.Objects,`Theseus.Library.Search.Client])
+    `Theseus.Library.Search.Raw,`Theseus.Library.Search.Objects,`Theseus.Library.Search.Client,
+    `Theseus.Library.Search.ClientStorage])
   importBarrier [`Theseus.Applications.Seek.Body] [`Theseus.Applications.Seek.SelectedAt,`Theseus.Library.Search.Library]
   importBarrier [`Link] [`Witness]
   importBarrier [`Witness] (modules ++ [`Caller,`Link])
@@ -160,8 +161,7 @@ def verify(folder, project, docs):
         (folder / file).write_bytes((ROOT / file).read_bytes())
     old = refresh(items[0])
     refresh(items[1])
-    if old != (ROOT / LIB.with_suffix(".lean")).read_text():
-        raise ValueError("unexpected starting translation")
+    check_header(ROOT / "Theseus", "Search", old)
 
     header = moved((ROOT / HEADER).read_text())
     (folder / HEADER).write_text(header)

@@ -38,13 +38,7 @@ def affine (d : Division) : Val → Option Form
     if op == "/" then
       guard (d.terms.contains v)
       return unitAt d.width (d.base + d.terms.idxOf v)
-    let l ← d.affine x
-    let r ← d.affine y
-    match op with
-    | "+" => return l.plus r
-    | "-" => return l.minus r
-    | "*" => if l.closed then return r.mul l.bias else if r.closed then return l.mul r.bias else none
-    | _ => none
+    Form.combine op (← d.affine x) (← d.affine y)
 
 /-- One image per original state coordinate. Ghosts are managed by the
 caller and quotient columns denote temporaries, never new state slots. -/

@@ -106,14 +106,11 @@ def cleanup_controls(folder, record, text):
 
 
 def audit():
-    source = (ROOT / "tests/LogicDependencies.lean").read_text()
-    checks = source[source.index("private def dependencies"):source.index("/-- A public tactic")]
     return """import Clearing
 import SlotUpdate
 import Releasing
-import Lean
-open Lean Theseus Theseus.Logic
-""" + checks + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header

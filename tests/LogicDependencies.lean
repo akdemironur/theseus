@@ -1,3 +1,5 @@
+import Theseus.SDK
+import Theseus.ModelLaws
 import Theseus.ProofAudit
 import Theseus.Framework.AlgorithmTemplate
 import Theseus.Framework.Assembly
@@ -302,26 +304,7 @@ They cannot decide whether arbitrary Lean code implements a search.
 -/
 open Lean Theseus Theseus.Logic
 
-open Theseus.ProofAudit (audit)
-
-/-- Check the imported modules too. An unused implementation proof would
-escape a test following just the proof terms. -/
-private def importBarrier (roots forbidden : List Name) : CoreM Unit := do
-  let header := (← getEnv).header
-  let mut imports : Std.HashMap Name (Array Import) := {}
-  for mod in header.moduleNames, data in header.moduleData do
-    imports := imports.insert mod data.imports
-  let mut seen : NameSet := {}
-  let mut todo := roots
-  while let mod :: rest := todo do
-    todo := rest
-    if seen.contains mod then continue
-    seen := seen.insert mod
-    if forbidden.contains mod then
-      throwError "abstract clients {roots} import implementation or witness module {mod}"
-    let some direct := imports[mod]? | throwError "missing module {mod}"
-    for imp in direct do
-      todo := imp.module :: todo
+open Theseus.ProofAudit (audit importBarrier)
 
 /-- A public tactic elaborates implicit program syntax and memory
 arguments. Check that the generated client proof uses a public rule.
@@ -1874,7 +1857,12 @@ set_option maxRecDepth 4096 in
 set_option maxHeartbeats 50000000 in
 run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.ControlSteps, `Theseus.ClassStorage, `Theseus.MemoryOps]
-    [`Theseus.MemoryLaws]
+    [`Theseus.MemoryRules, `Theseus.MemoryLaws]
+  importBarrier [`Theseus.SDK]
+    [`Theseus.ModelLaws, `Theseus.ArrayLaws, `Theseus.CallChains, `Theseus.ClassStorage,
+     `Theseus.FloatLaws, `Theseus.MemoryLaws, `Theseus.OrderLaws, `Theseus.PlacementUnwind,
+     `Theseus.ReplacementLaws, `Theseus.ScalarPrefix, `Theseus.ScopeLaws, `Theseus.SemanticLaws,
+     `Theseus.ShuffleLaws, `Theseus.UnionLaws]
   let (universal, isolated) ← modules
   let header := (← getEnv).header
   let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m

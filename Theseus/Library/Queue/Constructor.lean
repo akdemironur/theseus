@@ -1,3 +1,4 @@
+import Theseus.MemoryLaws
 import Theseus.Library.Queue.Fields
 
 /-! Retire the three parameters, register the now live object with its

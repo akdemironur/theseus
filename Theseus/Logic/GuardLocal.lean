@@ -1,4 +1,4 @@
-import Theseus.Logic.Rules
+import Theseus.Logic.WordSegment
 
 /-! Local rules for single-argument direct construction, reference
 and integer member initialization, access through this, automatic
@@ -50,18 +50,7 @@ is determined by k. The actual setup supplies the body and its continuation. -/
 theorem To.constructOne (arg : Eval p e m v mid)
     (launch : launchCtor p i ctor [0] k (v :: vs) mid false = .live code stack out) :
     To p (.live (.eval (.construct i ctor [e]) :: k) vs m) (.live code stack out) := by
-  have rest : To p (.live (.eval e :: .construct i ctor [0] :: k) vs m)
-      (.live code stack out) := by
-    refine (arg _ _).trans (Segment.one ?_ rfl)
-    exact congrArg (fun s => [s]) launch
-  apply Segment.next (w := []) (v := []) (fun _ _ => rfl)
-  intro t h
-  cases h with
-  | construct => exact rest
-  | ctorOrder _ _ perm =>
-    have eq := List.perm_singleton (a := (e,0)) |>.mp perm
-    subst_vars
-    exact rest
+  exact EvalWord.constructOne arg launch
 
 theorem To.register (name : String) (v : Value) :
     To p (.live (.register name v :: k) vs m)

@@ -26,7 +26,9 @@ Run `theseus doctor --json` first. Require `ready` and, for a distribution,
 It checks the Lean pin, executable paths, Clang target, `sha256sum`, `diff`,
 `timeout` and importability of the modules used by the examples. It cannot
 check every project dependency. The SDK installation
-command is `theseus install NEW_DIRECTORY` from the built binary.
+command is `theseus install NEW_DIRECTORY [--with-model-laws]` from the built
+binary. The [optional library](Terminal.md#include-standalone-model-theorems)
+must be built before installing it.
 
 Here are the decision fields for the [search starter](Terminal.md). The JSON
 examples are projections, with local paths and long identities abbreviated.

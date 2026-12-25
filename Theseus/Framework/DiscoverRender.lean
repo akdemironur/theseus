@@ -14,13 +14,8 @@ namespace Space
 def keyType (p : Plan) : String :=
   if p.scalarIds.length ≤ 1 then "Int" else "(Fin " ++ toString p.scalarIds.length ++ " → Int)"
 
-def state (s : Space) (origin : String) (q : Path) : Except String (Array String × String) := do
-  let mut versions := #[origin]
-  for (i,x) in q.writes do
-    versions := versions.push ("(" ++ versions.back! ++ ".set " ++ (← s.expression versions false i) ++
-      " " ++ (← s.expression versions true x) ++ ")")
-  let values ← q.values.mapM fun (id,v) => s.expression versions (s.signed.contains id) v
-  return (versions, "(" ++ String.intercalate ", " (versions.back! :: values) ++ ")")
+def state (s : Space) (origin : String) (q : Path) : Except String (Array String × String) :=
+  q.renderState origin s.signed s.expression
 
 def render (s : Space) (proposal : Proposal) (extra : List String) : Except String String := do
   let cols := (← s.ids.mapM fun id => s.coordinate id) ++ ["(↑(observation xs key) : Int)"]
@@ -53,7 +48,7 @@ def render (s : Space) (proposal : Proposal) (extra : List String) : Except Stri
     "  dec s := inferInstanceAs (Decidable " ++ active ++ ")",
     "  rank s := " ++ rank]
 
-private def indent (xs : List String) := xs.map ("  " ++ ·)
+open LoopSyntax (indent)
 
 /-- Cast a predecessor back to the signed expression used by the actual
     store or binding. No subtraction is simplified without a proof. -/
@@ -76,26 +71,12 @@ private def finish (s : Space) (path : Path) : Except String (List String) := do
     rewrite := rewrite ++ ["  try rw [show " ++ lhs ++ " = ↑(" ++
       x ++ " - " ++ y ++ ") by omega]"]
   let env := if rewrite.isEmpty then ["· rfl"] else ["·"] ++ rewrite ++ ["  try rfl"]
-  return ["mut_ready \"successor\"", "refine ⟨" ++ next ++ ", ?_, ?_, ?_, rfl, ?_⟩",
+  return ["refine ⟨" ++ next ++ ", ?_, ?_, ?_, rfl, ?_⟩",
     "· discovery_pure", "· cpp_discover_rank"] ++ env ++
       ["· first | rfl | (dsimp only; repeat' first | rfl | omega | congr 1)"]
 
-private def discharge (s : Space) : Nat → List Path → Except String (List String)
-  | 0, _ => throw "branch proof budget"
-  | fuel+1, paths => do
-    let q :: _ := paths | throw "empty branch"
-    let steps := ["discover_steps writes xs key"]
-    if paths.length == 1 then
-      unless q.tests.isEmpty do throw "incomplete branch"
-      return steps ++ (← finish s q)
-    let (v,_) :: _ := q.tests | throw "mismatched guards"
-    let mut yes := []
-    let mut no := []
-    for path in paths do
-      let (cond,b) :: tail := path.tests | throw "mismatched depths"
-      unless cond == v do throw "different comparisons"
-      let rest := {path with tests := tail}
-      if b then yes := rest :: yes else no := rest :: no
+private def discharge (s : Space) :=
+  branches "discover_steps writes xs key" (finish s) fun q v => do
     let (vs,_) ← s.state "s.1" q
     let guard ← s.expression vs true v
     let mut cuts := []
@@ -107,10 +88,7 @@ private def discharge (s : Space) : Nat → List Path → Except String (List St
           "have aligned : " ++ j ++ " < observation xs key ↔ " ++ sign ++ guard ++ " := by",
           "  unfold observation",
           "  discovery_cut_align (show s.1 = xs by assumption) (by assumption) inBounds"]
-    return steps ++ ["mut_ready \"branch\""] ++ cuts ++ ["apply Runs.branch " ++ guard,
-      "case guard => discover_steps writes xs key", "case positive =>", "  intro"] ++
-      indent (← discharge s fuel yes.reverse) ++ ["case negative =>","  intro"] ++
-      indent (← discharge s fuel no.reverse)
+    return (cuts,guard)
 
 def proof (s : Space) (points : List String) : Except String String := do
   let p := s.plan

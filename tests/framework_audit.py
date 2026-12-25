@@ -14,8 +14,6 @@ def lean(*args, expect=""):
 
 
 # Exercise the same traversal as the project and generated proof audits.
-checks = Path("tests/LogicDependencies.lean").read_text()
-traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
 with tempfile.TemporaryDirectory() as temporary:
     root = Path(temporary)
     helper = root / "Helpers.lean"
@@ -31,7 +29,7 @@ private theorem inType : reference_bump = reference_bump := rfl
     src = root / "Audit.lean"
 
     def check(command, failure=""):
-        src.write_text("import Helpers\nimport Lean\nopen Lean\n" + traversal +
+        src.write_text("import Helpers\nimport Theseus.ProofAudit\nopen Lean Theseus.ProofAudit"
                        "\nrun_cmd Lean.Elab.Command.liftCoreM do\n" +
                        "  let old := [`Theseus.Logic.reference_bump]\n" + command + "\n")
         lean(src, expect=failure)

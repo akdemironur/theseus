@@ -1,3 +1,4 @@
+import Theseus.MemoryLaws
 import Theseus.Library.Queue.Contract
 import Theseus.Library.Queue.Layout
 

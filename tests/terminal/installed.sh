@@ -15,6 +15,20 @@ for file in docs/Framework.md docs/LogicAudit.md lib/lean/Main.olean \
             lib/lean/Theseus/Library/Ring/{Library,LinkedObservers}.olean verification; do
     test ! -e "$sdk/$file"
 done
+case ${2:-} in
+    '') for mod in ModelLaws CallChains MemoryLaws FloatLaws ScopeLaws OrderLaws UnionLaws; do
+            test ! -e "$sdk/lib/lean/Theseus/$mod.olean"
+        done ;;
+    --with-model-laws)
+        LEAN_PATH="$sdk/lib/lean" lean --stdin <<'LEAN'
+import Theseus.SDK
+import Theseus.ModelLaws
+#check Theseus.Memory.pointer_roundtrip
+#check Theseus.chain_projection
+LEAN
+        ;;
+    *) exit 2 ;;
+esac
 for script in "$sdk"/examples/terminal/{calendar,playback}/check.sh; do
     test -x "$script"
 done
@@ -27,11 +41,12 @@ for guide in "$sdk/THIRD_PARTY_NOTICES.md" "$sdk"/docs/*.md; do
             echo "Broken SDK link in $guide to $target" >&2
             exit 1
         fi
-    done < <(grep -oP '\]\(\K[^)]+(?=\))' "$guide")
+    done < <(grep -oE '\]\([^)]+\)' "$guide" | sed 's/^..//;s/)$//')
 done
 src="$sdk/examples/terminal/search"
 root=$(mktemp -d)
 echo "Installed SDK reports in $root"
+copy=$(command -v cp)
 mkdir "$root/bin" "$root/application"
 cd "$root/application"
 cp "$src"/{CMakeLists.txt,search.cpp} .
@@ -51,7 +66,7 @@ theseus doctor --json > doctor.json
 theseus init
 theseus inspect --function 'count_equal(int const*, int, int)' --target count
 theseus generate
-/usr/bin/cp "$src/count/"{Spec,Proof}.lean verification/count/
+"$copy" "$src/count/"{Spec,Proof}.lean verification/count/
 theseus lock
 theseus check --changed
 printf '%s\n' '{"op":"state","compact":true}' '{"op":"close"}' | theseus session > session.jsonl

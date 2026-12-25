@@ -20,19 +20,11 @@ theorem extract (mem : (k,e) ∈ xs) : tickets γ xs ⊢ ticket γ k e := by
     | tail _ mem => iintro ⟨-,H⟩; iapply ih mem $$ H
 
 theorem valid : inventory γ P ∗ tickets γ xs ⊢ ⌜∀ k e, (k,e) ∈ xs → P k e⌝ := by
-  induction xs with
-  | nil => iintro _; ipureintro; simp
-  | cons p xs ih =>
-    rcases p with ⟨j,v⟩
-    rw [tickets]
-    iintro ⟨H,X,L⟩
-    ihave %here := inventory.lookup $$ [$H $X]
-    ihave %rest := ih $$ [$H $L]
-    ipureintro
-    intro k e mem
-    cases mem with
-    | head => exact here
-    | tail _ h => exact rest _ _ h
+  iterate 3 (apply BIBase.Entails.trans _ pure_forall.mpr; apply forall_intro; intro)
+  iintro ⟨H,L⟩
+  rename_i k e mem
+  ihave X := extract mem $$ L
+  iapply inventory.lookup $$ [$H $X]
 
 theorem excludes : ticket γ k e ∗ tickets γ xs ⊢ ⌜k ∉ xs.map Prod.fst⌝ := by
   by_cases mem : k ∈ xs.map Prod.fst
@@ -56,18 +48,11 @@ theorem nodup : tickets γ xs ⊢ ⌜(xs.map Prod.fst).Nodup⌝ := by
     exact List.nodup_cons.mpr ⟨fresh,rest⟩
 
 theorem disjoint : tickets γ xs ∗ tickets γ ys ⊢ ⌜∀ k ∈ xs.map Prod.fst, k ∉ ys.map Prod.fst⌝ := by
-  induction xs with
-  | nil => iintro _; ipureintro; simp
-  | cons p xs ih =>
-    rcases p with ⟨j,v⟩
-    rw [tickets]
-    iintro ⟨⟨X,L⟩,Y⟩
-    ihave %here := excludes $$ [$X $Y]
-    ihave %rest := ih $$ [$L $Y]
-    ipureintro
-    intro k mem
-    cases mem with
-    | head => exact here
-    | tail _ h => exact rest _ h
+  iterate 2 (apply BIBase.Entails.trans _ pure_forall.mpr; apply forall_intro; intro)
+  rename_i k mem
+  obtain ⟨⟨_,v⟩,occurs,rfl⟩ := List.mem_map.mp mem
+  iintro ⟨L,R⟩
+  ihave X := extract occurs $$ L
+  iapply excludes $$ [$X $R]
 
 end Theseus.Logic.tickets

@@ -4,6 +4,7 @@
 |---|---|
 | `(cd core && lake build)` | The C++ execution model with the pinned Lean toolchain |
 | `lake build` | The native CLI and the import closure of `Theseus.SDK` |
+| `lake build Theseus.ModelLaws` | Additional theorems about the execution model |
 | `lake build theseus Theseus` | The CLI and every Theseus module, including applications, generated inputs, research proofs and witnesses |
 
 The installer follows the SDK's compiled imports even after a full build.
@@ -27,6 +28,15 @@ of the installation.
 
 ```bash
 bash tests/terminal/installed.sh "$sdk"
+```
+
+To test both installation profiles, also run
+
+```bash
+lake build Theseus.ModelLaws
+extended=$(mktemp -d)/sdk
+.lake/build/bin/theseus install "$extended" --with-model-laws
+bash tests/terminal/installed.sh "$extended" --with-model-laws
 ```
 
 This test builds an application in a temporary directory, restricts

@@ -1,4 +1,5 @@
 import Theseus.Logic.ManySpec
+import Theseus.Logic.Int
 
 /-! A symbolic caller and the two live scalar slots of the loop.
 The caller's other blocks, names, owned slots and cleanup obligations
@@ -72,20 +73,7 @@ theorem put_cell (z : Int) :
   simp only [putInt, cell, f.canonical]
   rfl
 
-theorem original : putInt f.m f.a f.b f.n = f.m := by
-  have eq : f.cell f.n = f.b := by
-    unfold cell
-    rw [← f.canonical]
-  rw [f.put_cell, eq]
-  have same : f.m.blocks.setIfInBounds f.a.block (some f.b) = f.m.blocks := by
-    apply Array.ext_getElem?
-    intro i
-    rw [Array.getElem?_setIfInBounds]
-    split
-    · subst i
-      rw [ite_eq_left f.within, f.has.present]
-    · rfl
-  rw [same]
+theorem original : putInt f.m f.a f.b f.n = f.m := f.has.put_current f.canonical
 
 theorem put_size (z : Int) : (putInt f.m f.a f.b z).blocks.size = f.m.blocks.size := by
   simp [putInt]

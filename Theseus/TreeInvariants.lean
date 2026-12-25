@@ -1,4 +1,4 @@
-import Theseus.ClassShape
+import Theseus.ClassStorage
 import Theseus.TreeTransition
 import Theseus.MemoryLaws
 

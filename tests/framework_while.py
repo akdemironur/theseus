@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from framework_conditions import ROOT, FIX, messages, residuals, screen
+from library_imports import check_header
 from source_views import check_axioms, lean, run
 
 LABELS = ("phase initiation footprint initialValue initialCost room guard body "
@@ -13,25 +14,24 @@ KINDS = ("footprint initiation footprint preservation cost cost guard body "
          "preservation footprint progress preservation cost exit cleanup cost").split()
 
 
-def check_headers(record):
+def check_headers(folder, record):
     for lib, src, more in (
         ("IntList", "int_list", []),
         ("Search", "search", ["--include", "examples/library", "--instantiate",
                               "examples/library/search_selection.cpp"]),
     ):
+        path = folder / f"{lib}.lean"
         run(ROOT, record, "check-" + lib, os.environ["THESEUS"], "import",
-            f"examples/library/{src}.hpp", f"Theseus/Library/{lib}/Library.lean",
-            "--name", f"Theseus.Library.{lib}.library", "--library", *more)
+            f"examples/library/{src}.hpp", path, "--name", f"Theseus.Library.{lib}.library",
+            "--library", *more, "--write")
+        check_header(ROOT / "Theseus", lib, path.read_text())
 
 
 def audit():
-    source = (ROOT / "tests/LogicDependencies.lean").read_text()
-    checks = source[source.index("private def dependencies"):source.index("/-- A public tactic")]
     return """import WhileSearch
 import WhileDrain
-import Lean
-open Lean Theseus Theseus.Logic
-""" + checks + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
@@ -175,7 +175,7 @@ def negative(folder, record, scan, drain):
 def verify(folder, record):
     for name in (".lake", "lakefile.toml", "lean-toolchain", "lake-manifest.json"):
         (folder / name).symlink_to(ROOT / name)
-    check_headers(record)
+    check_headers(folder, record)
     scan = (FIX / "WhileSearch.lean").read_text()
     drain = (FIX / "WhileDrain.lean").read_text()
     negative(folder, record, scan, drain)

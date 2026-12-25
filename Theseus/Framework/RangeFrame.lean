@@ -95,19 +95,10 @@ theorem Private.bound (h : Private m cur n env) (member : d ∈ env.flatten) :
 
 theorem Private.unique (h : Private m cur n env) (hd : d ∈ env.flatten) (he : e ∈ env.flatten)
     (same : d.pos = e.pos) : d = e := by
-  have H : ∀ (l : List Binding), l.Pairwise (fun x y => x.pos ≠ y.pos) →
-      d ∈ l → e ∈ l → d = e := by
-    intro l ok
-    induction ok with
-    | nil => simp
-    | @cons x xs distinct _ ih =>
-      simp only [List.mem_cons]
-      rintro (rfl | d') (rfl | e')
-      · rfl
-      · exact False.elim (distinct _ e' same)
-      · exact False.elim (distinct _ d' same.symm)
-      · exact ih d' e'
-  exact H _ h.apart hd he
+  let R := fun x y : Binding => x.pos = y.pos → x = y
+  exact List.Pairwise.forall_of_forall_of_flip (R := R) (fun _ _ _ => rfl)
+    (h.apart.imp fun ne eq => (ne eq).elim)
+    (h.apart.imp fun ne eq => (ne eq.symm).elim) hd he same
 
 def grow (m cur : Memory) (env : Env) (d : Binding) : Memory :=
   ⟨cur.blocks.push (some d.block),env.map (scope m) ++ m.scopes⟩

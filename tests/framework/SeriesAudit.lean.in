@@ -1,11 +1,12 @@
 import SeriesControls
 import SeriesLink
 import SeriesWitness
-import Lean
+import Theseus.Explore
+import Theseus.ProofAudit
 
 open Lean Theseus Theseus.Logic Theseus.Framework.Automatic
 
--- DEPENDENCY CHECKS
+open Theseus.ProofAudit
 
 namespace Series
 

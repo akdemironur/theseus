@@ -1,5 +1,5 @@
 import Theseus.Framework.Automatic.Together
-import Theseus.Shuffles
+import Theseus.ShuffleLaws
 
 /-! Laws of the existing sum provider. A lexical inventory contains both
 tags. Partition its support and spatial resources without sorting its

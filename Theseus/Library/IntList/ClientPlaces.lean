@@ -1,3 +1,4 @@
+import Theseus.MemoryLaws
 import Theseus.Library.IntList.ClientContext
 import Theseus.Library.Queue.ClientArray
 

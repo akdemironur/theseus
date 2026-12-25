@@ -131,6 +131,26 @@ export PATH="$sdk/bin:$PATH"
 theseus doctor --json
 ```
 
+### Include standalone model theorems
+
+The default SDK includes the execution model, the interpreter, program
+logic and proof automation. If a proof uses standalone properties such as
+`Theseus.Memory.pointer_roundtrip` or `Theseus.chain_projection`, build
+the additional library and install both into a new directory.
+
+```sh
+lake build theseus Theseus.SDK Theseus.ModelLaws
+sdk=$(mktemp -d)/sdk
+.lake/build/bin/theseus install "$sdk" --with-model-laws
+export PATH="$sdk/bin:$PATH"
+```
+
+Add `import Theseus.ModelLaws` to the proof that needs these theorems.
+The extended installation has its own tool identity. Keep the same
+installation for locking and replay.
+
+### Toolchain
+
 The SDK uses the pinned Lean toolchain, `leanchecker`, `clang++-22`,
 `sha256sum`, `timeout` and `diff`. Record the SDK version and the source and
 build directories. After moving a build, select the declaration again

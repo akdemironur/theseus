@@ -144,6 +144,17 @@ def fields (v : Lean.Expr) (name : Name) (arity : Nat) : MetaM (Array Lean.Expr)
   unless v.isAppOfArity name arity do throwError "expected {name} in loop proposal"
   return v.getAppArgs
 
+/-- Reduce a checked selection, then decode the result under the same transparency. -/
+def analyzePlanTerm {α : Type} (label kind : String) (term : Term)
+    (decode : Lean.Expr → MetaM α) : CommandElabM α := liftTermElabM do
+  let q ← Term.elabTermAndSynthesize term none
+  withTransparency .all do
+    let e ← whnf (← instantiateMVars q)
+    if e.isAppOf ``Except.error then
+      throwError "{label} analysis failed: {← evalStringExpr e.appArg!}"
+    unless e.isAppOf ``Except.ok do throwError "expected a concrete {kind} definition"
+    decode e.appArg!
+
 def pair {α β : Type} (a : Lean.Expr → MetaM α) (b : Lean.Expr → MetaM β)
     (e : Lean.Expr) : MetaM (α × β) := do
   let vs ← fields e ``Prod.mk 4
