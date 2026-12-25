@@ -45,6 +45,30 @@ This test builds an application in a temporary directory, restricts
 the JSON protocol, compilation databases, interactive proof steps, task
 composition and contract checks.
 
+## Proof interfaces
+
+After the full build, run the [interface](ProofInterfaces.md) checks
+from the repository root. Use Clang 22 and the same environment as the
+terminal tests. Avoid concurrent changes to the installed proof objects
+during a trust audit.
+
+```bash
+python3 -B tests/interface/replay.py
+python3 -B tests/interface/check.py
+```
+
+The first command replays the decision and machine proofs and retranslates
+the Stamp and Dutch Flag tasks. Both original final proofs are used unchanged.
+The second constructs two fresh C++ projects and checks the four result
+classes, certificate replay, source and rule drift, and the semantic audit.
+
+To also check the streaming UTF-8 bound and the two-way transfer theorem,
+pass `--utf8 DIR` to the first command. Supply a scalar verification directory
+containing `Imported.lean`, `Spec.lean`, `Lemmas.lean` and `Proof.lean` with
+the `App.ValidUtf8` grammar and `App.Claim` used by the simdutf scalar study.
+That optional replay starts at the existing translation. The external
+project and its C++ dependencies are not part of this checkout.
+
 ## Check the semantic boundary
 
 After building the SDK, run these tests from the checkout.
