@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Synthesize a proof strategy for an existing locked Theseus target."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+scripts = Path(__file__).resolve().parent
+repo = scripts.parent
+sys.path.insert(0, str(scripts / "interface"))
+from evidence import proof
+from axiom_report import check_axioms
+
+SCHEMA = "theseus.interface/v1"
+INPUTS = ["contract.lock.json", "source.json", "Imported.lean", "Spec.lean", "Rules.lean"]
+
+
+def parse():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--project", type=Path, default=Path.cwd())
+    ap.add_argument("--target", required=True)
+    ap.add_argument("--expect-lock")
+    ap.add_argument("--expect-rules", help="reviewed SHA-256 of Rules.lean")
+    ap.add_argument("--mask", help="comma-separated tool indices, or none")
+    ap.add_argument("--arity", type=int, default=4)
+    ap.add_argument("--depth", type=int, default=256)
+    ap.add_argument("--nodes", type=int, default=10000, help="search nodes per input")
+    ap.add_argument("--timeout", type=int, default=240, help="seconds per subprocess")
+    ap.add_argument("--json", action="store_true")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--out", type=Path, help="new directory for report.json and checked Proof.lean")
+    group.add_argument("--replay", type=Path, help="repeat a run and require exactly the same artifacts")
+    args = ap.parse_args()
+    if not re.fullmatch("[a-zA-Z0-9_-]+", args.target):
+        ap.error("invalid target")
+    if not (0 <= args.arity <= 7 and args.depth >= 0 and args.nodes >= 0 and args.timeout > 0):
+        ap.error("expected arity 0..7, non-negative depth and nodes, positive timeout")
+    if args.mask is not None and not re.fullmatch(r"none|[0-9]+(,[0-9]+)*", args.mask):
+        ap.error("expected --mask none or a comma-separated list of indices")
+    if args.replay and args.mask is not None:
+        ap.error("--replay uses the saved mask")
+    if args.out and args.out.exists():
+        ap.error("output directory already exists")
+    return args
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def check(args, work):
+    root = args.project.resolve()
+    target = root / "verification" / args.target
+
+    def snapshot():
+        return {name: (target / name).read_bytes() for name in INPUTS}
+
+    original = snapshot()
+    rules = digest(original["Rules.lean"])
+    if args.expect_rules and args.expect_rules != rules:
+        raise ValueError("different Rules.lean")
+    env = dict(os.environ, ELAN_TOOLCHAIN=(repo / "lean-toolchain").read_text().strip(),
+               LEAN_NUM_THREADS="1")
+    for var in ["LEAN_PATH", "LEAN_SRC_PATH", "LEAN_SYSROOT"]:
+        env.pop(var, None)
+
+    def run(*cmd, cwd=work):
+        proc = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, timeout=args.timeout, text=True)
+        if proc.returncode:
+            raise ValueError(f"{cmd[0]} failed\n{proc.stdout[-3500:]}")
+        return proc.stdout.strip()
+
+    # Require an existing lock. Re-enter the normal translation and statement
+    # audit with no source-update or revision flag. Refuse library claims.
+    cli = repo / ".lake/build/bin/theseus"
+    lock = json.loads(run(cli, "lock", "--target", args.target, "--json", cwd=root))
+    if lock["status"] != "locked" or lock["boundary"]["profile"] != "semantic":
+        raise ValueError("expected a locked semantic contract")
+    if args.expect_lock and args.expect_lock != lock["lock"]:
+        raise ValueError("different semantic lock")
+    if original != snapshot():
+        raise ValueError("target changed during lock review")
+
+    env["LEAN_PATH"] = os.pathsep.join([str(work), run("lake", "env", "printenv", "LEAN_PATH", cwd=repo)])
+    modules = ["Imported", "Spec", "Rules"]
+
+    def compile_module(name):
+        return run("lean", "-j1", "-DwarningAsError=true", "-o", f"{name}.olean", f"{name}.lean")
+
+    for mod in modules:
+        src = f"{mod}.lean"
+        (work / src).write_bytes(original[src])
+        compile_module(mod)
+    mask = ["default"] if args.mask is None else [] if args.mask == "none" else args.mask.split(",")
+    if args.replay:
+        old = json.loads((args.replay / "report.json").read_bytes())
+        if old["lock"] != lock["lock"] or old["rules"] != rules:
+            raise ValueError("different lock or rule library from the saved run")
+        args.arity, args.depth, args.nodes = (old[k] for k in ["arity", "depth", "nodes"])
+        mask = old["requested"]
+        if (not isinstance(mask, list) or
+                not (mask == ["default"] or all(isinstance(x, str) and x.isdecimal() for x in mask)) or
+                any(type(i) is not int or i < 0 for i in (args.arity, args.depth, args.nodes)) or args.arity > 7):
+            raise ValueError("invalid saved search parameters")
+    text = run("lean", "-j1", "--run", scripts / "interface/Probe.lean",
+               str(args.arity), str(args.depth), str(args.nodes), *mask)
+    report = json.loads(text)
+    report.update(schema=SCHEMA, lock=lock["lock"], rules=rules, target=args.target,
+                  arity=args.arity, depth=args.depth, nodes=args.nodes, requested=mask,
+                  model=lock["boundary"]["model"])
+    source, names = proof(report)
+    if source:
+        (work / "Proof.lean").write_text(source)
+        compile_module("Proof")
+        modules.append("Proof")
+        audit = "import Proof\nnamespace App\n" + "".join(
+            f"#print axioms {name}\n" for name in names) + "end App\n"
+        (work / "Audit.lean").write_text(audit)
+        check_axioms(audit, run("lean", "-j1", "Audit.lean"), "App")
+        run("leanchecker", *modules)
+        report.update(theorems=names, replay=modules, proof=digest(source.encode()))
+    if original != snapshot():
+        raise ValueError("target changed during replay")
+    files = {"report.json": (json.dumps(report, indent=2, sort_keys=True) + "\n").encode()}
+    if source:
+        files["Proof.lean"] = source.encode()
+    if args.replay:
+        for name, data in files.items():
+            if (args.replay / name).read_bytes() != data:
+                raise ValueError(f"different {name} on replay")
+        if not source and (args.replay / "Proof.lean").exists():
+            raise ValueError("unknown cannot carry a proof")
+    if args.out:
+        args.out.mkdir(parents=True)
+        for name, data in files.items():
+            (args.out / name).write_bytes(data)
+    return report
+
+
+def display(r):
+    print(f"{r['target']}   {r['status']}   lock {r['lock'][:12]}   rules {r['rules'][:12]}")
+    for row in r["rows"]:
+        print(f"  [{row['index']}] {row['input']} -> {row['expected']}   "
+              f"{row['nodes']} nodes   {row['forks']} forks   {row['leaves']} leaves"
+              + ("   cut " + ", ".join(row["cuts"]) if row["cuts"] else ""))
+    if "path" in r:
+        print(f"  input [{r['index']}]   first {r['rows'][-1]['first']}   actual {r['actual']}")
+        print(f"  witness  {len(r['path'])} steps")
+        for choice in r["choices"]:
+            print(f"    step {choice['step']}  {choice['site']}  "
+                  f"successor {choice['branch']} of {choice['arity']} (zero based)")
+    if "names" in r:
+        def selection(data):
+            return ", ".join(r["names"][i] for i in data["mask"]) or "∅"
+        print(f"  current  {selection(r)}   cost {r['price']}")
+        if r["conflict"]:
+            print(f"  incompatible input indices {r['conflict']}")
+        if best := r["minimum"]:
+            print(f"  minimum  {selection(best)}   cost {best['price']}")
+            for key, decision in best["table"]:
+                print(f"    site {key[0]}  view {key[1]}  -> {str(decision).lower()}")
+        else:
+            print("  no solution in this catalogue")
+    if "replay" in r:
+        print("  leanchecker  " + " ".join(r["replay"]))
+
+
+if __name__ == "__main__":
+    args = parse()
+    try:
+        with tempfile.TemporaryDirectory(prefix="theseus-interface-") as tmp:
+            result = check(args, Path(tmp))
+        if args.json:
+            print(json.dumps(result, sort_keys=True))
+        else:
+            display(result)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+        print(f"interface check failed: {exc}", file=sys.stderr)
+        sys.exit(1)

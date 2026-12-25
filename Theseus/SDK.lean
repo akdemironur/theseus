@@ -1,4 +1,6 @@
 import Theseus.Logic.SegmentSound
+import Theseus.Interface.Catalog
+import Theseus.Interface.Cuts
 import Theseus.Logic.Arguments
 import Theseus.Logic.ManyRules
 import Theseus.Framework
