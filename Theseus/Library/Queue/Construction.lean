@@ -61,15 +61,13 @@ def after : Memory := ⟨f.allocated n f.site.header,f.scheduled :: f.rest⟩
 theorem constructed : Constructed f (f.after n) := by
   refine ⟨rfl,by simp [after,allocated,objects],?_,?_⟩
   · intro j lt
-    simp only [after,allocated,objects,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after,allocated,objects]
   · intro j lo hi
     simp only [after,allocated,objects,Array.getElem?_push,Array.size_push] at hi ⊢
     repeat' first | rfl | omega | split
 
 theorem after_root : (f.after n).blocks[f.site.root]? = some (some f.site.header) := by
-  simp only [after,allocated,objects,site,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [after,allocated,objects,site]
 
 theorem after_field (u : Field) (cells : List Int) :
     (f.after n).blocks[(u.addr f.site).block]? =

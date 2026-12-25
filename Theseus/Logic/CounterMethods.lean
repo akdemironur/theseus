@@ -1,3 +1,4 @@
+import Theseus.Logic.StorageFacts
 import Theseus.Logic.CounterModel
 import Theseus.Logic.PreInc
 import Theseus.Logic.GuardLocal
@@ -57,8 +58,7 @@ theorem receiver_leave :
     simp [Array.setIfInBounds,Array.set_push]
   rw [← expire]
   apply To.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,frame,empty]
+  simp [Memory.actions,frame,Memory.noExits]
 
 end Theseus.Logic.Object
 

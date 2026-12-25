@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Library.Queue.ClientBranches
 import Theseus.Library.Reverse.ClientCleanup
 
@@ -40,17 +41,8 @@ theorem Context.after (h : Context d s j m) (step : Changes m out cost W) :
   · simpa [Memory.lookup,step.scopes] using h.receiver
   · simpa [Memory.lookup,step.scopes] using h.output
   intro k c hc
-  by_cases old : k < m.blocks.size
-  · have hv : m.blocks[k]? = some m.blocks[k] := Array.getElem?_eq_some_iff.mpr ⟨old,rfl⟩
-    cases eq : m.blocks[k] with
-    | none => rw [eq] at hv; simp [step.dead k hv] at hc
-    | some b =>
-      rw [eq] at hv
-      obtain ⟨cells,eq⟩ := step.shape k b hv
-      cases Option.some.inj (Option.some.inj (hc.symm.trans eq))
-      exact h.covers k b hv
-  · have lt := (Array.getElem?_eq_some_iff.mp hc).choose
-    simp [step.retired k (Nat.le_of_not_lt old) lt] at hc
+  obtain ⟨old,seen,_,rfl⟩ := step.origin hc
+  exact h.covers k old seen
 
 theorem Context.away (h : Context d s j m) : ¬s.ownsBlock j := by
   have outside : j < s.root ∨ s.root + 4 < j := h.outside

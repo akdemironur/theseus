@@ -1,5 +1,5 @@
 import Theseus.Applications.Seek.Sites
-import Theseus.Library.Search.CursorState
+import Theseus.Library.Search.OperatorCall
 
 /-! Cursor operators use the same array position rules as raw pointers.
 Dereference returns a glvalue, increment returns the original cursor by
@@ -13,28 +13,8 @@ variable {p : Program} {m : Memory} {d : Template} {δ : Symbols}
   {i : Info} {order : List Nat} {stack vs : Stack} {k : Code}
   {result : Ty} {fn : String} {v : Value} {ss : List Stmt}
 
-private theorem begin (h : CursorAt m d s pos b c)
-    (plain : isVirtual fn = false)
-    (defn : p.funcs.find? (·.name == fn) =
-      some ⟨fn,Source.receiver d :: arg.params,result,.seq [.block ss],false⟩)
-    (hd : gather order stack = (.ptr s.loc :: arg.values,vs))
-    (phase : Object.Ordinary k) (room : m.blocks.size + arg.cost ≤ 2^31)
-    (valid : arg.valid m) :
-    To p (.live (.invoke i fn order :: k) stack m)
-      (.live (ss.map Instr.exec ++ .leave :: .endCall fn result :: k) vs
-        (Method.body d.cls s.loc arg m)) := by
-  refine (Method.enter (arg := arg) (cls := d.cls) (code := .seq [.block ss])
-    plain defn phase h.object.runtime room valid h.object.mostDerived
-    (h.object.checkCall (.inl h.live)) h.object.recordName hd).trans ?_
-  exact Arguments.seq.trans Arguments.block
-
-private theorem finish :
-    To p (.live (.jump .ret :: .leave :: .endCall fn result :: k) (v::vs)
-        (Method.body d.cls s.loc arg m))
-      (.live k (v::vs) (Method.padded m arg.cost)) := by
-  refine (Arguments.jumpScope rfl).trans ?_
-  refine To.step (u := .live (.leave :: k) (v::vs) (Method.frame d.cls s.loc arg m))
-    rfl rfl Method.leave
+open OperatorCall (begin negate)
+alias compare_expr := OperatorCall.compare_expr
 
 variable [labels : Labels]
 
@@ -50,7 +30,7 @@ theorem dereference (checked : MatchesAt p d δ) (h : CursorAt m d s pos b c)
       (.ptr pos.addr) (Method.body d.cls s.loc .none m) :=
     eval_read (Eval.member (h.object.self trivial) h.inside.member) (Method.slot h.pointer)
       (by intro eq; cases eq)
-  exact (Arguments.ret (inside.dereference more input)).trans finish
+  exact (Arguments.ret (inside.dereference more input)).trans OperatorCall.finish
 
 theorem equal (checked : MatchesAt p d δ) (h : CursorAt m d s pos b c)
     (other : CursorAt m d u stop z y) (owner : pos.owner = stop.owner)
@@ -74,7 +54,7 @@ theorem equal (checked : MatchesAt p d δ) (h : CursorAt m d s pos b c)
   have eq : stop.addr = pos.owner.addr stop.index := congrArg (fun a => a.addr stop.index) owner.symm
   rw [eq] at rhs
   refine (Arguments.ret (live.eq left.bound (owner.symm ▸ right.bound) rfl
-    (fun _ _ => rfl) lhs rhs)).trans finish
+    (fun _ _ => rfl) lhs rhs)).trans OperatorCall.finish
 
 theorem increment (checked : MatchesAt p d δ) (h : CursorAt m d s pos b c)
     (span : Span m pos stop) (more : pos.index < stop.index)
@@ -96,29 +76,7 @@ theorem increment (checked : MatchesAt p d δ) (h : CursorAt m d s pos b c)
   have advance := (inside.increment (prog := p) (info := e.info) more field (Method.slot cell)).1
   rw [Method.put_body cell] at advance
   refine (Exec.discard advance _ _).trans ?_
-  exact (Arguments.ret (h.advance.object.self (arg := .none) trivial)).trans finish
-
-omit labels in
-theorem compare_expr {lhs rhs : Expr} {x y : Addr} {out : Memory}
-    (self : Eval p lhs m (.ptr x) m) (other : Eval p rhs m (.loc y) m)
-    (invoke : ∀ order stack, gather order stack = ([.ptr x,.loc y],vs) →
-      To p (.live (.invoke i fn order :: k) stack m) (.live k (v::vs) out)) :
-    To p (.live (.eval (.call i fn [lhs,rhs]) :: k) vs m) (.live k (v::vs) out) :=
-  Arguments.call2 (C := fun s => To p s (.live k (v::vs) out))
-    (fun _ _ step tail => step.trans tail)
-    (Segment.next (w := []) (v := []) (fun _ _ => rfl)) self other invoke
-
-omit labels in
-private theorem negate {x y : Nat} :
-    To p (.live (.unary i "!" false :: k) (boolean (x == y) :: vs) m)
-      (.live k (boolean (x != y) :: vs) m) := by
-  have op : unaryOp m i.ty "!" false (boolean (x == y)) =
-      .ok (m,boolean (x != y)) := by
-    change unaryOp m i.ty "!" false (boolean (x == y)) = .ok (m,boolean (!(x == y)))
-    cases x == y <;> rfl
-  refine Segment.one ?_ rfl
-  change [applyUnary i "!" false k (boolean (x == y) :: vs) m] = _
-  simp [applyUnary,pop,checked,op,Bind.bind,Except.bind,Pure.pure,Except.pure]
+  exact (Arguments.ret (h.advance.object.self (arg := .none) trivial)).trans OperatorCall.finish
 
 theorem unequal (checked : MatchesAt p d δ) (h : CursorAt m d s pos b c)
     (other : CursorAt m d u stop z y) (owner : pos.owner = stop.owner)

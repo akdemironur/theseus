@@ -1,3 +1,4 @@
+import Theseus.Library.Search.Bindings
 import Theseus.Library.Search.Window
 import Theseus.Library.Search.Syntax
 import Theseus.Library.Search.Traversal
@@ -7,14 +8,8 @@ array-to-pointer decay, endpoints and the final pointer difference. -/
 namespace Theseus.Library.Search
 open Logic Logic.Iter Logic.Indexed CoreLife
 
-structure Bound {d : Template} (w : Window d) (n : Names) (m : Memory) : Prop where
-  values : m.lookup n.values = .ok (.loc w.base)
-  range : m.lookup n.range = .ok (.loc w.range)
-
 variable {d : Template} {w : Window d} {p : Program} {m : Memory} {n : Names}
   {t : Ty} {id : String} {b : Block} {i : Nat} {x : Int} {mode : Mode} {extra : Nat}
-
-theorem Bound.pad (h : Bound w n m) : Bound w n (Method.padded m extra) := ⟨h.values,h.range⟩
 
 theorem Bound.decay (h : Bound w n m) (inputs : Inputs w m) (pos : String) :
     Eval p (Source.decay d n pos) m (.ptr w.base) m :=

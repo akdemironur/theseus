@@ -11,41 +11,12 @@ variable {d : Template} {w : Window d} {m : Memory} {n : Names}
   {p : Program} {i count : Nat} {k : Code} {vs : Stack} {info : Info}
   {δ : Symbols} {order : List Nat} {stack : Stack} {xs : List Int}
 
-theorem name (fresh : n.Fresh) :
-    (localAt w n m i count).lookup n.it = .ok (.loc (left w n m).cursor.loc) := by
-  obtain ⟨_,_,_,_,_,ne⟩ := fresh.facts
-  simp [Memory.lookup,scopes,scope,List.lookup,beq_eq_false_iff_ne.mpr ne]
-  rfl
-
-theorem stop :
-    (localAt w n m i count).lookup n.stop = .ok (.loc (right w n m i).cursor.loc) := by
-  simp [Memory.lookup,scopes,scope,List.lookup,right,left,Frame.cursor,Frame.after]
-  rfl
-
 theorem read (inputs : Inputs w m) (fresh : n.Fresh) :
     let mid := localAt w n m i count
     Eval p (resultPtr d n .object) mid (.ptr (w.owner.addr i)) mid := by
   have cur := lhs (n := n) (i := i) (count := count) inputs
   exact eval_read (Eval.member (Eval.var (name fresh)) cur.member) cur.pointer
     (by intro eq; cases eq)
-
-theorem updated (inputs : Inputs w m) :
-    put (localAt w n m i count) (left w n m).cursor.field ((left w n m).ptrValue d (w.owner.addr i))
-      (.ptr (w.owner.addr (i+1))) = localAt w n m (i+1) count := by
-  have slot := (lhs (n := n) (i := i) (count := 0) inputs).pointer
-  unfold localAt
-  rw [Method.put_pad (m := active w n m i) slot]
-  simp (disch := omega) [put,active,right,left,Frame.after,Frame.cursor,Frame.site,
-    Frame.shape,Frame.ptrValue,OneField.member,LocalAggregate.Site.scheduled,
-    LocalAggregate.Site.named,LocalAggregate.Site.loc,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
-  rfl
-
-theorem span (inputs : Inputs w m) (le : i ≤ w.last) :
-    Span (localAt w n m i count) (w.pos i) (w.pos w.last) :=
-  let live := (inputs.transport (out := active w n m i) (fun _ lt => prior lt)
-    inputs.data.runtime).data
-  (live.transport (out := localAt w n m i count) (Object.holes_at live.bound count)
-    inputs.data.runtime).span le w.bounds.2
 
 theorem receiver (inputs : Inputs w m) (fresh : n.Fresh) (base pos : String) :
     let mid := localAt w n m i count

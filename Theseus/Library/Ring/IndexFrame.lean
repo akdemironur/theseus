@@ -199,8 +199,7 @@ theorem leave (cost : Nat) :
     exact releaseTail _ _ _ _ _
   rw [← expired]
   apply To.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,Method.padded,frame,scope,empty]
+  simp [Memory.actions,Method.padded,frame,scope,Memory.noExits]
 
 theorem invoke_eval {word : Logic.Word} {cost : Nat} {v : Value}
     (plain : isVirtual fn = false)

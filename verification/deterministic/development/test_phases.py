@@ -521,7 +521,7 @@ class Selection(unittest.TestCase):
                  "failure in generic"),
                 ("linked-room", local + "Room", local + "Controls", "Room inputs"),
                 ("linked-room", "Theseus.Framework.Pure", "Theseus.Framework.PureHints", "producer"),
-                ("linked-room", ll + "Previous", ll + "Reverse", "completed provider"),
+                ("linked-room", ll + "ReverseStep", ll + "Reverse", "completed provider"),
                 ("linked-room", ll + "ClientScript", "Theseus.Applications.ChainAPI", "open list client"),
                 ("linked-room", "Theseus.Applications.ChainTurn", ll + "Program", "chain provider"),
                 ("linked-room", "Theseus.Applications.ChainTurn", local + "Controls", "local boundary")]:

@@ -123,8 +123,7 @@ theorem receiver (positive : m.blocks.size ≠ 0) (cell : (activation a m).eleme
     (named : (activation a m).lookup "this" = .ok (.loc ⟨m.blocks.size,0⟩)) :
     fieldOwner (activation a m) none = .ok (.loc a.root) := by
   have present : (activation a m).blocks[m.blocks.size]? = some (some (self a.cls a.root)) := by
-    simp only [activation,extend,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [activation,extend]
   have read : (activation a m).load (.loc ⟨m.blocks.size,0⟩) = .ok (.ptr a.root) := by
     simp only [Memory.load,Memory.element,Memory.storageAt,present,positive,↓reduceIte]
     rfl
@@ -136,8 +135,7 @@ theorem readFirst {j : Info} {name : String}
     (hit : (activation a m).lookup name = .ok (.loc ⟨m.blocks.size+1,0⟩)) :
     Eval p (.cast i "LValueToRValue" (.var j name)) (activation a m) a.x (activation a m) := by
   have present : (activation a m).blocks[m.blocks.size+1]? = some (some (param a.first.ty a.x)) := by
-    simp only [activation,extend,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [activation,extend]
   refine Eval.cast (Eval.var hit) (by decide) ?_
   change (activation a m).load (.loc ⟨m.blocks.size+1,0⟩) = _
   simp only [Memory.load,Memory.element,Memory.storageAt,present,Nat.succ_ne_zero,↓reduceIte]
@@ -148,8 +146,7 @@ theorem readSecond {j : Info} {name : String}
     (hit : (activation a m).lookup name = .ok (.loc ⟨m.blocks.size+2,0⟩)) :
     Eval p (.cast i "LValueToRValue" (.var j name)) (activation a m) a.y (activation a m) := by
   have present : (activation a m).blocks[m.blocks.size+2]? = some (some (param a.second.ty a.y)) := by
-    simp only [activation,extend,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [activation,extend]
   refine Eval.cast (Eval.var hit) (by decide) ?_
   change (activation a m).load (.loc ⟨m.blocks.size+2,0⟩) = _
   simp only [Memory.load,Memory.element,Memory.storageAt,present,Nat.succ_ne_zero,↓reduceIte]

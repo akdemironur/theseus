@@ -15,7 +15,7 @@ variable {p : Program} {m mid out : Memory} {s : Site} {q v : Mini.State}
 
 theorem index_owned (empty : g.f.sc = {}) :
     (indexed g (idx g)).owned = [idx g,g.f.site.root] := by
-  simp [indexed,Fresh.scheduled,Memory.schedule,Fresh.named,empty,Fresh.site,Site.loc]
+  simp [indexed,Prefix.indexed,Fresh.scheduled,Memory.schedule,Fresh.named,empty,Fresh.site,Site.loc]
 
 theorem Pending.old (h : Ready m s q) (f : Pending (temp m s q n last) mid v b q.size) :
     Ready mid s q :=

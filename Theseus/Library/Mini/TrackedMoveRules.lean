@@ -31,8 +31,7 @@ theorem complete (h : ItemAt m q x) :
     fun j lt => g.earlier _ (by omega) 1
   have dead : (after m q x).blocks[m.blocks.size+3]? = some none := by
     change (g.allocated 1).blocks[m.blocks.size+3]? = _
-    simp only [Build.allocated,Object.holes,Build.blocks,Array.getElem?_push,Array.size_push,extent]
-    rfl
+    slot_lookup [Build.allocated,Object.holes,Build.blocks,extent]
   refine ⟨⟨rfl,?_,dead,fun j lt other => (earlier j lt).trans ((effect h 0).same j lt other),
     sep⟩,?_,?_⟩
   · change (g.allocated 1).blocks.size = _

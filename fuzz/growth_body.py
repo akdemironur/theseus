@@ -41,6 +41,7 @@ def closure():
         files[mod] = data
 
     visit(TARGET)
+    visit("Theseus.ProofAudit")
     if TARGET not in dirty:
         raise ValueError("missing dependency on the header translation")
     return files, dirty
@@ -162,11 +163,10 @@ def trial(folder, case, changed=False):
 
 def audit(*, forbid_shared=False):
     blocked = "``Applications.Rebuild.Scan.leaveFailure," if forbid_shared else ""
-    original = (ROOT / "tests/LogicDependencies.lean").read_text()
-    checks = original[original.index("private def dependencies"):original.index("/-- A public tactic")]
     return """import Theseus.Applications.Growth.Body
 import Program
-import Lean
+import Theseus.ProofAudit
+open Theseus.ProofAudit
 
 namespace Probe
 open Lean Theseus Theseus.Logic Theseus.Library.Mini
@@ -179,7 +179,6 @@ theorem verified : Grow.Spec program concrete concretePlan Tracked.Members :=
 
 #print axioms linked
 #print axioms verified
-""" + checks + """
 set_option maxHeartbeats 10000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let modules := (← getEnv).header.moduleNames.toList

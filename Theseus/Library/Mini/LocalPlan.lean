@@ -47,8 +47,7 @@ theorem publish (f : Fresh) :
     (Method.padded (stage f 3) 1).onExit "" (.loc f.site.loc) = after f := by
   have present : (Method.padded (stage f 3) 1).blocks[f.site.loc.block]? =
       some (some (f.plan.header .constructing)) := by
-    simp only [Method.padded,Object.holes,stage,blocks,Fresh.site,Site.loc,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [Method.padded,Object.holes,stage,blocks,Fresh.site,Site.loc]
   simp only [Memory.onExit,Memory.markLive,present,
     show (Method.padded (stage f 3) 1).scopes = f.named :: f.rest from rfl]
   change Memory.mk ((Method.padded (stage f 3) 1).blocks.setIfInBounds f.bs.size
@@ -63,9 +62,7 @@ theorem effect (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none) :
       ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩
       ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩
     all_goals
-      simp only [after,blocks,Fresh.plan,Plan.loc,Plan.allocations,Plan.copies,Plan.destroyed,
-        Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [after,blocks,Fresh.plan,Plan.loc,Plan.allocations,Plan.copies,Plan.destroyed]
   · refine ⟨rfl,rt,by simp [after,blocks],?_,?_,?_⟩
     · simp only [after,blocks,Array.getElem?_push,Array.size_push]
       rfl
@@ -73,8 +70,7 @@ theorem effect (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none) :
       have same := congrArg (fun s => s.exits.head?.map Prod.fst) bad
       exact absurd (show "" = trackedDtorName from Option.some.inj same) (by decide)
     · intro j lt
-      simp only [after,blocks,Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [after,blocks]
 
 theorem construct (link : Header.Linked library p) (nz : f.bs.size ≠ 0)
     (rt : f.before.constantFloor = none) (space : f.bs.size+5 ≤ 2^31) (i : Info)

@@ -1,3 +1,4 @@
+import Theseus.Logic.RecordAccess
 import Theseus.Library.Queue.Syntax
 import Theseus.Library.Queue.Layout
 import Theseus.Logic.GuardLocal
@@ -16,27 +17,20 @@ namespace Layout
 theorem address (l : Layout m s) : m.address (.loc s.loc) = .ok (.ptr s.loc) := by
   simp [Memory.address,l.element,Site.header,Bind.bind,Except.bind,Pure.pure,Except.pure]
 
-theorem recordAt (l : Layout m s) : m.recordAt s.loc = .ok (s.loc,s.header) := by
-  simp [Memory.recordAt,l.element,Site.header,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact ⟨rfl,rfl⟩
+private theorem access (l : Layout m s) : RecordAccess m s.loc s.header cls :=
+  ⟨l.element,rfl,.inl rfl,rfl,rfl⟩
 
-theorem receiver (l : Layout m s) : m.receiver (.ptr s.loc) = .ok (s.loc,s.header) := by
-  simp [Memory.receiver,Memory.deref,l.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact l.recordAt
+theorem recordAt (l : Layout m s) : m.recordAt s.loc = .ok (s.loc,s.header) := l.access.recordAt
 
-theorem mostDerived (l : Layout m s) : m.mostDerived (.ptr s.loc) = .ok (.loc s.loc) := by
-  simp [Memory.mostDerived,l.receiver,Site.header,l.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem receiver (l : Layout m s) : m.receiver (.ptr s.loc) = .ok (s.loc,s.header) := l.access.receiver
 
-theorem checkCall (l : Layout m s) : m.checkCall (.loc s.loc) = .ok () := by
-  simp [Memory.checkCall,show (Phase.live == Phase.constructing) = false from rfl,
-    Memory.receiver,l.recordAt,Site.header,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem mostDerived (l : Layout m s) : m.mostDerived (.ptr s.loc) = .ok (.loc s.loc) := l.access.mostDerived
 
-theorem recordName (l : Layout m s) : m.recordName (.ptr s.loc) = .ok cls := by
-  simp [Memory.recordName,l.receiver,Site.header,ty,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem checkCall (l : Layout m s) : m.checkCall (.loc s.loc) = .ok () := l.access.checkCall (.inl rfl)
 
-theorem designate (l : Layout m s) : m.designate (.ptr s.loc) = .ok (.loc s.loc) := by
-  simp [Memory.designate,Memory.deref,l.element,Site.header,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact fun _ => rfl
+theorem recordName (l : Layout m s) : m.recordName (.ptr s.loc) = .ok cls := l.access.recordName
+
+theorem designate (l : Layout m s) : m.designate (.ptr s.loc) = .ok (.loc s.loc) := l.access.designate
 
 theorem member (l : Layout m s) (f : Field) :
     m.member (.loc s.loc) f.id = .ok (.loc (f.addr s)) := by

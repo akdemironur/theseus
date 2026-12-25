@@ -21,8 +21,7 @@ variable {m : Memory} {s : Site} {n j : Nat} {last : Addr} {b : Budget} {r : Pla
 @[simp] theorem size : (frame m s n last).blocks.size = m.blocks.size+3 := by simp [frame]
 
 theorem prior (lt : j < m.blocks.size) : (frame m s n last).blocks[j]? = m.blocks[j]? := by
-  simp only [frame,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [frame]
 
 theorem runtime (h : m.constantFloor = none) : (frame m s n last).constantFloor = none := by
   simpa [Memory.constantFloor,frame,scope] using h

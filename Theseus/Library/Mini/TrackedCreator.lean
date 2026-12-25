@@ -32,13 +32,11 @@ theorem create_rule {p : Program} (link : Header.Linked library p) :
 
 theorem restored_dead {m : Memory} {j : Nat} (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size+5) :
     (restored m).blocks[j]? = some none := by
-  simp only [restored,Dynamic.install,Object.holes,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [restored,Dynamic.install,Object.holes]
 
 theorem restored_old {m : Memory} {j : Nat} (lt : j < m.blocks.size) :
     (restored m).blocks[j]? = m.blocks[j]? := by
-  simp only [restored,Dynamic.install,Object.holes,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [restored,Dynamic.install,Object.holes]
 
 theorem restored_source {m : Memory} {q : Plan} {src : Item} (h : Members m q src) :
     Members (restored m) q src := h.transport (fun _ _ => restored_old) h.payload.runtime

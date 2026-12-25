@@ -66,8 +66,7 @@ theorem parked.leave :
   have hp : SameInventory m (savedPtr m id t a) := PointerLocal.inventory rfl
   refine Stable.leave ?_ (padded_local n)
     ((hp.trans Method.pad_inventory).symm.trans Method.pad_inventory)
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,parked,Method.padded,savedPtr,PointerLocal.place,empty]
+  simp [Memory.actions,parked,Method.padded,savedPtr,PointerLocal.place,Memory.noExits]
 
 namespace While
 

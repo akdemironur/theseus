@@ -45,6 +45,5 @@ theorem Definition.mutator {d : Definition p} {arg : Arg} {cls : String} {s : St
     rfl
   rw [← effect]
   apply Arguments.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,scope,empty]
+  simp [Memory.actions,scope,Memory.noExits]
 end Theseus.Framework

@@ -101,8 +101,7 @@ theorem finish (r : Range f.before f.base n) :
   refine To.step (u := .live (.leave :: .barrier :: .drop :: next)
     (.unit :: vs) (f.stage n 5)) rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,stage,during,paramScope,empty]
+  · simp [Memory.actions,stage,during,paramScope,Memory.noExits]
   rw [retire_params]
   refine To.step (u := .live (.drop :: next) (.unit :: vs) (f.completed n)) rfl rfl ?_
   refine To.step (u := .live next vs (f.completed n)) rfl rfl ?_

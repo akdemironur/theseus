@@ -26,8 +26,7 @@ private theorem retire_params (f : Fresh) (n : Nat) :
   let second := step start (f.bs.size+7)
   let third := step second (f.bs.size+6)
   have length : start.blocks[f.bs.size+7]? = some (some (lengthArg n)) := by
-    simp only [start,stage,objects,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [start,stage,objects]
   have ptr : second.blocks[f.bs.size+6]? = some (some f.pointer) := by
     simp only [second,step,Array.getElem?_setIfInBounds_ne
       (by omega : f.bs.size+7 ≠ f.bs.size+6),start,stage,objects,Array.getElem?_push,Array.size_push]
@@ -50,8 +49,7 @@ private theorem retire_params (f : Fresh) (n : Nat) :
 
 theorem publish (f : Fresh) (n : Nat) : (f.completed n).onExit "" (.loc f.site.loc) = f.after n := by
   have pres : (f.completed n).blocks[f.site.root]? = some (some f.building) := by
-    simp only [completed,allocated,objects,site,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [completed,allocated,objects,site]
   simp only [Memory.onExit,Memory.markLive,Site.loc,pres,
     show (f.completed n).scopes = f.named :: f.rest from rfl]
   change Memory.mk ((f.completed n).blocks.setIfInBounds f.bs.size (some f.site.header))
@@ -79,8 +77,7 @@ theorem exec (link : Header.Linked library p) (type : i.ty = ty)
   refine To.step (u := .live (.leave :: .drop :: f.next i k) (.unit :: vs) (f.stage n 4))
     rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,stage,paramScope,empty]
+  · simp [Memory.actions,stage,paramScope,Memory.noExits]
   rw [retire_params]
   refine To.step (u := .live (f.next i k) vs (f.completed n)) rfl rfl ?_
   refine (To.register "" (.loc f.site.loc)).trans ?_

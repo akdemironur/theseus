@@ -44,8 +44,7 @@ theorem Returning.preserves (h : Returning names m s n last out) {r : Nat}
 
 theorem Returning.leave (h : Returning names m s n last out) :
     out.actions = [] ∧ out.leave = close m out := by
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  refine ⟨by simp [Memory.actions,h.scopes,empty],?_⟩
+  refine ⟨by simp [Memory.actions,h.scopes,Memory.noExits],?_⟩
   let old : Memory := ⟨out.blocks,m.scopes⟩
   let mid : Memory := ⟨out.blocks.setIfInBounds (m.blocks.size+2) none,m.scopes⟩
   let done : Memory := ⟨mid.blocks.setIfInBounds (m.blocks.size+1) none,m.scopes⟩

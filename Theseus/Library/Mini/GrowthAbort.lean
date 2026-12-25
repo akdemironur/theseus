@@ -12,9 +12,7 @@ variable {g : Growth} {m : Memory} {b : Budget} {k rest : Code} {vs : Stack} {p 
 
 theorem abort_prior (lt : j < g.f.bs.size+7) :
     g.aborted.blocks[j]? = g.inside.blocks[j]? := by
-  simp only [aborted,install,Method.padded,Object.holes,Array.getElem?_push,
-    Array.size_push,inside_size]
-  repeat' first | rfl | omega | split
+  slot_lookup [aborted,install,Method.padded,Object.holes,inside_size]
 
 theorem returning (g : Growth) : g.Returning g.aborted := by
   refine ⟨rfl,?_,?_⟩
@@ -70,8 +68,7 @@ theorem rollback_high (lo : g.f.bs.size+5 ≤ j) (hi : j < g.f.bs.size+9) :
   · simp [close,self,arg,bound]
   · simp only [close,arg,self,Array.getElem?_setIfInBounds_ne (by omega : g.f.bs.size+5 ≠ g.f.bs.size+7),
       Array.getElem?_setIfInBounds_ne (by omega : g.f.bs.size+6 ≠ g.f.bs.size+7)]
-    simp only [aborted,install,Method.padded,Object.holes,Array.getElem?_push,Array.size_push,inside_size]
-    repeat' first | rfl | omega | split
+    slot_lookup [aborted,install,Method.padded,Object.holes,inside_size]
 
 theorem abandon (plan : PlanAt g.f.before g.r b) :
     To p (.live (.destroyMembers (.loc g.f.site.loc) :: k) vs (g.close g.aborted))
@@ -124,8 +121,7 @@ theorem failed_scope (empty : g.f.sc = {}) (next : nextUnwind g.ex k = .cleanup 
     To p (.live (.propagate g.ex :: .initLocal i g.f.binding g.f.site.loc :: k) vs g.retired)
       (.live (.propagate g.ex :: rest) vs g.exception) := by
   have clean : g.retired.actions = [] := by
-    have none : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [retired,Memory.actions,Fresh.named,empty,none]
+    simp [retired,Memory.actions,Fresh.named,empty,Memory.noExits]
   have leave : g.retired.leave = g.exception := by
     simp only [Memory.leave,retired,Fresh.named,empty]
     change Method.release g.exception g.f.bs.size = _

@@ -117,8 +117,7 @@ theorem exception (link : Header.Linked library p) (h : PlanAt m q b)
   rw [← leave_exception (name := planCls) (d := q.loc)]
   apply Arguments.propagate rfl
   change (install (Method.frame planCls q.loc .none m) (errorBlock c.code)).actions = []
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,install,Method.frame,Method.scope,empty]
+  simp [Memory.actions,install,Method.frame,Method.scope,Memory.noExits]
 
 end Charge
 end Theseus.Library.Mini

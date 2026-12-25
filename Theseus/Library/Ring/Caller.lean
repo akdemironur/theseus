@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Library.Ring.RecoveryContract
 import Theseus.Library.Ring.ClientRules
 import Theseus.Library.Queue.ClientArray
@@ -78,17 +79,8 @@ theorem Context.built (made : (fresh n).Constructed m) : Context n m := by
 theorem Context.after (ctx : Context n m) (step : Changes m out cost W) : Context n out := by
   refine ⟨step.scopes.trans ctx.scopes,?_⟩
   intro j b hb
-  by_cases old : j < m.blocks.size
-  · have atOld : m.blocks[j]? = some m.blocks[j] := Array.getElem?_eq_some_iff.mpr ⟨old,rfl⟩
-    cases eq : m.blocks[j] with
-    | none => rw [eq] at atOld; simp [step.dead j atOld] at hb
-    | some c =>
-      rw [eq] at atOld
-      obtain ⟨cells,pres⟩ := step.shape _ _ atOld
-      cases Option.some.inj (Option.some.inj (hb.symm.trans pres))
-      exact ctx.covers j c atOld
-  · have lt := (Array.getElem?_eq_some_iff.mp hb).choose
-    simp [step.retired j (Nat.le_of_not_lt old) lt] at hb
+  obtain ⟨old,seen,_,rfl⟩ := step.origin hb
+  exact ctx.covers j old seen
 
 theorem range : Range (fresh n).before (fresh n).base n :=
   ⟨Nat.one_ne_zero,⟨Automatic.Site.active n ∅,rfl,rfl,rfl,by change 0+n ≤ n; omega⟩,rfl⟩

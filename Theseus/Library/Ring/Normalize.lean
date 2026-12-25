@@ -44,8 +44,7 @@ theorem Stable.enter : Stable m m.enter := ⟨fun _ => rfl,fun _ _ => rfl,id⟩
 theorem Stable.ready : Stable m (Tag.ready m) := by
   refine ⟨fun _ => rfl,?_,id⟩
   intro j lt
-  simp only [Tag.ready,Tag.pair,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [Tag.ready,Tag.pair]
 
 theorem Stable.keep (step : Stable m out) (h : Receiver m a b ringName) :
     Receiver out a b ringName :=

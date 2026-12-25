@@ -86,10 +86,9 @@ end Probe
 
 
 def audit(paid):
-    source = (ROOT / "tests/LogicDependencies.lean").read_text()
-    checks = source[source.index("private def dependencies"):source.index("/-- A public tactic")]
     return """import Caller
-import Lean
+import Theseus.ProofAudit
+open Theseus.ProofAudit
 namespace Probe
 open Lean Theseus Theseus.Logic
 open Theseus.Applications.SeekClient
@@ -103,7 +102,6 @@ private def charges (q : Request) : Nat :=
 theorem cost : charges args = """ + str(paid) + """ := rfl
 #print axioms cost
 #print axioms caller
-""" + checks + """
 set_option maxHeartbeats 10000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let mods := (← getEnv).header.moduleNames.toList

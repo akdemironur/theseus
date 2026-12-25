@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Applications.CircularBase
 import Theseus.Library.ScalarExit
 
@@ -36,17 +37,8 @@ theorem Base.cover (ctx : Base u o n m) : Covers u o n [] m :=
 theorem Covers.after (h : Covers u o n ids m) (step : Changes m out cost W) :
     Covers u o n ids out := by
   intro j b hb
-  by_cases old : j < m.blocks.size
-  · have atOld : m.blocks[j]? = some m.blocks[j] := Array.getElem?_eq_some_iff.mpr ⟨old,rfl⟩
-    cases eq : m.blocks[j] with
-    | none => rw [eq] at atOld; simp [step.dead j atOld] at hb
-    | some c =>
-      rw [eq] at atOld
-      obtain ⟨cells,pres⟩ := step.shape _ _ atOld
-      cases Option.some.inj (Option.some.inj (hb.symm.trans pres))
-      exact h j c atOld
-  · have lt := (Array.getElem?_eq_some_iff.mp hb).choose
-    simp [step.retired j (Nat.le_of_not_lt old) lt] at hb
+  obtain ⟨old,seen,_,rfl⟩ := step.origin hb
+  exact h j old seen
 
 theorem Covers.add (h : Covers u o n ids m) (size : out.blocks.size = m.blocks.size + 1)
     (same : ∀ j, j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) :

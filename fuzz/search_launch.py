@@ -29,15 +29,13 @@ end Probe
 
 
 def evidence(case, answer):
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     other = Search(case.shape ^ 2, case.n, case.k).selection
-    return """import Link
+    return f"""import Link
 import Witness
 import Audit
-import Lean
+import Theseus.ProofAudit
+open Theseus.ProofAudit
 open Lean Theseus Theseus.Logic
-""" + traversal + f"""
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let banned := [`Theseus.run,`Theseus.explore,`Theseus.Steps,`Theseus.OutcomeOf,`Theseus.Reaches,

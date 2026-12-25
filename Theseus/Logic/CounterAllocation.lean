@@ -1,3 +1,4 @@
+import Theseus.Logic.StorageFacts
 import Theseus.Logic.CounterModel
 import Theseus.Logic.GuardLocal
 
@@ -73,8 +74,7 @@ def site : Site where
   gen := 0
   accessible := by
     refine ⟨f.header,?_,Nat.zero_lt_one,rfl,rfl⟩
-    simp only [allocated,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [allocated]
   bound := by simp [allocated]
   valid := f.nz
   nonnull := by omega

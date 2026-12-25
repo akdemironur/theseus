@@ -61,8 +61,7 @@ theorem field (g : Guarded f.before) :
   have nz : f.bs.size ≠ 0 := g.nz
   have elem : m.element f.site.loc = .ok (f.site.header .constructing) := by
     have atRoot : m.blocks[f.bs.size]? = some (some (f.site.header .constructing)) := by
-      simp only [m,Method.frame,Method.Arg.attach,started,stage,Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [m,Method.frame,Method.Arg.attach,started,stage]
     simp only [Memory.element,Memory.storageAt,show f.site.loc.block = f.bs.size from rfl,
       nz,atRoot,↓reduceIte]
     rfl
@@ -82,8 +81,7 @@ theorem field (g : Guarded f.before) :
     rfl
   have reserved : m.element f.site.field = .ok f.placeholder := by
     have atField : m.blocks[f.bs.size+1]? = some (some f.placeholder) := by
-      simp only [m,Method.frame,Method.Arg.attach,started,stage,Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [m,Method.frame,Method.Arg.attach,started,stage]
     simp only [Memory.element,Memory.storageAt,show f.site.field.block = f.bs.size+1 from rfl,
       Nat.succ_ne_zero,atField,↓reduceIte]
     rfl

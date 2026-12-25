@@ -1,3 +1,4 @@
+import Theseus.Logic.MainExit
 import Theseus.Library.Mini.ClientStart
 import Theseus.Library.Mini.ClientRetire
 import Theseus.Library.Mini.ClientSave
@@ -11,27 +12,14 @@ namespace Theseus.Library.Mini.Caller
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
-def ending : Code := [.jump .ret,.endCall "main" .int]
+abbrev ending := MainExit.ending
 def returning : Code := [.jump .ret,.leave,.endCall "main" .int]
 
-def Complete (p : Program) (answer : Int) :=
-  ∀ (γ : GName) (Φ : Post),
-    (∀ out events, out.scopes = [{}] → EmptyScope.reclaimed out →
-      iprop(heap γ out ⊢ wp p (.live ending [.num answer] out) events Φ)) →
-    iprop(initialWorld γ (initial p) ⊢ wp p (initial p) [] Φ)
+def Complete := MainExit.Complete heap
 
 theorem Complete.verified {p : Program} {answer : Int} (run : Complete p answer) :
-    VerifiedMain p (· = answer) (fun _ => False) := by
-  intro γ
-  apply run
-  intro out events sc _
-  have empty : out.actions = [] := by simp [Memory.actions,sc,Memory.interleaveExits]
-  apply (Arguments.mainReturn empty).wp
-  apply wp_end
-  iintro _
-  unfold results
-  ipureintro
-  rfl
+    VerifiedMain p (· = answer) (fun _ => False) :=
+  MainExit.verified heap run
 
 variable {p : Program} {c : Views} {g : File} {a : Input}
 

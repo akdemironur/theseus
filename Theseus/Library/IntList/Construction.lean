@@ -38,15 +38,13 @@ theorem effects (runtime : f.before.constantFloor = none) (g : Guarded f.before)
     simpa [before,after,Memory.constantFloor,scheduled,Memory.schedule,named] using runtime
   have old : ∀ j, j < f.bs.size → f.after.blocks[j]? = f.bs[j]? := by
     intro j lt
-    simp only [after,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after]
   have nz : f.bs.size ≠ 0 := g.nz
   refine ⟨⟨rfl,rt,by simp [after],?_,old⟩,(old 0 (Nat.pos_of_ne_zero nz)).trans g,
     ⟨nz,?_,⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩,
       .nil,List.Pairwise.nil,fun _ _ => inside_nil⟩⟩
   all_goals
-    simp only [after,site,Site.field,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after,site,Site.field]
 
 theorem reserve (room : f.bs.size + 3 ≤ 2^31) :
     f.before.reserveLocal (RecordLocal.binding f.id cls) = .ok (f.destination,f.site.loc) := by

@@ -23,15 +23,13 @@ theorem effects (runtime : f.before.constantFloor = none) (g : Guarded f.before)
     simpa [Fresh.before,newList,Memory.constantFloor,Fresh.scheduled,Memory.schedule,Fresh.named] using runtime
   have old : ∀ j, j < f.bs.size → (newList f).blocks[j]? = f.bs[j]? := by
     intro j lt
-    simp only [newList,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [newList]
   have nonzero : f.bs.size ≠ 0 := g.nz
   refine ⟨⟨rfl,rt,by simp [newList],?_,old⟩,(old 0 (Nat.pos_of_ne_zero nonzero)).trans g,
     ⟨nonzero,?_,⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩,
       .nil,List.Pairwise.nil,fun _ _ => inside_nil⟩⟩
   all_goals
-    simp only [newList,Fresh.site,Site.field,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [newList,Fresh.site,Site.field]
 
 theorem make (link : Header.Linked library p) (runtime : f.before.constantFloor = none)
     (g : Guarded f.before) (type : i.ty = ty) (space : f.bs.size + 3 ≤ 2^31) :

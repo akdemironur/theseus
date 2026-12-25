@@ -33,8 +33,7 @@ theorem Guarded.pointerReturn {id : String} {t : Ty} {e : Expr}
     (read : Eval p e (savedPtr m id t a) v (savedPtr m id t a)) :
     Guarded p (savedPtr m id t a) [.ret (some e)] (padded m 1) v := by
   have idle : (savedPtr m id t a).actions = [] := by
-    have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,savedPtr,PointerLocal.place,empty]
+    simp [Memory.actions,savedPtr,PointerLocal.place,Memory.noExits]
   exact PointerLocal.leave ▸ Guarded.returnValue read idle
 
 end Theseus.Framework

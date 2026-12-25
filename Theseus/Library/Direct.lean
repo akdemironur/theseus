@@ -1,3 +1,4 @@
+import Theseus.Logic.RecordAccess
 import Theseus.Library.Method
 import Theseus.Logic.GuardLocal
 
@@ -36,29 +37,21 @@ theorem element (h : Direct m a b cls) : m.element a = .ok b := by
 theorem address (h : Direct m a b cls) : m.address (.loc a) = .ok (.ptr a) := by
   simp [Memory.address,h.element,h.site,Bind.bind,Except.bind,Pure.pure,Except.pure]
 
-theorem recordAt (h : Direct m a b cls) : m.recordAt a = .ok (a,b) := by
-  rcases h.active with phase|phase|phase <;>
-    simp [Memory.recordAt,h.element,phase,h.elems,Bind.bind,Except.bind,Pure.pure,Except.pure] <;>
-    exact ⟨rfl,rfl⟩
+private theorem access (h : Direct m a b cls) : RecordAccess m a b cls :=
+  ⟨h.element,h.ty,h.active,h.elems,h.derived⟩
 
-theorem receiver (h : Direct m a b cls) : m.receiver (.ptr a) = .ok (a,b) := by
-  simp [Memory.receiver,Memory.deref,h.element,h.elems,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact h.recordAt
+theorem recordAt (h : Direct m a b cls) : m.recordAt a = .ok (a,b) := h.access.recordAt
 
-theorem mostDerived (h : Direct m a b cls) : m.mostDerived (.ptr a) = .ok (.loc a) := by
-  simp [Memory.mostDerived,h.receiver,h.derived,h.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem receiver (h : Direct m a b cls) : m.receiver (.ptr a) = .ok (a,b) := h.access.receiver
+
+theorem mostDerived (h : Direct m a b cls) : m.mostDerived (.ptr a) = .ok (.loc a) := h.access.mostDerived
 
 theorem checkCall (h : Direct m a b cls) (ok : b.phase = .live ∨ b.phase = .destroying) :
-    m.checkCall (.loc a) = .ok () := by
-  simp only [Memory.checkCall,Memory.receiver,h.recordAt,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  rcases ok with phase|phase <;> rw [phase] <;> rfl
+    m.checkCall (.loc a) = .ok () := h.access.checkCall ok
 
-theorem recordName (h : Direct m a b cls) : m.recordName (.ptr a) = .ok cls := by
-  simp [Memory.recordName,h.receiver,h.ty,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem recordName (h : Direct m a b cls) : m.recordName (.ptr a) = .ok cls := h.access.recordName
 
-theorem designate (h : Direct m a b cls) : m.designate (.ptr a) = .ok (.loc a) := by
-  simp only [Memory.designate,Memory.deref,h.element,h.elems,h.ty,Bind.bind,Except.bind]
-  rcases h.active with phase|phase|phase <;> rw [phase] <;> rfl
+theorem designate (h : Direct m a b cls) : m.designate (.ptr a) = .ok (.loc a) := h.access.designate
 
 theorem member (h : Direct m a b cls) (found : b.fields.find? (·.id == id) = some f)
     (binding : f.binding = some d) : m.member (.loc a) id = .ok (.loc d) := by

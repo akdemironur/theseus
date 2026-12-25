@@ -33,8 +33,7 @@ theorem nonzero (plan : PlanAt g.f.before g.r b) : g.f.bs.size ≠ 0 := by
 
 theorem prior {j a : Nat} (lt : a < g.f.bs.size+5) :
     (g.frame j).blocks[a]? = (g.stage j).blocks[a]? := by
-  simp only [frame,stage,Array.getElem?_push,Array.size_push,Fresh.size]
-  repeat' first | rfl | omega | split
+  slot_lookup [frame,stage,Fresh.size]
 
 theorem earlier (g : Growth) (j a : Nat) (lt : a < g.f.bs.size) :
     (g.frame j).blocks[a]? = g.f.bs[a]? :=

@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Library.Queue.ClientSites
 
 /-! Client-side setup for two concurrent borrowers of one bounded FIFO.
@@ -89,16 +90,7 @@ theorem Ctx.after (ctx : Ctx cfg V m) (step : Changes m out d W)
   · simpa [Memory.lookup,step.scopes] using ctx.output
   · simpa [Memory.lookup,step.scopes] using ctx.other
   intro k c hc
-  by_cases old : k < m.blocks.size
-  · have hv : m.blocks[k]? = some m.blocks[k] := Array.getElem?_eq_some_iff.mpr ⟨old,rfl⟩
-    cases eq : m.blocks[k] with
-    | none => rw [eq] at hv; simp [step.dead k hv] at hc
-    | some b =>
-      rw [eq] at hv
-      obtain ⟨cells,eq⟩ := step.shape k b hv
-      cases Option.some.inj (Option.some.inj (hc.symm.trans eq))
-      exact ctx.covers k b hv
-  · have lt := (Array.getElem?_eq_some_iff.mp hc).choose
-    simp [step.retired k (Nat.le_of_not_lt old) lt] at hc
+  obtain ⟨old,seen,_,rfl⟩ := step.origin hc
+  exact ctx.covers k old seen
 
 end Theseus.Library.Concurrent.Setup

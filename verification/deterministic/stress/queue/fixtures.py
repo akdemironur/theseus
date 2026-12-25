@@ -17,8 +17,10 @@ PINS = {
     PLAN: "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d",
     QUEUE: "537eaab8599a1e089347ed2a05e762b8a7931bd6d4a2fb8ebdf47a58dfc140d3",
     "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
-    "tests/LogicDependencies.lean": "83cc486d84df375b0b31604aea0634c8911cc400ffc342c7529a86f8d7913d5c",
-    "scripts/framework_stress.py": "da8cca6d02e2811c91af254343fba7f69a9709d5eecf9aeca3fdc85c142fd73d",
+    "Theseus/ProofAudit.lean": "8e43005b672eeae5b64a73c7e51f9946881f3acc81d76ca75aac4c0bd442ef34",
+    "Theseus/ClientAudit.lean": "5c985a0b2f23868d6af90c5fb61658a7045274014ee1ae941120a5fddc027fbf",
+    "tests/LogicDependencies.lean": "8c6ddd49a8e189529a30bf8f01952677a95a944f85b40470f4b64a6723bea6f9",
+    "scripts/framework_stress.py": "bc9f0f0734d1fb2e2322ee4c93f143106bb9a77f2373be8de96c9eca7102fe7f",
     "scripts/framework_measure.py": "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
     "scripts/axiom_report.py": "12b8eb78c916c9471cf743413a817c129509c5d8658054cefaee35c3a047856a",
 }

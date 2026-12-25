@@ -1,3 +1,4 @@
+import Theseus.Logic.MainExit
 import Theseus.Library.Unique.ContextStart
 
 /-! A successful client must reach a return continuation with no live
@@ -8,33 +9,20 @@ namespace Theseus.Library.Unique.Caller
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
-def reclaimed (m : Memory) := ∀ (j : Nat) b, m.blocks[j]? ≠ some (some b)
-def ending : Code := [.jump .ret,.endCall "main" .int]
+abbrev reclaimed := MainExit.reclaimed
+abbrev ending := MainExit.ending
 def normal : Code := [.leave,.endCall "main" .int]
 
-def Finish (p : Program) (γ : GName) (answer : Int) (post : Logic.Post) :=
-  ∀ (out : Memory) (events : Word), out.scopes = [{}] → reclaimed out →
-    iprop(heap γ out ⊢ wp p (.live ending [.num answer] out) events post)
+def Finish := MainExit.Finish heap
 
-def Complete (p : Program) (answer : Int) :=
-  ∀ (γ : GName) (post : Logic.Post), Finish p γ answer post →
-    iprop(initialWorld γ (initial p) ⊢ wp p (initial p) [] post)
+def Complete := MainExit.Complete heap
 
 variable {p : Program} {V : View} {m : Memory} {xs : List Item} {γ : GName}
   {x : Int} {j : Nat} {post : Logic.Post} {s : Site} {pos call : String}
 
 theorem Complete.verified (run : Complete p x) :
-    VerifiedMain p (· = x) (fun _ => False) := by
-  intro γ
-  apply run
-  intro out events sc _
-  have empty : out.actions = [] := by simp [Memory.actions,sc,Memory.interleaveExits]
-  apply (Arguments.mainReturn empty).wp
-  apply wp_end
-  iintro _
-  unfold results
-  ipureintro
-  rfl
+    VerifiedMain p (· = x) (fun _ => False) :=
+  MainExit.verified heap run
 
 theorem leave_return (finish : Finish p γ x post) (spec : Spec p V)
     (c : Context V [{}] m xs) (room : m.blocks.size + xs.length ≤ 2^31) :

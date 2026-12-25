@@ -60,8 +60,7 @@ theorem destination_ambient (r : Range f.before f.base n) : f.Ambient f.destinat
 theorem ready_ambient (r : Range f.before f.base n) : f.Ambient f.tempReady := by
   refine ⟨?_,(destination_ambient r).lookup,r.runtime⟩
   intro j lt
-  simp only [tempReady,destination,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [tempReady,destination]
 
 theorem reserveTemp (budget : f.bs.size + 10 ≤ 2^31) :
     f.destination.beginRecord [] (some (.record popperName)) p.records none none true none =

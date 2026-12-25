@@ -11,8 +11,7 @@ variable {p : Program} {f : Fresh} {n : Nat}
 private theorem started_element (r : Range f.before f.base n) :
     f.started.element f.site.loc = .ok f.building := by
   have atRoot : f.started.blocks[f.site.root]? = some (some f.building) := by
-    simp only [started,objects,site,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [started,objects,site]
   simp only [Memory.element,Memory.storageAt,Site.loc,atRoot,show f.site.root ≠ 0 from nz r,↓reduceIte]
   rfl
 

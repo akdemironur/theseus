@@ -95,8 +95,7 @@ theorem return_result (nz : f.bs.size ≠ 0) :
   refine (promote nz f.caller f.rest f.params (.inr rfl)).trans ?_
   rw [scheduled_eq]
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,current,params,Method.scope,empty]
+  · simp [Memory.actions,current,params,Method.scope,Memory.noExits]
   rw [retire]
   exact Segment.one rfl rfl
 
@@ -107,8 +106,7 @@ theorem finish (nz : f.bs.size ≠ 0) (runtime : f.before.constantFloor = none) 
   refine To.step (u := .live (.leave :: .barrier :: .drop :: f.next i k)
     (.unit :: vs) (f.stage a j true true)) rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,stage,ctorScope,empty]
+  · simp [Memory.actions,stage,ctorScope,Memory.noExits]
   rw [release]
   refine To.step (u := .live (.drop :: f.next i k) (.unit :: vs) (f.completed a j)) rfl rfl ?_
   refine To.step (u := .live (f.next i k) vs (f.completed a j)) rfl rfl ?_

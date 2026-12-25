@@ -1,14 +1,46 @@
+import Theseus.Library.Ring.Fold
+import Theseus.Library.Ring.IteratorClient
 import Theseus.Library.Ring.WeightedContext
-import Theseus.Library.Ring.WeightedProduct
 
-/-! Symbolic traversal body with checked signed arithmetic. The
-accumulator and weight tickets change separately. The iterator and
-view are restored and no additional local survives the block. -/
+/-! The multiply has two operand orders. One reads the weight
+before borrowing the element. The other reads it after the loan
+has been returned. The compound assignment follows both. -/
 noncomputable section
 namespace Theseus.Library.Ring.Client.Weighted
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
+abbrev weightRead := Fold.weightRead "d19"
+abbrev multiply := Fold.multiply "d19" "d21"
+abbrev addCode := Fold.addCode "d20"
+
+variable {p : Program} {V : View} {I : IteratorView} {m : Memory} {b : Block}
+  {it : IteratorResult} {s : Site} {n j a : Nat} {xs : List Int} {x w y z : Int}
+  {γ : GName} {k : Code} {vs : Stack} {hist : Logic.Word}
+  {Φ : Post} {R : Assertion}
+
+theorem addFinish (dest : String) (name : m.lookup "d20" = .ok (.loc ⟨a,0⟩))
+    (slot : Slot m ⟨a,0⟩ b 0 .int .live (.num z)) (fits : Fits (z+y)) :
+    To p (.live (addCode dest k) (.num y :: vs) m)
+      (.live k vs (put m ⟨a,0⟩ b (.num (z+y)))) :=
+  Fold.addFinish dest name slot fits
+
+theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live it.site m)
+    (name : m.lookup "d21" = .ok (.loc it.site.loc)) (valid : xs[j]? = some x)
+    (weight : m.lookup "d19" = .ok (.loc ⟨a,0⟩))
+    (slot : Slot m ⟨a,0⟩ b 0 .int .live (.num w)) (fit : Fits (w*x))
+    (phase : Object.Ordinary k) (room : m.blocks.size + 10 ≤ 2^31)
+    (pos op atVar : String)
+    (next : ∀ out, Changes m out 10 (fun _ => False) →
+      iprop(heap γ out ∗ V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ R ⊢
+        wp p (.live k (.num (w*x) :: vs) out) (hist ++ derefEvents m) Φ)) :
+    heap γ m ∗ V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ R ⊢
+      wp p (.live (.eval (multiply pos op atVar) :: k) vs m) hist Φ :=
+  Fold.product api live active name valid weight slot fit phase room pos op atVar next
+
+/-! Symbolic traversal body with checked signed arithmetic. The
+accumulator and weight tickets change separately. The iterator and
+view are restored and no additional local survives the block. -/
 def bump (f : String) := increment (loc f 11 5) (loc f 11 7) "d19"
 def term (f : String) := multiply (loc f 10 15) (loc f 10 24) (loc f 10 25)
 def body (f : String) := Stmt.block [

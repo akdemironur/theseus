@@ -35,9 +35,8 @@ theorem unwind :
         vs f.aborted) := by
   refine (Arguments.propagate (rest := f.endCopy i k) rfl rfl).trans ?_
   refine (Arguments.propagate (rest := .drop :: f.publish i k) rfl ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    change (install (Method.padded (f.frame (.ref "d7" src) 2) 1) (errorBlock 72)).actions = []
-    simp [Memory.actions,install,Method.padded,frame,Method.frame,Method.scope,empty]
+  · change (install (Method.padded (f.frame (.ref "d7" src) 2) 1) (errorBlock 72)).actions = []
+    simp [Memory.actions,install,Method.padded,frame,Method.frame,Method.scope,Memory.noExits]
   change To p (.live _ vs
     (install (Method.padded (f.frame (.ref "d7" src) 2) 1) (errorBlock 72)).leave) _
   rw [leave_copy]
@@ -51,9 +50,7 @@ theorem abandon :
   refine TwoFields.teardown (t := .int) (u := planPtr) (v := .num f.value) (w := .ptr f.q.loc)
     shape ?_ ?_ ?_ rfl rfl
   all_goals
-    simp only [aborted,install,complete,Method.padded,Object.holes,stage,blocks,x,
-      Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [aborted,install,complete,Method.padded,Object.holes,stage,blocks,x]
 
 theorem retired (f : Build) :
     f.freed = {f.failed with scopes := f.owned :: f.m.scopes} := by
@@ -63,8 +60,7 @@ theorem retired (f : Build) :
 theorem leave_failed (f : Build) : f.freed.leave = f.failed := by
   rw [retired]
   have dead : f.failed.blocks[f.x.root]? = some none := by
-    simp only [failed,install,Method.padded,Object.holes,x,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [failed,install,Method.padded,Object.holes,x]
   change Method.release f.failed f.x.root = _
   have sz : f.failed.blocks.size = f.m.blocks.size+6 := by
     simp [failed,install,Method.padded,Object.holes]
@@ -100,7 +96,6 @@ theorem failed_scope (link : Header.Linked library p) (plan : PlanAt f.m f.q b)
   refine (new_failed link plan h v zero room read ordinary safe).trans ?_
   rw [← leave_failed]
   apply Arguments.propagate (by exact next)
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [retired,Memory.actions,owned,empty]
+  simp [retired,Memory.actions,owned,Memory.noExits]
 
 end Theseus.Library.Mini.Tracked.Build

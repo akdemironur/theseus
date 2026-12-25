@@ -1,3 +1,4 @@
+import Theseus.Logic.StorageFacts
 import Theseus.Logic.Arguments
 import Theseus.Logic.ManyMemory
 import Theseus.Logic.ManyRules
@@ -129,10 +130,9 @@ theorem returnToCaller (z : Int) :
   refine (To.leave rfl).trans ?_
   refine To.step (u := .live (.leave :: k) (.num z :: vs) (f.atLoop z 0).leave) rfl rfl ?_
   rw [← f.retire_count z 0]
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   apply To.leave
   unfold Memory.actions
-  simp [atLoop, Memory.leave, params, empty]
+  simp [atLoop, Memory.leave, params, Memory.noExits]
 
 end Caller
 end ManyProof

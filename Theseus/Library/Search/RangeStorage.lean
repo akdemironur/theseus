@@ -90,8 +90,7 @@ def after : Memory :=
 
 theorem headerAt (k : Nat) (root : Block) :
     (f.blocks d r root k)[f.bs.size]? = some (some root) := by
-  simp only [blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [blocks]
 
 theorem fieldAt (k : Nat) (root : Block) (u : Field) :
     (f.blocks d r root k)[(f.addr u).block]? = some (some (f.cell d r k u)) := by
@@ -105,8 +104,7 @@ theorem ready (u : Field) :
 
 theorem prior (j : Nat) (lt : j < f.bs.size) :
     (f.after d r).blocks[j]? = f.bs[j]? := by
-  simp only [after,blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [after,blocks]
 
 theorem size : (f.after d r).blocks.size = f.bs.size + 4 := by simp [after,blocks]
 

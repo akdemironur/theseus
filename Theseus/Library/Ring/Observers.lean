@@ -1,3 +1,4 @@
+import Theseus.Logic.RecordAccess
 import Theseus.Library.Method
 import Theseus.Library.Ring.Public
 import Theseus.Logic.GuardLocal
@@ -52,27 +53,21 @@ namespace Receiver
 theorem element (h : Receiver m a b cls) : m.element a = .ok b := by
   simp [Memory.element,Memory.storageAt,h.nz,h.present,h.bound]
 
-theorem recordAt (h : Receiver m a b cls) : m.recordAt a = .ok (a,b) := by
-  simp [Memory.recordAt,h.element,h.phase,h.elems,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact ⟨rfl,rfl⟩
+private theorem access (h : Receiver m a b cls) : RecordAccess m a b cls :=
+  ⟨h.element,h.ty,.inl h.phase,h.elems,h.derived⟩
 
-theorem receiver (h : Receiver m a b cls) : m.receiver (.ptr a) = .ok (a,b) := by
-  simp [Memory.receiver,Memory.deref,h.element,h.elems,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact h.recordAt
+theorem recordAt (h : Receiver m a b cls) : m.recordAt a = .ok (a,b) := h.access.recordAt
 
-theorem mostDerived (h : Receiver m a b cls) : m.mostDerived (.ptr a) = .ok (.loc a) := by
-  simp [Memory.mostDerived,h.receiver,h.derived,h.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem receiver (h : Receiver m a b cls) : m.receiver (.ptr a) = .ok (a,b) := h.access.receiver
 
-theorem checkCall (h : Receiver m a b cls) : m.checkCall (.loc a) = .ok () := by
-  simp [Memory.checkCall,show (Phase.live == Phase.constructing) = false from rfl,
-    Memory.receiver,h.recordAt,h.phase,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem mostDerived (h : Receiver m a b cls) : m.mostDerived (.ptr a) = .ok (.loc a) := h.access.mostDerived
 
-theorem recordName (h : Receiver m a b cls) : m.recordName (.ptr a) = .ok cls := by
-  simp [Memory.recordName,h.receiver,h.ty,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem checkCall (h : Receiver m a b cls) : m.checkCall (.loc a) = .ok () :=
+  h.access.checkCall (.inl h.phase)
 
-theorem designate (h : Receiver m a b cls) : m.designate (.ptr a) = .ok (.loc a) := by
-  simp [Memory.designate,Memory.deref,h.element,h.phase,h.elems,h.ty,
-    Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem recordName (h : Receiver m a b cls) : m.recordName (.ptr a) = .ok cls := h.access.recordName
+
+theorem designate (h : Receiver m a b cls) : m.designate (.ptr a) = .ok (.loc a) := h.access.designate
 
 theorem inside {arg : Method.Arg} (h : Receiver m a b cls) :
     Receiver (Method.body cls a arg m) a b cls :=

@@ -1,3 +1,4 @@
+import Theseus.Logic.MainExit
 import Theseus.Library.RefArray.ClientMethods
 import Theseus.Library.RefArray.Cleanup
 
@@ -9,13 +10,9 @@ namespace Theseus.Library.RefArray.Caller
 open Logic Logic.Indexed Logic.Indexed.Automatic Iris Iris.BI
 local bi (IProp CppGF)
 
-def reclaimed (m : Memory) := ∀ j : Nat, ∀ b, m.blocks[j]? ≠ some (some b)
+abbrev reclaimed := MainExit.reclaimed
 
-def Complete (p : Program) (answer : Int) :=
-  ∀ (γ : GName) (Φ : Post),
-    (∀ out events, out.scopes = [{}] → reclaimed out →
-      iprop(True ⊢ wp p (.live ending [.num answer] out) events Φ)) →
-    iprop(initialWorld γ (initial p) ⊢ wp p (initial p) [] Φ)
+def Complete := MainExit.Complete (fun _ _ => iprop(True))
 
 def Exit (p : Program) (f : Local) (d : Template) (n : Nat) (answer : Int) :=
   ∀ b, ScalarExit.SimpleAs b d.ptr →
@@ -23,17 +20,8 @@ def Exit (p : Program) (f : Local) (d : Template) (n : Nat) (answer : Int) :=
       (.live ending [.num answer] out) events ∧ out.scopes = [{}] ∧ reclaimed out
 
 theorem Complete.verified {p : Program} {answer : Int} (run : Complete p answer) :
-    VerifiedMain p (· = answer) (fun _ => False) := by
-  intro γ
-  apply run
-  intro out events sc _
-  have empty : out.actions = [] := by simp [Memory.actions,sc,Memory.interleaveExits]
-  apply (Arguments.mainReturn empty).wp
-  apply wp_end
-  iintro _
-  unfold results
-  ipureintro
-  rfl
+    VerifiedMain p (· = answer) (fun _ => False) :=
+  MainExit.verified (fun _ _ => iprop(True)) run
 
 variable {α : Type} {p : Program} {m : Memory} {d : Template} {f : Local}
   {E : Element α} {V : View α} {xs ys : List α} {x y z : α} {es : List Expr}

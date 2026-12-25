@@ -1,14 +1,31 @@
+import Theseus.Library.IntList.PushResult
+import Theseus.Library.IntList.NodeTransfer
 import Theseus.Logic.Assignment
-import Theseus.Library.IntList.PushFrame
 
-/-! The assignment's right operand performs the whole new-expression.
-The head is then selected in the extended store. -/
+/-! The pushing method's parameters precede the new node. Expiring
+them must preserve the new object, its fields and the receiver update. -/
 namespace Theseus.Library.IntList
 open Logic Logic.Indexed
 
-variable {m out : Memory} {s : Site} {xs : List Node} {x : Int} {p : Program}
+abbrev pushArg (x : Int) := Method.Arg.val "d5" x
+def build (m : Memory) (s : Site) (xs : List Node) (x : Int) : Build :=
+  ⟨localMem s (pushArg x) m,x,top xs⟩
+variable {m out : Memory} {s : Site} {xs : List Node} {x : Int} {f : Build} {j : Nat} {p : Program}
   {i : Info} {k : Code} {vs stack : Stack} {order : List Nat}
 
+theorem build.node : (build m s xs x).node = newNode m x :=
+  PushLayout.newRoot
+
+theorem build.env (h : Ready m s xs) :
+    Environment m (build m s xs x).allocated s :=
+  PushLayout.environment (by decide) h
+
+theorem push_leave (h : Ready m s xs) :
+    (prepend (build m s xs x).allocated s xs (newNode m x)).leave.leave = pushed m s xs x :=
+  PushLayout.releasedFrame h.layout.bound
+
+/-! The assignment's right operand performs the whole new-expression.
+The head is then selected in the extended store. -/
 private theorem argument (h : Ready m s xs) :
     Eval p (Source.readVar "17:28" "d5" .int) (build m s xs x).mem.enter
       (.num x) (build m s xs x).mem.enter := by
@@ -65,8 +82,7 @@ theorem push (link : Header.Linked library p) (h : Ready m s xs)
   refine To.step (u := .live (.leave :: k) (.unit :: vs) mem.leave) rfl rfl ?_
   rw [← push_leave h]
   apply Arguments.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   have scopes : mem.leave.scopes = Method.scope (pushArg x) m.blocks.size :: m.scopes := rfl
-  simp [Memory.actions,scopes,Method.scope,empty]
+  simp [Memory.actions,scopes,Method.scope,Memory.noExits]
 
 end Theseus.Library.IntList

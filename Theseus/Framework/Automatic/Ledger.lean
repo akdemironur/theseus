@@ -1,3 +1,4 @@
+import Theseus.Logic.MainExit
 import Theseus.Library.Catch
 import Theseus.Framework.SelectionMode
 
@@ -44,29 +45,17 @@ theorem Frame.start (L : Ledger α) (rt : (Memory.mk #[none] rest).constantFloor
   refine ⟨by simp,by rw [L.blank],rfl,rt,?_,rfl⟩
   rintro (_|j) b h <;> simp at h
 
-def endCall : Code := [.endCall "main" .int]
+abbrev endCall : Code := [.endCall "main" .int]
 
-def reclaimed (m : Memory) := ∀ (j : Nat) b, m.blocks[j]? ≠ some (some b)
+abbrev reclaimed := MainExit.reclaimed
 
-def Finish (p : Program) (γ : GName) (x : Int) (Q : Post) :=
-  ∀ (m : Memory) (w : Word), m.scopes = [{}] → reclaimed m →
-    iprop(heap γ m ⊢ wp p (.live (.jump .ret :: endCall) [.num x] m) w Q)
+def Finish := MainExit.Finish heap
 
-def Complete (p : Program) (x : Int) :=
-  ∀ γ Q, Finish p γ x Q → iprop(initialWorld γ (initial p) ⊢ wp p (initial p) [] Q)
+def Complete := MainExit.Complete heap
 
 theorem Complete.verified (run : Complete p x) :
-    VerifiedMain p (· = x) (fun _ => False) := by
-  intro γ
-  apply run
-  intro out events sc _
-  have empty : out.actions = [] := by simp [Memory.actions,sc,Memory.interleaveExits]
-  apply (Arguments.mainReturn empty).wp
-  apply wp_end
-  iintro _
-  unfold results
-  ipureintro
-  rfl
+    VerifiedMain p (· = x) (fun _ => False) :=
+  MainExit.verified heap run
 
 inductive End
   | normal

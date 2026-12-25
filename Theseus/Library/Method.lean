@@ -1,3 +1,4 @@
+import Theseus.Logic.StorageFacts
 import Theseus.Logic.CounterAPI
 import Theseus.Logic.IndexedRules
 import Theseus.Logic.ReturnRules
@@ -288,8 +289,7 @@ theorem leave :
       (.live k vs ⟨Object.holes m.blocks arg.cost,m.scopes⟩) := by
   rw [← leave_eq (cls := cls) (a := a)]
   apply To.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,frame,scope,empty]
+  simp [Memory.actions,frame,scope,Memory.noExits]
 
 /-- Expired locals appended during the call stay expired when the
 receiver parameter's lifetime ends. -/
@@ -324,7 +324,6 @@ theorem leave_padded (count : arg.cost = 1) (n : Nat) :
       (.live k vs (padded m (n+1))) := by
   rw [← leave_padded_eq (cls := cls) (a := a) count]
   apply To.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,padded,frame,scope,empty]
+  simp [Memory.actions,padded,frame,scope,Memory.noExits]
 
 end Theseus.Library.Method

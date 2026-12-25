@@ -1,3 +1,4 @@
+import Theseus.Logic.RecordAccess
 import Theseus.Library.Method
 import Theseus.Library.Unique.Syntax
 import Theseus.Library.Unique.Layout
@@ -31,32 +32,23 @@ theorem Layout.address (l : Layout m s) : m.address (.loc s.loc) = .ok (.ptr s.l
 
 namespace Active
 
+private theorem access (l : Active m s phase) : RecordAccess m s.loc {s.header with phase} cls :=
+  ⟨l.element,rfl,l.inLife.imp_right Or.inl,rfl,rfl⟩
+
 theorem recordAt (l : Active m s phase) :
-    m.recordAt s.loc = .ok (s.loc,{s.header with phase}) := by
-  simp only [Memory.recordAt,l.element]
-  rcases l.inLife with rfl|rfl <;> rfl
+    m.recordAt s.loc = .ok (s.loc,{s.header with phase}) := l.access.recordAt
 
 theorem receiver (l : Active m s phase) :
-    m.receiver (.ptr s.loc) = .ok (s.loc,{s.header with phase}) := by
-  simp [Memory.receiver,Memory.deref,l.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact l.recordAt
+    m.receiver (.ptr s.loc) = .ok (s.loc,{s.header with phase}) := l.access.receiver
 
-theorem recordName (l : Active m s phase) : m.recordName (.ptr s.loc) = .ok cls := by
-  simp [Memory.recordName,l.receiver,Site.header,ty,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem recordName (l : Active m s phase) : m.recordName (.ptr s.loc) = .ok cls := l.access.recordName
 
-theorem mostDerived (l : Active m s phase) : m.mostDerived (.ptr s.loc) = .ok (.loc s.loc) := by
-  simp only [Memory.mostDerived,l.receiver,Bind.bind,Except.bind]
-  change (do let _ ← m.element s.loc; return Value.loc s.loc) = _
-  rw [l.element]
-  rfl
+theorem mostDerived (l : Active m s phase) : m.mostDerived (.ptr s.loc) = .ok (.loc s.loc) :=
+  l.access.mostDerived
 
-theorem checkCall (l : Active m s phase) : m.checkCall (.loc s.loc) = .ok () := by
-  simp only [Memory.checkCall,Memory.receiver,l.recordAt,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  rcases l.inLife with rfl|rfl <;> rfl
+theorem checkCall (l : Active m s phase) : m.checkCall (.loc s.loc) = .ok () := l.access.checkCall l.inLife
 
-theorem designate (l : Active m s phase) : m.designate (.ptr s.loc) = .ok (.loc s.loc) := by
-  simp only [Memory.designate,Memory.deref,l.element,Bind.bind,Except.bind]
-  rcases l.inLife with rfl|rfl <;> rfl
+theorem designate (l : Active m s phase) : m.designate (.ptr s.loc) = .ok (.loc s.loc) := l.access.designate
 
 theorem member (l : Active m s phase) : m.member (.loc s.loc) "d0" = .ok (.loc s.field) := by
   simp only [Memory.member,l.recordAt]

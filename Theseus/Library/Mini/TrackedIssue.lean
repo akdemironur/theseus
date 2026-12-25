@@ -14,8 +14,7 @@ variable {γ : GName} {m : Memory} {q : Plan} {f : Build} {b : Budget}
 theorem new_slots (f : Build) {j : Nat} (lo : f.m.blocks.size + 3 ≤ j)
     (hi : j < f.allocated.blocks.size) : f.allocated.blocks[j]? = some none := by
   rw [extent] at hi
-  simp only [allocated,Object.holes,blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [allocated,Object.holes,blocks]
 
 theorem allocated_at (nz : f.x.root ≠ 0) (rt : f.m.constantFloor = none) :
     ItemAt f.allocated.enter f.q f.x :=

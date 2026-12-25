@@ -1,3 +1,4 @@
+import Theseus.Logic.OrdinaryGuard
 import Theseus.Library.Search.Cost
 import Theseus.Library.Search.Syntax
 import Theseus.Library.Padding
@@ -9,9 +10,7 @@ advance consumes exactly one element of the mathematical suffix. -/
 namespace Theseus.Library.Search
 open Logic
 
-def Query (p : Program) (e : Expr) (m : Memory) (v : Value) (out : Memory) :=
-  ∀ k vs, Object.Ordinary k →
-    To p (.live (.eval e :: k) vs m) (.live k (v :: vs) out)
+abbrev Query := Indexed.OrdinaryEval
 
 structure Traversal (p : Program) (d : Template) (n : Names) (mode : Mode) (key : Int)
     (I : Memory → Nat → List Int → Prop) : Prop where
@@ -33,28 +32,19 @@ variable {p : Program} {d : Template} {n : Names} {mode : Mode} {key x : Int}
 
 private theorem at_end (ops : Traversal p d n mode key I) (h : I m i [])
     (room : m.blocks.size + mode.extra 2 ≤ 2^31) :
-    Query p (Source.test d n mode) m (boolean false) (Method.padded m (mode.extra 2)) := by
-  intro k vs phase
-  let branch := Instr.choose (Source.info (Source.line mode ++ "12") .bool)
-    [.eval (Source.mismatch d n mode)] [.push (.num 0)]
-  refine To.step (u := .live (.eval (Source.more d n mode) :: branch :: k) vs m) rfl rfl ?_
-  refine (ops.more h room (branch :: k) vs phase).trans ?_
-  exact (To.choose (b := false) rfl).trans (Segment.one rfl rfl)
+    Query p (Source.test d n mode) m (boolean false) (Method.padded m (mode.extra 2)) :=
+  Indexed.OrdinaryEval.andSkip (ops.more h room)
 
 private theorem before_end (ops : Traversal p d n mode key I) (h : I m i (x::xs))
     (room : m.blocks.size + mode.extra 3 ≤ 2^31) :
     Query p (Source.test d n mode) m (boolean (x != key)) (Method.padded m (mode.extra 3)) := by
-  intro k vs phase
-  let branch := Instr.choose (Source.info (Source.line mode ++ "12") .bool)
-    [.eval (Source.mismatch d n mode)] [.push (.num 0)]
-  refine To.step (u := .live (.eval (Source.more d n mode) :: branch :: k) vs m) rfl rfl ?_
   have space : m.blocks.size + mode.extra 2 ≤ 2^31 := by
     cases mode <;> simp only [Mode.extra] at * <;> omega
-  refine (ops.more h space (branch :: k) vs phase).trans ((To.choose (b := true) rfl).trans ?_)
   have next := ops.pad h (mode.extra 2)
   have eq : mode.extra 3 = mode.extra 2 + mode.extra 1 := by cases mode <;> rfl
   rw [eq,← Method.padded_add]
-  exact ops.compare next (by rw [Method.padded_size]; omega) _ _ phase
+  exact Indexed.OrdinaryEval.andThen (ops.more h space)
+    (ops.compare next (by rw [Method.padded_size]; omega))
 
 abbrev code (d : Template) (n : Names) (mode : Mode) :=
   loopTest (Source.test d n mode) (Source.loopBody d n mode) .skip

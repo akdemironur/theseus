@@ -11,22 +11,6 @@ variable {d : Template} {w : Window d} {p : Program} {m : Memory} {n : Names}
   {mode : Mode} {i : Info} {order : List Nat} {k : Code} {stack vs : Stack}
   {j count : Nat} {v : Value}
 
-def params (w : Window d) (n : Names) (m : Memory) : Memory :=
-  ⟨m.blocks,{names := [(n.range,w.range),(n.values,w.base)]} :: m.scopes⟩
-
-def localFrame (w : Window d) (n : Names) (m : Memory)
-    (bs : Array (Option Block)) (sc : Scope) : Memory :=
-  ⟨bs,sc :: (params w n m).scopes⟩
-
-theorem Names.Fresh.bind (h : n.Fresh) (site : Scope) (bs : Array (Option Block))
-    (clear : site.names.lookup n.values = none) (apart : site.names.lookup n.range = none) :
-    Bound w n (localFrame w n m bs site) := by
-  have neq : n.values ≠ n.range :=
-    fun eq => (List.nodup_cons.mp h.distinct).1 (by simp [eq])
-  constructor <;>
-    simp [localFrame,params,Memory.lookup,List.findSome?,clear,apart,List.lookup,
-      beq_eq_false_iff_ne.mpr neq] <;> rfl
-
 def tail (d : Template) (n : Names) (mode : Mode) (k : Code) : Code :=
   .exec (Source.ret (Source.resultExpr d n mode)) :: .leave :: .endCall (d.fn mode) .uint :: k
 
@@ -62,14 +46,6 @@ theorem launch (inputs : Inputs w m) (fresh : n.Fresh)
       Bind.bind,Except.bind,Pure.pure,Except.pure]
     rfl
   exact Arguments.block
-
-theorem finish_call :
-    To p (.live (.jump .ret :: .endCall (d.fn mode) .uint :: k) (v::vs)
-        (Method.padded (params w n m) count))
-      (.live k (v::vs) (Method.padded m count)) := by
-  refine To.step (u := .live (.leave :: k) (v::vs) (Method.padded (params w n m) count))
-    rfl rfl ?_
-  exact Arguments.leave rfl
 
 theorem return_value {xs : List Int} (bound : Bound w n m) (suffix : Suffix w m j xs)
     (read : Eval p (resultPtr d n mode) m (.ptr (w.owner.addr j)) m) :

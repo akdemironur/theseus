@@ -18,22 +18,19 @@ abbrev pending := Memory.mk (f.allocated n f.building) (f.named :: f.rest)
 
 theorem owner_el : (f.during n).element f.root = .ok f.building := by
   have pres : (f.during n).blocks[f.root.block]? = some (some f.building) := by
-    simp only [during,inside,root,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [during,inside,root,addr]
   simp only [Memory.element,Memory.storageAt,pres,show f.root.block ≠ 0 from f.nz,↓reduceIte]
   rfl
 
 theorem field_el : (f.during n).element f.field = .ok f.uninit := by
   have pres : (f.during n).blocks[f.field.block]? = some (some f.uninit) := by
-    simp only [during,inside,field,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [during,inside,field,addr]
   simp only [Memory.element,Memory.storageAt,pres,show f.field.block ≠ 0 from Nat.succ_ne_zero _,↓reduceIte]
   rfl
 
 theorem receiver_ok : fieldOwner (f.during n) none = .ok (.loc f.root) := by
   have pres : (f.during n).blocks[f.self.block]? = some (some f.receiver) := by
-    simp only [during,inside,self,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [during,inside,self,addr]
   have load : (f.during n).load (.loc f.self) = .ok (.ptr f.root) := by
     simp only [Memory.load,Memory.element,Memory.storageAt,pres,
       show f.self.block ≠ 0 from Nat.succ_ne_zero _,↓reduceIte]
@@ -64,8 +61,7 @@ theorem init_body :
     | _ => default
   have argHas : HasInt (f.during n) f.param (arg n) n := by
     refine ⟨Nat.succ_ne_zero _,rfl,?_,rfl,rfl,rfl,rfl,rfl,f.runtime⟩
-    simp only [during,inside,param,addr,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [during,inside,param,addr]
   have get : Eval counter argExpr (f.during n) (.num n) (f.during n) :=
     Eval.load (Eval.var rfl) argHas
   have field : Exec counter (.fieldInit ⟨"d1",.int,false⟩ argExpr) (f.during n) (f.initialized n) :=
@@ -76,8 +72,7 @@ theorem init_body :
 
 theorem expire_parameters : (f.initialized n).leave = f.pending n := by
   have param_ok : (f.initialized n).blocks[f.param.block]? = some (some (arg n)) := by
-    simp only [initialized,inside,param,addr,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [initialized,inside,param,addr]
   let mid := Memory.mk
     ((((f.bs.push (some f.building)).push (some (member f.bs.size 0 n))).push
       (some f.receiver)).push none) (f.named :: f.rest)
@@ -87,8 +82,7 @@ theorem expire_parameters : (f.initialized n).leave = f.pending n := by
     change Memory.mk ((f.initialized n).blocks.setIfInBounds f.param.block none) _ = _
     simp [mid,initialized,inside,param,addr,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
   have self_ok : mid.blocks[f.self.block]? = some (some f.receiver) := by
-    simp only [mid,self,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [mid,self,addr]
   have leave_self : mid.expire f.self.block = f.pending n := by
     simp only [Memory.expire, show mid.blocks.size = f.bs.size + 4 by
       simp [mid,Nat.add_assoc],Memory.retire,self_ok]
@@ -105,8 +99,7 @@ theorem expire_parameters : (f.initialized n).leave = f.pending n := by
 
 theorem publish : (f.pending n).onExit "" (.loc f.root) = f.after n := by
   have header_ok : (f.pending n).blocks[f.root.block]? = some (some f.building) := by
-    simp only [allocated,root,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [allocated,root,addr]
   simp only [Memory.onExit,Memory.markLive,header_ok]
   change Memory.mk ((f.pending n).blocks.setIfInBounds f.bs.size (some f.header)) (f.scheduled :: f.rest) = _
   simp [allocated,after,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
@@ -129,16 +122,14 @@ theorem construct {i : Info} {e : Expr} (type : i.ty = ty)
   refine To.step (u := .live (.leave :: .drop :: f.next i k) (.unit :: vs) (f.initialized n))
     rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,initialized,inside,frame,empty]
+  · simp [Memory.actions,initialized,inside,frame,Memory.noExits]
   rw [f.expire_parameters]
   refine To.step (u := .live (f.next i k) vs (f.pending n)) rfl rfl ?_
   refine (To.register "" (.loc f.root)).trans ?_
   rw [f.publish]
   refine Segment.one ?_ rfl
   have present : (f.after n).blocks[f.root.block]? = some (some f.header) := by
-    simp only [after,allocated,root,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after,allocated,root,addr]
   have phase : (f.after n).phaseAt f.root.block = some .live := by
     simp [Memory.phaseAt,show f.root.block ≠ 0 from f.nz,present]
     rfl
@@ -154,15 +145,13 @@ theorem establish (γ : GName) :
     world γ f.before ⊢ |==> (world γ (f.after n) ∗ CounterRep γ f.site n) := by
   have live : HasInt (f.after n) f.field (member f.bs.size 0 n) n := by
     refine ⟨Nat.succ_ne_zero _,rfl,?_,rfl,rfl,rfl,rfl,rfl,f.runtime⟩
-    simp only [after,allocated,field,addr,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after,allocated,field,addr]
   have fresh : f.before.blocks[f.field.block]? = none := by simp [before,field,addr]
   have rest : Preserves f.before (f.after n) f.field := by
     intro j b y _ h
     have lt : j < f.bs.size := h.bound
     refine h.transport ?_ f.runtime
-    simp only [after,allocated,before,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after,allocated,before]
   unfold CounterRep
   iintro W
   imod fresh_point live fresh rest $$ W with ⟨W,X⟩
@@ -172,8 +161,7 @@ theorem establish (γ : GName) :
   ihave X := tok $$ X
   iframe
   ipureintro
-  simp only [Site.Header,site,allocated,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [Site.Header,site,allocated]
 
 end Fresh
 

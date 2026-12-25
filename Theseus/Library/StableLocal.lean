@@ -36,8 +36,7 @@ theorem stable_leave :
     Stable p (.live (.leave :: k) vs (padded (frame cls a .none m) n))
       (.live k vs (padded m (n+1))) := by
   refine Stable.leave ?_ (leave_padded_eq rfl _) ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,padded,frame,scope,empty]
+  · simp [Memory.actions,padded,frame,scope,Memory.noExits]
   · exact (receiver_inventory.trans pad_inventory).symm.trans pad_inventory
 
 end Method

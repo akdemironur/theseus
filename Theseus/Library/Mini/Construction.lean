@@ -93,22 +93,19 @@ theorem size (k : Nat) : (f.stage q k).blocks.size = f.bs.size + 5 := by
   simp [stage,objects]
 
 theorem prior (k : Nat) (j : Nat) (lt : j < f.bs.size) : (f.stage q k).blocks[j]? = f.bs[j]? := by
-  simp only [stage,objects,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [stage,objects]
 
 theorem created (runtime : f.before.constantFloor = none) : Created f (f.after q) := by
   refine ⟨rfl,runtime,by simp [after,objects],?_,?_⟩
   · simp only [after,objects,Array.getElem?_push,Array.size_push]
     rfl
   · intro j lt
-    simp only [after,objects,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [after,objects]
 
 theorem root (k : Nat) (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none) :
     Method.Direct (f.stage q k) f.site.loc (f.site.header .constructing) cls := by
   refine ⟨nz,?_,Nat.zero_lt_one,rfl,.inr (.inr rfl),rfl,rfl,rfl,rt⟩
-  simp only [stage,objects,site,Site.loc,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [stage,objects,site,Site.loc]
 
 theorem prior_plan {r : Plan} (h : PlanLayout f.before r) (k : Nat) :
     PlanLayout (f.stage q k) r :=

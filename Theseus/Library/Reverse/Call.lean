@@ -1,3 +1,4 @@
+import Theseus.Logic.StorageFacts
 import Theseus.Library.Reverse.Steps
 import Theseus.Library.Reverse.Contract
 
@@ -35,8 +36,7 @@ variable {s : Source} {p : Program} {m cur : Memory} {a : Addr}
 
 theorem atLoop_preserves (j : Nat) (lt : j < m.blocks.size) :
     (atLoop s m a len).blocks[j]? = m.blocks[j]? := by
-  simp only [atLoop,localMem,boundParams,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [atLoop,localMem,boundParams]
 
 theorem atLoop_runtime (runtime : m.constantFloor = none) :
     (atLoop s m a len).constantFloor = none := by
@@ -64,11 +64,9 @@ theorem atLoop_at (r : Range m a len) (ok : s.Valid) :
     · simp only [atLoop,localMem,boundParams,vars,Array.getElem?_push,Array.size_push]
       repeat' first | rfl | omega | split
   · refine ⟨by simp [vars],?_,Nat.zero_lt_one,rfl,rfl,rfl,Std.TreeMap.getD_insert_self,trivial,rt⟩
-    simp only [atLoop,localMem,boundParams,vars,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [atLoop,localMem,boundParams,vars]
   · refine ⟨by simp [vars],?_,Nat.zero_lt_one,rfl,rfl,rfl,Std.TreeMap.getD_insert_self,trivial,rt⟩
-    simp only [atLoop,localMem,boundParams,vars,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [atLoop,localMem,boundParams,vars]
   · simp [vars]; omega
 
 theorem invoke_to_loop {info : Info} {order : List Nat} {args : Stack}
@@ -226,9 +224,8 @@ private theorem Frame.release (f : Frame s m cur a i) : cur.leave.leave = releas
 private theorem Frame.path (f : Frame s m cur a i) (ok : s.Valid) :
     To p (.live (.leave :: .endCall s.fn .void :: k) vs cur)
       (.live k (.unit :: vs) cur.leave.leave) := by
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   refine (To.leave ?_).trans ?_
-  · simp [Memory.actions,f.scopes,indexScope,empty]
+  · simp [Memory.actions,f.scopes,indexScope,Memory.noExits]
   refine To.step (u := .live (.leave :: k) (.unit :: vs) cur.leave) ?_ rfl (To.leave ?_)
   · change [fallthrough s.fn .void k vs cur.leave] = _
     simp [fallthrough,ok.notMain]
@@ -236,7 +233,7 @@ private theorem Frame.path (f : Frame s m cur a i) (ok : s.Valid) :
   · have sc : cur.leave.scopes = parameters s m a :: m.scopes := by
       simp only [Memory.leave,f.scopes,indexScope,List.foldl_cons,List.foldl_nil]
       split <;> rfl
-    simp [Memory.actions,sc,parameters,empty]
+    simp [Memory.actions,sc,parameters,Memory.noExits]
 
 theorem Frame.exit (f : Frame s m cur a (len / 2)) (ok : s.Valid) :
     To p (.live (.leave :: .endCall s.fn .void :: k) vs cur)

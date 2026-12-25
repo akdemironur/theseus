@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Library.Mini.ClientFrame
 
 /-! An earlier frame survives growth precisely because the new dynamic
@@ -38,20 +39,12 @@ theorem Frame.advance (h : Frame c g d z q m) (shared : u.plan = q.plan)
   · intro j block live
     by_cases dyn : u.dynamic j
     · exact .inl (.inl (.inr dyn))
-    have lt : j < m.blocks.size := by
-      apply Nat.lt_of_not_ge
-      intro ge
-      cases (step.holes j ge (Array.getElem?_eq_some_iff.mp live).choose dyn).symm.trans live
-    have atOld : m.blocks[j]? = some m.blocks[j] := Array.getElem?_eq_some_iff.mpr ⟨lt,rfl⟩
-    generalize m.blocks[j] = old at atOld
-    cases old with
-    | none => cases (step.dead _ atOld).symm.trans live
-    | some b =>
-      rcases h.cover _ _ atOld with ((site|dynamic)|plan)|rest
-      · exact .inl (.inl (.inl site))
-      · cases (expire _ dynamic dyn).symm.trans live
-      · exact .inl (.inr (shared ▸ plan))
-      · exact .inr rest
+    obtain ⟨b,seen⟩ := priorBlock live (step.dead j) (fun lo hi => step.holes j lo hi dyn)
+    rcases h.cover _ _ seen with ((site|dynamic)|plan)|rest
+    · exact .inl (.inl (.inl site))
+    · cases (expire _ dynamic dyn).symm.trans live
+    · exact .inl (.inr (shared ▸ plan))
+    · exact .inr rest
 
 theorem Frame.grown (h : Frame c g d z q m) (step : Grow.Completed m out d.site q u cost)
     (valid : c.v.live d.site u out) (plan : c.pv.live u.plan out) :

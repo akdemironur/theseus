@@ -41,13 +41,11 @@ theorem init (u : Column) (plan : PlanAt g.f.before g.r b) :
 
 theorem receiver (g : Growth) (j : Nat) :
     (g.frame j).blocks[g.self.block]? = some (some (Method.self cls g.f.site.loc)) := by
-  simp only [frame,self,stage,Fresh.size,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [frame,self,stage,Fresh.size]
 
 theorem capacity (g : Growth) (j : Nat) :
     (g.frame j).blocks[g.arg.block]? = some (some (Method.param .int (.num g.cap))) := by
-  simp only [frame,arg,stage,Fresh.size,Array.getElem?_push,Array.size_push]
-  rfl
+  slot_lookup [frame,arg,stage,Fresh.size]
 
 theorem loadReceiver (present : m.blocks[g.self.block]? = some (some (Method.self cls g.f.site.loc))) :
     m.load (.loc g.self) = .ok (.ptr g.f.site.loc) := by

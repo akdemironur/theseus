@@ -18,18 +18,15 @@ variable {r b : Phase} {adopted : Bool} {arg : Option Block}
 
 @[simp] theorem rootAt :
     (cleanup m r b adopted arg).blocks[m.blocks.size]? = some (some (header m r)) := by
-  simp only [cleanup,pair,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [cleanup,pair]
 
 @[simp] theorem baseAt :
     (cleanup m r b adopted arg).blocks[m.blocks.size+1]? = some (some (child m b adopted)) := by
-  simp only [cleanup,pair,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [cleanup,pair]
 
 @[simp] theorem copyAt :
     (cleanup m r b adopted arg).blocks[m.blocks.size+2]? = some arg := by
-  simp only [cleanup,pair,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [cleanup,pair]
 
 theorem actions :
     (cleanup m .live .live true (some (param .live))).actions =

@@ -1,3 +1,4 @@
+import Theseus.Logic.RecordAccess
 import Theseus.Logic.GuardLocal
 import Theseus.Logic.StableRules
 import Theseus.Library.IntList.Reach
@@ -29,28 +30,23 @@ namespace Active
 theorem address (l : Active m s phase) : m.address (.loc s.loc) = .ok (.ptr s.loc) := by
   simp [Memory.address,l.element,Site.header,Bind.bind,Except.bind,Pure.pure,Except.pure]
 
+private theorem access (l : Active m s phase) : RecordAccess m s.loc (s.header phase) cls :=
+  ⟨l.element,rfl,l.alive.imp_right Or.inl,rfl,rfl⟩
+
 theorem recordAt (l : Active m s phase) :
-    m.recordAt s.loc = .ok (s.loc,s.header phase) := by
-  simp only [Memory.recordAt,l.element]
-  rcases l.alive with rfl|rfl <;> rfl
+    m.recordAt s.loc = .ok (s.loc,s.header phase) := l.access.recordAt
 
-theorem receiver (l : Active m s phase) : m.receiver (.ptr s.loc) = .ok (s.loc,s.header phase) := by
-  simp [Memory.receiver,Memory.deref,l.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  exact l.recordAt
+theorem receiver (l : Active m s phase) : m.receiver (.ptr s.loc) = .ok (s.loc,s.header phase) :=
+  l.access.receiver
 
-theorem mostDerived (l : Active m s phase) : m.mostDerived (.ptr s.loc) = .ok (.loc s.loc) := by
-  simp [Memory.mostDerived,l.receiver,Site.header,l.element,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem mostDerived (l : Active m s phase) : m.mostDerived (.ptr s.loc) = .ok (.loc s.loc) :=
+  l.access.mostDerived
 
-theorem recordName (l : Active m s phase) : m.recordName (.ptr s.loc) = .ok cls := by
-  simp [Memory.recordName,l.receiver,Site.header,ty,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem recordName (l : Active m s phase) : m.recordName (.ptr s.loc) = .ok cls := l.access.recordName
 
-theorem checkCall (l : Active m s phase) : m.checkCall (.loc s.loc) = .ok () := by
-  simp only [Memory.checkCall,Memory.receiver,l.recordAt,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  rcases l.alive with rfl|rfl <;> rfl
+theorem checkCall (l : Active m s phase) : m.checkCall (.loc s.loc) = .ok () := l.access.checkCall l.alive
 
-theorem designate (l : Active m s phase) : m.designate (.ptr s.loc) = .ok (.loc s.loc) := by
-  simp only [Memory.designate,Memory.deref,l.element,Bind.bind,Except.bind]
-  rcases l.alive with rfl|rfl <;> rfl
+theorem designate (l : Active m s phase) : m.designate (.ptr s.loc) = .ok (.loc s.loc) := l.access.designate
 
 theorem member (l : Active m s phase) : m.member (.loc s.loc) "d4" = .ok (.loc s.field) := by
   simp only [Memory.member,l.recordAt]

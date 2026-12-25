@@ -17,8 +17,7 @@ theorem Method.releaseThree (bs : Array (Option Block)) (sc : Scope) (rest : Lis
   let second := step start (bs.size+2)
   let third := step second (bs.size+1)
   have last : start.blocks[bs.size+2]? = some (some (param c z)) := by
-    simp only [start,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [start]
   have mid : second.blocks[bs.size+1]? = some (some (param b y)) := by
     simp (disch := omega) [second,step,Array.getElem?_setIfInBounds_ne,
       start,Array.getElem?_push]

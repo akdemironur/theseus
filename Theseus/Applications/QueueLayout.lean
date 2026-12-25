@@ -22,8 +22,7 @@ variable {p : Program} {f : Fresh} {n : Nat} {i : Info}
 theorem element (r : Range f.before f.base n) (k : Nat) :
     (stage f n k).element f.site.loc = .ok f.building := by
   have seen : (stage f n k).blocks[f.site.root]? = some (some f.building) := by
-    simp only [stage,activation,extend,state,Fresh.objects,Fresh.site,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,activation,extend,state,Fresh.objects,Fresh.site]
   simp only [Memory.element,Memory.storageAt,Site.loc,seen,show f.site.root ≠ 0 from Fresh.nz r,↓reduceIte]
   rfl
 
@@ -64,8 +63,7 @@ private theorem allocated (f : Fresh) (n : Nat) :
 theorem publish (f : Fresh) (n : Nat) :
     (Method.padded (state f n 4) 3).onExit "" (.loc f.site.loc) = f.after n := by
   have pres : (f.completed n).blocks[f.site.root]? = some (some f.building) := by
-    simp only [allocated,Fresh.allocated,Fresh.objects,Fresh.site,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [allocated,Fresh.allocated,Fresh.objects,Fresh.site]
   change (f.completed n).onExit "" (.loc f.site.loc) = _
   simp only [Memory.onExit,Memory.markLive,Site.loc,pres,
     show (f.completed n).scopes = f.named :: f.rest from rfl]
@@ -77,8 +75,7 @@ theorem publish (f : Fresh) (n : Nat) :
 theorem direct (r : Range f.before f.base n) :
     Method.Direct f.started f.site.loc f.building cls := by
   refine ⟨Fresh.nz r,?_,Nat.zero_lt_one,rfl,.inr (.inr rfl),rfl,rfl,rfl,r.runtime⟩
-  simp only [reserved,Fresh.objects,Site.loc,Fresh.site,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [reserved,Fresh.objects,Site.loc,Fresh.site]
 
 theorem live (r : Range f.before f.base n) :
     (f.after n).phaseAt f.site.root = some .live := by

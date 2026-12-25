@@ -1,6 +1,6 @@
 import Theseus.SDK
 import Theseus.ModelLaws
-import Theseus.ProofAudit
+import Theseus.ClientAudit
 import Theseus.Framework.AlgorithmTemplate
 import Theseus.Framework.Assembly
 import Theseus.Framework.AuxiliaryBinary
@@ -304,7 +304,7 @@ They cannot decide whether arbitrary Lean code implements a search.
 -/
 open Lean Theseus Theseus.Logic
 
-open Theseus.ProofAudit (audit importBarrier)
+open Theseus.ProofAudit (audit importBarrier clientBoundary circularSupport)
 
 -- A client can invoke the public drivers without reserving the syntax of
 -- individual search steps. Parse complete inputs, including their arguments.
@@ -325,24 +325,6 @@ run_cmd do
       "cpp_order_dispatch", "cpp_order_resume_step", "cpp_order_resume", "cpp_ctor_shape link"] do
     if (Parser.runParserCategory env `tactic tk).isOk then
       throwError "unexpected public tactic {tk}"
-
-/-- A public tactic elaborates implicit program syntax and memory
-arguments. Check that the generated client proof uses a public rule.
-Direct Step inversion and private instruction rules belong in that rule.
-Source text checks in scripts/audit.py complement this test. -/
-private def clientBoundary (clients : List Name) : CoreM Unit := do
-  let header := (← getEnv).header
-  let machine := [``Step, ``CoreLife.mem_outgoing, ``CoreLife.outgoing, ``Segment, ``To,
-    ``wp_next, ``wp_end, ``wp_walk, ``closed_post, ``Triple.lift, ``Action.lift]
-  for mod in header.moduleNames, data in header.moduleData do
-    if !clients.contains mod then continue
-    for c in data.constants do
-      let mut direct := c.type.getUsedConstants
-      if let some val := c.value? (allowOpaque := true) then
-        direct := direct ++ val.getUsedConstants
-      for dep in direct do
-        if machine.any (·.isPrefixOf dep) then
-          throwError "client {c.name} directly uses {dep}"
 
 /-- Coverage follows source modules even for declarations placed in an
 unrelated namespace. Traverse subdirectories too, so adding another client
@@ -589,35 +571,14 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 
 private def checkCircular (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
-  let support := [`Theseus.Library.Reverse.ClientArray,`Theseus.Library.Queue.ClientArray,
-    `Theseus.Library.Dynamic.Storage,`Theseus.Library.ScalarExit,
-    `Theseus.Library.Ring.Public,`Theseus.Library.Ring.Contract,
-    `Theseus.Library.Ring.Automatic,`Theseus.Library.Ring.Lifetime,
-    `Theseus.Library.Ring.Provision,
-    `Theseus.Library.Ring.RecoveryContract,`Theseus.Library.Ring.IteratorContract,
-    `Theseus.Library.Ring.Ends,`Theseus.Library.Ring.IteratorResult,
-    `Theseus.Library.Ring.IteratorLifetime,`Theseus.Library.Ring.Dispatch,
-    `Theseus.Library.Ring.IteratorCreation,`Theseus.Library.Ring.API,
-    `Theseus.Applications.CircularBase,`Theseus.Applications.CircularFrame,
-    `Theseus.Applications.CircularExit,`Theseus.Applications.CircularFocus,
-    `Theseus.Applications.CircularStart,`Theseus.Applications.CircularRead,
-    `Theseus.Library.ScalarTemporary,`Theseus.Applications.CircularTemporary,
-    `Theseus.Library.ReservedInt,`Theseus.Applications.CircularSave,
-    `Theseus.Applications.CircularReturn,`Theseus.Applications.CircularCounter,
-    `Theseus.Applications.CircularIndex,`Theseus.Applications.CircularInsert,
-    `Theseus.Applications.CircularFill,`Theseus.Library.Ring.IteratorSyntax,
-    `Theseus.Library.Method,`Theseus.Library.Padding,
-    `Theseus.Library.Ring.IteratorLeave,`Theseus.Library.Ring.IteratorDispatch,
-    `Theseus.Library.Ring.IteratorDereference,`Theseus.Applications.CircularProduct,
-    `Theseus.Applications.CircularAccumulate,`Theseus.Applications.CircularTraverse,
-    `Theseus.Applications.CircularClose,`Theseus.Applications.CircularFold,
-    `Theseus.Applications.CircularRegisters,`Theseus.Applications.CircularLoops,
-    `Theseus.Applications.CircularMode]
   let source := [`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted]
   let clients := [`Theseus.Applications.CircularWindow,`Theseus.Applications.CircularWeighted]
   let privateModules := header.moduleNames.toList.filter fun m =>
     [`Theseus.Library,`Theseus.Trial,`Theseus.Applications].any (·.isPrefixOf m) &&
-      !(support ++ source ++ clients).contains m
+      !(circularSupport ++ source ++ clients).contains m
+  importBarrier [`Theseus.Library.Ring.Rvalue,`Theseus.Library.Ring.Fold]
+    (privateModules ++ clients ++ source ++
+      header.moduleNames.toList.filter ((`Theseus.Applications).isPrefixOf ·))
   importBarrier [`Theseus.Applications.CircularMode] (privateModules ++ clients ++ source)
   importBarrier clients privateModules
   importBarrier [`Theseus.Applications.CircularWindow]
@@ -2736,7 +2697,13 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Search.Client,`Theseus.Library.Search.ClientStart,`Theseus.Library.Search.ClientCleanup,
     `Theseus.Library.Search.ClientRules,`Theseus.Library.Search.Link,`Theseus.Library.Search.Results,
     `Theseus.Library.Search.Witness]
-  let seekModules := header.moduleNames.toList.filter ((`Theseus.Applications.Seek).isPrefixOf ·)
+  -- Audit shared storage and invocation rules under the same restrictions
+  -- as the selected search. Neither implementation can feed the shared layer.
+  let searchSupport := [`Theseus.Library.Search.Bindings,`Theseus.Library.Search.PointerSlots,
+    `Theseus.Library.Search.CursorSlots,`Theseus.Library.Search.OperatorCall]
+  let selectedSearch := header.moduleNames.toList.filter ((`Theseus.Applications.Seek).isPrefixOf ·)
+  importBarrier searchSupport selectedSearch
+  let seekModules := selectedSearch ++ searchSupport
   importBarrier seekModules (priorSearch ++ [`Theseus.Library.Search.ClientSyntax,
     `Theseus.Library.Search.Cursor,`Theseus.Library.Search.Pointer,`Theseus.Library.Search.Links])
   importBarrier [`Theseus.Applications.Seek.Body] [`Theseus.Library.Search.Library,
@@ -2865,12 +2832,15 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [`Theseus.Library.Mini.Implementation,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Results,
      `Theseus.Library.Mini.Witness].contains mod
   let growthModules := header.moduleNames.toList.filter ((`Theseus.Applications.Growth).isPrefixOf ·)
+  let prefixSupport := [`Theseus.Library.Mini.Prefix,`Theseus.Library.Mini.Frontier,
+    `Theseus.Library.Mini.PrefixCleanup]
+  importBarrier prefixSupport (priorGrowth ++ growthModules)
   importBarrier growthModules priorGrowth
   importBarrier [`Theseus.Library.Mini.ParameterFrame] (priorGrowth ++ growthModules)
   let mut growthAux := []
   let mut growthDecls : Std.HashMap Name ConstantInfo := {}
   for mod in header.moduleNames, data in header.moduleData do
-    if growthModules.contains mod then
+    if growthModules.contains mod || prefixSupport.contains mod then
       for c in data.constants do
         growthAux := c.name :: growthAux
         growthDecls := growthDecls.insert c.name c

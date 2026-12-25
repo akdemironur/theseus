@@ -11,8 +11,7 @@ variable {p : Program} {f : Fresh} {n : Nat}
 private theorem root (r : Range f.before f.base n) (k : Nat) :
     (f.stage n k).element f.site.loc = .ok f.building := by
   have pres : (f.stage n k).blocks[f.site.root]? = some (some f.building) := by
-    simp only [stage,objects,site,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,objects,site]
   simp only [Memory.element,Memory.storageAt,Site.loc,pres,show f.site.root ≠ 0 from nz r,↓reduceIte]
   rfl
 
@@ -20,8 +19,7 @@ private theorem receiver_ok (r : Range f.before f.base n) (k : Nat) :
     fieldOwner (f.stage n k) none = .ok (.loc f.site.loc) := by
   let a : Addr := ⟨f.bs.size+5,0⟩
   have pres : (f.stage n k).blocks[a.block]? = some (some f.receiver) := by
-    simp only [stage,objects,a,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,objects,a]
   have load : (f.stage n k).load (.loc a) = .ok (.ptr f.site.loc) := by
     simp only [Memory.load,Memory.element,Memory.storageAt,pres,
       show a.block ≠ 0 from Nat.succ_ne_zero _,↓reduceIte]
@@ -62,13 +60,11 @@ theorem init_body (r : Range f.before f.base n) :
   have pointerArg : Slot (f.stage n 0) ⟨f.bs.size+6,0⟩ f.pointer 0
       (.ptr .int) .live (.ptr f.base) := by
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,r.runtime⟩
-    simp only [stage,objects,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,objects]
   have countArg : Slot (f.stage n 1) ⟨f.bs.size+7,0⟩ (lengthArg n) 0
       .int .live (.num n) := by
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,r.runtime⟩
-    simp only [stage,objects,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [stage,objects]
   have data : Exec p (.fieldInit Source.data (Source.readVar "11:34" "d0" (.ptr .int)))
       (f.stage n 0) (f.stage n 1) :=
     Initializer.scalar (eval_read (Eval.var rfl) pointerArg (by intro e; cases e))

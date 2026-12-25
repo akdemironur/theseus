@@ -17,7 +17,7 @@ PINS = {
     PLAN: "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d",
     SEED: "fa5154f445981f0ea86e85156220f24566b4f0173f6fea3f4ee7b1348139d998",
     "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
-    "scripts/framework_stress.py": "da8cca6d02e2811c91af254343fba7f69a9709d5eecf9aeca3fdc85c142fd73d",
+    "scripts/framework_stress.py": "bc9f0f0734d1fb2e2322ee4c93f143106bb9a77f2373be8de96c9eca7102fe7f",
     "scripts/framework_measure.py": "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
     "scripts/axiom_report.py": "12b8eb78c916c9471cf743413a817c129509c5d8658054cefaee35c3a047856a",
     "tests/framework/KernelDeps.lean": "2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",

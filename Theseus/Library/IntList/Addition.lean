@@ -39,8 +39,7 @@ def pushed (m : Memory) (s : Site) (xs : List Node) (x : Int) :=
 variable {m : Memory} {xs : List Node} {x : Int} {f : Build} {j : Nat}
 
 theorem Build.prior (lt : j < f.mem.blocks.size) : f.allocated.blocks[j]? = f.mem.blocks[j]? := by
-  simp only [Build.allocated,Object.holes,Build.blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [Build.allocated,Object.holes,Build.blocks]
 
 theorem added.expanded : (added m xs x).blocks =
     let n := newNode m x

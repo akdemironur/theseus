@@ -30,7 +30,7 @@ theorem rollback (link : Header.Linked library p) (f : Frame m s q t u j b)
     rw [progress.effect.size,progress.size]
     omega
   obtain ⟨out,run,done⟩ :=
-    progress.frame.unwind (vs := vs) link enough (target _) (scope.keep progress.effect.scopes) 72
+    Frame.unwind (vs := vs) link progress.frame enough (target _) (scope.keep progress.effect.scopes) 72
   refine ⟨mid,out,v,progress,path.trans run,done,?_,
     fun _ x view => done.old.items x view.mem,fun r hit => done.effect.freed _ (.inr (.inr hit))⟩
   rw [progress.frame.values,progress.size]

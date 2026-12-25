@@ -43,8 +43,7 @@ variable {f : Fresh} {p : Program}
 theorem root (k : Nat) (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none) :
     Method.Direct (stage f k) f.site.loc (f.plan.header .constructing) planCls := by
   refine ⟨nz,?_,Nat.zero_lt_one,rfl,.inr (.inr rfl),rfl,rfl,rfl,rt⟩
-  simp only [stage,blocks,Fresh.site,Site.loc,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [stage,blocks,Fresh.site,Site.loc]
 
 theorem owner (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none) (k : Nat) :
     fieldOwner (frame f k) none = .ok (.loc f.site.loc) := by

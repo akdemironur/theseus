@@ -1,31 +1,31 @@
-import Theseus.Library.Ring.IteratorClient
+import Theseus.Library.Ring.IteratorDereference
 
 /-! The multiply has two operand orders. One reads the weight
 before borrowing the element. The other reads it after the loan
 has been returned. The compound assignment follows both. -/
 noncomputable section
-namespace Theseus.Library.Ring.Client.Weighted
+namespace Theseus.Library.Ring.Client.Fold
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
-def weightRead (pos : String) : Expr :=
-  .cast ⟨.int,.prvalue,pos⟩ "LValueToRValue" (var pos "d19" .int)
-def multiply (weight op atVar : String) : Expr :=
-  .binary ⟨.int,.prvalue,weight⟩ "*" (weightRead weight) (iterRead op atVar "d21")
-def addCode (dest : String) (k : Code) :=
-  Instr.eval (var dest "d20" .int) :: .binary ⟨.int,.lvalue,dest⟩ "+=" true :: .drop :: k
+def weightRead (factor : String) (pos : String) : Expr :=
+  .cast ⟨.int,.prvalue,pos⟩ "LValueToRValue" (var pos factor .int)
+def multiply (factor cur : String) (weight op atVar : String) : Expr :=
+  .binary ⟨.int,.prvalue,weight⟩ "*" (weightRead factor weight) (iterRead op atVar cur)
+def addCode (total : String) (dest : String) (k : Code) :=
+  Instr.eval (var dest total .int) :: .binary ⟨.int,.lvalue,dest⟩ "+=" true :: .drop :: k
 
 variable {p : Program} {V : View} {I : IteratorView} {m : Memory} {b : Block}
   {it : IteratorResult} {s : Site} {n j a : Nat} {xs : List Int} {x w y z : Int}
   {γ : GName} {k : Code} {vs : Stack} {hist : Logic.Word}
   {Φ : Post} {R : Assertion}
 
-theorem addFinish (dest : String) (name : m.lookup "d20" = .ok (.loc ⟨a,0⟩))
+theorem addFinish {total : String} (dest : String) (name : m.lookup total = .ok (.loc ⟨a,0⟩))
     (slot : Slot m ⟨a,0⟩ b 0 .int .live (.num z)) (fits : Fits (z+y)) :
-    To p (.live (addCode dest k) (.num y :: vs) m)
+    To p (.live (addCode total dest k) (.num y :: vs) m)
       (.live k vs (put m ⟨a,0⟩ b (.num (z+y)))) := by
   let i : Info := ⟨.int,.lvalue,dest⟩
-  have load : Eval p (var dest "d20" .int) m (.loc ⟨a,0⟩) m := Eval.var name
+  have load : Eval p (var dest total .int) m (.loc ⟨a,0⟩) m := Eval.var name
   refine (load _ _).trans ?_
   refine To.step (u := .live (.drop :: k) (.loc ⟨a,0⟩ :: vs)
     (put m ⟨a,0⟩ b (.num (z+y)))) ?_ rfl (Segment.one rfl rfl)
@@ -39,9 +39,9 @@ theorem addFinish (dest : String) (name : m.lookup "d20" = .ok (.loc ⟨a,0⟩))
       slot.load (by intro eq; cases eq),add,slot.write,Bind.bind,Except.bind,Pure.pure,Except.pure]
   simp [applyBinary,operands,i,ok]
 
-theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live it.site m)
-    (name : m.lookup "d21" = .ok (.loc it.site.loc)) (valid : xs[j]? = some x)
-    (weight : m.lookup "d19" = .ok (.loc ⟨a,0⟩))
+theorem product {factor cur : String} (api : IteratorOps p V I) (live : V.live s n m) (active : I.live it.site m)
+    (name : m.lookup cur = .ok (.loc it.site.loc)) (valid : xs[j]? = some x)
+    (weight : m.lookup factor = .ok (.loc ⟨a,0⟩))
     (slot : Slot m ⟨a,0⟩ b 0 .int .live (.num w)) (fit : Fits (w*x))
     (phase : Object.Ordinary k) (room : m.blocks.size + 10 ≤ 2^31)
     (pos op atVar : String)
@@ -49,10 +49,10 @@ theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live
       iprop(heap γ out ∗ V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ R ⊢
         wp p (.live k (.num (w*x) :: vs) out) (hist ++ derefEvents m) Φ)) :
     heap γ m ∗ V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ R ⊢
-      wp p (.live (.eval (multiply pos op atVar) :: k) vs m) hist Φ := by
+      wp p (.live (.eval (multiply factor cur pos op atVar) :: k) vs m) hist Φ := by
   let i : Info := ⟨.int,.prvalue,pos⟩
-  let l := weightRead pos
-  let r := iterRead op atVar "d21"
+  let l := weightRead factor pos
+  let r := iterRead op atVar cur
   have left : Eval p l m (.num w) m := eval_read (Eval.var weight) slot (by simp)
   have ok : ∀ mem, binaryOp mem .int "*" (.num w) (.num x) = .ok (mem,.num (w*x)) := by
     intro mem
@@ -62,7 +62,7 @@ theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live
   apply wp_next
   intro u h
   have silent : ∀ u, RollbackTrace.observe
-      (.live (.eval (multiply pos op atVar) :: k) vs m) u = [] := fun _ => rfl
+      (.live (.eval (multiply factor cur pos op atVar) :: k) vs m) u = [] := fun _ => rfl
   rw [silent,List.append_nil]
   cases h with
   | binary plan =>
@@ -80,7 +80,7 @@ theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live
     refine readAt (k := .eval l :: .binary i "*" true :: k) api live active name valid
       (fun _ _ => phase _ _) room op atVar ?_
     intro out step
-    have preserved : out.lookup "d19" = .ok (.loc ⟨a,0⟩) := by
+    have preserved : out.lookup factor = .ok (.loc ⟨a,0⟩) := by
       simpa only [Memory.lookup,step.scopes] using weight
     have later : Eval p l out (.num w) out :=
       eval_read (Eval.var preserved) (slot.transport
@@ -92,7 +92,7 @@ theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live
     change [applyBinary i "*" true k (.num w :: .num x :: vs) out] = _
     simp [applyBinary,operands,i,ok]
   | interleave _ ht _ | nestedOrder _ ht _ _ _ =>
-    have flat : callTree? (multiply pos op atVar) = none := rfl
+    have flat : callTree? (multiply factor cur pos op atVar) = none := rfl
     unfold multiply at flat
     rw [flat] at ht
     contradiction
@@ -104,4 +104,4 @@ theorem product (api : IteratorOps p V I) (live : V.live s n m) (active : I.live
         cases inner with
         | invoke _ _ arg => cases arg
 
-end Theseus.Library.Ring.Client.Weighted
+end Theseus.Library.Ring.Client.Fold

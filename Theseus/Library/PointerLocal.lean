@@ -115,7 +115,6 @@ theorem stable_leave :
     Stable p (.live (.leave :: k) vs (place m id (filled id t a)))
       (.live k vs (Method.padded m 1)) := by
   refine Stable.leave ?_ leave ((inventory rfl).symm.trans Method.pad_inventory)
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,place,empty]
+  simp [Memory.actions,place,Memory.noExits]
 
 end Theseus.Library.PointerLocal

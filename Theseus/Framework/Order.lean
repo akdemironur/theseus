@@ -1,3 +1,4 @@
+import Theseus.Logic.StorageFacts
 import Theseus.Logic.Start
 import Theseus.Logic.SourceMode
 
@@ -197,10 +198,9 @@ theorem Calculate.prove
     (To.compose (Arguments.ret (read _ (values different capacity runtime))) ?_)
   refine To.compose (Arguments.jumpScope rfl) ?_
   rw [← retire (id := id) (n := n) (other := other) (z := z)]
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   refine endCall ?_
   change (params m id n other z).actions = []
-  simp [Memory.actions, params, empty]
+  simp [Memory.actions, params, Memory.noExits]
 
 variable {m₁ m₂ lstore rstore lx ly rx ry lval rval : Int}
 

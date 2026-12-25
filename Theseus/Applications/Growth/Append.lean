@@ -85,17 +85,8 @@ variable {p : Program} {m mid out : Memory} {s : Site} {q v : Mini.State} {g : G
   {code : Int} {start : Theseus.State}
 
 theorem Frontier.refused (a : Frontier g mid v 0) (step : Changes mid out d v.plan.owns) :
-    Frontier g out v d := by
-  have sz := a.size
-  have low := a.lower
-  refine ⟨step.scopes.trans a.scopes,by rw [step.size,sz,Nat.add_zero],a.shared,a.cap,a.table,
-    ?_,a.fresh,a.outside,?_⟩
-  · exact fun j lt no => (step.same j (by omega) (fun hit => no (a.shared ▸ hit))).trans
-      (a.old j lt no)
-  intro j lo hi ne free
-  rcases Nat.lt_or_ge j mid.blocks.size with lt|ge
-  · exact step.dead j (a.holes j lo lt ne free)
-  · exact step.retired j ge hi
+    Frontier g out v d :=
+  Mini.Prefix.Frontier.refused a step
 
 theorem last_failed (link : Header.Linked library p) (h : Ready m s q)
     (a : Frontier (temp m s q n x.loc) mid v 0)
@@ -142,29 +133,8 @@ variable {p : Program} {m mid out : Memory} {s : Site} {q v : Mini.State} {g : G
 
 theorem Frontier.pushed (a : Frontier g mid v 0)
     (step : Added mid out 7 (v.touches g.f.site) (Append.nextItem mid x).owns) :
-    Frontier g out (v.push (Append.nextItem mid x)) 0 := by
-  have low := a.lower
-  have new (j : Nat) (hit : (Append.nextItem mid x).owns j) : mid.blocks.size ≤ j := by
-    simp only [Append.nextItem,Item.owns] at hit
-    omega
-  refine ⟨step.scopes.trans a.scopes,by rw [step.size,a.size,Mini.State.push_size]; omega,
-    a.shared,a.cap,a.table,?_,?_,?_,?_⟩
-  · exact fun j lt no => (step.same j (by omega) (a.away lt no)).trans (a.old j lt no)
-  · intro j hit
-    rcases Mini.State.owns_push.mp hit with old|append
-    · exact a.fresh j old
-    · have := new _ append
-      omega
-  · intro hit
-    rcases Mini.State.touches_push.mp hit with old|append
-    · exact a.outside old
-    · have := new _ append
-      unfold idx at this
-      omega
-  intro j lo hi ne free
-  rcases Nat.lt_or_ge j mid.blocks.size with lt|ge
-  · exact step.dead j (a.holes j lo lt ne (fun hit => free (Mini.State.owns_push.mpr (.inl hit))))
-  · exact step.holes j ge hi (fun hit => free (Mini.State.owns_push.mpr (.inr hit)))
+    Frontier g out (v.push (Append.nextItem mid x)) 0 :=
+  Mini.Prefix.Frontier.pushed a step
 
 theorem last_success (link : Header.Linked library p) (h : Ready m s q)
     (a : Frontier (temp m s q n x.loc) mid v 0)

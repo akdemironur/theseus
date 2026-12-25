@@ -15,8 +15,7 @@ theorem register (f : Build) {count : Nat} :
   have present : (f.complete count).blocks[f.x.root]? = some (some f.building) := by
     change (Object.holes (f.blocks f.building 2) count)[f.x.root]? = _
     rw [Object.holes_at (by simp [blocks,x]; omega)]
-    simp only [blocks,x,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [blocks,x]
   simp only [Memory.onExit,Memory.markLive,Item.loc,present,
     show (f.complete count).scopes = f.owned :: f.m.scopes from rfl]
   change Memory.mk ((f.complete count).blocks.setIfInBounds f.x.root (some f.temporary))
@@ -32,8 +31,7 @@ theorem transfer {count : Nat} (nz : f.x.root ≠ 0) :
   have present : (f.registered count).blocks[f.x.root]? = some (some f.temporary) := by
     change (Object.holes (f.blocks f.temporary 2) count)[f.x.root]? = _
     rw [Object.holes_at (by simp [blocks,x]; omega)]
-    simp only [blocks,x,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [blocks,x]
   have equal : (f.x.loc == f.x.loc) = true := by
     change (f.x.root == f.x.root && true) = true
     simp
@@ -77,8 +75,7 @@ theorem new_value (link : Header.Linked library p) (plan : PlanAt f.m f.q b)
   refine To.step (u := .live (.leave :: .barrier :: .drop :: f.publish i k)
     (.unit :: vs) (f.frame .direct 2)) rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,frame,Method.scope,empty]
+  · simp [Memory.actions,frame,Method.scope,Memory.noExits]
   have leave : (f.frame .direct 2).leave = f.complete := by
     change (Method.frame trackedCls f.x.loc (.val "d3" f.value) (f.stage 2)).leave = _
     exact Method.leave_eq
@@ -90,8 +87,7 @@ theorem earlier (f : Build) (j : Nat) (lt : j < f.m.blocks.size) (count : Nat :=
     (f.allocated count).blocks[j]? = f.m.blocks[j]? := by
   simp only [allocated]
   rw [Object.holes_at (by simp [blocks]; omega)]
-  simp only [blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [blocks]
 
 @[simp] theorem extent (f : Build) : f.allocated.blocks.size = f.m.blocks.size+5 := by
   simp [allocated,blocks,Object.holes]
@@ -103,20 +99,17 @@ theorem ready (nz : f.x.root ≠ 0) (rt : f.m.constantFloor = none) (count : Nat
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩
     simp only [allocated]
     rw [Object.holes_at (by simp [blocks,x,Item.payload])]
-    simp only [blocks,x,Item.payload,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [blocks,x,Item.payload]
   have d : Slot (f.allocated count) f.x.plan (OneField.member f.x.root 8 planPtr (.ptr f.q.loc))
       0 planPtr .live (.ptr f.q.loc) := by
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩
     simp only [allocated]
     rw [Object.holes_at (by simp [blocks,x,Item.plan])]
-    simp only [blocks,x,Item.plan,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [blocks,x,Item.plan]
   refine ⟨⟨⟨nz,?_,Nat.zero_lt_one,rfl,.inl rfl,rfl,rfl,rfl,rt⟩,⟨_,a.present⟩,
      ⟨_,d.present⟩⟩,a,d⟩
   simp only [allocated]
   rw [Object.holes_at (by simp [blocks,x,Item.loc]; omega)]
-  simp only [blocks,x,Item.loc,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [blocks,x,Item.loc]
 
 end Theseus.Library.Mini.Tracked.Build

@@ -47,8 +47,7 @@ theorem finish_call (h : Reclaim (body cls a .none m) out d W E)
     simp only [Memory.actions,h.scopes,body,Memory.enter]
     rfl
   have pending : out.leave.actions = [] := by
-    have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,Memory.leave,h.scopes,body,Memory.enter,frame,scope,empty]
+    simp [Memory.actions,Memory.leave,h.scopes,body,Memory.enter,frame,scope,Memory.noExits]
   refine (To.leave empty).trans ?_
   refine To.step (u := .live (.leave :: .barrier :: k) (.unit :: vs) out.leave) ?_ rfl ?_
   · change [fallthrough fn .void (.barrier :: k) vs out.leave] = _

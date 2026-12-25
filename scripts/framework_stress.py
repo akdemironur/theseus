@@ -121,8 +121,6 @@ theorem witness : OutcomeOf program (.normal {answer}) :=
   Library.Execution.witness 8000 (by decide +kernel)
 end Stress
 """
-    checks = (ROOT / 'tests/LogicDependencies.lean').read_text()
-    boundary = checks[checks.index('private def clientBoundary'):checks.index('/-- Coverage follows')]
     if provider:
         extra = (',``Framework.Fallthrough.scope,``Framework.Fallthrough.branch'
                  if axis == 'depth' and n > 1 else '')
@@ -150,13 +148,11 @@ end Stress
       ``Indexed.Method.unary,``Indexed.wp_call2,{extra}]
 """
         require = '``Applications.Bounded.implementation'
-    audit = """import Link
+    audit = f"""import Link
 import Witness
 import Lean
-import Theseus.Logic
-import Theseus.ProofAudit
+import Theseus.ClientAudit
 open Lean Theseus Theseus.Logic Theseus.ProofAudit
-""" + boundary + f"""
 run_cmd Lean.Elab.Command.liftCoreM do
   let mods := (← getEnv).header.moduleNames.toList
   let disallowed := mods.filter fun m =>
@@ -265,6 +261,7 @@ def plan(mode):
                                   inputs=inputs, counts=counts, answer=answer))
     modules = ['Theseus/Framework/'+m+'.lean' for m in ('BorrowedMode', 'Reference', 'Client')]
     modules += ['Theseus/Applications/QueuePublic.lean', 'Theseus/Applications/QueueAPI.lean']
+    modules += ['Theseus/ProofAudit.lean', 'Theseus/ClientAudit.lean']
     return dict(mode=mode, recipes=cases, code={m: digest(ROOT / m) for m in modules},
                 driver=size('framework_stress.py', Path(__file__).read_text()),
                 meter=digest(Path(M.__file__)), timeout=M.SECONDS, heartbeats=M.HEARTBEATS, threads=1)

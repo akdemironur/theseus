@@ -51,14 +51,12 @@ def allocated (count : Nat := 2) : Memory := ⟨Object.holes (f.blocks (f.x.head
 
 theorem prior (k j : Nat) (lt : j < f.m.blocks.size) :
     (f.stage k).blocks[j]? = f.m.blocks[j]? := by
-  simp only [stage,blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [stage,blocks]
 
 theorem direct (k : Nat) (nz : f.x.root ≠ 0) (rt : f.m.constantFloor = none) :
     Method.Direct (f.stage k) f.x.loc f.building trackedCls := by
   refine ⟨nz,?_,Nat.zero_lt_one,rfl,.inr (.inr rfl),rfl,rfl,rfl,rt⟩
-  simp only [stage,blocks,Item.loc,x,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [stage,blocks,Item.loc,x]
 
 variable {f : Build} {p : Program}
 

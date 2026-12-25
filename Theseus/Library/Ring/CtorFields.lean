@@ -102,8 +102,7 @@ theorem limit (r : Range f.before f.base n) (bound : n ≤ 2^32) :
   have stop : Slot (f.stage n 2) (f.atSlot 9) (f.endArg n) 0 (.ptr .int) .live
       (.ptr (advance f.base n)) := by
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,r.runtime⟩
-    simp only [stage,during,building,objects,atSlot,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [stage,during,building,objects,atSlot]
   exact Initializer.scalar (Source.limit_eval (stage_range r 2) bound
     (eval_read (Eval.var rfl) ptr (by intro e; cases e))
     (eval_read (Eval.var rfl) stop (by intro e; cases e))) rfl (fun _ _ => rfl)

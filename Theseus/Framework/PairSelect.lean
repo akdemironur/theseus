@@ -157,8 +157,7 @@ theorem start (valid : f.schema.Valid) (nz : f.object.root ≠ 0) (space : f.obj
 private theorem element (nz : f.object.root ≠ 0) :
     f.started.element f.object.loc = .ok f.building := by
   have present : f.started.blocks[f.object.root]? = some (some f.building) := by
-    simp only [started,blocks,object,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [started,blocks,object]
   simp only [Memory.element,Memory.storageAt,PairStorage.loc,present,nz,↓reduceIte]
   rfl
 
@@ -228,8 +227,7 @@ theorem launch {heap ctor : Info} (ty : ctor.ty = f.schema.ty) (link : Selected 
 private theorem root (nz : f.object.root ≠ 0) (k : Nat) :
     (f.stage k).element f.object.loc = .ok f.building := by
   have present : (f.stage k).blocks[f.object.root]? = some (some f.building) := by
-    simp only [stage,blocks,object,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,blocks,object]
   simp only [Memory.element,Memory.storageAt,PairStorage.loc,present,nz,↓reduceIte]
   rfl
 
@@ -237,8 +235,7 @@ private theorem owner (valid : f.schema.Valid) (nz : f.object.root ≠ 0) (k : N
     fieldOwner (f.stage k) none = .ok (.loc f.object.loc) := by
   let a : Addr := ⟨f.object.root+3,0⟩
   have present : (f.stage k).blocks[a.block]? = some (some f.receiver) := by
-    simp only [stage,blocks,object,a,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,blocks,object,a]
   have load : (f.stage k).load (.loc a) = .ok (.ptr f.object.loc) := by
     simp only [Memory.load,Memory.element,Memory.storageAt,present,
       show a.block ≠ 0 from Nat.succ_ne_zero _,↓reduceIte]
@@ -276,8 +273,7 @@ theorem init_data (nz : f.object.root ≠ 0) :
     simp [building,temporary,PairStorage.header,object]
     rfl
   have present : (f.stage 0).blocks[f.object.data.block]? = some (some (f.pending 0 .int)) := by
-    simp only [stage,blocks,object,PairStorage.data,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,blocks,object,PairStorage.data]
   have init : (f.stage 0).initScalar f.object.data (.num f.value) = .ok (f.stage 1) := by
     rw [initPending (a := f.object.data) (.num f.value) (Nat.succ_ne_zero _) rfl present]
     simp (disch := omega) [stage,blocks,PairStorage.data,object,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
@@ -293,8 +289,7 @@ theorem init_next (valid : f.schema.Valid) (nz : f.object.root ≠ 0) :
       beq_eq_false_iff_ne.mpr (Ne.symm valid.members)]
     rfl
   have present : (f.stage 1).blocks[f.object.next.block]? = some (some (f.pending 8 f.schema.ptr)) := by
-    simp only [stage,blocks,object,PairStorage.next,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,blocks,object,PairStorage.next]
   have init : (f.stage 1).initScalar f.object.next (.ptr f.tail) = .ok (f.stage 2) := by
     rw [initPending (a := f.object.next) (.ptr f.tail) (Nat.succ_ne_zero _) rfl present]
     simp (disch := omega) [stage,blocks,PairStorage.next,object,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
@@ -306,12 +301,10 @@ theorem init (valid : f.schema.Valid) (nz : f.object.root ≠ 0) (rt : f.mem.con
     Exec p f.schema.definition.body (f.stage 0) (f.stage 2) := by
   have x : Slot (f.stage 0) ⟨f.object.root+4,0⟩ f.dataArg 0 .int .live (.num f.value) := by
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩
-    simp only [stage,blocks,object,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [stage,blocks,object]
   have tail : Slot (f.stage 1) ⟨f.object.root+5,0⟩ f.tailArg 0 f.schema.ptr .live (.ptr f.tail) := by
     refine ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩
-    simp only [stage,blocks,object,Array.getElem?_push,Array.size_push]
-    rfl
+    slot_lookup [stage,blocks,object]
   have first : (f.stage 0).lookup f.schema.valueArg = .ok (.loc ⟨f.object.root+4,0⟩) := by
     simp [stage,params,Memory.lookup,List.lookup,beq_eq_false_iff_ne.mpr valid.params]
     rfl
@@ -343,8 +336,7 @@ theorem retire (f : Allocation) : (f.stage 2).leave = f.complete := by
 theorem register (f : Allocation) :
     f.complete.onExit "" (.loc f.object.loc) = f.registered := by
   have present : f.complete.blocks[f.object.root]? = some (some f.building) := by
-    simp only [complete,Object.holes,blocks,object,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [complete,Object.holes,blocks,object]
   simp only [Memory.onExit,Memory.markLive,PairStorage.loc,present,
     show f.complete.scopes = f.owned :: f.mem.scopes from rfl]
   change Memory.mk (f.complete.blocks.setIfInBounds f.object.root (some f.temporary))
@@ -356,8 +348,7 @@ theorem transfer (nz : f.object.root ≠ 0) :
   let slot : Memory.ResultSlot :=
     ⟨f.object.loc,f.temporary,Memory.schedule f.owned f.object.loc "",f.mem.scopes,""⟩
   have present : f.registered.blocks[f.object.root]? = some (some f.temporary) := by
-    simp only [registered,Object.holes,blocks,object,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [registered,Object.holes,blocks,object]
   have equal : (f.object.loc == f.object.loc) = true := by
     change (f.object.root == f.object.root && true) = true
     simp
@@ -399,8 +390,7 @@ theorem make {heap ctor : Info} {lhs rhs : Expr} (ty : ctor.ty = f.schema.ty)
     simp [fallthrough,notMain]
     rfl
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,stage,params,empty]
+  · simp [Memory.actions,stage,params,Memory.noExits]
   rw [retire]
   refine (Segment.one rfl rfl).trans ?_
   refine To.step (u := .live (f.afterCtor heap k) vs f.complete) rfl rfl ?_

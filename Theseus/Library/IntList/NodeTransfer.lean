@@ -50,8 +50,7 @@ theorem retire (f : Build) : (f.stage 2).leave = f.complete := by
 theorem register (f : Build) :
     f.complete.onExit "" (.loc f.node.loc) = f.registered := by
   have present : f.complete.blocks[f.node.root]? = some (some f.building) := by
-    simp only [complete,Object.holes,blocks,node,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [complete,Object.holes,blocks,node]
   simp only [Memory.onExit,Memory.markLive,Node.loc,present,
     show f.complete.scopes = f.owned :: f.mem.scopes from rfl]
   change Memory.mk (f.complete.blocks.setIfInBounds f.node.root (some f.temporary))
@@ -63,8 +62,7 @@ theorem transfer (nz : f.node.root ≠ 0) :
   let slot : Memory.ResultSlot :=
     ⟨f.node.loc,f.temporary,Memory.schedule f.owned f.node.loc "",f.mem.scopes,""⟩
   have present : f.registered.blocks[f.node.root]? = some (some f.temporary) := by
-    simp only [registered,Object.holes,blocks,node,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [registered,Object.holes,blocks,node]
   have equal : (f.node.loc == f.node.loc) = true := by
     change (f.node.root == f.node.root && true) = true
     simp
@@ -98,8 +96,7 @@ theorem make (link : Header.Linked library p) (nz : f.node.root ≠ 0)
   refine To.step (u := .live (.leave :: .barrier :: .drop :: f.afterCtor k)
     (.unit :: vs) (f.stage 2)) rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,stage,params,empty]
+  · simp [Memory.actions,stage,params,Memory.noExits]
   rw [retire]
   refine barrier.trans ?_
   refine To.step (u := .live (f.afterCtor k) vs f.complete) rfl rfl ?_

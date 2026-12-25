@@ -59,7 +59,6 @@ theorem delayed_leave :
       (by constructor <;> rfl) rfl
   rw [← clear]
   apply Arguments.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,Method.padded,place,empty]
+  simp [Memory.actions,Method.padded,place,Memory.noExits]
 
 end Theseus.Library.PointerLocal

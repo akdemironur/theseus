@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Framework.Borrowed
 
 noncomputable section
@@ -143,17 +144,9 @@ theorem Context.after (h : Context F m s n ds) (change : Changes m out cost W)
   refine ⟨change.scopes.trans h.scopes,change.runtime h.runtime,by rw [change.size,h.size],
     by have := h.positive; omega,now,?_⟩
   intro j b hb
-  have lt := (Array.getElem?_eq_some_iff.mp hb).choose
-  by_cases old : j < m.blocks.size
-  · have seen : m.blocks[j]? = some m.blocks[j] := Array.getElem?_eq_some_iff.mpr ⟨old,rfl⟩
-    cases eq : m.blocks[j] with
-    | none => rw [eq] at seen; rw [change.dead _ seen] at hb; cases hb
-    | some c =>
-      rw [eq] at seen
-      obtain ⟨u,mem,slot⟩ := h.cover j c seen
-      exact keep u mem j slot
-  rw [change.retired _ (Nat.le_of_not_gt old) lt] at hb
-  cases hb
+  obtain ⟨old,seen,_⟩ := change.origin hb
+  obtain ⟨u,mem,slot⟩ := h.cover j old seen
+  exact keep u mem j slot
 
 theorem Context.call (h : Context F m s n (.object r x::ds))
     (change : Changes m out cost W) (live : F.live r out) (writes : ∀ i, W i → r.owns F.width i)

@@ -186,11 +186,10 @@ theorem Ready.finish (h : Ready w m i c) (ordinary : Object.Ordinary k) :
     rw [show 2+paid = paid+1+1 by omega]
     exact LocalRetire.release arg rfl
   refine To.step (u := .live (.eval d.result :: jump) vs mid) rfl rfl (done.trans ?_)
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  refine (Arguments.jumpScope (by simp [Memory.actions,state,Method.padded,active,Reverse.localMem,empty])).trans ?_
+  refine (Arguments.jumpScope (by simp [Memory.actions,state,Method.padded,active,Reverse.localMem,Memory.noExits])).trans ?_
   rw [closed,← exited]
   refine To.step (u := .live (.leave :: k) (.num n::vs)
     (Method.padded (params w m) (paid+1))) rfl rfl ?_
-  exact Arguments.leave (by simp [Memory.actions,Method.padded,params,empty])
+  exact Arguments.leave (by simp [Memory.actions,Method.padded,params,Memory.noExits])
 
 end Theseus.Framework.Algorithm.Count

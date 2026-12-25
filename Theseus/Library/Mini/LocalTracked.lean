@@ -85,24 +85,18 @@ theorem effect (plan : PlanAt f.before r b) (n : Int) :
   · have d : Method.Direct (after f r n) (f.item n).loc ((f.item n).localHeader f.id .live)
         trackedCls := by
       refine ⟨nz,?_,Nat.zero_lt_one,rfl,.inl rfl,rfl,rfl,rfl,rt⟩
-      simp only [after,Object.holes,Tracked.Build.blocks,build,Fresh.item,Item.loc,
-        Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [after,Object.holes,Tracked.Build.blocks,build,Fresh.item,Item.loc]
     refine ⟨d,⟨_,d,rfl⟩,⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩,
       ⟨Nat.succ_ne_zero _,?_,Nat.zero_lt_one,rfl,rfl,rfl,rfl,trivial,rt⟩⟩
     all_goals
-      simp only [after,Object.holes,Tracked.Build.blocks,build,Fresh.item,Item.payload,Item.plan,
-        Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [after,Object.holes,Tracked.Build.blocks,build,Fresh.item,Item.payload,Item.plan]
   · refine ⟨rfl,rt,by simp [after,Object.holes,Tracked.Build.blocks,build],?_,?_,?_⟩
     · simp only [after,Object.holes,Tracked.Build.blocks,build,Array.getElem?_push,Array.size_push]
       rfl
     · intro _
-      simp only [after,Object.holes,Tracked.Build.blocks,build,Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [after,Object.holes,Tracked.Build.blocks,build]
     · intro j lt
-      simp only [after,Object.holes,Tracked.Build.blocks,build,Array.getElem?_push,Array.size_push]
-      repeat' first | rfl | omega | split
+      slot_lookup [after,Object.holes,Tracked.Build.blocks,build]
 
 theorem construct (link : Header.Linked library p) (plan : PlanAt f.before r b)
     (name : f.before.lookup r.id = .ok (.loc r.loc)) (ne : r.id ≠ f.id)
@@ -121,8 +115,7 @@ theorem construct (link : Header.Linked library p) (plan : PlanAt f.before r b)
   refine To.step (u := .live (.leave :: .barrier :: .drop :: next f i k)
     (.unit :: vs) (g.frame .direct 2)) rfl rfl ?_
   refine (To.leave ?_).trans ?_
-  · have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,Tracked.Build.frame,Method.scope,empty]
+  · simp [Memory.actions,Tracked.Build.frame,Method.scope,Memory.noExits]
   have leave : (g.frame .direct 2).leave = g.complete := by
     change (Method.frame trackedCls g.x.loc (.val "d3" g.value) (g.stage 2)).leave = _
     exact Method.leave_eq

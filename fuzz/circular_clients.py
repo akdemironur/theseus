@@ -106,8 +106,6 @@ theorem witness : OutcomeOf program (.normal {answer}) :=
   Library.Execution.witness 5000 (by decide +kernel)
 end Campaign
 """
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- Coverage follows")]
     if loops:
         extra = ("[``Applications.Circular.Loops.rangeLoop,``Applications.Circular.Loops.visit,"
                  "``Applications.Circular.Loops.product,``Applications.Circular.Loops.registerReturn,"
@@ -119,39 +117,16 @@ end Campaign
         if refill:
             extra += (" ++ [``Framework.Dialogue.Run.branch,``Framework.Dialogue.Read.unequal,"
                       "``Applications.Circular.inspectEnd,``Library.Ring.Client.loadLoan]")
-    audit = """import Linked
+    audit = f"""import Linked
 import Witness
 import Lean
-import Theseus.Logic
-open Lean Theseus Theseus.Logic
-""" + traversal + f"""
+import Theseus.ClientAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 run_cmd Lean.Elab.Command.liftCoreM do
   let mods := (← getEnv).header.moduleNames.toList
   let disallowed := mods.filter fun m =>
     [`Theseus.Library,`Theseus.Trial,`Theseus.Applications].any (·.isPrefixOf m) &&
-      ![`Theseus.Library.Reverse.ClientArray,`Theseus.Library.Queue.ClientArray,
-        `Theseus.Library.Dynamic.Storage,`Theseus.Library.ScalarExit,
-        `Theseus.Library.Ring.Public,`Theseus.Library.Ring.Contract,
-        `Theseus.Library.Ring.Automatic,`Theseus.Library.Ring.Lifetime,
-        `Theseus.Library.Ring.Provision,`Theseus.Library.Ring.RecoveryContract,`Theseus.Library.Ring.IteratorContract,
-        `Theseus.Library.Ring.Ends,`Theseus.Library.Ring.IteratorResult,
-        `Theseus.Library.Ring.IteratorLifetime,`Theseus.Library.Ring.Dispatch,
-        `Theseus.Library.Ring.IteratorCreation,`Theseus.Library.Ring.API,
-        `Theseus.Applications.CircularBase,`Theseus.Applications.CircularFrame,
-        `Theseus.Applications.CircularExit,`Theseus.Applications.CircularFocus,
-        `Theseus.Applications.CircularStart,`Theseus.Applications.CircularRead,
-        `Theseus.Library.ScalarTemporary,`Theseus.Applications.CircularTemporary,
-        `Theseus.Library.ReservedInt,`Theseus.Applications.CircularSave,
-        `Theseus.Applications.CircularReturn,`Theseus.Applications.CircularCounter,
-        `Theseus.Applications.CircularIndex,`Theseus.Applications.CircularInsert,
-        `Theseus.Applications.CircularFill,`Theseus.Library.Ring.IteratorSyntax,
-        `Theseus.Library.Method,`Theseus.Library.Padding,
-        `Theseus.Library.Ring.IteratorLeave,`Theseus.Library.Ring.IteratorDispatch,
-        `Theseus.Library.Ring.IteratorDereference,`Theseus.Applications.CircularProduct,
-        `Theseus.Applications.CircularAccumulate,`Theseus.Applications.CircularTraverse,
-        `Theseus.Applications.CircularClose,`Theseus.Applications.CircularFold,
-        `Theseus.Applications.CircularRegisters,`Theseus.Applications.CircularLoops,
-        `Theseus.Applications.CircularMode].contains m
+      !circularSupport.contains m
   importBarrier [`Use] (disallowed ++ [`Witness,`Linked,`Theseus.Logic.Witnesses])
   importBarrier [`Witness] [`Use,`Linked,`Theseus.Library.Ring.EndRule]
   clientBoundary [`Use]
@@ -186,7 +161,7 @@ theorem wrong : ¬ VerifiedMain program (· = {fifo}) (fun _ => False) := by
 #print axioms wrong
 end Campaign
 """
-    screen(audit.replace(traversal, ""))
+    screen(audit)
     return linked, witness, audit
 
 

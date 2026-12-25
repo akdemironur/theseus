@@ -1,3 +1,4 @@
+import Theseus.Logic.BlockOrigin
 import Theseus.Library.IntList.ClientSyntax
 import Theseus.Library.ScalarExit
 
@@ -57,25 +58,16 @@ theorem Pair.after (c : Pair V m j s t xs ys) (live : V.live out s (a.next m xs)
   · rw [step.size]
     exact Nat.lt_add_right _ c.bound
   intro i b hb
-  by_cases old : i < m.blocks.size
-  · have present : m.blocks[i]? = some m.blocks[i] := Array.getElem?_eq_getElem old
-    cases eq : m.blocks[i] with
-    | none =>
-      rw [step.dead i (present.trans (congrArg some eq))] at hb
-      cases hb
-    | some original =>
-      have before := present.trans (congrArg some eq)
-      have kept : ¬a.reclaimed xs i := by intro freed; rw [step.freed _ freed] at hb; cases hb
-      rcases c.cover i original before with left | right | ⟨rfl,simple⟩
-      · exact .inl (stays left kept)
-      · exact .inr (.inl right)
-      · obtain ⟨cells,modified⟩ := step.shape i original before kept
-        cases Option.some.inj (Option.some.inj (hb.symm.trans modified))
-        exact .inr (.inr ⟨rfl,simple⟩)
-  · by_cases fresh : inside (a.next m xs) i
-    · exact .inl (.inr fresh)
-    rw [step.retired i (Nat.le_of_not_lt old) (Array.getElem?_eq_some_iff.mp hb).choose fresh] at hb
-    cases hb
+  by_cases fresh : inside (a.next m xs) i
+  · exact .inl (.inr fresh)
+  obtain ⟨original,before⟩ := priorBlock hb (step.dead i) (fun lo hi => step.retired i lo hi fresh)
+  have kept : ¬a.reclaimed xs i := by intro freed; rw [step.freed _ freed] at hb; cases hb
+  rcases c.cover i original before with left | right | ⟨rfl,simple⟩
+  · exact .inl (stays left kept)
+  · exact .inr (.inl right)
+  · obtain ⟨cells,modified⟩ := step.shape i original before kept
+    cases Option.some.inj (Option.some.inj (hb.symm.trans modified))
+    exact .inr (.inr ⟨rfl,simple⟩)
 
 end
 

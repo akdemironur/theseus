@@ -38,8 +38,7 @@ private theorem finish_pop :
     To p (.live (.jump .ret :: exitCode popName .bool k) (boolean true :: vs) (popLocal m s a n))
       (.live k (boolean true :: vs) (Method.padded m 2)) := by
   have no : (popLocal m s a n).actions = [] := by
-    have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-    simp [Memory.actions,popLocal,localPtr,PointerLocal.place,empty]
+    simp [Memory.actions,popLocal,localPtr,PointerLocal.place,Memory.noExits]
   refine (Arguments.jumpScope no).trans ?_
   unfold popLocal localPtr
   rw [PointerLocal.leave]

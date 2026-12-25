@@ -1,3 +1,4 @@
+import Theseus.Logic.MainExit
 import Theseus.Library.IntList.ClientPlaces
 
 /-! Enter main and publish the caller's three automatic objects using
@@ -8,17 +9,13 @@ namespace Theseus.Library.IntList.Caller
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
-def reclaimed (m : Memory) := ∀ (j : Nat) b, m.blocks[j]? ≠ some (some b)
-def ending : Code := [.jump .ret,.endCall "main" .int]
+abbrev reclaimed := MainExit.reclaimed
+abbrev ending := MainExit.ending
 def normal : Code := [.leave,.endCall "main" .int]
 
-def Finish (p : Program) (γ : GName) (answer : Int) (post : Logic.Post) :=
-  ∀ (out : Memory) (events : Word), out.scopes = [{}] → reclaimed out →
-    iprop(heap γ out ⊢ wp p (.live ending [.num answer] out) events post)
+def Finish := MainExit.Finish heap
 
-def Complete (p : Program) (answer : Int) :=
-  ∀ (γ : GName) (post : Logic.Post), Finish p γ answer post →
-    iprop(initialWorld γ (initial p) ⊢ wp p (initial p) [] post)
+def Complete := MainExit.Complete heap
 
 def Goal (p : Program) (V : View) (γ : GName) (m : Memory) (f : File) (r : Places)
     (xs ys : List Node) (old : Int) (k : Code) (post : Logic.Post) :=
@@ -29,17 +26,8 @@ variable {p : Program} {V : View} {m : Memory} {γ : GName} {f : File} {r : Plac
   {answer old : Int} {post : Logic.Post} {k : Code} {obj : Fresh} {F : Assertion}
 
 theorem Complete.verified (run : Complete p answer) :
-    VerifiedMain p (· = answer) (fun _ => False) := by
-  intro γ
-  apply run
-  intro out events sc _
-  have empty : out.actions = [] := by simp [Memory.actions,sc,Memory.interleaveExits]
-  apply (Arguments.mainReturn empty).wp
-  apply wp_end
-  iintro _
-  unfold results
-  ipureintro
-  rfl
+    VerifiedMain p (· = answer) (fun _ => False) :=
+  MainExit.verified heap run
 
 private theorem construct (spec : Spec p V) (pos : String)
     (before : obj.before = m) (rt : m.constantFloor = none) (guard : m.blocks[0]? = some none)

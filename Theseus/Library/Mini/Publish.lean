@@ -20,8 +20,7 @@ theorem publish :
     (Method.padded (f.stage q 4) 1).onExit dtorName (.loc f.site.loc) = f.after q := by
   have present : (Method.padded (f.stage q 4) 1).blocks[f.site.loc.block]? =
       some (some (f.site.header .constructing)) := by
-    simp only [Method.padded,Object.holes,stage,objects,site,Site.loc,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    slot_lookup [Method.padded,Object.holes,stage,objects,site,Site.loc]
   simp only [Memory.onExit,Memory.markLive,present,
     show (Method.padded (f.stage q 4) 1).scopes = f.named :: f.rest from rfl]
   change Memory.mk ((Method.padded (f.stage q 4) 1).blocks.setIfInBounds f.bs.size
@@ -30,8 +29,7 @@ theorem publish :
 
 theorem after_root :
     (f.after q).blocks[f.site.root]? = some (some (f.site.header .live)) := by
-  simp only [after,objects,site,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
+  slot_lookup [after,objects,site]
 
 theorem after_field (u : Column) :
     (f.after q).blocks[(u.addr f.site).block]? = some (some (u.image f.site q)) := by
