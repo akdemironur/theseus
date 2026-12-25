@@ -353,6 +353,8 @@ dependencies separately from the libraries used to prove the result.
   and [select a declaration](docs/Selection.md).
 - [Follow a source edit through a proof](docs/TerminalProof.md), [diagnose failures](docs/TerminalTroubleshooting.md)
   or [check a counterexample](docs/Playback.md).
+- [Replay a UTF-8 evaluation-order bug](examples/interface/README.md) and
+  [synthesize a proof interface](docs/ProofInterfaces.md) for the repaired source.
 - [Study the program logic](docs/Logic.md), [audit assumptions](docs/LogicAudit.md)
   and [trace library proofs to their callers](docs/LibraryVerification.md).
 - [Run the development checks](docs/Development.md) or [inspect the terminal results](verification/terminal/results.md).
