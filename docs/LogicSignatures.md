@@ -12704,6 +12704,28 @@ Theseus.Logic.EvalWord.constructOne {p : Program} {w : Logic.Word} {k code : Cod
   (launch : launchCtor p i ctor [0] k (v :: vs) mid false = State.live code stack out) :
   Logic.Segment p (State.live (Instr.eval (Expr.construct i ctor [e]) :: k) vs m) (State.live code stack out) w
 
+Theseus.Logic.Arguments.evalThree {p : Program} {w : Logic.Word} {k : Code} {vs : Stack} {m out : Memory}
+  {x y z : Value} {a b c : Expr} {xs : List (Expr × Nat)} {site : Code → Prop} (finish : List Nat → Instr)
+  (eval : ∀ (e : Expr) (k : List Instr), site (Instr.eval e :: k))
+  (done : ∀ (order : List Nat) (k : List Instr), site (finish order :: k)) (first : Logic.Eval p a m x m)
+  (second : Logic.Eval p b m y m) (first' : Logic.Eval p a out x out) (second' : Logic.Eval p b out y out)
+  (third :
+    ∀ {k : Code} {vs : List Value},
+      site k → Logic.Segment p (State.live (Instr.eval c :: k) vs m) (State.live k (z :: vs) out) w)
+  (perm : xs.Perm [a, b, c].zipIdx) :
+  ∃ stack,
+    Logic.Segment p (State.live (List.map (fun a => Instr.eval a.fst) xs ++ [finish (List.map Prod.snd xs)] ++ k) vs m)
+        (State.live (finish (List.map Prod.snd xs) :: k) stack out) w ∧
+      gather (List.map Prod.snd xs) stack = ([x, y, z], vs)
+
+Theseus.Logic.Arguments.stableThree {p : Program} {k : Code} {vs : Stack} {m : Memory} {i : Info} {x y z : Value}
+  {a b c : Expr} {xs : List (Expr × Nat)} {fn : String} (first : Logic.Eval p a m x m) (second : Logic.Eval p b m y m)
+  (third : Logic.Eval p c m z m) (perm : xs.Perm [a, b, c].zipIdx) :
+  ∃ stack,
+    Logic.To p (State.live (callCode i fn xs ++ k) vs m)
+        (State.live (Instr.invoke i fn (List.map Prod.snd xs) :: k) stack m) ∧
+      gather (List.map Prod.snd xs) stack = ([x, y, z], vs)
+
 Theseus.Logic.Arguments.call3_last {p : Program} {t : State} {w : Logic.Word} {k : Code} {vs : Stack} {m out : Memory}
   {i : Info} {x y z : Value} {a b c : Expr} {fn : String} (first : Logic.Eval p a m x m) (second : Logic.Eval p b m y m)
   (first' : Logic.Eval p a out x out) (second' : Logic.Eval p b out y out)
@@ -25960,6 +25982,11 @@ Theseus.Library.Queue.Fresh.start {f : Library.Queue.Fresh} {n : Nat} {p : Progr
   f.destination.beginRecord Library.Queue.Source.record.fields (some Library.Queue.ty) p.records none none false
       (some f.site.loc) =
     Except.ok (f.started, Value.loc f.site.loc)
+
+Theseus.Library.Queue.Fresh.initializeField (f : Library.Queue.Fresh) {m out : Memory} {v : Value}
+  (u : Library.Queue.Field) (active : m.element f.site.loc = Except.ok f.building)
+  (write : m.initScalar (u.addr f.site) v = Except.ok out) :
+  m.initField (Value.loc f.site.loc) { id := u.id, ty := u.ty } v = Except.ok out
 
 Theseus.Library.Queue.Fresh.init {f : Library.Queue.Fresh} {n : Nat} (r : Logic.Indexed.Range f.before f.base n)
   (u : Library.Queue.Field) :

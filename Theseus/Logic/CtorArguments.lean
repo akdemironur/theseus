@@ -27,24 +27,12 @@ theorem Arguments.ctor3_last {x y z : Value} {a b c : Expr} {fn : String}
   have all : ∀ xs, xs.Perm [a,b,c].zipIdx →
       Segment p (.live (ctorCode i fn xs ++ k) vs m) t w := by
     intro xs hp
-    have mem := mem_permutations_iff.mpr hp
-    change xs ∈ [[(a,0),(b,1),(c,2)],[(b,1),(a,0),(c,2)],
-      [(b,1),(c,2),(a,0)],[(a,0),(c,2),(b,1)],
-      [(c,2),(a,0),(b,1)],[(c,2),(b,1),(a,0)]] at mem
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl|rfl|rfl|rfl|rfl|rfl
-    · exact (first _ _).trans ((second _ _).trans
-        ((third (.construct _ _ _ _)).follow (call _ _ rfl)))
-    · exact (second _ _).trans ((first _ _).trans
-        ((third (.construct _ _ _ _)).follow (call _ _ rfl)))
-    · exact (second _ _).trans ((third (.eval _ _)).follow
-        ((first' _ _).trans (call _ _ rfl)))
-    · exact (first _ _).trans ((third (.eval _ _)).follow
-        ((second' _ _).trans (call _ _ rfl)))
-    · exact (third (.eval _ _)).follow
-        ((first' _ _).trans ((second' _ _).trans (call _ _ rfl)))
-    · exact (third (.eval _ _)).follow
-        ((second' _ _).trans ((first' _ _).trans (call _ _ rfl)))
+    cases xs with
+    | nil => cases hp.length_eq
+    | cons a' rest =>
+      obtain ⟨_,path,hd⟩ := Arguments.evalThree (k := k) (vs := vs) (.construct i fn)
+        CtorSite.eval (CtorSite.construct i fn) first second first' second' third hp
+      exact path.follow (call _ _ hd)
   apply Segment.next (w := []) (v := w) (fun _ _ => rfl)
   intro u h
   cases h with

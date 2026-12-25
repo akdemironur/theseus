@@ -54,8 +54,10 @@ source tree and tests a changed postcondition.
 
 The CLI emits a complete standalone program for every translation unit.
 The repository stores the repeated definitions of six families in
-[`Theseus/Inputs`](../Theseus/Inputs). These files import only
-`Theseus.Syntax` and contain lists of functions and records. Each caller
+[`Theseus/Inputs`](../Theseus/Inputs). The files contain only lists of
+functions and records. Most import `Theseus.Syntax` directly.
+`RefArray` includes `mini_vector.hpp`, so its data module imports
+`Theseus.Inputs.Mini` and appends its own functions and records. Each caller
 keeps its own metadata, definitions, constant functions and module link.
 It can be compiled without importing the library or another caller.
 
@@ -67,9 +69,11 @@ A change in the printer or the header that defeats the comparison stops
 regeneration. No part of this process is used by the installed SDK.
 
 Use `python3 scripts/library_imports.py --family Queue` to check one
-family. With `--write` the driver refreshes the whole family after the
-equality checks. Review the source identities and generated changes before
-updating the source manifest.
+family. Checking `--family RefArray` also translates the MiniVector header
+and checks both prefixes against the saved MiniVector data. If that data
+has changed, refresh `Mini` first. With `--write` the driver refreshes
+the selected family after the equality checks. Review the source identities
+and generated changes before updating the source manifest.
 
 ## Fresh kernel replay
 

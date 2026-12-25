@@ -1,5 +1,5 @@
 import Theseus.CoreSafety
-import Lean.Elab.Tactic.Decide
+import Theseus.KernelEq
 
 /-! Proof production on ordinary programs. The front end for the
 verification conditions reduces a basic block and leaves an obligation
@@ -75,17 +75,6 @@ theorem split {ys : List Point} (more : ys.isEmpty = false)
 
 theorem ended {ys : List Point} (last : ys.isEmpty = true) : Arms p Q ys := by
   simp [Arms,List.isEmpty_iff.mp last]
-
-/- Guard the tactic's reduction before requesting a kernel-checked
-reflexivity theorem. This also works on open terms under binders. -/
-open Lean Meta Elab Tactic in
-scoped elab "lifetime_eq" : tactic =>
-  closeMainGoalUsing `lifetime_eq fun goal _ => do
-    let goal ← instantiateMVars goal
-    let some (_,lhs,rhs) := goal.eq? | throwError "expected a local equality"
-    unless Kernel.isDefEqGuarded (← getEnv) (← getLCtx) lhs rhs do
-      throwError "the local obligation did not reduce"
-    withOptions (Elab.async.set · false) <| mkAuxTheorem goal (← mkEqRefl rhs)
 
 /- The block tactic stops on a fork. No recursive traversal of
 the arms is performed. At a symbolic cut use To.thenRegion to supply

@@ -1,6 +1,5 @@
 import Theseus.Logic.CertifiedMethod
 import Theseus.Logic.MethodArgument
-import Theseus.Logic.CtorArguments
 import Theseus.Logic.JoinedCall
 import Theseus.Logic.RegionExchange
 import Theseus.Logic.OrdinaryEval

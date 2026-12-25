@@ -315,16 +315,23 @@ private def dependencies (env : Environment) (roots : List Name) : CoreM NameSet
     if let .inductInfo ind := info then todo := ind.ctors ++ todo
   return seen
 
+/-- Test all prefixes of a declaration, including the full name. -/
+private def blockedBy (banned : NameSet) : Name → Bool
+  | .anonymous => banned.contains .anonymous
+  | n@(.str p _) | n@(.num p _) => banned.contains n || blockedBy banned p
+
 private def audit (label : String) (roots banned required : List Name)
     (isolated : NameSet := {}) : CoreM Unit := do
   if roots.isEmpty then throwError "{label} has no declarations to check"
   let env ← getEnv
   let used ← dependencies env roots
+  -- A blocked module can contribute thousands of declaration prefixes.
+  let blocked := NameSet.ofList banned
   for c in used do
     if let some (.axiomInfo _) := env.checked.get.find? c then
       unless [``propext,``Classical.choice,``Quot.sound].contains c do
         throwError "{label} depends on unexpected axiom {c}"
-    if isolated.contains c || banned.any (·.isPrefixOf c) then
+    if isolated.contains c || blockedBy blocked c then
       throwError "{label} depends on {c}"
   for c in required do
     unless used.contains c do throwError "{label} no longer uses {c}"
@@ -3006,7 +3013,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Upstream normalization" [``Library.Ring.Counts.normalize_spec]
     (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
     [``Header.Linked,``Library.Ring.normalize,``Library.Ring.modulo,
-     ``Library.Ring.Tag.construct,``Library.Ring.Tag.leave,``Arguments.call3_last,``Step] isolated
+     ``Library.Ring.Tag.construct,``Library.Ring.Tag.leave,``Arguments.call3_last,``Arguments.evalThree,``Step] isolated
   audit "Owner replacement and transfer"
     [``Library.Unique.Caller.assign,``Library.Unique.Caller.self,``Library.Unique.Caller.take,
      ``Library.Unique.Caller.fresh,``Library.Unique.Caller.clear] ownerBanned
@@ -3174,7 +3181,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Ring construction" [``Library.Ring.Fresh.exec,``Library.Ring.Fresh.constructed]
     (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
     [``Library.Ring.Fresh.init_body,``Library.Ring.Fresh.finish,``Library.Ring.Source.assert_power,
-     ``Arguments.ctor3_last,``Indexed.Range.distance,``Header.Linked,``Step] isolated
+     ``Arguments.ctor3_last,``Arguments.evalThree,``Indexed.Range.distance,``Header.Linked,``Step] isolated
   audit "Side-effecting assignment" [``Library.IntList.push_body] localRules
     [``Indexed.assign_after,``Indexed.finish_assign,``Step] isolated
   audit "Vector insertion" [``Library.Mini.Append.implementation]

@@ -13,6 +13,17 @@ variable (f : Fresh) (n : Nat)
 
 def building := {f.site.header with phase := Phase.constructing}
 
+/-- The layout identifies the scalar destination. Each constructor proof
+provides its own active receiver and write in its own call frame. -/
+theorem initializeField {m out : Memory} {v : Value} (u : Field)
+    (active : m.element f.site.loc = .ok f.building)
+    (write : m.initScalar (u.addr f.site) v = .ok out) :
+    m.initField (.loc f.site.loc) ⟨u.id,u.ty,false⟩ v = .ok out := by
+  have field : m.member (.loc f.site.loc) u.id = .ok (.loc (u.addr f.site)) := by
+    simp only [Memory.member,Memory.recordAt,active,Bind.bind,Except.bind]
+    cases u <;> rfl
+  cases u <;> simp only [Memory.initField,field,write,Bind.bind,Except.bind] <;> rfl
+
 def pending (u : Field) : Block :=
   {storage := .member, phase := .reserved, ty := some u.ty, size := 1,
    fill := .uninit, cells := ∅, position := some (f.bs.size,u.offset)}

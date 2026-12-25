@@ -24,24 +24,9 @@ theorem Spec.apply (spec : Spec p d) (h : Inputs w m xs) (phase : Object.Ordinar
       iprop(heap γ m ∗ borrowed γ w w.first xs ∗ frame ⊢
         wp p (.live (callCode i d.name order ++ k) vs m) hist post) := by
     intro order perm
-    have mem := mem_permutations_iff.mpr perm
-    change order ∈ [[(a,0),(b,1),(c,2)],[(b,1),(a,0),(c,2)],[(b,1),(c,2),(a,0)],
-      [(a,0),(c,2),(b,1)],[(c,2),(a,0),(b,1)],[(c,2),(b,1),(a,0)]] at mem
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
-    have invoke := spec.count (γ := γ) (vs := vs) w xs h phase i
-    rcases mem with rfl|rfl|rfl|rfl|rfl|rfl
-    · apply To.wp (left _ _); apply To.wp (right _ _); apply To.wp (key _ _)
-      exact invoke _ _ rfl hist post frame next
-    · apply To.wp (right _ _); apply To.wp (left _ _); apply To.wp (key _ _)
-      exact invoke _ _ rfl hist post frame next
-    · apply To.wp (right _ _); apply To.wp (key _ _); apply To.wp (left _ _)
-      exact invoke _ _ rfl hist post frame next
-    · apply To.wp (left _ _); apply To.wp (key _ _); apply To.wp (right _ _)
-      exact invoke _ _ rfl hist post frame next
-    · apply To.wp (key _ _); apply To.wp (left _ _); apply To.wp (right _ _)
-      exact invoke _ _ rfl hist post frame next
-    · apply To.wp (key _ _); apply To.wp (right _ _); apply To.wp (left _ _)
-      exact invoke _ _ rfl hist post frame next
+    obtain ⟨_,path,hd⟩ := Arguments.stableThree (i := i) (fn := d.name) (k := k) (vs := vs)
+      left right key perm
+    exact path.wp (spec.count (γ := γ) (vs := vs) w xs h phase i _ _ hd hist post frame next)
   apply dispatch.wp
   apply wp_call_orders
   intro t step

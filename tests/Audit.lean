@@ -3820,6 +3820,8 @@ open Theseus
 #print axioms Logic.Segment.follow
 #print axioms Logic.Segment.emit
 #print axioms Logic.EvalWord.constructOne
+#print axioms Logic.Arguments.evalThree
+#print axioms Logic.Arguments.stableThree
 #print axioms Logic.Arguments.call3_last
 #print axioms Logic.Indexed.Invocation.observed
 #print axioms Library.RecordLocal.beginCtor
@@ -5966,6 +5968,7 @@ open Theseus
 #print axioms Library.Initializer.two
 #print axioms Library.Queue.Fresh.reserve
 #print axioms Library.Queue.Fresh.start
+#print axioms Library.Queue.Fresh.initializeField
 #print axioms Library.Queue.Fresh.init
 #print axioms Library.Queue.Fresh.init_body
 #print axioms Library.Queue.Fresh.launch

@@ -1,10 +1,10 @@
-import Theseus.CoreValidator
+import Theseus.KernelEq
 import Theseus.Framework.Cleanup
 import Theseus.Framework.SelectionMode
 
 /-! Prove the reservation, constructor call, field initialization and
-registration of an automatic object. The generic lifetime_eq tactic from
-CoreValidator builds kernel reflexivity terms for dispatch equalities. -/
+registration of an automatic object. The lifetime_eq tactic builds
+kernel reflexivity terms for dispatch equalities. -/
 namespace Theseus.Framework
 open Logic
 

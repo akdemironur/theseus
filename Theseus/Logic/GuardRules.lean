@@ -1,5 +1,5 @@
 import Theseus.Logic.GuardModel
-import Lean.Elab.Tactic.Decide
+import Theseus.KernelEq
 
 /-! Derived open rules. Definitional equality is only used at one instruction
 or at a cutpoint. No bound or schedule occurs in these rules. -/
@@ -45,15 +45,7 @@ theorem splitOrder (hs : live s)
 
 theorem done (eq : s = t) : To p s t := eq ▸ .refl
 
-/- Kernel reflexivity with a backtracking guard, following CoreLife.Repair.local_eq. -/
-open Lean Meta Elab Tactic in
-scoped elab "guard_eq" : tactic =>
-  closeMainGoalUsing `guard_eq fun goal _ => do
-    let goal ← instantiateMVars goal
-    let some (_,lhs,rhs) := goal.eq? | throwError "expected equality"
-    unless Kernel.isDefEqGuarded (← getEnv) (← getLCtx) lhs rhs do
-      throwError "not definitionally equal"
-    withOptions (Elab.async.set · false) <| mkAuxTheorem goal (← mkEqRefl rhs)
+scoped elab "guard_eq" : tactic => closeKernelEq `guard_eq
 
 scoped macro "guard_next" : tactic =>
   `(tactic| (refine silent ?_ ?_ ?_ ?_

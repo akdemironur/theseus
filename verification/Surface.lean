@@ -19,11 +19,11 @@ run_meta do
               IO.println <| Json.compress <| Json.arr
                 #[toJson "registration",toJson "instance",toJson c.name.toString]
     let mut labels := []
-    for (key,_) in (← labelExtensionMapRef.get).toList do
-      if key.toString.startsWith "cpp_" then labels := key :: labels
-    for key in labels do
-      for n in ← labelled key do
-        IO.println <| Json.compress <| Json.arr #[toJson "registration",toJson key.toString,toJson n.toString]
+    for (label,_) in (← labelExtensionMapRef.get).toList do
+      if label.toString.startsWith "cpp_" then labels := label :: labels
+    for label in labels do
+      for n in ← labelled label do
+        IO.println <| Json.compress <| Json.arr #[toJson "registration",toJson label.toString,toJson n.toString]
         roots := n :: roots
     measureDependencies roots
     h.flush

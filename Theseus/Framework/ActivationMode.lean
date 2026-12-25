@@ -1,6 +1,6 @@
 import Theseus.Framework.Activation
 import Theseus.Framework.Reference
-import Theseus.CoreValidator
+import Theseus.KernelEq
 
 /-! Run a lexical block from its open Call judgment. Candidate contracts are
 ordinary terms with source and memory indices. An unsuccessful step leaves

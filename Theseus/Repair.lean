@@ -1,6 +1,6 @@
 import Theseus.RepairSyntax
 import Theseus.CoreStraight
-import Lean.Elab.Tactic.Decide
+import Theseus.KernelEq
 
 namespace Theseus.CoreLife.Repair
 open Ledger
@@ -45,17 +45,7 @@ theorem arrived {p : Program} {s : State} {b : Book} {x : Point}
   rw [a,d]
   exact .refl
 
-/- A fast reflexivity tactic for symbolic machine terms. The guard
-allows tactic backtracking. The kernel must still accept Eq.refl at
-the original goal type, abstracting over all open variables. -/
-open Lean Meta Elab Tactic in
-scoped elab "local_eq" : tactic =>
-  closeMainGoalUsing `local_eq fun goal _ => do
-    let goal ← instantiateMVars goal
-    let some (_,lhs,rhs) := goal.eq? | throwError "expected equality"
-    unless Kernel.isDefEqGuarded (← getEnv) (← getLCtx) lhs rhs do
-      throwError "not definitionally equal"
-    withOptions (Elab.async.set · false) <| mkAuxTheorem goal (← mkEqRefl rhs)
+scoped elab "local_eq" : tactic => closeKernelEq `local_eq
 
 local macro "quiet" : tactic =>
   `(tactic| (refine Straight.silent ?_ ?_ ?_ ?_ ?_ ?_ ?_

@@ -48,3 +48,23 @@ with TemporaryDirectory() as tmp:
     check(write=True)
     (path.parent / "Extra.lean").write_text(caller)
     reject(check, "unverified translations")
+
+    # Use one local compiler for both sides, including the included header.
+    scratch = Path(tmp)
+    for family in ("Mini", "RefArray"):
+        generated = library.regenerate(scratch, family, root)
+        library.check_files(root, generated, family, write=True)
+        library.check_files(root, generated, family)
+    child = (root / "Inputs/RefArray.lean").read_text()
+    assert child.startswith("import Theseus.Inputs.Mini\n")
+    assert "Theseus.Inputs.Mini.funcs ++" in child and "Theseus.Inputs.Mini.records ++" in child
+    assert "Theseus.Library" not in child and "_ZN10GrowthPlanC1Ev" not in child
+    parent = (scratch / "Mini_Library.lean").read_text()
+    header = (scratch / "RefArray_Library.lean").read_text()
+    reject(lambda: library.share("RefArray", header, header), "missing translation")
+    for part in ("funcs", "records"):
+        changed = parent.replace(f"{part} := [", f"{part} := [ ", 1)
+        reject(lambda: library.share("RefArray", header, header, changed), "definitions or layouts differ")
+    base = root / "Inputs/Mini.lean"
+    base.write_bytes(base.read_bytes() + b"-- stale included header\n")
+    reject(lambda: library.regenerate(scratch, "RefArray", root), "translation differs")

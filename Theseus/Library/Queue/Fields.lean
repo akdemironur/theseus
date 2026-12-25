@@ -55,12 +55,7 @@ private theorem install (f : Fresh) (n : Nat) (u : Field) :
 theorem init (r : Range f.before f.base n) (u : Field) :
     (f.stage n (u.number-1)).initField (.loc f.site.loc) ⟨u.id,u.ty,false⟩
       (u.value f.site (Buffer.borrow [] n)) = .ok (f.stage n u.number) := by
-  have select : (f.stage n (u.number-1)).member (.loc f.site.loc) u.id =
-      .ok (.loc (u.addr f.site)) := by
-    simp only [Memory.member,Memory.recordAt,root r,Bind.bind,Except.bind]
-    cases u <;> rfl
-  have write := install f n u
-  cases u <;> simp only [Memory.initField,select,write,Bind.bind,Except.bind] <;> rfl
+  exact f.initializeField u (root r _) (install f n u)
 
 theorem init_body (r : Range f.before f.base n) :
     Exec p Source.ctor.body (f.stage n 0) (f.stage n 4) := by

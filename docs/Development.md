@@ -10,11 +10,16 @@ The installer follows the SDK's compiled imports even after a full build.
 The [ring observer rules](../Theseus/Library/Ring/Observers.lean) are part
 of the SDK. The [four proofs for the pinned header](../Theseus/Library/Ring/LinkedObservers.lean)
 and their translated program belong to the full build.
+The SDK also includes [kernel reflexivity](../Theseus/KernelEq.lean) for
+`lifetime_eq`. Both activation and construction proofs use this tactic.
+The lifetime validator, ledger and ownership checks stay in the full build.
+Import `Theseus.CoreValidator` explicitly in research proofs that use
+`lifetime_block` or the region rules.
 
 Run `python3 tests/shared_inputs.py` after the default build to exercise a
-fresh translation of the queue and its clients. This test works in a
-temporary directory and also checks that a changed prefix, a different
-layout and stale shared data are rejected.
+fresh translation of the queue, MiniVector, RefArray and their clients.
+The test works in a temporary directory and checks that a changed prefix,
+a different layout and stale shared data are rejected.
 
 Run these commands from the repository root. After [installing the SDK](../README.md#build-the-sdk)
 keep the `sdk` variable in the same shell, or set it to the absolute path

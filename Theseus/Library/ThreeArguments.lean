@@ -1,3 +1,4 @@
+import Theseus.Logic.WordSegment
 import Theseus.Logic.JoinedCall
 
 /-! A single invocation of three stable operands suffices for all
@@ -16,18 +17,9 @@ theorem Segment.call3 {p : Program} {i : Info} {fn : String} {m : Memory}
   have all : ∀ xs, xs.Perm [a,b,c].zipIdx →
       Segment p (.live (callCode i fn xs ++ k) vs m) stop word := by
     intro xs perm
-    have mem := mem_permutations_iff.mpr perm
-    change xs ∈ [[(a,0),(b,1),(c,2)],[(b,1),(a,0),(c,2)],
-      [(b,1),(c,2),(a,0)],[(a,0),(c,2),(b,1)],
-      [(c,2),(a,0),(b,1)],[(c,2),(b,1),(a,0)]] at mem
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl|rfl|rfl|rfl|rfl|rfl
-    · exact (first _ _).trans ((second _ _).trans ((third _ _).trans (post _ _ rfl)))
-    · exact (second _ _).trans ((first _ _).trans ((third _ _).trans (post _ _ rfl)))
-    · exact (second _ _).trans ((third _ _).trans ((first _ _).trans (post _ _ rfl)))
-    · exact (first _ _).trans ((third _ _).trans ((second _ _).trans (post _ _ rfl)))
-    · exact (third _ _).trans ((first _ _).trans ((second _ _).trans (post _ _ rfl)))
-    · exact (third _ _).trans ((second _ _).trans ((first _ _).trans (post _ _ rfl)))
+    obtain ⟨_,path,hd⟩ := Arguments.stableThree (i := i) (fn := fn) (k := k) (vs := vs)
+      first second third perm
+    exact path.trans (post _ _ hd)
   apply Segment.next (w := []) (v := word) (fun _ _ => rfl)
   intro u h
   cases h with

@@ -51,6 +51,43 @@ inductive ArgumentSite : Code → Prop where
   | invoke (i : Info) (f : String) (order : List Nat) (k : Code) :
     ArgumentSite (.invoke i f order :: k)
 
+/-- Evaluate three arguments up to the final instruction. Only the third
+formal may change memory or emit observations. The enclosing rule supplies
+the permitted continuations and handles the instruction after gathering. -/
+theorem Arguments.evalThree {x y z : Value} {a b c : Expr} {xs : List (Expr × Nat)}
+    {site : Code → Prop} (finish : List Nat → Instr)
+    (eval : ∀ e k, site (.eval e :: k)) (done : ∀ order k, site (finish order :: k))
+    (first : Eval p a m x m) (second : Eval p b m y m)
+    (first' : Eval p a out x out) (second' : Eval p b out y out)
+    (third : ∀ {k vs}, site k →
+      Segment p (.live (.eval c :: k) vs m) (.live k (z :: vs) out) w)
+    (perm : xs.Perm [a,b,c].zipIdx) :
+    ∃ stack, Segment p (.live (xs.map (fun a => .eval a.1) ++ [finish (xs.map Prod.snd)] ++ k) vs m)
+      (.live (finish (xs.map Prod.snd) :: k) stack out) w ∧
+      gather (xs.map Prod.snd) stack = ([x,y,z],vs) := by
+  have mem := mem_permutations_iff.mpr perm
+  change xs ∈ [[(a,0),(b,1),(c,2)],[(b,1),(a,0),(c,2)],
+    [(b,1),(c,2),(a,0)],[(a,0),(c,2),(b,1)],
+    [(c,2),(a,0),(b,1)],[(c,2),(b,1),(a,0)]] at mem
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+  rcases mem with rfl|rfl|rfl|rfl|rfl|rfl
+  · exact ⟨_, (first _ _).trans ((second _ _).trans (third (done _ _))), rfl⟩
+  · exact ⟨_, (second _ _).trans ((first _ _).trans (third (done _ _))), rfl⟩
+  · exact ⟨_, (second _ _).trans ((third (eval _ _)).follow (first' _ _)), rfl⟩
+  · exact ⟨_, (first _ _).trans ((third (eval _ _)).follow (second' _ _)), rfl⟩
+  · exact ⟨_, (third (eval _ _)).follow ((first' _ _).trans (second' _ _)), rfl⟩
+  · exact ⟨_, (third (eval _ _)).follow ((second' _ _).trans (first' _ _)), rfl⟩
+
+/-- Stable operands give a silent segment ending immediately before invocation. -/
+theorem Arguments.stableThree {x y z : Value} {a b c : Expr} {xs : List (Expr × Nat)} {fn : String}
+    (first : Eval p a m x m) (second : Eval p b m y m) (third : Eval p c m z m)
+    (perm : xs.Perm [a,b,c].zipIdx) :
+    ∃ stack, To p (.live (callCode i fn xs ++ k) vs m)
+      (.live (.invoke i fn (xs.map Prod.snd) :: k) stack m) ∧
+      gather (xs.map Prod.snd) stack = ([x,y,z],vs) :=
+  Arguments.evalThree (.invoke i fn) ArgumentSite.eval (ArgumentSite.invoke i fn)
+    first second first second (fun _ => third _ _) perm
+
 /-- All six permitted evaluation orders. The last formal has a
 storage effect and an observation word. The first two remain stable
 across that effect. The invocation itself may be silent. -/
@@ -65,24 +102,9 @@ theorem Arguments.call3_last {x y z : Value} {a b c : Expr} {fn : String}
   have all : ∀ xs, xs.Perm [a,b,c].zipIdx →
       Segment p (.live (callCode i fn xs ++ k) vs m) t w := by
     intro xs hp
-    have mem := mem_permutations_iff.mpr hp
-    change xs ∈ [[(a,0),(b,1),(c,2)],[(b,1),(a,0),(c,2)],
-      [(b,1),(c,2),(a,0)],[(a,0),(c,2),(b,1)],
-      [(c,2),(a,0),(b,1)],[(c,2),(b,1),(a,0)]] at mem
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl|rfl|rfl|rfl|rfl|rfl
-    · exact (first _ _).trans ((second _ _).trans
-        ((third (.invoke _ _ _ _)).follow (call _ _ rfl)))
-    · exact (second _ _).trans ((first _ _).trans
-        ((third (.invoke _ _ _ _)).follow (call _ _ rfl)))
-    · exact (second _ _).trans ((third (.eval _ _)).follow
-        ((first' _ _).trans (call _ _ rfl)))
-    · exact (first _ _).trans ((third (.eval _ _)).follow
-        ((second' _ _).trans (call _ _ rfl)))
-    · exact (third (.eval _ _)).follow
-        ((first' _ _).trans ((second' _ _).trans (call _ _ rfl)))
-    · exact (third (.eval _ _)).follow
-        ((second' _ _).trans ((first' _ _).trans (call _ _ rfl)))
+    obtain ⟨_,path,hd⟩ := Arguments.evalThree (k := k) (vs := vs) (.invoke i fn)
+      ArgumentSite.eval (ArgumentSite.invoke i fn) first second first' second' third hp
+    exact path.follow (call _ _ hd)
   apply Segment.next (w := []) (v := w) (fun _ _ => rfl)
   intro u h
   cases h with

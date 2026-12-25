@@ -45,9 +45,6 @@ theorem install (r : Range f.before f.base n) (u : Field) :
     have nz := Nat.ne_of_gt (Nat.zero_lt_of_lt (u.address f.site).1)
     simp only [Memory.element,Memory.storageAt,present,nz,↓reduceIte]
     rfl
-  have field : (stage f n (u.number-1)).member (.loc f.site.loc) u.id = .ok (.loc (u.addr f.site)) := by
-    simp only [Memory.member,Memory.recordAt,element r,Bind.bind,Except.bind]
-    cases u <;> rfl
   have change : (stage f n (u.number-1)).initScalar (u.addr f.site)
       (u.value f.site (Buffer.borrow [] n)) = .ok (stage f n u.number) := by
     simp only [Memory.initScalar,slot,Bind.bind,Except.bind,Pure.pure,Except.pure]
@@ -56,7 +53,7 @@ theorem install (r : Range f.before f.base n) (u : Field) :
     rw [ite_eq_left ok]
     cases u <;> simp (disch := omega) [stage,activation,extend,state,Fresh.objects,
       Field.addr,Field.number,Fresh.site,Array.setIfInBounds,Array.set_push,Nat.add_assoc] <;> rfl
-  cases u <;> simp only [Memory.initField,field,change,Bind.bind,Except.bind] <;> rfl
+  exact f.initializeField u (element r _) change
 
 theorem reserved (f : Fresh) :
     f.started = ⟨f.objects 0 f.building 0,f.named :: f.rest⟩ := rfl

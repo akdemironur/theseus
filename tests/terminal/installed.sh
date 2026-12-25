@@ -5,11 +5,13 @@ sdk=$(realpath "${1:?pass the SDK directory}")
 # Check the distribution before restricting the tool search path. Unrelated
 # modules and experiment records in a developer build must stay in the checkout.
 for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean-dependencies,Boost-1.0}.txt \
+            lib/lean/Theseus/KernelEq.olean \
             docs/{Terminal,TerminalAPI,TerminalProof,TerminalTroubleshooting,CompilationDatabase,Selection,Calendar,Tasks,ContractAudit,Playback}.md; do
     test -s "$sdk/$file"
 done
 for file in docs/Framework.md docs/LogicAudit.md lib/lean/Main.olean \
             lib/lean/Theseus/{Applications,Inputs,Trial,Terminal} \
+            lib/lean/Theseus/{CoreValidator,CoreSafety,Ledger,LifetimeGraph,OwnedFrame}.olean \
             lib/lean/Theseus/Library/Ring/{Library,LinkedObservers}.olean verification; do
     test ! -e "$sdk/$file"
 done
