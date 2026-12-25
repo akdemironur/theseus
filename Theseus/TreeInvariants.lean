@@ -1,5 +1,6 @@
 import Theseus.ClassShape
 import Theseus.TreeTransition
+import Theseus.MemoryLaws
 
 namespace Theseus.Memory
 

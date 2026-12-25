@@ -1,4 +1,4 @@
-import Theseus.Framework.DiscoverRender
+import Theseus.Framework.DiscoverSearch
 
 /-! Conditional invariants proposed from path preimages. A comparison
     may mark a region of state where an initial equality still holds,

@@ -191,18 +191,9 @@ private def proof (c : Candidate) : Except String String := do
 
 initialize registerTraceClass `Theseus.scalar.infer
 
-/-- All generated identifiers are fixed or positional. Source IDs and
-    user input are never spliced as strings into the tactic script. -/
 private def emit (s : String) : CommandElabM Unit := do
   trace[Theseus.scalar.infer] "{s}"
-  match Parser.runParserCategory (← getEnv) `command s with
-  | .ok cmd => elabCommand (atSource (SourceInfo.fromRef (← getRef)) cmd)
-  | .error msg => throwError "scalar proof construction failed: {msg}\n{s}"
-
-private def requirePlan {α : Type} (r : Except String α) : CommandElabM α := do
-  match r with
-  | .ok v => return v
-  | .error msg => throwError "scalar inference stopped: {msg}"
+  LoopSyntax.emitCommand "scalar" s
 
 elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " post:term:arg : command => do
   let selected := mkIdent `selected
@@ -212,17 +203,16 @@ elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " po
   let spec := mkIdent `spec
   elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
   let p ← analyze selected
-  let c ← requirePlan (propose p)
-  let args := p.params.map fun id =>
-    if id == p.ptr then ".ptr a" else if id == p.len then ".int n" else ".int x"
+  let c ← LoopSyntax.requirePlan "scalar inference" (propose p)
   elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
   elabCommand (← `(def $objective : List Int → Int → Nat := $post))
-  emit ("def layout : Layout Int := layoutOf selected fun a n x => [" ++ String.intercalate ", " args ++ "]")
+  emit ("def layout : Layout Int := layoutOf selected fun a n x => [" ++
+    layoutArgs p.params p.ptr p.len ++ "]")
   let n := Syntax.mkNumLit (toString p.slots)
   elabCommand (← `(abbrev $spec := Contract $prog $key $layout $allowed (fun _ => $n)
     (fun xs x => $objective xs x)))
-  emit (← requirePlan (annotation c))
-  emit (← requirePlan (proof c))
+  emit (← LoopSyntax.requirePlan "scalar inference" (annotation c))
+  emit (← LoopSyntax.requirePlan "scalar inference" (proof c))
 
 end Theseus.Framework.Buffer.Scalar.Flow
 
@@ -233,14 +223,14 @@ open Lean Elab Command
     spec. Expose the same proof plan to authors as ordinary editable Lean.
     The preview alone provides no evidence for any generated condition. -/
 elab "cpp_readonly_plan " sel:ident : command => do
-  let candidate ← requirePlan (propose (← analyze sel))
-  let inv ← requirePlan (annotation candidate)
-  let script ← requirePlan (proof candidate)
+  let candidate ← LoopSyntax.requirePlan "scalar inference" (propose (← analyze sel))
+  let inv ← LoopSyntax.requirePlan "scalar inference" (annotation candidate)
+  let script ← LoopSyntax.requirePlan "scalar inference" (proof candidate)
   logInfo m!"{(Json.mkObj [("candidate",toJson inv), ("script",toJson script)]).compress}"
 
 elab "cpp_readonly_prove " sel:ident : command => do
-  let candidate ← requirePlan (propose (← analyze sel))
-  emit (← requirePlan (annotation candidate))
-  emit (← requirePlan (proof candidate))
+  let candidate ← LoopSyntax.requirePlan "scalar inference" (propose (← analyze sel))
+  emit (← LoopSyntax.requirePlan "scalar inference" (annotation candidate))
+  emit (← LoopSyntax.requirePlan "scalar inference" (proof candidate))
 
 end Theseus.Framework.Buffer.Scalar.Flow

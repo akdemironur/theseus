@@ -1,5 +1,6 @@
 import Theseus.Initialization
 import Theseus.ControlSteps
+import Theseus.MemoryLaws
 
 namespace Theseus
 

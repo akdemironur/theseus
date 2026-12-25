@@ -76,9 +76,6 @@ theorem Runs.close {ds : List Binding} (rest : Runs p c env n ys ss Q) :
       ∃ ds tail, ρ = ds::tail ∧ Runs p c tail n' ys' ss Q) :=
   Runs.done ⟨_,_,rfl,rest⟩
 
-theorem Read.int {i : Info} {x : Int} (raw : Theseus.literal i x = .num x) :
-    Read p c env ys (.lit i x) (.num x) := Read.literal raw
-
 section Lookup
 variable {d e : Binding} {ds : List Binding} {id : String}
 
@@ -111,7 +108,7 @@ macro "cpp_range_pure" : tactic =>
     | assumption | rfl | decide | (unfold Fits; omega) | omega
     | apply List.getElem?_eq_getElem)
 
-macro "cpp_range_read_step" : tactic =>
+macro "cpp_buffer_read " index:term:arg : tactic =>
   `(tactic| first
     | (apply Read.int; rfl')
     | (apply Read.localVar
@@ -125,10 +122,12 @@ macro "cpp_range_read_step" : tactic =>
        case scalar => rfl
        case plain => rfl
        case pair => rfl)
-    | apply Read.atIndex
+    | apply $index
     | apply sub
     | apply add
     | apply less)
+
+macro "cpp_range_read_step" : tactic => `(tactic| cpp_buffer_read Read.atIndex)
 
 macro "cpp_range_command" : tactic =>
   `(tactic| first

@@ -1,4 +1,5 @@
 import Theseus.ClassStorage
+import Theseus.MemoryLaws
 
 namespace Theseus.Memory
 

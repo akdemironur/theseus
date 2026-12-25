@@ -9,58 +9,13 @@ open Linear Mutable
 /-- Try the head of each nonempty group before spending
 the remaining budget in source order. With at most three groups, even
 conditional strengthening leaves one slot for the unstrengthened head. -/
-def replayOrder (groups : List (List (List String))) (conditions : List String := []) :
-    List (List String) :=
+def replayOrder {α : Type} [BEq α] (groups : List (List (List α))) (conditions : List α := []) :
+    List (List α) :=
   let first := groups.filterMap (·.head?)
   let order := (first ++ groups.flatten).eraseDups
   let strengthened := if conditions.isEmpty then [] else
     (order.take 3).map (conditions ++ ·)
   (strengthened ++ order).eraseDups.take 4
-
-theorem dropPrevious {xs : List Int} {i : Nat} (h : 0 < i) (k : i ≤ xs.length) :
-    xs.drop (i-1) = cell xs (i-1) :: xs.drop i := by
-  have ok : i-1 < xs.length := by omega
-  rw [List.drop_eq_getElem_cons ok, Nat.sub_add_cancel h]
-  simp [cell, List.getElem?_eq_getElem ok]
-
-/-- A symbolic index has bounds only after introduction. Instantiate
-    the old pointwise facts there before simplifying both sides of the
-    step, so earlier cells retain the same meaning after normalization. -/
-macro "discovery_cells" : tactic =>
-  `(tactic| focus
-    unfold Each
-    intros
-    try simp only [List.length_set] at *
-    try simp (disch := ((try simp only [List.length_set]); omega)) only [cell_set, ite_self]
-    all_goals (
-      mut_instances
-      simp (disch := omega) only [take_succ_cell, List.foldl_append, List.foldl_cons,
-        List.foldl_nil, List.count_append, List.countP_append, List.count_singleton,
-        List.countP_singleton, Int.max_def, Int.min_def] at *
-      all_goals grind only))
-
-/-- Small equational vocabulary for one observed slice. Only invoked
-    on residual pure goals. Arithmetic and branching remain checked. -/
-macro "discovery_pure" : tactic =>
-  `(tactic| focus
-    mut_pure
-    all_goals try simp only [Int.max_def, Int.min_def] at *
-    all_goals try mut_pointwise
-    all_goals try discovery_cells
-    all_goals (
-      try simp (disch := omega) only [List.take_of_length_le, List.drop_eq_nil_of_le,
-        take_succ_cell, dropPrevious, List.count_append, List.countP_append,
-        List.count_singleton, List.countP_singleton, List.count_cons, List.countP_cons,
-        List.count_nil, List.countP_nil, beq_iff_eq, decide_eq_true_eq, List.take_zero,
-        List.all_nil, List.any_nil, List.all_cons, List.any_cons,
-        List.all_append, List.any_append, Bool.and_eq_true_iff, Bool.or_eq_true_iff,
-        List.reverse_append, List.reverse_singleton, List.reverse_nil, List.singleton_append,
-        List.findIdx_cons, List.findIdx_nil, List.foldl_append, List.foldl_cons, List.foldl_nil,
-        Int.max_def, Int.min_def,
-        (show ∀ (i : Nat) (a : List Int), i = 0 → a.drop i = a by
-          intro i a h; rw [h, List.drop_zero]),
-        List.length_append, List.length_singleton, List.length_take, List.drop_zero, List.length_drop, List.filter_append, List.filter_cons] at *
-      all_goals try (first | mut_pointwise | grind only)))
 
 def Space.observations (s : Space) (domain : List Form) (p : Proposal)
     (scalar : Option String := none) :
@@ -122,5 +77,36 @@ def Space.boundaryFacts (s : Space) (domain : List Form) (p : Proposal)
       for name in functions do
         terms := terms.push (target ++ " = " ++ name ++ " xs key " ++ cursor)
   return terms.toList
+
+/-- Record the use of the whole postcondition at its source, before
+strengthening, combining or ordering proposals. -/
+structure Fact where
+  text : String
+  observation : Bool := false
+  deriving BEq
+
+private def facts (xs : List String) : List Fact := xs.map fun text => { text }
+
+/-- Candidate enumeration is pure. Only replay elaborates a proof. -/
+def Space.candidates (s : Space) (q : Query) (p : Proposal)
+    (projected returned reductions shifted : List String) : Except String (List (List Fact)) := do
+  let regions ← s.proposeRegions q.domain p projected
+  let base := if q.permutation then ["s.1.Perm xs"] else []
+  let plain := regions.map fun xs => facts (base ++ xs)
+  let slices ← match reductions.head? with
+    | some name => s.observations q.domain p (some name)
+    | none => pure []
+  let prepend := fun (terms : List Fact) (group : List (List Fact)) =>
+    group.flatMap fun extra => terms.map (· :: extra)
+  -- Other conjuncts may fail on prefixes, so retain the isolated equation.
+  let whole ← if q.result.isEmpty && s.plan.paths.all (·.writes.isEmpty) then
+      s.observations q.domain p
+    else pure []
+  let groups := [whole.map (fun o => [⟨o,true⟩]), prepend (facts slices) plain, plain]
+  let terms := facts (← s.boundaryFacts q.domain p shifted)
+  let cuts := (← s.resultRegions q.domain returned).map facts
+  let combos := groups.map fun group =>
+    (prepend terms group ++ group).flatMap fun extra => cuts.map (extra ++ ·)
+  return replayOrder combos (facts (← s.implications q.domain p))
 
 end Theseus.Framework.Buffer.Discovery

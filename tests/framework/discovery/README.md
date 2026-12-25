@@ -87,13 +87,18 @@ through the actual C++ return or fallthrough.
    comparison needs a checked rising predicate and order proof.
    [Binding the predicate](cuts/README.md) distinguishes two queries on
    the same array and supports a threshold computed from several arguments.
+   `Space.candidates` combines these proposals and records which facts use
+   the whole postcondition. It can run without importing the script renderer
+   or any execution rules.
 6. [Proof construction](../../../Theseus/Framework/DiscoverRender.lean)
    emits positional annotations and branch successors. Only fixed syntax,
    coordinates and numbers enter the generated script. Each trial checks
    initialization, guard, operations, preservation, rank and exit against
    the imported body. Failed alternatives are discarded and their first
    diagnostic retained in the search trace. No proposal object is needed
-   to check the resulting application theorem.
+   to check the resulting application theorem. The [execution rules](../../../Theseus/Framework/DiscoverOps.lean)
+   include the lemmas for ordered reads and shifted slices. The provider
+   audit rejects dependencies on the entire projection and candidate code.
 
 The source fragment uses one allocated integer range, one length and up
 to one other integer formal, one to five initialized integer locals, one

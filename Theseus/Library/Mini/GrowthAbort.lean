@@ -42,6 +42,16 @@ theorem failed_last (g : Growth) :
   rw [← sz]
   exact installed _ _
 
+theorem failed_spec (g : Growth) :
+    g.exception.blocks.size = g.f.bs.size+9 ∧
+    g.exception.blocks[g.f.bs.size+8]? = some (some (Dynamic.Rollback.errorBlock 71)) ∧
+    (∀ j, g.f.bs.size ≤ j → j < g.f.bs.size+8 → g.exception.blocks[j]? = some none) ∧
+    (∀ j, j < g.f.bs.size → g.exception.blocks[j]? = g.f.bs[j]?) := by
+  have eq : g.exception.blocks = g.failed.blocks := rfl
+  rw [eq]
+  exact ⟨by simp [Growth.failed,Dynamic.install,Method.padded_size,Fresh.before],
+    g.failed_last,fun _ => Growth.failed_hole,fun _ => Growth.failed_prior⟩
+
 theorem rollback_high (lo : g.f.bs.size+5 ≤ j) (hi : j < g.f.bs.size+9) :
     (g.close g.aborted).blocks[j]? = g.failed.blocks[j]? := by
   by_cases last : j = g.f.bs.size+8

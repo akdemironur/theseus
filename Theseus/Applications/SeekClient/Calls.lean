@@ -21,7 +21,7 @@ theorem callAt (ok : Conditions f a) (spec : Spec p a.d) (phase : Object.Ordinar
       wp p (.live k [.num a.answer] (returned f a (n + slots a))) [] (finish z)) :
     held γ ok n ⊢ wp p (.live (.eval (call f a) :: k) [] (returned f a n)) [] (finish z) := by
   have live : Inputs ok.window (returned f a n) :=
-    (inputs ok).transport (fun _ lt => Object.holes_at lt n) (inputs ok).data.runtime
+    ok.inputs.transport (fun _ lt => Object.holes_at lt n) ok.inputs.data.runtime
   refine spec.framed (left:=a.left) (xs:=a.xs) (right:=a.right) live rfl rfl phase space
     ?_ ?_ [] (finish z) (receipts γ f a) ?_
   · apply Eval.var

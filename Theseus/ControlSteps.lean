@@ -1,5 +1,5 @@
 import Theseus.Control
-import Theseus.MemoryLaws
+import Theseus.MemoryOps
 
 /-! Instruction implementations and checks for the fixed machine. -/
 

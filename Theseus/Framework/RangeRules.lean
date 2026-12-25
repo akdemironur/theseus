@@ -28,8 +28,18 @@ def Holds (c : Input) (ys : List Int) (store : Memory) :=
 def Values (c : Input) (store : Memory) (ys : List Int) : Prop :=
   ∀ j x, ys[j]? = some x → ∃ b, Slot store (advance c.base j) b c.gen .int .live (.num x)
 
-def Read (p : Program) (c : Input) (env : Env) (ys : List Int) (e : Expr) (v : Value) : Prop :=
-  ∀ store cur n, Frame c.caller store cur c.base n env → Values c store ys →
+/-- Read rules depend only on the relation between the visible store
+and the data. A mutable slice supplies owned slots at the current
+generation. A scalar view fixes the store to the caller. -/
+structure ReadContext where
+  caller : Memory
+  base : Addr
+  available : Memory → List Int → Prop
+
+instance : Coe Input ReadContext := ⟨fun c => ⟨c.caller, c.base, Values c⟩⟩
+
+def Read (p : Program) (c : ReadContext) (env : Env) (ys : List Int) (e : Expr) (v : Value) : Prop :=
+  ∀ store cur n, Frame c.caller store cur c.base n env → c.available store ys →
     Eval p e cur v cur
 
 def Runs (p : Program) (c : Input) (env : Env) (used : Nat) (ys : List Int)
@@ -52,26 +62,34 @@ theorem sliceValues {γ : GName} {a : Addr} {g : Nat} :
 
 theorem Holds.values : Holds c ys store ⊢ ⌜Values c store ys⌝ := sliceValues
 
+section
+variable {ctx : ReadContext}
+
 theorem Read.localVar (hit : resolve env id = some d) (has : d.val = some v)
     (typed : Shape d.ty v) (readable : v ≠ .uninit) :
-    Read p c env ys (.cast i "LValueToRValue" (.var h id)) v :=
+    Read p ctx env ys (.cast i "LValueToRValue" (.var h id)) v :=
   fun _ _ _ f _ => eval_read (Eval.var (f.lookup hit)) (f.slot hit has typed) readable
 
 theorem Read.literal (ok : Theseus.literal i x = .num y) :
-    Read p c env ys (.lit i x) (.num y) := by
+    Read p ctx env ys (.lit i x) (.num y) := by
   rw [← ok]
   exact fun _ _ _ _ _ => Eval.lit
 
-theorem Read.binary (lhs : Read p c env ys l (.num x)) (rhs : Read p c env ys r (.num y))
+theorem Read.int (raw : Theseus.literal i x = .num x) :
+    Read p ctx env ys (.lit i x) (.num x) := Read.literal raw
+
+theorem Read.binary (lhs : Read p ctx env ys l (.num x)) (rhs : Read p ctx env ys r (.num y))
     (order : binaryCode i op l r = [.eval l,.eval r,.binary i op false])
     (flat : callTree? (.binary i op l r) = none)
     (scalar : Scalar.region? p i op l r = none)
     (plain : isAssign op = false) (pair : (op == ",") = false)
     (safe : integerOp i.ty op x y = .ok (.num z)) :
-    Read p c env ys (.binary i op l r) (.num z) := by
+    Read p ctx env ys (.binary i op l r) (.num z) := by
   intro _ cur n f h
   apply Eval.binary (lhs _ _ _ f h) (rhs _ _ _ f h) order flat scalar
   simp [binaryOp,plain,binaryValue,pair,safe,Bind.bind,Except.bind,Pure.pure,Except.pure]
+
+end
 
 theorem Values.atIndex (values : Values c store ys)
     (f : Frame c.caller store cur c.base n env) (read : ys[j]? = some x) :
@@ -125,6 +143,15 @@ theorem Frame.modify (f : Frame m store cur a n env) (hit : resolve env id = som
   have slot := f.slot hit old typed
   have eq := Except.ok.inj ((slot.write (.num y)).symm.trans (f.scalarWrite hit old typed _))
   exact ⟨_,effect (Eval.var (f.lookup hit)) slot,eq.symm ▸ f.save (List.mem_of_find?_eq_some hit) _⟩
+
+theorem Frame.increase (f : Frame m store cur a n env) (hit : resolve env id = some d)
+    (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
+    (room : Fits (x+1)) :
+    ∃ out, Exec p (.eval (.unary i "++" false (.var h id))) cur out ∧
+      Frame m store out a n (assign env d.pos (.num (x+1))) :=
+  f.modify hit ty old fun loc slot =>
+    Exec.discard (Eval.preinc loc result slot.modifiable
+      (slot.load (by intro h; cases h)) room (slot.write _))
 
 theorem branchTo {yes no : Stmt} {k : Code} {vs : Stack} {path : Prop} [Decidable path]
     (guard : Eval p e cur (boolean (decide path)) cur) :
@@ -185,9 +212,7 @@ theorem Runs.increase (hit : resolve env id = some d)
     (room : Fits (x+1))
     (rest : Runs p c (assign env d.pos (.num (x+1))) n ys ss Q) :
     Runs p c env n ys (.eval (.unary i "++" false (.var h id)) :: ss) Q :=
-  prepend (fun _ _ f _ => f.modify hit ty old fun loc slot =>
-    Exec.discard (Eval.preinc loc result slot.modifiable
-      (slot.load (by intro h; cases h)) room (slot.write _))) rest
+  prepend (fun _ _ f _ => f.increase hit ty old result room) rest
 
 theorem Runs.decrease (hit : resolve env id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)

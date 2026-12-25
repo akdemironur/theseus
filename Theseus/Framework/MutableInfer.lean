@@ -239,51 +239,54 @@ initialize registerTraceClass `Theseus.mutable.infer
 
 export LoopSyntax (atSource)
 
-/-- All generated identifiers are fixed or positional. Source IDs and
-    user input are never spliced as strings into the tactic script. -/
 private def emit (s : String) : CommandElabM Unit := do
   trace[Theseus.mutable.infer] "{s}"
-  match Parser.runParserCategory (← getEnv) `command s with
-  | .ok cmd => elabCommand (atSource (SourceInfo.fromRef (← getRef)) cmd)
-  | .error msg => throwError "mutable proof construction failed: {msg}\n{s}"
-
-private def requirePlan {α : Type} (r : Except String α) : CommandElabM α := do
-  match r with
-  | .ok v => return v
-  | .error msg => throwError "mutable inference stopped: {msg}"
+  LoopSyntax.emitCommand "mutable" s
 
 private def bind (name : Ident) (arg : Term) (types : List String) : CommandElabM Unit := do
   match Parser.runParserCategory (← getEnv) `term (String.intercalate " → " types) with
   | .ok ty => elabCommand (← `(def $name : $(⟨ty⟩) := $arg))
   | .error msg => throwError "contract type construction failed: {msg}"
 
-elab "cpp_mutable " prog:ident key:str " requires " pre:term:arg
-    " modifies " frame:term:arg " ensures " post:term:arg
-    " invariant " keep:term:arg " decreases " dec:term:arg : command => do
+/-- The annotated and discovery commands select the same source body and
+elaborate the same contract. Only the origin of the loop annotation differs. -/
+def inputs (label : String) (prog : Ident) (key : StrLit) (pre frame post : Term) :
+    CommandElabM Plan := do
   let selected := mkIdent `selected
+  let allowed := mkIdent `allowed
+  let writes := mkIdent `writes
+  let result := mkIdent `result
+  elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
+  let p ← analyzePlan label selected
+  elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
+  elabCommand (← `(def $writes : List Int → Int → Nat → Prop := $frame))
+  elabCommand (← `(def $result : Post := $post))
+  return p
+
+def contract (emit : String → CommandElabM Unit) (p : Plan) (prog : Ident) (key : StrLit) :
+    CommandElabM Unit := do
   let layout := mkIdent `layout
   let allowed := mkIdent `allowed
   let writes := mkIdent `writes
   let result := mkIdent `result
   let spec := mkIdent `spec
-  elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
-  let p ← analyzePlan "mutable" selected
-  let c := coordinates p
-  let args := p.params.map fun id =>
-    if id == p.ptr then ".ptr a" else if id == p.len then ".int n" else ".int x"
-  elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
-  elabCommand (← `(def $writes : List Int → Int → Nat → Prop := $frame))
-  elabCommand (← `(def $result : Post := $post))
-  let types := ["List Int", "Int", "List Int"] ++ c.types
-  bind (mkIdent `inv) keep (types ++ ["Prop"])
-  bind (mkIdent `measure) dec (types ++ ["Nat"])
   emit ("def layout : Scalar.Layout Int := Scalar.layoutOf selected fun a n x => [" ++
-    String.intercalate ", " args ++ "]")
+    layoutArgs p.params p.ptr p.len ++ "]")
   let n := Syntax.mkNumLit (toString p.slots)
   elabCommand (← `(abbrev $spec := Contract $prog $key $layout $allowed $n
     (fun xs k a v => outside $writes xs k a ∧ $result xs k a v)))
-  emit (← requirePlan (annotation c))
-  emit (← requirePlan (proof c))
+
+elab "cpp_mutable " prog:ident key:str " requires " pre:term:arg
+    " modifies " frame:term:arg " ensures " post:term:arg
+    " invariant " keep:term:arg " decreases " dec:term:arg : command => do
+  let p ← inputs "mutable" prog key pre frame post
+  let c := coordinates p
+  let types := ["List Int", "Int", "List Int"] ++ c.types
+  bind (mkIdent `inv) keep (types ++ ["Prop"])
+  bind (mkIdent `measure) dec (types ++ ["Nat"])
+  contract emit p prog key
+  emit (← LoopSyntax.requirePlan "mutable inference" (annotation c))
+  emit (← LoopSyntax.requirePlan "mutable inference" (proof c))
 
 end Flow
 end Theseus.Framework.Buffer.Mutable

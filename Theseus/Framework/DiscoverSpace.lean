@@ -8,6 +8,12 @@ namespace Theseus.Framework.Buffer.Discovery
 
 open Mutable.Flow Linear
 
+structure Query where
+  domain : List Form
+  result : List Form
+  permutation : Bool
+  deriving Inhabited
+
 structure Space where
   plan : Plan
   ids : List String
@@ -231,6 +237,41 @@ def directions (s : Space) : List Form := Id.run do
        changes.all (fun next => f.subst next == some f) then
       out := out.push f
   return out.toList
+
+/-- Inverse of the positional layout for scalar coordinates. Only fixed
+tokens and numeric positions enter the generated expressions. -/
+def selectKey (p : Plan) (arg id : String) : String :=
+  if p.scalarIds.length ≤ 1 then arg else "(" ++ arg ++ " " ++ toString (p.scalarIds.idxOf id) ++ ")"
+
+def coordinate (s : Space) (id : String) (asInt : Bool := true) : Except String String := do
+  let i := s.ids.idxOf id
+  unless i < s.ids.length do throw "unknown scalar"
+  let t := if i == 0 then "xs.length"
+    else if i == 1 || s.plan.scalarIds.contains id then selectKey s.plan "key" id
+    else "s" ++ String.join (List.replicate (i-1) ".2") ++
+      (if i+1 == s.ids.length - (s.plan.scalarIds.length - 1) then "" else ".1")
+  if !asInt && s.signed.contains id then return "(" ++ t ++ ".toNat)"
+  return if asInt && !s.signed.contains id then "(↑" ++ t ++ " : Int)" else t
+
+def expression (s : Space) (history : Array String) (asInt : Bool) : Val → Except String String
+  | .var name => s.coordinate name asInt
+  | .lit z => pure ("(" ++ toString z ++ ")")
+  | .read ver i => do
+    let some a := history[ver]? | throw "unavailable array version"
+    return "(cell " ++ a ++ " " ++ (← s.expression history false i) ++ ")"
+  | .op op l r => do
+    if op == "/" then
+      let z := "((" ++ (← s.expression history false l) ++ " : Nat) / " ++
+        (← s.expression history false r) ++ ")"
+      return if asInt then "(↑" ++ z ++ " : Int)" else z
+    let sym ← match op with
+      | "==" => pure "="
+      | "!=" => pure "≠"
+      | "<=" => pure "≤"
+      | ">=" => pure "≥"
+      | "<" | ">" | "+" | "-" | "*" => pure op
+      | _ => throw "expression outside discovery grammar"
+    return "(" ++ (← s.expression history asInt l) ++ " " ++ sym ++ " " ++ (← s.expression history asInt r) ++ ")"
 
 end Space
 

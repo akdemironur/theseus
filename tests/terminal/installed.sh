@@ -11,7 +11,7 @@ for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean
 done
 for file in docs/Framework.md docs/LogicAudit.md lib/lean/Main.olean \
             lib/lean/Theseus/{Applications,Inputs,Trial,Terminal} \
-            lib/lean/Theseus/{CoreValidator,CoreSafety,Ledger,LifetimeGraph,OwnedFrame}.olean \
+            lib/lean/Theseus/{CoreValidator,CoreSafety,Ledger,LifetimeGraph,OwnedFrame,ProofAudit}.olean \
             lib/lean/Theseus/Library/Ring/{Library,LinkedObservers}.olean verification; do
     test ! -e "$sdk/$file"
 done

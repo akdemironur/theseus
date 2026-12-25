@@ -184,4 +184,19 @@ decreasing_by
   apply Nat.lt_of_lt_of_le (Array.sizeOf_lt_of_mem child.property)
   simp +arith
 
+/-- Construct arguments by position. Only fixed tokens enter the generated command. -/
+def layoutArgs (params : List String) (ptr len : String) : String :=
+  String.intercalate ", " (params.map fun id =>
+    if id == ptr then ".ptr a" else if id == len then ".int n" else ".int x")
+
+def emitCommand (kind s : String) : CommandElabM Unit := do
+  match Parser.runParserCategory (← getEnv) `command s with
+  | .ok cmd => elabCommand (atSource (SourceInfo.fromRef (← getRef)) cmd)
+  | .error msg => throwError "{kind} proof construction failed: {msg}\n{s}"
+
+def requirePlan {α : Type} (stage : String) (r : Except String α) : CommandElabM α := do
+  match r with
+  | .ok v => return v
+  | .error msg => throwError "{stage} stopped: {msg}"
+
 end Theseus.Framework.Buffer.LoopSyntax

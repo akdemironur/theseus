@@ -56,9 +56,24 @@ spec, hidden axiom, unrelated theorem, indirect logic dependency and fixed-only 
 It also checks that importing the scalar scheduler leaves the claim semantic
 while using its enumeration in the claim selects the library profile.
 
-After a full `lake build theseus Theseus`, run `lake env lean tests/LogicDependencies.lean`.
-This also checks the imports of the segment and argument rules, the proof of
-`To.sound`, and the separation of concrete executions from universal proofs.
+After a full `lake build theseus Theseus`, run both dependency audits.
+
+```bash
+lake env lean tests/LogicDependencies.lean
+lake env lean tests/LifetimeDependencies.lean
+```
+
+Both use [ProofAudit](../Theseus/ProofAudit.lean) to follow types, opaque
+bodies and constructors and check the axiom policy. The logic audit also
+checks import boundaries and the proof of `To.sound`. The installed replay
+checker runs independently of these development tests.
+
+The two search clients share [array and descriptor storage](../Theseus/Library/Search/ClientStorage.lean).
+Each client proves its own calls and collects its own tickets. Both growth
+proofs use [the same retirement rule](../Theseus/Library/Mini/ParameterFrame.lean)
+after establishing the three parameter slots from their respective syntax.
+The import checks keep these rules independent of both clients, the growth
+implementations and the corresponding witnesses.
 
 ## Check the Dart walkthrough
 

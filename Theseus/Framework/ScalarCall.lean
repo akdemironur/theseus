@@ -67,7 +67,7 @@ theorem Body.finish (body : Body p c args n x s)
       simp only [List.dropLast_concat] at t
       refine Arguments.block.trans ?_
       simp only [List.map_append,List.map_cons,List.map_nil,List.append_assoc,List.singleton_append]
-      exact t.trans ((Arguments.ret (read _ _ g)).trans g.returnTo)
+      exact t.trans ((Arguments.ret (read.eval g)).trans g.returnTo)
     next => contradiction
 
 /-- A contract quantifies over all valid views, parameters, evaluation
@@ -178,22 +178,7 @@ macro "cpp_scalar_step" : tactic =>
        case hit => cpp_range_hit
        case ty => rfl
        case old => rfl)
-    | (apply Reads.int; rfl')
-    | (apply Reads.localVar
-       · cpp_range_hit
-       · rfl
-       · trivial
-       · intro h; cases h)
-    | (apply Reads.binary
-       case order => rfl
-       case flat => rfl
-       case scalar => rfl
-       case plain => rfl
-       case pair => rfl)
-    | apply Reads.atIndex
-    | apply sub
-    | apply add
-    | apply less
+    | cpp_buffer_read Reads.atIndex
     | apply equal
     | cpp_range_pure)
 

@@ -33,8 +33,8 @@ REVIEWED = {
         "4f47c12f3ae38c236cb2c69190b760320efb2129d509add1fa373028c3129fec",
         {(49, 61): "axiom"}),
     "tests/framework/discovery/DiscoveryAudit.lean": (
-        "5ec6c429e20b81b38cbbcf551c126db1458e9984aa438ce19539d033765c6218",
-        {(219, 48): "ofReduceBool", (219, 68): "ofReduceNat"}),
+        "5aa8b94cadfd9c54d2dbd9d9cd0935e7f2b73bf6ef7c247c5d1d6dc6bd9bec02",
+        {(217, 48): "ofReduceBool", (217, 68): "ofReduceNat"}),
     "tests/framework/discovery/regions/RegionZones.lean": (
         "8b71e8cb4c12a6d1d593f11dd5b0406a3b737151d07405223e5d335025f599e7",
         {(29, 25): "partial"}),

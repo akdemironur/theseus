@@ -1,5 +1,6 @@
 import Theseus.Cleanup
 import Theseus.ControlSteps
+import Theseus.MemoryLaws
 
 namespace Theseus
 

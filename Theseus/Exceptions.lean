@@ -1,5 +1,6 @@
 import Theseus.Unwinding
 import Theseus.ControlSteps
+import Theseus.MemoryLaws
 
 namespace Theseus
 

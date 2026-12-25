@@ -282,23 +282,6 @@ Theseus.Framework.Buffer.Scalar.invoke {p : Program} {m : Memory} {a : Addr} {ty
 Theseus.Framework.Buffer.Scalar.View.start (c : Framework.Buffer.Scalar.View) :
   Framework.Buffer.Scalar.StateAt c c.caller 0 []
 
-Theseus.Framework.Buffer.Scalar.Reads.localVar {p : Program} {c : Framework.Buffer.Scalar.View}
-  {ρ : Framework.Buffer.Env} {i h : Info} {v : Value} {id : String} {d : Framework.Buffer.Binding}
-  (hit : Framework.Buffer.resolve ρ id = some d) (has : d.val = some v) (typed : Logic.Indexed.Shape d.ty v)
-  (readable : v ≠ Value.uninit) : Framework.Buffer.Scalar.Reads p c ρ (Expr.cast i "LValueToRValue" (Expr.var h id)) v
-
-Theseus.Framework.Buffer.Scalar.Reads.int {p : Program} {c : Framework.Buffer.Scalar.View} {ρ : Framework.Buffer.Env}
-  {i : Info} {x : Int} (raw : literal i x = Value.num x) :
-  Framework.Buffer.Scalar.Reads p c ρ (Expr.lit i x) (Value.num x)
-
-Theseus.Framework.Buffer.Scalar.Reads.binary {p : Program} {c : Framework.Buffer.Scalar.View} {ρ : Framework.Buffer.Env}
-  {l r : Expr} {i : Info} {x y z : Int} {op : String} (lhs : Framework.Buffer.Scalar.Reads p c ρ l (Value.num x))
-  (rhs : Framework.Buffer.Scalar.Reads p c ρ r (Value.num y))
-  (order : binaryCode i op l r = [Instr.eval l, Instr.eval r, Instr.binary i op false])
-  (flat : callTree? (Expr.binary i op l r) = none) (scalar : Scalar.region? p i op l r = none)
-  (plain : isAssign op = false) (pair : (op == ",") = false) (safe : integerOp i.ty op x y = Except.ok (Value.num z)) :
-  Framework.Buffer.Scalar.Reads p c ρ (Expr.binary i op l r) (Value.num z)
-
 Theseus.Framework.Buffer.Scalar.equal {x y : Int} {P : Prop} [Decidable P] {t : Ty} (eq : x = y ↔ P) :
   integerOp t "==" x y = Except.ok (boolean (decide P))
 
@@ -370,6 +353,10 @@ Theseus.Framework.Buffer.Scalar.Run.branch {p : Program} {c : Framework.Buffer.S
   (positive : path → Framework.Buffer.Scalar.Run p c ρ n (yes :: ss) Q)
   (negative : ¬path → Framework.Buffer.Scalar.Run p c ρ n (no :: ss) Q) :
   Framework.Buffer.Scalar.Run p c ρ n (Stmt.branch test yes no :: ss) Q
+
+Theseus.Framework.Buffer.Scalar.Reads.eval {p : Program} {c : Framework.Buffer.Scalar.View} {ρ : Framework.Buffer.Env}
+  {e : Expr} {n : Nat} {cur : Memory} {v : Value} (read : Framework.Buffer.Scalar.Reads p c ρ e v)
+  (f : Framework.Buffer.Scalar.StateAt c cur n ρ) : Logic.Eval p e cur v cur
 
 Theseus.Framework.Buffer.Scalar.Reads.atIndex {p : Program} {c : Framework.Buffer.Scalar.View}
   {ρ : Framework.Buffer.Env} {l r : Expr} {i h : Info} {x z : Int} {j : Nat}
@@ -552,8 +539,10 @@ Theseus.Framework.Buffer.Scalar.Pack.bounds {p : Program} {n : Nat} (d : Framewo
 ```lean
 Theseus.Framework.Buffer.Mutable.Runs.returnInt {p : Program} {c : Framework.Buffer.Input} {xs ys : List Int}
   {key z : Int} {cost : Nat} {post : Framework.Buffer.Mutable.Post} {ds ps : List Framework.Buffer.Binding} {e : Expr}
-  (read : Framework.Buffer.Read p c [ds, ps] ys e (Value.num z)) (fits : Logic.Fits z) (len : ys.length = xs.length)
-  (ok : post xs key ys (Value.num z)) :
+  (read :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } [ds, ps] ys e
+      (Value.num z))
+  (fits : Logic.Fits z) (len : ys.length = xs.length) (ok : post xs key ys (Value.num z)) :
   Framework.Buffer.Runs p c [ds, ps] cost ys [] (Framework.Buffer.Mutable.Returns p c xs key cost post (some e))
 
 Theseus.Framework.Buffer.Mutable.Runs.returnVoid {p : Program} {c : Framework.Buffer.Input} {xs ys : List Int}
@@ -667,8 +656,16 @@ Theseus.Framework.Buffer.Mutable.exchange {a xs : List Int} {i j : Nat} (perm : 
 
 Theseus.Framework.Buffer.Mutable.checkedWrite {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {e l r : Expr} {i h : Info} {x y z : Int} {n j : Nat} {Q : Framework.Buffer.PostState}
-  {ss : List Stmt} (allows : Nat → Prop) (rhs : Framework.Buffer.Read p c env ys e (Value.num y))
-  (ptr : Framework.Buffer.Read p c env ys l (Value.ptr c.base)) (idx : Framework.Buffer.Read p c env ys r (Value.num z))
+  {ss : List Stmt} (allows : Nat → Prop)
+  (rhs :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys e
+      (Value.num y))
+  (ptr :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys l
+      (Value.ptr c.base))
+  (idx :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys r
+      (Value.num z))
   (nonnegative : z = ↑j) (index : ys[j]? = some x) (_permission : Framework.Buffer.Mutable.Within allows j)
   (rest : Framework.Buffer.Runs p c env n (ys.set j y) ss Q) :
   Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.binary i "=" (Expr.binary h "[]" l r) e) :: ss) Q
@@ -787,8 +784,8 @@ Theseus.Framework.Buffer.Runs.discover {α β : Type} {p : Program} {c : Framewo
   (guard :
     ∀ (s : α),
       ann.valid s →
-        Framework.Buffer.Read p c (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test
-          (boolean (decide (ann.active s))))
+        Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c }
+          (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test (boolean (decide (ann.active s))))
   (body :
     ∀ (s : α),
       ann.valid s →
@@ -1719,7 +1716,7 @@ Theseus.Applications.Rebuild.Committed.close {m mid out : Memory} {s : Library.M
   (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v 0) (h : Library.Mini.Ready m s q)
   (next : Library.Mini.Ready out s v) (budget : Library.Mini.PlanAt out q.plan b) :
   have final :=
-    Applications.Rebuild.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out);
+    Library.Mini.ParameterFrame.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out);
   Library.Mini.Grow.Completed m final s q v (17 + 7 * v.size + 2 * q.size) ∧
     Library.Mini.Ready final s v ∧ Library.Mini.PlanAt final q.plan b
 
@@ -1935,32 +1932,37 @@ Theseus.Applications.Rebuild.enter {m : Memory} {s : Library.Mini.Site} {n : Nat
         Instr.leave :: Instr.endCall Library.Mini.growName Ty.void :: k)
       vs (Applications.Rebuild.frame m s n last).enter)
 
-Theseus.Applications.Rebuild.close_size {m out : Memory} :
-  (Applications.Rebuild.close m out).blocks.size = out.blocks.size
+Theseus.Library.Mini.ParameterFrame.close_size {m out : Memory} :
+  (Library.Mini.ParameterFrame.close m out).blocks.size = out.blocks.size
 
-Theseus.Applications.Rebuild.close_other {m out : Memory} {j : Nat} (free : j < m.blocks.size ∨ m.blocks.size + 3 ≤ j) :
-  (Applications.Rebuild.close m out).blocks[j]? = out.blocks[j]?
+Theseus.Library.Mini.ParameterFrame.close_other {m out : Memory} {j : Nat}
+  (free : j < m.blocks.size ∨ m.blocks.size + 3 ≤ j) :
+  (Library.Mini.ParameterFrame.close m out).blocks[j]? = out.blocks[j]?
 
-Theseus.Applications.Rebuild.Returning.dead {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
-  (h : Applications.Rebuild.Returning m s n last out) (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size + 3) :
-  (Applications.Rebuild.close m out).blocks[j]? = some none
+Theseus.Library.Mini.ParameterFrame.Returning.dead {names : List (String × Addr)} {m out : Memory}
+  {s : Library.Mini.Site} {n j : Nat} {last : Addr} (h : Library.Mini.ParameterFrame.Returning names m s n last out)
+  (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size + 3) :
+  (Library.Mini.ParameterFrame.close m out).blocks[j]? = some none
 
-Theseus.Applications.Rebuild.Returning.preserves {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  (h : Applications.Rebuild.Returning m s n last out) {r : Nat} (dead : out.blocks[r]? = some none) :
-  (Applications.Rebuild.close m out).blocks[r]? = some none
+Theseus.Library.Mini.ParameterFrame.Returning.preserves {names : List (String × Addr)} {m out : Memory}
+  {s : Library.Mini.Site} {n : Nat} {last : Addr} (h : Library.Mini.ParameterFrame.Returning names m s n last out)
+  {r : Nat} (dead : out.blocks[r]? = some none) : (Library.Mini.ParameterFrame.close m out).blocks[r]? = some none
 
-Theseus.Applications.Rebuild.Returning.leave {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  (h : Applications.Rebuild.Returning m s n last out) : out.actions = [] ∧ out.leave = Applications.Rebuild.close m out
+Theseus.Library.Mini.ParameterFrame.Returning.leave {names : List (String × Addr)} {m out : Memory}
+  {s : Library.Mini.Site} {n : Nat} {last : Addr} (h : Library.Mini.ParameterFrame.Returning names m s n last out) :
+  out.actions = [] ∧ out.leave = Library.Mini.ParameterFrame.close m out
 
-Theseus.Applications.Rebuild.Returning.normal {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  {p : Program} {k : Code} {vs : Stack} (h : Applications.Rebuild.Returning m s n last out) :
+Theseus.Library.Mini.ParameterFrame.Returning.normal {names : List (String × Addr)} {m out : Memory}
+  {s : Library.Mini.Site} {n : Nat} {last : Addr} {p : Program} {k : Code} {vs : Stack}
+  (h : Library.Mini.ParameterFrame.Returning names m s n last out) :
   Logic.To p (State.live (Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
-    (State.live k (Value.unit :: vs) (Applications.Rebuild.close m out))
+    (State.live k (Value.unit :: vs) (Library.Mini.ParameterFrame.close m out))
 
-Theseus.Applications.Rebuild.Returning.unwind {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  {p : Program} {k : Code} {vs : Stack} {ex : ExceptionObject} (h : Applications.Rebuild.Returning m s n last out) :
+Theseus.Library.Mini.ParameterFrame.Returning.unwind {names : List (String × Addr)} {m out : Memory}
+  {s : Library.Mini.Site} {n : Nat} {last : Addr} {p : Program} {k : Code} {vs : Stack} {ex : ExceptionObject}
+  (h : Library.Mini.ParameterFrame.Returning names m s n last out) :
   Logic.To p (State.live (Instr.propagate ex :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
-    (State.live (Instr.propagate ex :: k) vs (Applications.Rebuild.close m out))
+    (State.live (Instr.propagate ex :: k) vs (Library.Mini.ParameterFrame.close m out))
 
 Theseus.Applications.Rebuild.returning {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
   (rt : m.constantFloor = none) (scopes : out.scopes = (Applications.Rebuild.frame m s n last).scopes)
@@ -1974,21 +1976,21 @@ Theseus.Applications.Rebuild.frame_dead {m : Memory} {s : Library.Mini.Site} {n 
 
 Theseus.Applications.Rebuild.close_kept {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
   (lt : j < m.blocks.size) (keep : out.blocks[j]? = (Applications.Rebuild.frame m s n last).blocks[j]?) :
-  (Applications.Rebuild.close m out).blocks[j]? = m.blocks[j]?
+  (Library.Mini.ParameterFrame.close m out).blocks[j]? = m.blocks[j]?
 
 Theseus.Applications.Rebuild.close_dead {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
   (h : Applications.Rebuild.Returning m s n last out) (dead : out.blocks[j]? = some none) :
-  (Applications.Rebuild.close m out).blocks[j]? = some none
+  (Library.Mini.ParameterFrame.close m out).blocks[j]? = some none
 
-Theseus.Applications.Rebuild.close_Ready {m out : Memory} {t : Library.Mini.Site} {q : Library.Mini.State}
+Theseus.Library.Mini.ParameterFrame.close_Ready {m out : Memory} {t : Library.Mini.Site} {q : Library.Mini.State}
   {phase : Phase} (h : Library.Mini.Ready out t q phase) (rt : m.constantFloor = none)
   (free : ∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 3 → ¬q.touches t j) :
-  Library.Mini.Ready (Applications.Rebuild.close m out) t q phase
+  Library.Mini.Ready (Library.Mini.ParameterFrame.close m out) t q phase
 
-Theseus.Applications.Rebuild.close_plan {m out : Memory} {b : Library.Mini.Budget} {r : Library.Mini.Plan}
+Theseus.Library.Mini.ParameterFrame.close_plan {m out : Memory} {b : Library.Mini.Budget} {r : Library.Mini.Plan}
   (h : Library.Mini.PlanAt out r b) (rt : m.constantFloor = none)
   (free : ∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 3 → ¬r.owns j) :
-  Library.Mini.PlanAt (Applications.Rebuild.close m out) r b
+  Library.Mini.PlanAt (Library.Mini.ParameterFrame.close m out) r b
 
 Theseus.Applications.Rebuild.immediate {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
   (h : m.constantFloor = none) : Applications.Rebuild.Returning m s n last (Applications.Rebuild.frame m s n last)
@@ -2092,7 +2094,8 @@ Theseus.Applications.Rebuild.Dropped.exit {m mid out : Memory} {s : Library.Mini
   Logic.To p
     (State.live (Instr.expire :: Instr.propagate ex :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
     (State.live (Instr.propagate ex :: k) vs
-      (Applications.Rebuild.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out)))
+      (Library.Mini.ParameterFrame.close m
+        (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out)))
 
 Theseus.Applications.Rebuild.refused_rollback {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State}
   {b : Library.Mini.Budget} (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b) (n : Nat)
@@ -2106,7 +2109,7 @@ Theseus.Applications.Rebuild.Dropped.rollback {m mid out : Memory} {s : Library.
   (gone : Applications.Rebuild.Dropped (Applications.Rebuild.temp m s q n last) mid out s q v b code)
   (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v d) (h : Library.Mini.Ready m s q) :
   have final :=
-    Applications.Rebuild.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out);
+    Library.Mini.ParameterFrame.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out);
   Library.Mini.Grow.RolledBack m final q.plan (16 + 9 * v.size + d) mid.blocks.size code ∧
     Library.Mini.Ready final s q ∧ Library.Mini.PlanAt final q.plan (Library.Mini.counted b v.items)
 
@@ -5030,38 +5033,36 @@ Theseus.Applications.Bounded.answerB (o : Outcome) : OutcomeOf Library.Queue.cli
 Theseus.Applications.SeekClient.callAt {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
   {f : Library.Search.Caller.File} {n : Nat} {z : Int} {k : Code} (ok : Library.Search.Caller.Conditions f a)
   (spec : Library.Search.Spec p a.d) (phase : Logic.Object.Ordinary k)
-  (space : (Applications.SeekClient.returned f a n).blocks.size + a.mode.room a.xs.length ≤ 2 ^ 31)
+  (space : (Library.Search.Caller.returned f a n).blocks.size + a.mode.room a.xs.length ≤ 2 ^ 31)
   (next :
     Applications.SeekClient.held γ ok (n + Applications.SeekClient.slots a) ⊢
       Logic.wp p
-        (State.live k [Value.num ↑a.answer]
-          (Applications.SeekClient.returned f a (n + Applications.SeekClient.slots a)))
+        (State.live k [Value.num ↑a.answer] (Library.Search.Caller.returned f a (n + Applications.SeekClient.slots a)))
         [] (Applications.SeekClient.finish z)) :
   Applications.SeekClient.held γ ok n ⊢
-    Logic.wp p
-      (State.live (Instr.eval (Library.Search.Caller.call f a) :: k) [] (Applications.SeekClient.returned f a n)) []
-      (Applications.SeekClient.finish z)
+    Logic.wp p (State.live (Instr.eval (Library.Search.Caller.call f a) :: k) [] (Library.Search.Caller.returned f a n))
+      [] (Applications.SeekClient.finish z)
 
 Theseus.Applications.SeekClient.small {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
   (ok : Library.Search.Caller.Conditions f a) (mode : Library.Search.Mode) : mode.room a.xs.length ≤ 23
 
 Theseus.Applications.SeekClient.room {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File} {n : Nat}
   (ok : Library.Search.Caller.Conditions f a) (paid : n ≤ 23) :
-  (Applications.SeekClient.returned f a n).blocks.size + a.mode.room a.xs.length ≤ 2 ^ 31
+  (Library.Search.Caller.returned f a n).blocks.size + a.mode.room a.xs.length ≤ 2 ^ 31
 
 Theseus.Applications.SeekClient.finishCall {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
   {f : Library.Search.Caller.File} {n : Nat} (ok : Library.Search.Caller.Conditions f a)
   (spec : Library.Search.Spec p a.d) (paid : n ≤ 23) :
   Applications.SeekClient.held γ ok n ⊢
-    Logic.wp p (State.live (Applications.SeekClient.returnCode f a) [] (Applications.SeekClient.returned f a n)) []
+    Logic.wp p (State.live (Applications.SeekClient.returnCode f a) [] (Library.Search.Caller.returned f a n)) []
       (Applications.SeekClient.finish ↑a.answer)
 
 Theseus.Applications.SeekClient.verify {p : Program} {f : Library.Search.Caller.File} {a : Library.Search.Caller.Input}
   (entry : Library.Search.Caller.Entry f a p) (ok : Library.Search.Caller.Conditions f a)
   (spec : Library.Search.Spec p a.d) : Logic.VerifiedMain p (fun x => x = ↑a.answer) fun x => False
 
-Theseus.Applications.SeekClient.bindings (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
-  (Applications.SeekClient.returned f a n).scopes =
+Theseus.Library.Search.Caller.bindings (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Library.Search.Caller.returned f a n).scopes =
     [{
         names :=
           [(f.rangeId, (Library.Search.Caller.descriptor f a).loc), (f.dataId, (Library.Search.Caller.buffer f).addr)],
@@ -5069,53 +5070,66 @@ Theseus.Applications.SeekClient.bindings (f : Library.Search.Caller.File) (a : L
         exits := [("", Value.loc (Library.Search.Caller.descriptor f a).loc)] },
       { }]
 
-Theseus.Applications.SeekClient.actions (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
-  (Applications.SeekClient.returned f a n).actions = [("", Value.loc (Library.Search.Caller.descriptor f a).loc)]
+Theseus.Library.Search.Caller.actions (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Library.Search.Caller.returned f a n).actions = [("", Value.loc (Library.Search.Caller.descriptor f a).loc)]
 
-Theseus.Applications.SeekClient.storage (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
-  (Applications.SeekClient.afterRange f a n).blocks[(Library.Search.Caller.buffer f).blocks.size]? =
+Theseus.Library.Search.Caller.storage (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Library.Search.Caller.afterRange f a n).blocks[(Library.Search.Caller.buffer f).blocks.size]? =
     some (some (Logic.Indexed.Automatic.Site.result a.full a.d.elem))
 
-Theseus.Applications.SeekClient.clean (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
-  (Applications.SeekClient.afterRange f a n).leave =
-    Library.Dynamic.released (Applications.SeekClient.outside f a n) (Library.Search.Caller.buffer f).blocks.size
+Theseus.Library.Search.Caller.clean (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Library.Search.Caller.afterRange f a n).leave =
+    Library.Dynamic.released (Library.Search.Caller.outside f a n) (Library.Search.Caller.buffer f).blocks.size
+
+Theseus.Library.Search.Caller.drained (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat)
+  {out : Memory}
+  (released :
+    out = Library.Dynamic.released (Library.Search.Caller.outside f a n) (Library.Search.Caller.buffer f).blocks.size) :
+  out.scopes = [{ }] ∧ ∀ (j : Nat) (b : Block), out.blocks[j]? ≠ some (some b)
+
+Theseus.Library.Search.Caller.retireArray {γ : Iris.GName} {f : Library.Search.Caller.File}
+  {a : Library.Search.Caller.Input} {n : Nat} (ok : Library.Search.Caller.Conditions f a) :
+  Logic.Indexed.heap γ (Library.Search.Caller.afterRange f a n) ∗
+      Library.Search.values γ ok.window 0 a.full ∗
+        Logic.Indexed.owner γ (Library.Search.Caller.buffer f).blocks.size Storage.auto a.d.elem a.full.length ⊢
+    |==> Logic.Indexed.heap γ (Library.Search.Caller.afterRange f a n).leave
 
 Theseus.Applications.SeekClient.reclaimed (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
-  (Applications.SeekClient.afterRange f a n).leave.scopes = [{ }] ∧
-    ∀ (j : Nat) (b : Block), (Applications.SeekClient.afterRange f a n).leave.blocks[j]? ≠ some (some b)
+  (Library.Search.Caller.afterRange f a n).leave.scopes = [{ }] ∧
+    ∀ (j : Nat) (b : Block), (Library.Search.Caller.afterRange f a n).leave.blocks[j]? ≠ some (some b)
 
 Theseus.Applications.SeekClient.cleanup {f : Library.Search.Caller.File} {a : Library.Search.Caller.Input} {n : Nat}
   {γ : Iris.GName} (ok : Library.Search.Caller.Conditions f a) :
-  Logic.Indexed.heap γ (Applications.SeekClient.returned f a n) ∗
-      Library.Search.values γ ok.window 0 a.full ∗ Applications.SeekClient.receipts γ f a ⊢
-    |==> Logic.Indexed.heap γ (Applications.SeekClient.afterRange f a n).leave
+  Logic.Indexed.heap γ (Library.Search.Caller.returned f a n) ∗
+      Library.Search.values γ ok.window 0 a.full ∗ Library.Search.Caller.receipts γ f a ⊢
+    |==> Logic.Indexed.heap γ (Library.Search.Caller.afterRange f a n).leave
 
 Theseus.Applications.SeekClient.prepare {p : Program} {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
   {n : Nat} :
-  Logic.To p (State.live (Applications.SeekClient.returnCode f a) [] (Applications.SeekClient.returned f a n))
+  Logic.To p (State.live (Applications.SeekClient.returnCode f a) [] (Library.Search.Caller.returned f a n))
     (State.live (Instr.eval (Library.Search.Caller.call f a) :: Applications.SeekClient.afterCall f) []
-      (Applications.SeekClient.returned f a n))
+      (Library.Search.Caller.returned f a n))
 
 Theseus.Applications.SeekClient.convert {p : Program} {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
   {n : Nat} (ok : Library.Search.Caller.Conditions f a) :
   Logic.To p
-    (State.live (Applications.SeekClient.afterCall f) [Value.num ↑a.answer] (Applications.SeekClient.returned f a n))
-    (State.live (Instr.leave :: Applications.SeekClient.exit) [Value.num ↑a.answer]
-      (Applications.SeekClient.returned f a n))
+    (State.live (Applications.SeekClient.afterCall f) [Value.num ↑a.answer] (Library.Search.Caller.returned f a n))
+    (State.live (Instr.leave :: Library.Search.Caller.exit) [Value.num ↑a.answer]
+      (Library.Search.Caller.returned f a n))
 
 Theseus.Applications.SeekClient.beginCleanup {p : Program} {a : Library.Search.Caller.Input}
   {f : Library.Search.Caller.File} {n : Nat} {z : Int} :
   Logic.To p
-    (State.live (Instr.leave :: Applications.SeekClient.exit) [Value.num z] (Applications.SeekClient.returned f a n))
-    (State.live (Applications.SeekClient.cleanupCodeFor f a) [Value.num z] (Applications.SeekClient.returned f a n))
+    (State.live (Instr.leave :: Library.Search.Caller.exit) [Value.num z] (Library.Search.Caller.returned f a n))
+    (State.live (Applications.SeekClient.cleanupCodeFor f a) [Value.num z] (Library.Search.Caller.returned f a n))
 
 Theseus.Applications.SeekClient.leave {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
   {f : Library.Search.Caller.File} {n : Nat} {z : Int} (ok : Library.Search.Caller.Conditions f a) :
-  Logic.Indexed.heap γ (Applications.SeekClient.returned f a n) ∗
-      Library.Search.values γ ok.window 0 a.full ∗ Applications.SeekClient.receipts γ f a ⊢
+  Logic.Indexed.heap γ (Library.Search.Caller.returned f a n) ∗
+      Library.Search.values γ ok.window 0 a.full ∗ Library.Search.Caller.receipts γ f a ⊢
     Logic.wp p
-      (State.live (Instr.leave :: Applications.SeekClient.exit) [Value.num z] (Applications.SeekClient.returned f a n))
-      [] (Applications.SeekClient.finish z)
+      (State.live (Instr.leave :: Library.Search.Caller.exit) [Value.num z] (Library.Search.Caller.returned f a n)) []
+      (Applications.SeekClient.finish z)
 
 Theseus.Applications.SeekClient.accepted {q : Applications.SeekClient.Request}
   (ok : Applications.SeekClient.accepts q = true) : Library.Search.Caller.Conditions q.file q.input
@@ -5148,10 +5162,10 @@ Theseus.Applications.SeekClient.guardedCaller
   (contract : Library.Search.Spec Applications.SeekClient.guardedProgram Library.Search.Selection.uint4.template) :
   Logic.VerifiedMain Applications.SeekClient.guardedProgram (fun x => x = 0) fun x => False
 
-Theseus.Applications.SeekClient.inputs {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+Theseus.Library.Search.Caller.Conditions.inputs {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
   (ok : Library.Search.Caller.Conditions f a) : Library.Search.Inputs ok.window (Library.Search.Caller.ready f a)
 
-Theseus.Applications.SeekClient.arrayGrant {γ : Iris.GName} {a : Library.Search.Caller.Input}
+Theseus.Library.Search.Caller.Conditions.array {γ : Iris.GName} {a : Library.Search.Caller.Input}
   {f : Library.Search.Caller.File} (ok : Library.Search.Caller.Conditions f a) :
   Logic.Indexed.heap γ { } ⊢
     |==>
@@ -5165,7 +5179,7 @@ Theseus.Applications.SeekClient.start {p : Program} {a : Library.Search.Caller.I
   (next :
     ∀ (γ : Iris.GName),
       Logic.Indexed.heap γ (Library.Search.Caller.ready f a) ∗
-          Library.Search.values γ ok.window 0 a.full ∗ Applications.SeekClient.receipts γ f a ⊢
+          Library.Search.values γ ok.window 0 a.full ∗ Library.Search.Caller.receipts γ f a ⊢
         Logic.wp p (State.live (Applications.SeekClient.pending f a probe) [] (Library.Search.Caller.ready f a)) []
           (Applications.SeekClient.finish z)) :
   Logic.VerifiedMain p (fun x => x = z) fun x => False
@@ -6548,8 +6562,8 @@ Theseus.Framework.VC.loop {α : Type} {p : Program} {c : Framework.Buffer.Input}
   (guard :
     ∀ (s : α),
       ann.valid s →
-        Framework.Buffer.Read p c (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test
-          (boolean (decide (0 < ann.rank s))))
+        Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c }
+          (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test (boolean (decide (0 < ann.rank s))))
   (body :
     ∀ (s : α),
       ann.valid s →
@@ -9033,22 +9047,22 @@ Theseus.Framework.Buffer.sliceValues {ys : List Int} {store : Memory} {γ : Iris
     ⌜∀ (j : Nat) (x : Int),
         ys[j]? = some x → ∃ b, Logic.Indexed.Slot store (Logic.Indexed.advance a j) b g Ty.int Phase.live (Value.num x)⌝
 
-Theseus.Framework.Buffer.Read.localVar {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
-  {ys : List Int} {i h : Info} {v : Value} {id : String} {d : Framework.Buffer.Binding}
+Theseus.Framework.Buffer.Read.localVar {p : Program} {env : Framework.Buffer.Env} {ys : List Int} {i h : Info}
+  {v : Value} {id : String} {d : Framework.Buffer.Binding} {ctx : Framework.Buffer.ReadContext}
   (hit : Framework.Buffer.resolve env id = some d) (has : d.val = some v) (typed : Logic.Indexed.Shape d.ty v)
-  (readable : v ≠ Value.uninit) : Framework.Buffer.Read p c env ys (Expr.cast i "LValueToRValue" (Expr.var h id)) v
+  (readable : v ≠ Value.uninit) : Framework.Buffer.Read p ctx env ys (Expr.cast i "LValueToRValue" (Expr.var h id)) v
 
-Theseus.Framework.Buffer.Read.literal {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
-  {ys : List Int} {i : Info} {x y : Int} (ok : literal i x = Value.num y) :
-  Framework.Buffer.Read p c env ys (Expr.lit i x) (Value.num y)
+Theseus.Framework.Buffer.Read.literal {p : Program} {env : Framework.Buffer.Env} {ys : List Int} {i : Info} {x y : Int}
+  {ctx : Framework.Buffer.ReadContext} (ok : literal i x = Value.num y) :
+  Framework.Buffer.Read p ctx env ys (Expr.lit i x) (Value.num y)
 
-Theseus.Framework.Buffer.Read.binary {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
-  {ys : List Int} {l r : Expr} {i : Info} {x y z : Int} {op : String}
-  (lhs : Framework.Buffer.Read p c env ys l (Value.num x)) (rhs : Framework.Buffer.Read p c env ys r (Value.num y))
+Theseus.Framework.Buffer.Read.binary {p : Program} {env : Framework.Buffer.Env} {ys : List Int} {l r : Expr} {i : Info}
+  {x y z : Int} {op : String} {ctx : Framework.Buffer.ReadContext}
+  (lhs : Framework.Buffer.Read p ctx env ys l (Value.num x)) (rhs : Framework.Buffer.Read p ctx env ys r (Value.num y))
   (order : binaryCode i op l r = [Instr.eval l, Instr.eval r, Instr.binary i op false])
   (flat : callTree? (Expr.binary i op l r) = none) (scalar : Scalar.region? p i op l r = none)
   (plain : isAssign op = false) (pair : (op == ",") = false) (safe : integerOp i.ty op x y = Except.ok (Value.num z)) :
-  Framework.Buffer.Read p c env ys (Expr.binary i op l r) (Value.num z)
+  Framework.Buffer.Read p ctx env ys (Expr.binary i op l r) (Value.num z)
 
 Theseus.Framework.Buffer.Values.atIndex {c : Framework.Buffer.Input} {env : Framework.Buffer.Env} {ys : List Int}
   {x : Int} {n j : Nat} {store cur : Memory} (values : Framework.Buffer.Values c store ys)
@@ -9060,9 +9074,15 @@ Theseus.Framework.Buffer.Values.atIndex {c : Framework.Buffer.Input} {env : Fram
 
 Theseus.Framework.Buffer.Read.atIndex {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {l r : Expr} {i h : Info} {x z : Int} {j : Nat}
-  (ptr : Framework.Buffer.Read p c env ys l (Value.ptr c.base)) (idx : Framework.Buffer.Read p c env ys r (Value.num z))
+  (ptr :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys l
+      (Value.ptr c.base))
+  (idx :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys r
+      (Value.num z))
   (nonnegative : z = ↑j) (read : ys[j]? = some x) :
-  Framework.Buffer.Read p c env ys (Expr.cast h "LValueToRValue" (Expr.binary i "[]" l r)) (Value.num x)
+  Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys
+    (Expr.cast h "LValueToRValue" (Expr.binary i "[]" l r)) (Value.num x)
 
 Theseus.Framework.Buffer.Runs.done {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} (post : Q env n ys) :
@@ -9093,7 +9113,8 @@ Theseus.Framework.Buffer.Runs.localInt {p : Program} {c : Framework.Buffer.Input
       | x => true) =
       true)
   (read :
-    Framework.Buffer.Read p c (({ id := id, pos := n, ty := Ty.int, val := none } :: ds) :: env) ys e (Value.num x))
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c }
+      (({ id := id, pos := n, ty := Ty.int, val := none } :: ds) :: env) ys e (Value.num x))
   (rest :
     Framework.Buffer.Runs p c (({ id := id, pos := n, ty := Ty.int, val := some (Value.num x) } :: ds) :: env) (n + 1)
       ys ss Q) :
@@ -9116,20 +9137,34 @@ Theseus.Framework.Buffer.Runs.decrease {p : Program} {c : Framework.Buffer.Input
 Theseus.Framework.Buffer.Runs.localWrite {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {e : Expr} {i h : Info} {x y : Int} {n : Nat} {id : String} {d : Framework.Buffer.Binding}
   {Q : Framework.Buffer.PostState} {ss : List Stmt} (hit : Framework.Buffer.resolve env id = some d)
-  (ty : d.ty = Ty.int) (old : d.val = some (Value.num x)) (rhs : Framework.Buffer.Read p c env ys e (Value.num y))
+  (ty : d.ty = Ty.int) (old : d.val = some (Value.num x))
+  (rhs :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys e
+      (Value.num y))
   (rest : Framework.Buffer.Runs p c (Framework.Buffer.assign env d.pos (Value.num y)) n ys ss Q) :
   Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.binary i "=" (Expr.var h id) e) :: ss) Q
 
 Theseus.Framework.Buffer.Runs.write {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {e l r : Expr} {i h : Info} {x y z : Int} {n j : Nat} {Q : Framework.Buffer.PostState}
-  {ss : List Stmt} (rhs : Framework.Buffer.Read p c env ys e (Value.num y))
-  (ptr : Framework.Buffer.Read p c env ys l (Value.ptr c.base)) (idx : Framework.Buffer.Read p c env ys r (Value.num z))
+  {ss : List Stmt}
+  (rhs :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys e
+      (Value.num y))
+  (ptr :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys l
+      (Value.ptr c.base))
+  (idx :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys r
+      (Value.num z))
   (nonnegative : z = ↑j) (index : ys[j]? = some x) (rest : Framework.Buffer.Runs p c env n (ys.set j y) ss Q) :
   Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.binary i "=" (Expr.binary h "[]" l r) e) :: ss) Q
 
 Theseus.Framework.Buffer.Runs.branch {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
   {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {test : Expr} {yes no : Stmt}
-  (path : Prop) [Decidable path] (guard : Framework.Buffer.Read p c env ys test (boolean (decide path)))
+  (path : Prop) [Decidable path]
+  (guard :
+    Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } env ys test
+      (boolean (decide path)))
   (positive : path → Framework.Buffer.Runs p c env n ys (yes :: ss) Q)
   (negative : ¬path → Framework.Buffer.Runs p c env n ys (no :: ss) Q) :
   Framework.Buffer.Runs p c env n ys (Stmt.branch test yes no :: ss) Q
@@ -9161,6 +9196,14 @@ Theseus.Framework.Buffer.Frame.modify {p : Program} {env : Framework.Buffer.Env}
   ∃ out,
     Logic.Exec p s cur out ∧ Framework.Buffer.Frame m store out a n (Framework.Buffer.assign env d.pos (Value.num y))
 
+Theseus.Framework.Buffer.Frame.increase {p : Program} {env : Framework.Buffer.Env} {i h : Info} {x : Int} {n : Nat}
+  {id : String} {d : Framework.Buffer.Binding} {store cur m : Memory} {a : Addr}
+  (f : Framework.Buffer.Frame m store cur a n env) (hit : Framework.Buffer.resolve env id = some d) (ty : d.ty = Ty.int)
+  (old : d.val = some (Value.num x)) (result : i.ty = Ty.int) (room : Logic.Fits (x + 1)) :
+  ∃ out,
+    Logic.Exec p (Stmt.eval (Expr.unary i "++" false (Expr.var h id))) cur out ∧
+      Framework.Buffer.Frame m store out a n (Framework.Buffer.assign env d.pos (Value.num (x + 1)))
+
 Theseus.Framework.Buffer.branchTo {p : Program} {e : Expr} {cur : Memory} {yes no : Stmt} {k : Code} {vs : Stack}
   {path : Prop} [Decidable path] (guard : Logic.Eval p e cur (boolean (decide path)) cur) :
   Logic.To p (State.live (Instr.exec (Stmt.branch e yes no) :: k) vs cur)
@@ -9181,7 +9224,9 @@ Theseus.Framework.Buffer.Runs.loop {p : Program} {c : Framework.Buffer.Input} {e
   (inv : Framework.Buffer.Invariant) (rank : Nat) (start : inv rank env n ys)
   (guard :
     ∀ (rank : Nat) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
-      inv rank ρ t xs → Framework.Buffer.Read p c ρ xs test (boolean (decide (0 < rank))))
+      inv rank ρ t xs →
+        Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } ρ xs test
+          (boolean (decide (0 < rank))))
   (body :
     ∀ (rank : Nat) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
       inv rank ρ t xs →
@@ -9197,7 +9242,9 @@ Theseus.Framework.Buffer.Runs.iterate {p : Program} {c : Framework.Buffer.Input}
   (start : inv x env n ys)
   (guard :
     ∀ (a : α) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
-      inv a ρ t xs → Framework.Buffer.Read p c ρ xs test (boolean (decide (active a))))
+      inv a ρ t xs →
+        Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c } ρ xs test
+          (boolean (decide (active a))))
   (body :
     ∀ (a : α) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
       inv a ρ t xs → active a → Framework.Buffer.Runs p c ρ t xs [step] fun ρ' t' xs' => ∃ b, lt b a ∧ inv b ρ' t' xs')
@@ -9239,8 +9286,8 @@ Theseus.Framework.Buffer.Runs.annotate {α : Type} {p : Program} {c : Framework.
   (guard :
     ∀ (s : α),
       ann.valid s →
-        Framework.Buffer.Read p c (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test
-          (boolean (decide (0 < ann.rank s))))
+        Framework.Buffer.Read p { caller := c.caller, base := c.base, available := Framework.Buffer.Values c }
+          (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test (boolean (decide (0 < ann.rank s))))
   (body :
     ∀ (s : α),
       ann.valid s →
@@ -9273,9 +9320,9 @@ Theseus.Framework.Buffer.Runs.close {p : Program} {c : Framework.Buffer.Input} {
   Framework.Buffer.Runs p c (ds :: env) n ys [] fun ρ n' ys' =>
     ∃ ds tail, ρ = ds :: tail ∧ Framework.Buffer.Runs p c tail n' ys' ss Q
 
-Theseus.Framework.Buffer.Read.int {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
-  {ys : List Int} {i : Info} {x : Int} (raw : literal i x = Value.num x) :
-  Framework.Buffer.Read p c env ys (Expr.lit i x) (Value.num x)
+Theseus.Framework.Buffer.Read.int {p : Program} {env : Framework.Buffer.Env} {ys : List Int} {i : Info} {x : Int}
+  {ctx : Framework.Buffer.ReadContext} (raw : literal i x = Value.num x) :
+  Framework.Buffer.Read p ctx env ys (Expr.lit i x) (Value.num x)
 
 Theseus.Framework.Buffer.resolveHere {env : Framework.Buffer.Env} {d : Framework.Buffer.Binding}
   {ds : List Framework.Buffer.Binding} {id : String} (eq : id = d.id) :
@@ -16994,6 +17041,27 @@ Theseus.Library.Mini.Growth.failure {g : Library.Mini.Growth} {b : Library.Mini.
   Logic.To p (State.live (Instr.exec (g.stmt i ref bound) :: k) vs g.f.before)
     (State.live (Instr.propagate g.ex :: Instr.initLocal i g.f.binding g.f.site.loc :: k) vs g.retired)
 
+Theseus.Library.Mini.Growth.failed_spec (g : Library.Mini.Growth) :
+  g.exception.blocks.size = g.f.bs.size + 9 ∧
+    g.exception.blocks[g.f.bs.size + 8]? = some (some (Library.Dynamic.Rollback.errorBlock 71)) ∧
+      (∀ (j : Nat), g.f.bs.size ≤ j → j < g.f.bs.size + 8 → g.exception.blocks[j]? = some none) ∧
+        ∀ (j : Nat), j < g.f.bs.size → g.exception.blocks[j]? = g.f.bs[j]?
+
+Theseus.Library.Mini.ParameterFrame.refusal {names : List (String × Addr)} {m : Memory} {s : Library.Mini.Site}
+  {n : Nat} {last : Addr} {b : Library.Mini.Budget} {q : Library.Mini.State} (h : Library.Mini.Ready m s q)
+  (budget : Library.Mini.PlanAt m q.plan b) {mid : Memory}
+  (ret : Library.Mini.ParameterFrame.Returning names m s n last mid) (sz : mid.blocks.size = m.blocks.size + 12)
+  (error : mid.blocks[m.blocks.size + 11]? = some (some (Library.Dynamic.Rollback.errorBlock 71)))
+  (holes : ∀ (j : Nat), m.blocks.size + 3 ≤ j → j < m.blocks.size + 11 → mid.blocks[j]? = some none)
+  (keep : ∀ (j : Nat), j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?) :
+  have out := Library.Mini.ParameterFrame.close m mid;
+  out.scopes = m.scopes ∧
+    out.blocks.size = m.blocks.size + 12 ∧
+      out.blocks[m.blocks.size + 11]? = some (some (Library.Dynamic.Rollback.errorBlock 71)) ∧
+        (∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 11 → out.blocks[j]? = some none) ∧
+          (∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) ∧
+            Library.Mini.Ready out s q ∧ Library.Mini.PlanAt out q.plan b
+
 Theseus.Library.Mini.Growth.failed_plan {g : Library.Mini.Growth} {b : Library.Mini.Budget}
   (plan : Library.Mini.PlanAt g.f.before g.r b) : Library.Mini.PlanAt g.retired g.r b
 
@@ -17592,36 +17660,9 @@ Theseus.Library.Mini.Grow.enter {m : Memory} {s : Library.Mini.Site} {n : Nat} {
         Instr.leave :: Instr.endCall Library.Mini.growName Ty.void :: k)
       vs (Library.Mini.Grow.frame m s n last).enter)
 
-Theseus.Library.Mini.Grow.Returning.dead {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
-  (h : Library.Mini.Grow.Returning m s n last out) (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size + 3) :
-  (Library.Mini.Grow.close m out).blocks[j]? = some none
-
-Theseus.Library.Mini.Grow.Returning.leave {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  (h : Library.Mini.Grow.Returning m s n last out) : out.actions = [] ∧ out.leave = Library.Mini.Grow.close m out
-
-Theseus.Library.Mini.Grow.Returning.normal {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  {p : Program} {k : Code} {vs : Stack} (h : Library.Mini.Grow.Returning m s n last out) :
-  Logic.To p (State.live (Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
-    (State.live k (Value.unit :: vs) (Library.Mini.Grow.close m out))
-
-Theseus.Library.Mini.Grow.Returning.unwind {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
-  {p : Program} {k : Code} {vs : Stack} {ex : ExceptionObject} (h : Library.Mini.Grow.Returning m s n last out) :
-  Logic.To p (State.live (Instr.propagate ex :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
-    (State.live (Instr.propagate ex :: k) vs (Library.Mini.Grow.close m out))
-
 Theseus.Library.Mini.Grow.close_kept {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
   (lt : j < m.blocks.size) (keep : out.blocks[j]? = (Library.Mini.Grow.frame m s n last).blocks[j]?) :
-  (Library.Mini.Grow.close m out).blocks[j]? = m.blocks[j]?
-
-Theseus.Library.Mini.Grow.close_Ready {m out : Memory} {t : Library.Mini.Site} {q : Library.Mini.State} {phase : Phase}
-  (h : Library.Mini.Ready out t q phase) (rt : m.constantFloor = none)
-  (free : ∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 3 → ¬q.touches t j) :
-  Library.Mini.Ready (Library.Mini.Grow.close m out) t q phase
-
-Theseus.Library.Mini.Grow.close_plan {m out : Memory} {b : Library.Mini.Budget} {r : Library.Mini.Plan}
-  (h : Library.Mini.PlanAt out r b) (rt : m.constantFloor = none)
-  (free : ∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 3 → ¬r.owns j) :
-  Library.Mini.PlanAt (Library.Mini.Grow.close m out) r b
+  (Library.Mini.ParameterFrame.close m out).blocks[j]? = m.blocks[j]?
 
 Theseus.Library.Mini.Growth.new_slots {g : Library.Mini.Growth} {b : Library.Mini.Budget} {p : Program}
   (h : Library.Mini.PlanAt g.f.before g.r b) (room : g.f.bs.size + 9 ≤ 2 ^ 31) (legal : g.cap ≤ Library.Mini.limit) :
@@ -18400,7 +18441,7 @@ Theseus.Library.Mini.Grow.Dropped.exit {m mid out : Memory} {s : Library.Mini.Si
   Logic.To p
     (State.live (Instr.expire :: Instr.propagate ex :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
     (State.live (Instr.propagate ex :: k) vs
-      (Library.Mini.Grow.close m (Library.Mini.Grow.afterScope (Library.Mini.Grow.temp m s q n last) out)))
+      (Library.Mini.ParameterFrame.close m (Library.Mini.Grow.afterScope (Library.Mini.Grow.temp m s q n last) out)))
 
 Theseus.Library.Mini.Grow.refused_rollback {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State}
   {b : Library.Mini.Budget} (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b) (n : Nat)
@@ -18413,7 +18454,8 @@ Theseus.Library.Mini.Grow.Dropped.rollback {m mid out : Memory} {s : Library.Min
   {n d : Nat} {last : Addr} {b : Library.Mini.Budget} {code : Int}
   (gone : Library.Mini.Grow.Dropped (Library.Mini.Grow.temp m s q n last) mid out s q v b code)
   (a : Library.Mini.Grow.Frontier (Library.Mini.Grow.temp m s q n last) mid v d) (h : Library.Mini.Ready m s q) :
-  have final := Library.Mini.Grow.close m (Library.Mini.Grow.afterScope (Library.Mini.Grow.temp m s q n last) out);
+  have final :=
+    Library.Mini.ParameterFrame.close m (Library.Mini.Grow.afterScope (Library.Mini.Grow.temp m s q n last) out);
   Library.Mini.Grow.RolledBack m final q.plan (16 + 9 * v.size + d) mid.blocks.size code ∧
     Library.Mini.Ready final s q ∧ Library.Mini.PlanAt final q.plan (Library.Mini.counted b v.items)
 
@@ -19323,7 +19365,8 @@ Theseus.Library.Mini.Grow.Committed.close {m mid out : Memory} {s : Library.Mini
   (done : Library.Mini.Grow.Committed (Library.Mini.Grow.temp m s q n last) mid out s q)
   (a : Library.Mini.Grow.Frontier (Library.Mini.Grow.temp m s q n last) mid v 0) (h : Library.Mini.Ready m s q)
   (next : Library.Mini.Ready out s v) (budget : Library.Mini.PlanAt out q.plan b) :
-  have final := Library.Mini.Grow.close m (Library.Mini.Grow.afterScope (Library.Mini.Grow.temp m s q n last) out);
+  have final :=
+    Library.Mini.ParameterFrame.close m (Library.Mini.Grow.afterScope (Library.Mini.Grow.temp m s q n last) out);
   Library.Mini.Grow.Completed m final s q v (17 + 7 * v.size + 2 * q.size) ∧
     Library.Mini.Ready final s v ∧ Library.Mini.PlanAt final q.plan b
 

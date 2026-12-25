@@ -18,7 +18,7 @@ theorem Scalar.Run.stopped {p : Program} {c : Scalar.View} {ρ : Env} {used : Na
   refine ⟨cur,?_,f⟩
   intro k vs
   refine To.step (u := .live (loopTest test body .skip ++ k) vs cur) rfl rfl ?_
-  exact (check cur used f _ _).trans (To.choose (b := false) rfl)
+  exact (check.eval f _ _).trans (To.choose (b := false) rfl)
 
 namespace Mutable
 open Theseus.Framework.Buffer.Scalar (View StateAt Arg)

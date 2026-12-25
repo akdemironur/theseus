@@ -1,5 +1,4 @@
 import Theseus.MemberReentry
-import Theseus.MemoryLaws
 
 namespace Theseus.Memory
 

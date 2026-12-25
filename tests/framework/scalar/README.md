@@ -23,6 +23,11 @@ empty input. Neither takes a query from the array or writes a result there.
 
 ## What the theorems cover
 
+Scalar and mutable loops use [the same read rules](../../../Theseus/Framework/RangeRules.lean)
+for locals, literals and binary expressions. A [scalar view](../../../Theseus/Framework/ScalarRead.lean)
+fixes the store to the caller. A mutable read uses the currently owned slice.
+Each supplies its own evidence for an indexed read.
+
 `Demo.LowerBound.correct` and `Demo.CountEqual.correct` prove operational
 contracts for the two definitions in the same imported [Program.lean](Program.lean).
 They cover any representable `int` key and `0 ≤ size ≤ INT_MAX`. The view

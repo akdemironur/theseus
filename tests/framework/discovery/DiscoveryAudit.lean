@@ -187,14 +187,14 @@ private def spine (env : Environment) (r : Provider) : CoreM Unit := do
   throwError "{ns} missing loop"
 
 /-- Search code is available during elaboration only. Check reachable
-    declarations by module, including private helpers with generated names.
-    DiscoverCut and DiscoverObserve also contain semantic theorems. -/
+    declarations by module, including private helpers with generated names. -/
 private def noSearch (env : Environment) (roots : List Name) : CoreM Unit := do
   let banned := [`Theseus.Framework.Discover, `Theseus.Framework.DiscoverFM,
     `Theseus.Framework.DiscoverQuery, `Theseus.Framework.DiscoverSearch, `Theseus.Framework.DiscoverSpace,
     `Theseus.Framework.DiscoverPaths, `Theseus.Framework.DiscoverResidue, `Theseus.Framework.DiscoverRegion,
     `Theseus.Framework.DiscoverDivision, `Theseus.Framework.DiscoverRender,
-    `Theseus.Framework.DiscoverPost, `Theseus.Framework.MutableFlow]
+    `Theseus.Framework.DiscoverCut, `Theseus.Framework.DiscoverObserve,
+    `Theseus.Framework.DiscoverPost, `Theseus.Framework.MutableFlow, `Theseus.Framework.LoopSyntax]
   let mut seen : NameSet := {}
   let mut todo := roots
   while let name :: rest := todo do
@@ -203,9 +203,7 @@ private def noSearch (env : Environment) (roots : List Name) : CoreM Unit := do
     seen := seen.insert name
     let some idx := env.getModuleIdxFor? name | throwError "unknown owner {name}"
     let owner := env.header.moduleNames[idx.toNat]!
-    if banned.contains owner ||
-        (owner == `Theseus.Framework.DiscoverCut && !(``Discovery.cutAlign).isPrefixOf name) ||
-        (owner == `Theseus.Framework.DiscoverObserve && !(``Discovery.dropPrevious).isPrefixOf name) then
+    if banned.contains owner then
       throwError "provider depends on {name} from {owner}"
     let some info := env.checked.get.find? name | throwError "missing {name}"
     let mut deps := info.type.getUsedConstants.toList

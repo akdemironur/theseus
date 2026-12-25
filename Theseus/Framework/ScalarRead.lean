@@ -21,8 +21,11 @@ abbrev StateAt (c : View) (cur : Memory) (n : Nat) (ρ : Env) :=
 theorem View.start (c : View) : StateAt c c.caller 0 [] :=
   Frame.empty c.runtime c.within
 
-def Reads (p : Program) (c : View) (ρ : Env) (e : Expr) (v : Value) : Prop :=
-  ∀ cur n, StateAt c cur n ρ → Eval p e cur v cur
+def View.context (c : View) : ReadContext :=
+  ⟨c.caller, c.base, fun store ys => store = c.caller ∧ ys = c.xs⟩
+
+abbrev Reads (p : Program) (c : View) (ρ : Env) (e : Expr) (v : Value) : Prop :=
+  Read p c.context ρ c.xs e v
 
 /-- A finite, silent segment for every continuation and operand stack. -/
 def Run (p : Program) (c : View) (ρ : Env) (n : Nat) (ss : List Stmt)
@@ -32,38 +35,21 @@ def Run (p : Program) (c : View) (ρ : Env) (n : Nat) (ss : List Stmt)
       To p (.live (ss.map Instr.exec ++ k) vs cur) (.live k vs out)
 
 variable {p : Program} {c : View} {ρ : Env} {e l r : Expr} {i h : Info}
-  {x y z : Int} {n j : Nat} {v : Value} {id op : String} {d : Binding}
+  {x y z : Int} {n j : Nat} {id : String} {d : Binding}
   {Q : Env → Nat → Prop} {ss body : List Stmt} {ds : List Binding}
 
-theorem Reads.localVar (hit : resolve ρ id = some d) (has : d.val = some v)
-    (typed : Shape d.ty v) (readable : v ≠ .uninit) :
-    Reads p c ρ (.cast i "LValueToRValue" (.var h id)) v :=
-  fun _ _ f => eval_read (Eval.var (f.lookup hit)) (f.slot hit has typed) readable
-
-theorem Reads.int (raw : Theseus.literal i x = .num x) :
-    Reads p c ρ (.lit i x) (.num x) := by
-  rw [← raw]
-  exact fun _ _ _ => Eval.lit
-
-theorem Reads.binary (lhs : Reads p c ρ l (.num x)) (rhs : Reads p c ρ r (.num y))
-    (order : binaryCode i op l r = [.eval l,.eval r,.binary i op false])
-    (flat : callTree? (.binary i op l r) = none)
-    (scalar : Theseus.Scalar.region? p i op l r = none)
-    (plain : isAssign op = false) (pair : (op == ",") = false)
-    (safe : integerOp i.ty op x y = .ok (.num z)) :
-    Reads p c ρ (.binary i op l r) (.num z) := by
-  intro _ _ f
-  apply Eval.binary (lhs _ _ f) (rhs _ _ f) order flat scalar
-  simp [binaryOp,plain,binaryValue,pair,safe,Bind.bind,Except.bind,Pure.pure,Except.pure]
+theorem Reads.eval {cur : Memory} {v : Value} (read : Reads p c ρ e v)
+    (f : StateAt c cur n ρ) : Eval p e cur v cur :=
+  read _ _ _ f ⟨rfl,rfl⟩
 
 theorem Reads.atIndex (ptr : Reads p c ρ l (.ptr c.base))
     (idx : Reads p c ρ r (.num z)) (nonnegative : z = ↑j) (read : c.xs[j]? = some x) :
     Reads p c ρ (.cast h "LValueToRValue" (.binary i "[]" l r)) (.num x) := by
-  intro _ _ f
+  rintro _ _ _ f ⟨rfl, _⟩
   subst z
   obtain ⟨_,_,slot,scalar⟩ := c.live j x read
   have actual := slot.transport (f.same _ f.within).symm f.runtimeNow
-  exact eval_read (eval_subscript (ptr _ _ f) (idx _ _ f) actual scalar)
+  exact eval_read (eval_subscript (ptr.eval f) (idx.eval f) actual scalar)
     actual (by intro h; cases h)
 
 theorem equal {P : Prop} [Decidable P] {t : Ty} (eq : x = y ↔ P) :
@@ -111,16 +97,14 @@ theorem Run.localInt (room : c.caller.blocks.size + n < 2^31)
     (read : Reads p c ((⟨id,n,.int,none,false⟩::ds)::ρ) e (.num x))
     (rest : Run p c ((⟨id,n,.int,some (.num x),false⟩::ds)::ρ) (n+1) ss Q) :
     Run p c (ds::ρ) n (.decl ⟨id,.int,false⟩ e :: ss) Q :=
-  prepend (fun _ f => f.initialize room plain (read _ _ (f.declare id none))) rest
+  prepend (fun _ f => f.initialize room plain (read.eval (f.declare id none))) rest
 
 theorem Run.increase (hit : resolve ρ id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
     (room : Fits (x+1))
     (rest : Run p c (assign ρ d.pos (.num (x+1))) n ss Q) :
     Run p c ρ n (.eval (.unary i "++" false (.var h id)) :: ss) Q :=
-  prepend (fun _ f => f.modify hit ty old fun loc slot =>
-    Exec.discard (Eval.preinc loc result slot.modifiable
-      (slot.load (by intro h; cases h)) room (slot.write _))) rest
+  prepend (fun _ f => f.increase hit ty old result room) rest
 
 theorem Run.localWrite (hit : resolve ρ id = some d)
     (ty : d.ty = .int) (old : d.val = some (.num x))
@@ -128,7 +112,7 @@ theorem Run.localWrite (hit : resolve ρ id = some d)
     (rest : Run p c (assign ρ d.pos (.num y)) n ss Q) :
     Run p c ρ n (.eval (.binary i "=" (.var h id) e) :: ss) Q :=
   prepend (fun _ f => f.modify hit ty old fun loc slot =>
-    Exec.discard (eval_assign (rhs _ _ f) loc slot)) rest
+    Exec.discard (eval_assign (rhs.eval f) loc slot)) rest
 
 theorem Run.branch {test : Expr} {yes no : Stmt} (path : Prop) [Decidable path]
     (guard : Reads p c ρ test (boolean (decide path)))
@@ -141,7 +125,7 @@ theorem Run.branch {test : Expr} {yes no : Stmt} (path : Prop) [Decidable path]
     · exact positive (by assumption)
     · exact negative (by assumption)
   obtain ⟨_,_,_,q,g,t⟩ := chosen cur k vs f
-  exact ⟨_,_,_,q,g,(branchTo (guard _ _ f)).trans t⟩
+  exact ⟨_,_,_,q,g,(branchTo (guard.eval f)).trans t⟩
 
 /-- Integer bindings are listed nearest first, with pointer bindings
     skipped. The read-only data is fixed by the enclosing view. -/
@@ -171,7 +155,7 @@ theorem Run.loop {α : Type} {test : Expr} {step : Stmt}
         To p (.live (loopTest test step .skip ++ tail) vs cur) (.live k vs out) := by
     induction r using Nat.strongRecOn generalizing s cur with
     | ind r ih =>
-      have check := guard s valid _ _ frame
+      have check := (guard s valid).eval frame
       cases r with
       | zero =>
         obtain ⟨_,_,_,q,g,path⟩ := exit s valid rank cur k vs frame

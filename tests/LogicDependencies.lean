@@ -1,3 +1,4 @@
+import Theseus.ProofAudit
 import Theseus.Framework.AlgorithmTemplate
 import Theseus.Framework.Assembly
 import Theseus.Framework.AuxiliaryBinary
@@ -301,40 +302,7 @@ They cannot decide whether arbitrary Lean code implements a search.
 -/
 open Lean Theseus Theseus.Logic
 
-private def dependencies (env : Environment) (roots : List Name) : CoreM NameSet := do
-  let mut seen : NameSet := {}
-  let mut todo := roots
-  while let c :: more := todo do
-    todo := more
-    if seen.contains c then continue
-    seen := seen.insert c
-    let some info := env.checked.get.find? c | throwError "unknown declaration {c}"
-    todo := info.type.getUsedConstants.toList ++ todo
-    if let some value := info.value? (allowOpaque := true) then
-      todo := value.getUsedConstants.toList ++ todo
-    if let .inductInfo ind := info then todo := ind.ctors ++ todo
-  return seen
-
-/-- Test all prefixes of a declaration, including the full name. -/
-private def blockedBy (banned : NameSet) : Name → Bool
-  | .anonymous => banned.contains .anonymous
-  | n@(.str p _) | n@(.num p _) => banned.contains n || blockedBy banned p
-
-private def audit (label : String) (roots banned required : List Name)
-    (isolated : NameSet := {}) : CoreM Unit := do
-  if roots.isEmpty then throwError "{label} has no declarations to check"
-  let env ← getEnv
-  let used ← dependencies env roots
-  -- A blocked module can contribute thousands of declaration prefixes.
-  let blocked := NameSet.ofList banned
-  for c in used do
-    if let some (.axiomInfo _) := env.checked.get.find? c then
-      unless [``propext,``Classical.choice,``Quot.sound].contains c do
-        throwError "{label} depends on unexpected axiom {c}"
-    if isolated.contains c || blockedBy blocked c then
-      throwError "{label} depends on {c}"
-  for c in required do
-    unless used.contains c do throwError "{label} no longer uses {c}"
+open Theseus.ProofAudit (audit)
 
 /-- Check the imported modules too. An unused implementation proof would
 escape a test following just the proof terms. -/
@@ -980,6 +948,7 @@ private def checkSeekClients (seekModules priorSearch bounded executions : List 
     `Theseus.Library.Search.Links,`Theseus.Applications.SeekLink,`Theseus.Applications.SeekWitness,
     `Theseus.Applications.SeekResults,`Theseus.Library.Search.Operators,`Theseus.Library.Search.CursorState]
   importBarrier seekCallers seekIsolation
+  importBarrier [`Theseus.Library.Search.ClientStorage] (seekIsolation ++ seekCallers)
   importBarrier [`Theseus.Applications.SeekClient.Interface] [`Theseus.Library.Search.Pointer,
     `Theseus.Library.Search.Cursor,`Theseus.Applications.SeekGuarded]
   importBarrier [`Theseus.Applications.SeekLink] (priorSearch ++ [`Theseus.Applications.SeekWitness])
@@ -1011,7 +980,8 @@ private def checkSeekClients (seekModules priorSearch bounded executions : List 
   audit "Abstract search including private helpers" callerRoots abstractSearch [] excludeSeekClient
   audit "Open caller with framing" [``Applications.SeekClient.verify] abstractSearch
     [``Library.Search.Spec,``Library.Search.Spec.framed,``Library.Search.values.split,``Library.Search.values.join,
-     ``Applications.SeekClient.reclaimed,``Applications.SeekClient.cleanup,``Applications.SeekClient.callAt,
+     ``Applications.SeekClient.reclaimed,``Applications.SeekClient.cleanup,
+     ``Library.Search.Caller.drained,``Library.Search.Caller.retireArray,``Applications.SeekClient.callAt,
      ``Library.Search.RangeSite.grant,``Library.Search.RangeSite.collect,``Step] excludeSeekClient
   for (client,src,verified,safe,witness,result) in [
       (``Applications.SeekClient.pointerCaller,``Library.Search.pointer,``Applications.SeekClient.verifiedPointer,
@@ -1750,6 +1720,11 @@ private def checkFailedConstruction (bounded executions : List Name) (isolated :
 -- Keep analytical proposals separate from proofs about physical calls.
 -- In particular, immutable coordinates added for search buy no stack slots.
 private def checkDiscovery (isolated : NameSet) : CoreM Unit := do
+  importBarrier [`Theseus.Framework.DiscoverObserve, `Theseus.Framework.DiscoverQuery]
+    [`Theseus.Framework.DiscoverOps, `Theseus.Framework.DiscoverLoop, `Theseus.Framework.DiscoverPost,
+     `Theseus.Framework.DiscoverRender, `Theseus.Framework.MutableInfer, `Theseus.Framework.RangeRules]
+  importBarrier [`Theseus.Framework.DiscoverRender, `Theseus.Framework.DiscoverPost]
+    [`Theseus.Framework.DiscoverOps, `Theseus.Framework.MutableInfer]
   let physical := [`Theseus.Library,`Theseus.Applications,``Theseus.run,
     `Theseus.Framework.Buffer.LoopSyntax,
     ``Framework.Buffer.Discovery.suggest,``Framework.Buffer.Discovery.readQuery,
@@ -1898,6 +1873,8 @@ private def frameworkImports (shared : List Name) : CoreM (List Name) := do
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 50000000 in
 run_cmd Lean.Elab.Command.liftCoreM do
+  importBarrier [`Theseus.ControlSteps, `Theseus.ClassStorage, `Theseus.MemoryOps]
+    [`Theseus.MemoryLaws]
   let (universal, isolated) ← modules
   let header := (← getEnv).header
   let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m
@@ -2892,6 +2869,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Mini.Witness].contains mod
   let growthModules := header.moduleNames.toList.filter ((`Theseus.Applications.Growth).isPrefixOf ·)
   importBarrier growthModules priorGrowth
+  importBarrier [`Theseus.Library.Mini.ParameterFrame] (priorGrowth ++ growthModules)
   let mut growthAux := []
   let mut growthDecls : Std.HashMap Name ConstantInfo := {}
   for mod in header.moduleNames, data in header.moduleData do

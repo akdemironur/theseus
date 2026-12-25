@@ -1,4 +1,5 @@
-import Theseus.Framework.MutableInfer
+import Theseus.Memory
+import Lean
 
 /-! Project an immutable list partition from a direct return equality.
     Its bound and its relation to a comparison are separate proof obligations. -/
@@ -64,25 +65,5 @@ def declareCut (ns : Lean.Name) : MetaM Bool := do
   addDecl (.defnDecl { name, levelParams := [], type, value, hints := .regular 1, safety := .safe })
   enableRealizationsForConst name
   return true
-
-macro "discovery_cut_bound " obs:ident : tactic =>
-  `(tactic| (intros; unfold $obs; exact List.findIdx_le_length))
-
-theorem cutAlign {xs a : List Int} {p : Int → Bool} {i : Nat} {Q : Prop}
-    (same : a = xs) (ordered : xs.Pairwise (· ≤ ·)) (inside : i < xs.length)
-    (rising : ∀ x y : Int, x ≤ y → p x = true → p y = true)
-    (comparison : p (Mutable.cell a i) = false ↔ Q) :
-    i < xs.findIdx p ↔ Q := by
-  have read : Mutable.cell a i = xs[i] := by
-    rw [same, Mutable.cell, List.getElem?_eq_getElem inside]
-    rfl
-  rw [← Scalar.partitionAt p xs ordered rising i inside, ← read]
-  exact comparison
-
-macro "discovery_cut_align " same:term:arg ordered:term:arg inside:term:arg : tactic =>
-  `(tactic| (
-    apply cutAlign $same $ordered $inside
-    · simp only [decide_eq_true_eq] <;> intros <;> omega
-    · simp only [decide_eq_false_iff_not] <;> omega))
 
 end Theseus.Framework.Buffer.Discovery

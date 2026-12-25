@@ -44,7 +44,7 @@ that the execution model needs from those files.
 
 | Subject | Model modules | Examples of proof or interpreter imports |
 |---|---|---|
-| Program and values | `Syntax`, `Float`, `Memory`, `Operators` | `FloatLaws`, `MemoryLaws` |
+| Program and values | `Syntax`, `Float`, `Memory`, `Operators` | `FloatLaws`, `MemoryOps`, `MemoryLaws` |
 | Storage and subobjects | `ObjectStorage`, `MemberReentry` | `ClassStorage`, `ClassShape`, `NestedSlot`, `TreeTransition`, `LocalTarget`, `ClassTarget`, `ScalarTarget` |
 | Replacement | `ObjectReplacement` | `Replacement`, `Placement`, `ClassPlacement` |
 | Control and calls | `Control`, `Dispatch`, `Scalar`, `Evaluation` | `ControlSteps`, `ScalarFragment`, `ScalarChoices`, `ScalarMachine`, `CallChains` |
@@ -62,6 +62,8 @@ also contains model definitions.
 
 Existing proofs may need an explicit import from the last column. For
 `FP.pack`, `FP.Category` and `FP.classify`, import `Theseus.FloatLaws`.
+The interpreter imports storage operations from `Theseus.MemoryOps`. Proofs
+that connect those operations to the model import `Theseus.MemoryLaws`.
 For `RollbackTrace.Walk.trans`, import `Theseus.SemanticLaws`. For
 `Behavior.exists_run`, import `Theseus.Logic.SegmentSound`. Review the
 change in model identity before revising an existing lock.

@@ -1,3 +1,4 @@
+import Theseus.ProofAudit
 import Lean
 import Theseus.LifetimeCommon
 import Theseus.CoreLifetime
@@ -14,26 +15,7 @@ This is a check for dependencies on specific implementations, not a
 decision procedure for whether an arbitrary proof uses bounded search. -/
 open Lean Theseus
 
-private def dependencies (env : Environment) (roots : List Name) : CoreM NameSet := do
-  let mut seen : NameSet := {}
-  let mut todo := roots
-  while let c :: more := todo do
-    todo := more
-    if seen.contains c then continue
-    seen := seen.insert c
-    let some info := env.checked.get.find? c | throwError "unknown declaration {c}"
-    todo := info.type.getUsedConstants.toList ++ todo
-    if let some value := info.value? (allowOpaque := true) then
-      todo := value.getUsedConstants.toList ++ todo
-    if let .inductInfo ind := info then todo := ind.ctors ++ todo
-  return seen
-
-private def verifyRegion (label : String) (roots banned required : List Name) : CoreM Unit := do
-  let used ← dependencies (← getEnv) roots
-  for c in used do
-    if banned.any (·.isPrefixOf c) then throwError "{label} depends on {c}"
-  for c in required do
-    unless used.contains c do throwError "{label} no longer uses {c}"
+open Theseus.ProofAudit (audit)
 
 /-- Include all theorems in the general and symbolic modules. Select
 by source module so that private helpers and reopened namespaces count. -/
@@ -55,26 +37,26 @@ run_cmd do
   let future := [``Theseus.Step,``Reaches,``Ledger.Walk,``RollbackTrace.Walk,
     ``CoreLife.SafeCut,``CoreLife.Stable,``CoreLife.Closed.terminates]
   Lean.Elab.Command.liftCoreM do
-    verifyRegion "Admission" [``CoreLife.Accepted] (excluded ++ examples ++ future ++ [``CoreLife.Invariant])
+    audit "Admission" [``CoreLife.Accepted] (excluded ++ examples ++ future ++ [``CoreLife.Invariant])
       [``CoreLife.screen,``CoreLife.Local,``CoreLife.Assertion,``CoreLife.outgoing,
        ``Owned.forest,``Owned.rosters,``Owned.frame,``Owned.layout,``Ledger.update]
-    verifyRegion "Invariant" [``CoreLife.Invariant]
+    audit "Invariant" [``CoreLife.Invariant]
       (excluded ++ examples ++ future ++ [``CoreLife.Accepted,``CoreLife.Local,``CoreLife.Assertion])
       [``Ledger.replay,``Ledger.Chronological,``Owned.Forest]
     let symbolic (m : String) := m.startsWith "Theseus.Repair" || m.startsWith "Theseus.OwnedExample"
     let general ← proofRoots fun m =>
       (m.startsWith "Theseus.Ledger" || m.startsWith "Theseus.Core" || m.startsWith "Theseus.Owned") &&
       !symbolic m && !["Theseus.CoreExamples","Theseus.CoreRejection","Theseus.CoreGround"].contains m
-    verifyRegion "Interval results" [``CoreLife.lifetime_guarantees]
+    audit "Interval results" [``CoreLife.lifetime_guarantees]
       [``Ledger.replay_root_cleanup,``Ledger.replay_drain,``Ledger.replay_build]
       [``Ledger.replay_ordered,``Ledger.replay_since_registration,``Ledger.replay_to_exit]
-    verifyRegion "General proofs" general (excluded ++ examples)
+    audit "General proofs" general (excluded ++ examples)
       [``successors_complete,``CoreLife.prefix_safety,``CoreLife.Closed.terminates,
        ``CoreLife.lifetime_guarantees,``CoreLife.Accepted.saved,``CoreLife.Accepted.explicit_protocol,
        ``CoreLife.Accepted.normal_cleanup,``CoreLife.Accepted.fold_frames,``Owned.Roster.complete]
-    verifyRegion "Symbolic applications" (← proofRoots symbolic) excluded
+    audit "Symbolic applications" (← proofRoots symbolic) excluded
       [``CoreLife.Straight.join,``CoreLife.Region.fork,``CoreLife.To.thenRegion,
        ``CoreLife.Repair.Join.repeated_choices,``OwnedExample.outer_frame_at,``OwnedExample.local_catches,
        ``OwnedExample.exact]
-    verifyRegion "Closed example control" [``Fixture.retry_verified] []
+    audit "Closed example control" [``Fixture.retry_verified] []
       [``CoreLife.ground,``Fixture.checks,``CoreLife.lifetime_safety]

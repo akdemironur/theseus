@@ -9,12 +9,6 @@ namespace Theseus.Framework.Buffer.Discovery
 
 open Linear Lean Meta
 
-structure Query where
-  domain : List Form
-  result : List Form
-  permutation : Bool
-  deriving Inhabited
-
 private structure Inputs where
   space : Space
   xs : Lean.Expr

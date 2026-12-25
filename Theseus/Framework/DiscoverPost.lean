@@ -1,4 +1,5 @@
-import Theseus.Framework.MutableInfer
+import Theseus.Framework.MutableCall
+import Theseus.Framework.MutableVC
 import Theseus.Framework.DiscoverQuery
 
 /-! Project pointwise predicates out of an elaborated relational postcondition.
