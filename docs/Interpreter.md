@@ -1,10 +1,15 @@
 # Interpreting C++20 with Theseus
 
+Use the standalone interpreter when you want to run a single `.cpp` file
+directly in Theseus’s C++20 model — for example to inspect step-by-step
+transitions (`--trace`), track heap allocations (`--allocations`), or explore
+unspecified evaluation orders (`--all`) without writing any Lean proofs.
+
 Clang resolves names and types. The [frontend](Frontend.md) translates
-the elaborated syntax tree into a Lean value. A machine then executes one
+the elaborated syntax tree into a Lean value, and a machine executes one
 [transition](../DESIGN.md#what-should-count-as-one-transition) at a time.
-The interpreter runs the model. For instructions on proving a property of
-one imported function, see the [verification walkthrough](../README.md).
+To prove properties about functions inside a CMake project, see the
+[Dart walkthrough](DartWalkthrough.md) or the [CLI guide](Terminal.md).
 
 ## Run a program
 

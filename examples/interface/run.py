@@ -132,6 +132,7 @@ def demo(out):
     audit = run(corrected, cli, "trust", "--target", "gate", "--expect-lock", fixed)
     require(audit["trust"]["replay"] == "empty-kernel", "missing independent audit")
     (corrected / "trust.json").write_text(json.dumps(audit, indent=2) + "\n")
+    show("    App.frontier          exact criterion for all 16 masks")
     show("    App.intervalPolicy    1024 input pairs at the rule level")
     show("    App.result            six triples at the machine level")
     show("    theseus trust         semantic    empty-kernel")

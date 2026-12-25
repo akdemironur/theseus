@@ -56,35 +56,6 @@ for (const button of inputs) {
   })
 }
 
-const sections = Array.from(document.querySelectorAll('main section'))
-const menu = document.getElementById('chapter')
-const links = document.querySelectorAll('#chapters a')
-links.forEach((link, i) => menu.add(new Option((i + 1) + '. ' + link.textContent, link.hash)))
-menu.add(new Option('SDK setup', '#setup'))
-menu.addEventListener('change', () => { location.hash = menu.value })
-
-document.querySelector('.skip').addEventListener('click', event => {
-  event.preventDefault()
-  sections.find(section => !section.hidden).focus()
-})
-
-function showChapter(navigated) {
-  const section = sections.find(s => s.id === location.hash.slice(1)) || sections[0]
-  for (const other of sections) other.hidden = other !== section
-  for (const link of links) {
-    if (link.hash === '#' + section.id) link.setAttribute('aria-current', 'step')
-    else link.removeAttribute('aria-current')
-  }
-  menu.value = '#' + section.id
-  document.title = section.querySelector('h1').textContent + ' · Theseus'
-  if (navigated) section.focus({preventScroll:true})
-  window.scrollTo(0, 0)
-}
-for (const section of sections) section.tabIndex = -1
-document.body.classList.add('ready')
-window.addEventListener('hashchange', () => showChapter(true))
-showChapter(false)
-
 // Color Lean source without changing the text a reader selects.
 for (const block of document.querySelectorAll('pre[data-dart="spec"] code, pre[data-dart="proof"] code')) {
   const tokens = block.textContent.split(/(--[^\n]*|\b(?:def|theorem|import|open|namespace|end|private|match|with|fun|by|then|else|if|let|Claim|expected|observed|result)\b)/)

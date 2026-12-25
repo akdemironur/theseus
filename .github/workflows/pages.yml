@@ -8,7 +8,12 @@ on:
       - site/**
       - examples/dart/**
       - tests/terminal/dart_example.py
+      - examples/interface/**
+      - scripts/interface/evidence.py
+      - tests/terminal/interface_example.py
+      - tests/terminal/interface_demo.js
       - README.md
+      - docs/DartWalkthrough.md
   workflow_dispatch:
     inputs:
       publish:
@@ -27,10 +32,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Check and stage the walkthrough and CMake project
+      - name: Check and stage both examples and the CMake project
         run: |
           python3 tests/terminal/dart_example.py
-          for file in index.html guide.css guide.js dart.zip catalog/index.html; do
+          python3 -B tests/terminal/interface_example.py
+          node tests/terminal/interface_demo.js
+          for file in index.html guide.css chapters.js home.js guide.js dart.zip dart/index.html catalog/index.html \
+              interface/index.html interface/demo.css interface/evidence.js interface/rules.js interface/demo.js; do
             test "$(realpath "site/$file")" = "$PWD/site/$file"
             test -s "site/$file"
             install -Dm644 "site/$file" "$RUNNER_TEMP/pages/$file"

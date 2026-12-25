@@ -3,447 +3,319 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Use Theseus to check Dart's original C++ power-of-two function, write a specification in Lean 4 and verify the fix for every unsigned 32-bit input.">
+<meta name="description" content="Theseus models C++20 functions in Lean 4 from your CMake project so you can prove properties for all inputs or catch bugs missed by tests.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Theseus · Checking a C++ function with Lean 4</title>
+<title>Theseus · Formal verification for C++20 in Lean 4</title>
 <link rel="stylesheet" href="guide.css">
-<script defer src="guide.js"></script>
+<script defer src="home.js"></script>
 </head>
 <body>
-<a class="skip" href="#guide">Skip to the example</a>
+<a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="wrap mast">
-    <a href="#original" class="brand" aria-label="Theseus home">
+    <a href="index.html" class="brand" aria-label="Theseus home">
       <svg viewBox="0 0 42 38" aria-hidden="true">
         <path fill="currentColor" d="M20 1 4 23h16zm3 4v18h14zM1 26h40l-8 8H10z"/>
         <path fill="none" stroke="currentColor" stroke-width="1.5" d="M7 37h28"/>
       </svg>
       Theseus
     </a>
-    <span class="tagline">C++ verification with Lean 4</span>
-    <nav aria-label="Project links">
-      <a href="#setup">SDK setup</a>
-      <a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">CLI guide</a>
+    <span class="tagline">C++20 semantics and verification in Lean 4</span>
+    <nav aria-label="Primary">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="dart/index.html">Dart walkthrough</a>
+      <a href="interface/index.html">Eval-order demo</a>
+      <a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">Docs</a>
       <a href="https://github.com/akdemironur/theseus">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </div>
 </header>
-<div class="wrap layout">
-  <aside>
-    <nav aria-label="Walkthrough" id="chapters">
-      <div class="label">Dart VM example</div>
-      <ol>
-        <li><a href="#original">The original function</a></li>
-        <li><a href="#import">Build and import</a></li>
-        <li><a href="#spec">Write the specification</a></li>
-        <li><a href="#session">Check zero in a session</a></li>
-        <li><a href="#proof">Write the proof</a></li>
-        <li><a href="#fix">Apply Dart’s fix</a></li>
-        <li><a href="#verify">Verify and replay</a></li>
-      </ol>
-    </nav>
-    <div class="download">
-      <a href="dart.zip" download><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1v10m-4-4 4 4 4-4M2 11v5h14v-5"/></svg> Download project</a>
-      <span>CMake · C++20 · ZIP</span>
-    </div>
-  </aside>
-  <main id="guide">
-    <label class="mobile-nav">Jump to a step <select id="chapter" aria-label="Walkthrough step"></select></label>
-    <section id="original">
-      <div class="label">01 / 07 &nbsp; The original function</div>
-      <h1>Is zero a power of two?</h1>
-      <p class="lead">The first five powers of two are 1, 2, 4, 8 and 16. In 2013, the Dart compiler used a C++ function that also counted zero. Its <a href="https://github.com/dart-lang/sdk/blob/eb5906ef0147badf04839f47343d4c82772882cc/runtime/vm/utils_test.cc#L41-L46">unit test</a> expected <code>true</code> for zero.</p>
-      <p>Theseus checks a C++ function against a rule you write in Lean 4. This rule is called a <a href="#spec">specification</a>. Here we want <code>true</code> only for powers of two, so we expect <code>false</code> for zero.</p>
 
+<main id="main" class="wrap home-main">
+  <section class="home-hero">
+    <div class="label">C++20 · Clang 22 · Lean 4</div>
+    <h1>Verify C++20 functions in Lean 4.</h1>
+    <p class="lead">Theseus reads real C++ functions from your CMake build using Clang, translates them into an executable C++20 model in Lean 4, and lets you prove properties for every input — or catch bugs hidden by unit tests and compiler evaluation orders.</p>
+    <div class="btn-row">
+      <a class="btn primary" href="dart/index.html">Follow the Dart bug walkthrough →</a>
+      <a class="btn" href="interface/index.html">Explore the evaluation-order demo →</a>
+      <a class="btn" href="https://github.com/akdemironur/theseus">Source on GitHub ↗</a>
+    </div>
+  </section>
+
+  <section class="home-section" id="examples">
+    <div class="label">Concrete examples</div>
+    <h2>Three things Theseus actually outputs</h2>
+    <p class="section-intro">Tests check a handful of inputs under one compiler evaluation order. Theseus checks the rule you state across all inputs in your specification, across every C++20 evaluation order, and even tells you when a failed proof is caused by weak proof rules rather than broken C++.</p>
+
+    <div class="tabs" role="tablist" aria-label="Example previews">
+      <button type="button" role="tab" aria-selected="true" data-preview-tab="dart">1. Edge-case bug (Dart VM)</button>
+      <button type="button" role="tab" aria-selected="false" data-preview-tab="order">2. Evaluation-order bug (UTF-8)</button>
+      <button type="button" role="tab" aria-selected="false" data-preview-tab="diag">3. Proof diagnosis (code vs. rules)</button>
+    </div>
+
+    <div data-preview-panel="dart">
       <div class="experiment">
-        <div class="versions" role="group" aria-label="Source version">
-          <button type="button" data-version="old" aria-pressed="true">Original</button>
-          <button type="button" data-version="fixed" aria-pressed="false">Dart’s fix</button>
-          <a id="source-link" href="https://github.com/dart-lang/sdk/blob/eb5906ef0147badf04839f47343d4c82772882cc/runtime/platform/utils.h#L31-L34">utils.h · 31–34 ↗</a>
+        <div class="versions" role="group" aria-label="Dart source version">
+          <button type="button" data-dart-version="old" aria-pressed="true">Original (2013)</button>
+          <button type="button" data-dart-version="fixed" aria-pressed="false">Dart’s fix</button>
+          <a href="https://github.com/dart-lang/sdk/blob/eb5906ef0147badf04839f47343d4c82772882cc/runtime/platform/utils.h#L31-L34">utils.h ↗</a>
         </div>
         <pre class="sample"><code><span class="kw">template</span>&lt;<span class="kw">typename</span> T&gt;
 <span class="kw">static inline bool</span> <span class="fn">IsPowerOfTwo</span>(T x) {
-    <span class="kw">return</span> <span id="predicate">(x &amp; (x - 1)) == 0</span>;
+    <span class="kw">return</span> <span id="home-dart-predicate">(x &amp; (x - 1)) == 0</span>;
 }</code></pre>
         <div class="inspect">
-          <div class="inputs" role="group" aria-label="Recorded unsigned inputs">
+          <div class="inputs" role="group" aria-label="Recorded unsigned 32-bit inputs">
             <span>Input <code>x</code></span>
-            <button type="button" aria-pressed="true">0</button>
-            <button type="button" aria-pressed="false">1</button>
-            <button type="button" aria-pressed="false">2</button>
-            <button type="button" aria-pressed="false">3</button>
-            <button type="button" aria-pressed="false">4</button>
-            <button type="button" aria-pressed="false">2147483648</button>
-            <button type="button" aria-pressed="false">4294967295</button>
+            <button type="button" data-dart-input aria-pressed="true">0</button>
+            <button type="button" data-dart-input aria-pressed="false">1</button>
+            <button type="button" data-dart-input aria-pressed="false">2</button>
+            <button type="button" data-dart-input aria-pressed="false">3</button>
+            <button type="button" data-dart-input aria-pressed="false">4</button>
+            <button type="button" data-dart-input aria-pressed="false">2147483648</button>
+            <button type="button" data-dart-input aria-pressed="false">4294967295</button>
           </div>
-          <div aria-live="polite" aria-atomic="true">
+          <div aria-live="polite">
             <div class="compare">
-              <span>C++ returned <strong id="actual">true</strong></span>
-              <span>Rule requires <strong id="wanted">false</strong></span>
-              <b id="verdict" class="differs">Mismatch</b>
+              <span>C++ returned <strong id="home-dart-actual">true</strong></span>
+              <span>Spec requires <strong id="home-dart-wanted">false</strong></span>
+              <b id="home-dart-verdict" class="badge differs">Mismatch (bug)</b>
             </div>
-            <p id="reason">For an unsigned 32-bit input, 0 − 1 wraps to 4,294,967,295. A bitwise AND with zero gives zero, so the original comparison returns true.</p>
+            <p id="home-dart-reason" class="reason"></p>
           </div>
         </div>
       </div>
-      <p class="caption">Recorded results for seven inputs to <code>IsPowerOfTwo&lt;unsigned int&gt;</code>.
-      <a href="https://github.com/dart-lang/sdk/commit/e174a4c18e170bd4b58e4894e14be493066a805c">Dart’s patch</a>
-      explains how the compiler generated incorrect code for <code>x ? 0 : 0</code>.</p>
-      <p>We’ll reproduce the error, write down what we expect, then check the fix for every unsigned 32-bit input. You can read the recorded steps here or run the commands locally.</p>
-      <div class="pager"><a class="next" href="#import">Build and import <span>→</span></a></div>
-    </section>
+      <p class="caption">Dart’s own unit test expected <code>true</code> for zero, which led to miscompiled code for <code>x ? 0 : 0</code>. In the walkthrough, Theseus pinpoints zero as a counterexample, then verifies Dart’s one-line fix for all 4,294,967,296 <code>unsigned int</code> values. <a href="dart/index.html">Read the full Dart walkthrough →</a></p>
+    </div>
 
-    <section id="import">
-      <div class="label">02 / 07 &nbsp; Build and import</div>
-      <h1>Run the original C++ code</h1>
-      <p class="lead">The example calls one function from Dart’s original header. You only need to build a small CMake program.</p>
-      <p>To run it yourself, <a href="#setup">install the Theseus SDK</a> first.
-      <a href="dart.zip" download>Download the project</a>, then run these commands in the directory containing <code>dart.zip</code>.</p>
-      <h2>Build the example</h2>
-      <div class="code"><div class="bar">Shell</div><pre><code>unzip dart.zip -d dart
-cd dart</code></pre></div>
-      <p>Stay in this directory for the rest of the walkthrough.</p>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="build"><code>cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build build
-./build/power</code></pre></div>
-      <details>
-        <summary>See what CMake builds</summary>
-        <p><code>main.cpp</code> calls the same function seven times and prints each answer.</p>
-        <div class="code"><div class="bar">main.cpp</div><pre><code>#include "platform/utils.h"
-#include &lt;cstdio&gt;
+    <div data-preview-panel="order" hidden>
+      <div class="experiment">
+        <div class="versions" role="group" aria-label="Evaluation order check">
+          <button type="button" data-order-mode="one" aria-pressed="false">One order (test)</button>
+          <button type="button" data-order-mode="all" aria-pressed="true">All C++20 orders</button>
+          <button type="button" data-order-mode="fixed" aria-pressed="false">Fixed C++</button>
+          <a href="https://github.com/akdemironur/theseus/blob/master/examples/interface/decoder.cpp">decoder.cpp ↗</a>
+        </div>
+        <pre class="sample"><code id="home-order-code"></code></pre>
+        <div class="inspect" aria-live="polite">
+          <div class="compare compare-tight">
+            <span>Input UTF-8 bytes <strong>224 128 128</strong> (overlong, must reject)</span>
+            <b id="home-order-verdict" class="badge differs"></b>
+          </div>
+          <div id="home-order-rows" class="orders-preview"></div>
+          <p id="home-order-reason" class="reason"></p>
+        </div>
+      </div>
+      <p class="caption">After verifying the C++ fix across all 128 execution paths, the same demo also shows how Theseus tells a buggy function apart from an incomplete set of proof rules. <a href="interface/index.html">Open the full interactive demo →</a></p>
+    </div>
 
-int main() {
-    const unsigned int inputs[] = {0u, 1u, 2u, 3u, 4u, 2147483648u, 4294967295u};
-    for (unsigned int x : inputs) {
-        bool result = dart::Utils::IsPowerOfTwo(x);
-        std::printf("%u -&gt; %s\n", x, result ? "true" : "false");
-    }
-    return 0;
-}</code></pre></div>
-        <div class="code"><div class="bar">CMakeLists.txt</div><pre><code>cmake_minimum_required(VERSION 3.18)
-project(power LANGUAGES CXX)
+    <div data-preview-panel="diag" hidden>
+      <div class="experiment">
+        <div class="versions" role="group" aria-label="Interface diagnosis run">
+          <button type="button" data-diag-mode="missing" aria-pressed="true">Before fix (insufficient_abstraction)</button>
+          <button type="button" data-diag-mode="fixed" aria-pressed="false">After 2-bit interface fix (verified)</button>
+          <a href="interface/index.html#diagnose">Full interactive view →</a>
+        </div>
+        <pre class="sample"><code id="home-diag-terminal"></code></pre>
+        <div class="inspect" aria-live="polite">
+          <div class="compare compare-tight">
+            <span>Recorded output from <code>scripts/theseus-interface</code></span>
+            <b id="home-diag-badge" class="badge differs"></b>
+          </div>
+          <p id="home-diag-summary" class="reason"></p>
+          <ul id="home-diag-notes" class="diag-notes"></ul>
+        </div>
+      </div>
+      <p class="caption">Notice both runs keep the exact same <code>lock 2b1c17829ac9</code> — the C++ code never changed. Only the two 1-bit checks (<code>E0</code>, <code>ED</code>) exposed to the proof interface changed. <a href="interface/index.html#diagnose">Try all 16 rule combinations in the interactive demo →</a></p>
+    </div>
+  </section>
 
-add_executable(power main.cpp)
-target_compile_features(power PRIVATE cxx_std_20)
-target_include_directories(power PRIVATE .)
-target_compile_definitions(power PRIVATE NDEBUG)</code></pre></div>
-        <p>The five headers under <code>platform/</code> come from the <a href="https://github.com/akdemironur/theseus/blob/master/examples/dart/SOURCES.md">Dart SDK revision before the fix</a>.</p>
-      </details>
-      <div class="output"><div class="bar">Output of ./build/power</div><pre><code><mark>0 -&gt; true</mark>
-1 -&gt; true
-2 -&gt; true
-3 -&gt; false
-4 -&gt; true
-2147483648 -&gt; true
-4294967295 -&gt; false</code></pre></div>
-      <h2>Select the function</h2>
-      <p>CMake wrote the compiler command to <code>build/compile_commands.json</code>.
-      Theseus reads it to find the headers and types used in your build.</p>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="select"><code>theseus init
+  <section class="home-section" id="how-it-works">
+    <div class="label">Workflow</div>
+    <h2>How a verification run works</h2>
+    <p class="section-intro">You do not rewrite your C++ project in another language. Theseus hooks into your existing CMake build and generates a Lean 4 workspace next to it.</p>
+
+    <ol class="pipeline">
+      <li>
+        <span class="step-num">01 · BUILD</span>
+        <h3>Use your real CMake build</h3>
+        <p>Export <code>compile_commands.json</code> with Clang 22. Theseus reads the exact flags, defines, and header paths your project already uses.</p>
+      </li>
+      <li>
+        <span class="step-num">02 · IMPORT</span>
+        <h3>Select a C++ function</h3>
+        <p>Run <code>theseus inspect</code> and <code>theseus generate</code>. Clang resolves types and overloads; Theseus emits a Lean model of that function in <code>Imported.lean</code>.</p>
+      </li>
+      <li>
+        <span class="step-num">03 · SPECIFY</span>
+        <h3>Write the rule &amp; test interactively</h3>
+        <p>State what the function must return in <code>Spec.lean</code>, lock it with <code>theseus lock</code>, and probe concrete inputs or tactics in <code>theseus session</code>.</p>
+      </li>
+      <li>
+        <span class="step-num">04 · VERIFY</span>
+        <h3>Check and replay independently</h3>
+        <p><code>theseus verify</code> and <code>theseus replay</code> re-translate the C++, check the proof, and replay the compiled modules in <code>leanchecker</code>.</p>
+      </li>
+    </ol>
+
+    <div class="code">
+      <div class="bar"><span>Typical CLI session</span> project root</div>
+      <pre><code>theseus init
 theseus inspect --function 'dart::Utils::IsPowerOfTwo&lt;unsigned int&gt;(unsigned int)' --target power
-theseus generate</code></pre></div>
-      <p><code>inspect</code> selects the version that takes an <code>unsigned int</code>.
-      Look for <code>platform/utils.h:32</code>. We named this target <code>power</code>.</p>
-      <h2>What did Theseus generate?</h2>
-      <p>Open the new folder <code>verification/power/</code> in your editor.</p>
-      <dl class="files">
-        <dt>Imported.lean</dt><dd>The C++ function translated into Lean. Theseus maintains this file.</dd>
-        <dt>source.json</dt><dd>A record of the source and build settings. Theseus maintains this too.</dd>
-        <dt>Spec.lean</dt><dd><b>You write the rule here.</b> The file starts with a placeholder.</dd>
-        <dt>Proof.lean</dt><dd>You’ll show why the function meets your rule here. Keep the draft for now.</dd>
-      </dl>
-      <div class="pager"><a href="#original">← Previous</a><a class="next" href="#spec">Write the specification <span>→</span></a></div>
-    </section>
+theseus generate          # creates verification/power/{Imported,Spec,Proof}.lean
+theseus lock              # pins the reviewed C++ source and Spec.lean
+theseus verify --target power
+theseus replay --target power</code></pre>
+    </div>
+  </section>
 
-    <section id="spec">
-      <div class="label">03 / 07 &nbsp; Write the specification</div>
-      <h1>What should the function return?</h1>
-      <p class="lead">A specification, or spec, describes what the function should do. You write it in <code>verification/power/Spec.lean</code>. Theseus generates the file and leaves a placeholder for your rule.</p>
-      <p>For a 32-bit unsigned integer, the function should return <code>true</code> exactly when the input equals 2 raised to a power from 0 through 31. This includes 1, since 2⁰ is 1. It excludes 0.</p>
-      <h2>How to express the rule in Lean</h2>
-      <div class="code"><div class="bar">The rule you write · part of Spec.lean</div>
-        <pre><code><span class="kw">def</span> <span class="fn">expected</span> (x : Nat) : Bool :=
-  (List.range 32).any fun k =&gt; x == 2 ^ k</code></pre>
+  <section class="home-section" id="scope">
+    <div class="label">Capabilities and limits</div>
+    <h2>What Theseus models — and where it stops</h2>
+    <p class="section-intro">Formal verification is only useful when the boundary is clear. Here is what the C++20 model covers today and what remains outside its guarantee.</p>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="label">Modeled in Lean 4</div>
+        <h3>Supported C++20 subset (x86-64 Linux, LP64)</h3>
+        <ul>
+          <li><strong>Scalars &amp; UB:</strong> signed/unsigned integers, bitwise ops, signed overflow and shift UB, IEEE-754 finite <code>float</code>/<code>double</code>.</li>
+          <li><strong>Memory &amp; arrays:</strong> pointers, one-past-the-end arithmetic, local &amp; multidimensional arrays, <code>new</code>/<code>delete</code>.</li>
+          <li><strong>Classes &amp; RAII:</strong> constructors, destructors, temporaries, reference lifetime extension, inheritance, virtual dispatch.</li>
+          <li><strong>Lifetimes &amp; reuse:</strong> scalar unions, placement <code>new</code>, nested member replacement, subobject storage phases.</li>
+          <li><strong>Exceptions &amp; unwinding:</strong> throw, catch, rethrow, partial-construction rollback, second-exception termination.</li>
+          <li><strong>Concurrency &amp; order:</strong> unspecified binary and call-argument evaluation order, plus two-thread message passing.</li>
+          <li><strong>Modules &amp; templates:</strong> concrete template instantiations and named C++20 modules.</li>
+        </ul>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">See the full feature coverage table ↗</a></div>
       </div>
-      <p><code>List.range 32</code> gives the exponents 0 through 31. <code>any</code> asks whether any of those powers equals <code>x</code>. For example, <code>expected 8</code> is true because 2³ is 8. <code>expected 0</code> is false. This definition uses only arithmetic, so it can tell us when the bit test in C++ gives the wrong answer.</p>
-      <h2>Connect the rule to the imported function</h2>
-      <p>Open <code>verification/power/Spec.lean</code>. The generated draft ends with <code>∧ False</code> because Theseus cannot infer the intended answer from the code.</p>
-      <details>
-        <summary>Show the generated draft</summary>
-        <div class="code"><div class="bar">Spec.lean · generated</div><pre><code>import Imported
-import Theseus.Framework.Inspect
 
-open Theseus Theseus.Framework
-namespace App
-
--- THESEUS_DRAFT
--- Choose the domain, result, cost, exits and frame. Replace placeholders before locking.
--- No default effect for this signature. Replace False with a semantic claim.
-def Claim (p : Program) : Prop :=
-  p.funcs.any (·.name == symbol) = true ∧ False
-
-end App</code></pre></div>
-      </details>
-      <p><strong>Replace the entire file</strong> with the text below, including the rule above. Save the file. Leave <code>Proof.lean</code> unchanged.</p>
-      <div class="code"><div class="bar">verification/power/Spec.lean <span>You write</span></div><pre data-dart="spec"><code>import Imported
-import Theseus.Run
-import Theseus.Framework.Inspect
-
-open Theseus
-namespace App
-
--- The result we want, independent of the C++ code.
-def expected (x : Nat) : Bool :=
-  (List.range 32).any fun k =&gt; x == 2 ^ k
-
--- Call the selected function with one argument in fresh memory.
-def entry (x : Nat) : State :=
-  .live [.invoke ⟨.bool, .prvalue, "IsPowerOfTwo"⟩ symbol [0]] [.num x] {}
-
-def call (p : Program) (x : Nat) : Option Outcome :=
-  run p 128 (entry x)
-
--- A fault, a timeout or an unexpected return cannot count as a match.
-def observed (p : Program) (x : Nat) : Option Bool :=
-  match call p x with
-  | some (.normal 0) =&gt; some false
-  | some (.normal 1) =&gt; some true
-  | _ =&gt; none
-
-def Claim (p : Program) : Prop :=
-  ∀ x : Nat, x &lt; 2^32 → observed p x = some (expected x)
-
-end App</code></pre></div>
-      <h2>What will Lean check?</h2>
-      <dl class="files">
-        <dt>expected x</dt><dd>The answer you want, computed from the list of powers of two.</dd>
-        <dt>observed p x</dt><dd>The answer the Theseus interpreter gets when it runs the imported function <code>p</code> on <code>x</code>. A result of <code>some false</code> means the function returned false. A result of <code>none</code> means the interpreter got no Boolean answer.</dd>
-        <dt>Claim p</dt><dd>The statement you’ll prove. The function must return a Boolean and it must agree with <code>expected</code> for every input from 0 through 4,294,967,295. The symbol <code>∀</code> means “for every”.</dd>
-      </dl>
-      <p>Each call starts in fresh memory with a budget of 128 interpreter steps. That budget applies to <em>one call</em>. It does not limit the number of inputs covered by the proof.</p>
-      <div class="pager"><a href="#import">← Previous</a><a class="next" href="#session">Check zero in a session <span>→</span></a></div>
-    </section>
-    <section id="session">
-      <div class="label">04 / 07 &nbsp; Check zero in a session</div>
-      <h1>Compare the two answers</h1>
-      <p class="lead">The rule and the function are now separate Lean definitions. We can ask Lean what each says about zero before writing a general proof.</p>
-      <p>First, record the versions of the source and specification you reviewed. This lets Theseus detect later changes.</p>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="lock"><code>theseus lock</code></pre></div>
-      <p>Start an interactive session. It reads the proof draft, which pauses at the line <code>cpp_inspect</code>.</p>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="session"><code>theseus session</code></pre></div>
-      <p><strong>Enter the lines below one at a time in that session.</strong> Theseus waits for a JSON request without printing a prompt. It replies with one JSON object per line.</p>
-      <div class="code"><div class="bar">Session input · JSON</div><pre data-dart="questions"><code>{"op":"state"}
-{"op":"try","tactic":"intro x bound"}
-{"op":"ask","question":"expected 0 = false"}
-{"op":"ask","question":"observed program 0 = some true"}
-{"op":"ask","question":"observed program 0 = some (expected 0)"}
-{"op":"close"}</code></pre></div>
-      <h2>How to read the replies</h2>
-      <p>Here are the relevant parts of the recorded replies, in order.</p>
-      <ol class="replies">
-        <li><h3>Read the goal <code>state</code></h3>
-          <p>A goal is a statement that still needs a proof. The symbol <code>⊢</code> marks it.</p>
-          <pre><code>⊢ ∀ (x : Nat), x &lt; 2 ^ 32 → observed program x = some (expected x)</code></pre>
-        </li>
-        <li><h3>Try one proof step <code>intro x bound</code></h3>
-          <p>Lean calls a proof step a tactic. Here <code>intro</code> names an arbitrary input <code>x</code> and the fact that it fits in 32 bits. What remains is to show that the two answers agree.</p>
-          <pre><code>x : Nat
-bound : x &lt; 2 ^ 32
-⊢ observed program x = some (expected x)</code></pre>
-          <p><code>try</code> leaves your file unchanged. The next three requests each start from the saved draft.</p>
-        </li>
-        <li><h3>What does the rule require? <span class="yes">proved</span></h3>
-          <p><code>expected 0 = false</code>. None of the 32 powers is zero.</p></li>
-        <li><h3>What does the interpreter get? <span class="yes">proved</span></h3>
-          <p><code>observed program 0 = some true</code>. The interpreter ran the imported C++ call and got true.</p></li>
-        <li><h3>Do they agree at zero? <span class="no">refuted</span></h3>
-          <p>Lean proved that the answers differ. One counterexample is enough to rule out our claim about all inputs.</p></li>
-        <li><h3>Return to the shell <code>close</code></h3>
-          <p>The session ends. No changes were made to your files.</p></li>
-      </ol>
-      <div class="pager"><a href="#spec">← Previous</a><a class="next" href="#proof">Write the proof <span>→</span></a></div>
-    </section>
-
-    <section id="proof">
-      <div class="label">05 / 07 &nbsp; Write the proof</div>
-      <h1>Does the function work for every positive input?</h1>
-      <p class="lead">We know the function fails at zero. We can still check every positive input and see if anything else goes wrong.</p>
-      <p>For a positive integer, subtracting one and taking a bitwise AND with the original number clears its lowest set bit. The result is zero exactly when the number had just one set bit.</p>
-      <div class="bits" aria-label="Two examples of the bitwise AND test">
-        <div><span>8 is a power of two</span><pre><code>    1000  (8)
-  &amp; 0111  (7)
-  ──────
-    <b>0000</b>  (0)</code></pre></div>
-        <div><span>6 is not</span><pre><code>    0110  (6)
-  &amp; 0101  (5)
-  ──────
-    <b>0100</b>  (4)</code></pre></div>
+      <div class="card boundary">
+        <div class="label">Explicit boundaries</div>
+        <h3>What a proof does not claim</h3>
+        <ul>
+          <li><strong>No machine-code proof:</strong> Lean checks a theorem about the translated C++20 model, not the x86-64 binary emitted by Clang.</li>
+          <li><strong>Frontend is trusted:</strong> Selecting declarations and translating Clang’s AST into Lean are part of the trusted computing base.</li>
+          <li><strong>Not all of C++:</strong> General multi-translation-unit linking, arbitrary standard library headers, external I/O, and indirect function pointers are excluded.</li>
+          <li><strong>Fixed target ABI:</strong> Hosted C++20 on x86-64 Linux (LP64) only.</li>
+          <li><strong>Review your spec:</strong> A verified theorem only proves the specification you wrote — a weak or vacuous spec can still miss real bugs.</li>
+        </ul>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DESIGN.md">Read design decisions and proof boundary ↗</a></div>
       </div>
-      <h2>Replace the proof draft</h2>
-      <p>Open <code>verification/power/Proof.lean</code>. Replace the entire file with the code below and save it. Keep <code>Spec.lean</code> as it is.</p>
-      <details class="full-proof">
-        <summary>Show the complete Proof.lean file</summary>
-        <div class="code"><div class="bar">verification/power/Proof.lean <span>You write</span></div><pre data-dart="proof"><code>import Spec
+    </div>
+  </section>
 
-open Theseus
-namespace App
+  <section class="home-section" id="trust">
+    <div class="label">Auditability</div>
+    <h2>How Theseus itself is checked</h2>
+    <p class="section-intro">Verification tools can have bugs too. Theseus separates the C++ model from proof tactics and cross-checks the interpreter against real compilers.</p>
 
--- Continue from the first branch or return with the result of the mask test.
-private def afterMask (left : Bool) : Nat → State → Option Outcome
-  | n + 1, .live (.choose i yes no :: k) _ m =&gt;
-    run program (n + 1) (.live (.choose i yes no :: k) [boolean left] m)
-  | n + 1, .live (.jump .ret :: k) _ m =&gt;
-    run program (n + 1) (.live (.jump .ret :: k) [boolean left] m)
-  | n + 1, s =&gt; (step program s).bind fun (_, t) =&gt; afterMask left n t
-  | 0, _ =&gt; none
+    <div class="three-col">
+      <div class="card">
+        <div class="label">Small core</div>
+        <h3>Standalone 20-module model</h3>
+        <p>Run <code>(cd core &amp;&amp; lake build)</code> to build the C++20 operational semantics (<code>Theseus.Behavior</code>) with zero external Lake dependencies — separate from tactics, search, and Iris.</p>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Trust &amp; review procedure ↗</a></div>
+      </div>
 
-private def resume (x : Nat) (left : Bool) :=
-  afterMask left 128 (entry x)
+      <div class="card">
+        <div class="label">Independent replay</div>
+        <h3>Kernel-checked certificates</h3>
+        <p><code>theseus replay</code> runs <code>leanchecker</code> over compiled modules, and <code>theseus trust</code> verifies that your public claim depends only on the reviewed model — not on proof automation.</p>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/docs/ContractAudit.md">Contract auditing ↗</a></div>
+      </div>
 
--- Theseus converts the operands and the result of &amp; to unsigned 32-bit values.
-private def mask (x : Nat) : Int :=
-  let m : Int := 2^32
-  let prev := ((x : Int) - 1) % m
-  (↑(((x : Int) % m).toNat &amp;&amp;&amp; (prev % m).toNat) : Int) % m
+      <div class="card">
+        <div class="label">Differential testing</div>
+        <h3>Cross-checked against GCC &amp; Clang</h3>
+        <p>A differential test harness using <a href="https://github.com/datadog-labs/ephyra">Ephyra</a> runs generated C++ programs against Theseus, GCC, and Clang. Minimized disagreements are tracked openly.</p>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DISAGREEMENTS.md">Read DISAGREEMENTS.md ↗</a></div>
+      </div>
+    </div>
+  </section>
 
-private theorem mask_eq (x : Nat) (bound : x &lt; 2^32) (nz : x ≠ 0) :
-    mask x = ↑(x &amp;&amp;&amp; (x - 1)) := by
-  have fits (n : Nat) (h : n &lt; 2^32) : (n : Int) % 2^32 = n :=
-    Int.emod_eq_of_lt (by omega) (by omega)
-  unfold mask
-  simp only [show (x : Int) - 1 = ↑(x - 1) by omega, fits x bound,
-    fits (x - 1) (by omega), Int.toNat_natCast,
-    fits (x &amp;&amp;&amp; (x - 1)) (Nat.lt_of_le_of_lt Nat.and_le_left bound)]
+  <section class="home-section" id="walkthroughs">
+    <div class="label">Hands-on</div>
+    <h2>Interactive walkthroughs</h2>
+    <p class="section-intro">Both walkthroughs work in your browser with recorded runs, and every step can be reproduced locally from this repository.</p>
 
--- The two revisions agree on every nonzero input.
-theorem model (x : Nat) (bound : x &lt; 2^32) (nz : x ≠ 0) :
-    call program x = some (.normal
-      (if (decide (x &amp;&amp;&amp; (x - 1) = 0) &amp;&amp; decide (x ≠ 0)) then 1 else 0)) := by
-  have start : call program x = resume x (mask x == 0) := rfl
-  have skip : resume x false = some (.normal 0) := rfl
-  have accept : resume x true = some (.normal 1) := by
-    -- Either return the test itself or evaluate the extra nonzero check.
-    first
-    | rfl
-    | change some (Outcome.normal (if (x : Int) != 0 then 1 else 0)) = _
-      simp [nz]
-  rw [start, mask_eq x bound nz]
-  by_cases h : (x &amp;&amp;&amp; (x - 1)) = 0
-  · simp [h, nz, accept]
-  · have ne : ((↑(x &amp;&amp;&amp; (x - 1)) : Int) == 0) = false := by simpa using h
-    simp [h, ne, skip]
+    <div class="two-col">
+      <div class="card">
+        <div class="label">Walkthrough 01 · CMake + Lean</div>
+        <h3>Dart VM’s <code>IsPowerOfTwo</code> bug</h3>
+        <p>Start with real headers from the 2013 Dart SDK. Build the CMake project, import <code>IsPowerOfTwo&lt;unsigned int&gt;</code>, expose the bug at zero in an interactive session, apply Dart’s one-line fix, and verify all 2³² inputs.</p>
+        <div class="card-foot">
+          <a href="dart/index.html">Start walkthrough →</a> &nbsp;·&nbsp; <a href="dart.zip" download>Download dart.zip</a>
+        </div>
+      </div>
 
-theorem matchesSpec (x : Nat) (bound : x &lt; 2^32) :
-    (decide (x &amp;&amp;&amp; (x - 1) = 0) &amp;&amp; decide (x ≠ 0)) = expected x := by
-  rw [Bool.eq_iff_iff]
-  simp only [Bool.and_eq_true, decide_eq_true_eq, expected, List.any_eq_true,
-    List.mem_range, beq_iff_eq]
-  rw [And.comm, Nat.ne_zero_and_sub_one_eq_zero_iff_isPowerOfTwo]
-  constructor
-  · rintro ⟨k, rfl⟩
-    exact ⟨k, (Nat.pow_lt_pow_iff_right (by decide : 1 &lt; 2)).mp bound, rfl⟩
-  · rintro ⟨k, _, hx⟩
-    exact ⟨k, hx⟩
+      <div class="card">
+        <div class="label">Walkthrough 02 · Evaluation order &amp; proof rules</div>
+        <h3>UTF-8 validation &amp; proof diagnosis</h3>
+        <p>Catch a C++ argument-order bug in <code>first(lead++, lead++)</code> that passes single-order tests, verify the fix across all 128 paths, and see how Theseus proves when a failed proof is caused by weak proof rules rather than broken C++.</p>
+        <div class="card-foot">
+          <a href="interface/index.html">Open interactive demo →</a>
+        </div>
+      </div>
+    </div>
+  </section>
 
-theorem result : Claim program := by
-  intro x bound
-  by_cases hz : x = 0
-  · subst x
-    try rfl
-  · unfold observed
-    rw [model x bound hz, matchesSpec x bound]
-    cases expected x &lt;;&gt; rfl
-
-end App</code></pre></div>
-      </details>
-      <h2>How the proof works</h2>
-      <p>The first part follows the interpreter through the C++ bit operations. <code>model</code> shows what the imported function returns for a nonzero input. <code>matchesSpec</code> connects the bit test to the list of powers you wrote in <code>expected</code>.</p>
-      <p>The final theorem splits the proof into zero and everything else. This is the end of the file you just saved.</p>
-      <div class="code"><div class="bar">Proof.lean · final theorem</div><pre><code>theorem result : Claim program := by
-  intro x bound
-  by_cases hz : x = 0
-  · subst x
-    try rfl
-  · unfold observed
-    rw [model x bound hz, matchesSpec x bound]
-    cases expected x &lt;;&gt; rfl</code></pre></div>
-      <p>At zero, <code>try rfl</code> asks Lean to compute both sides and close the goal if they are identical. For other inputs, <code>rw</code> uses the two results above to make both sides agree.</p>
-      <h2>Check the original code</h2>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="before"><code>theseus verify --target power</code></pre></div>
-      <div class="output"><div class="bar">Recorded output · paths shortened</div><pre><code>open  dart::Utils::IsPowerOfTwo&lt;unsigned int&gt;(unsigned int)
-…/platform/utils.h:32
-unsolved goals
-case pos
-bound : 0 &lt; 2 ^ 32
-<mark>⊢ observed program 0 = some (expected 0)</mark>
-Inspect with theseus explain ID or use theseus session</code></pre></div>
-      <p>Expect exit code 2. The only goal left is zero. An open goal means a proof is incomplete. The earlier <a href="#session">refuted answer</a> tells us why this goal cannot be proved for the original function.</p>
-      <div class="pager"><a href="#session">← Previous</a><a class="next" href="#fix">Apply Dart’s fix <span>→</span></a></div>
-    </section>
-
-    <section id="fix">
-      <div class="label">06 / 07 &nbsp; Apply Dart’s fix</div>
-      <h1>Exclude zero in the C++ code</h1>
-      <p class="lead">Dart’s developers added one condition. Even when the bit test succeeds, the function must reject zero.</p>
-      <p>Open <code>platform/utils.h</code> at line 33. Find this line in <code>IsPowerOfTwo</code>.</p>
-      <div class="code"><div class="bar">Before · platform/utils.h</div><pre><code>    return (x &amp; (x - 1)) == 0;</code></pre></div>
-      <p>Replace just that line with the <a id="fixed-line" href="https://github.com/dart-lang/sdk/blob/e174a4c18e170bd4b58e4894e14be493066a805c/runtime/platform/utils.h#L33">corrected return statement</a> and save the header.</p>
-      <div class="code"><div class="bar">After · platform/utils.h <span>You edit</span></div><pre data-dart="fix"><code>    return ((x &amp; (x - 1)) == 0) &amp;&amp; (x != 0);</code></pre></div>
-      <p><strong>Keep the specification and proof unchanged.</strong> This way the new code has to satisfy exactly the rule we used to find the error.</p>
-      <h2>Rebuild and refresh the import</h2>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="refresh"><code>cmake --build build
-./build/power
-theseus generate --apply
-theseus lock --update-source</code></pre></div>
-      <p>The first output line changes from <code>0 -&gt; true</code> to <code>0 -&gt; false</code>. The other six results stay the same.</p>
-      <p><code>generate --apply</code> updates the Lean model from the edited C++ source. <code>lock --update-source</code> records the new source against the same specification. You can review the changed file hashes in the output.</p>
-      <div class="pager"><a href="#proof">← Previous</a><a class="next" href="#verify">Verify and replay <span>→</span></a></div>
-    </section>
-
-    <section id="verify">
-      <div class="label">07 / 07 &nbsp; Verify and replay</div>
-      <h1>Check every unsigned 32-bit input</h1>
-      <p class="lead">The C++ program ran seven examples. The Lean proof takes an arbitrary input, including values that never appeared in those seven runs.</p>
-      <div class="code"><div class="bar">Shell · project root</div><pre data-dart="after"><code>theseus verify --target power
-theseus replay --target power</code></pre></div>
-      <p>Both commands report the same result.</p>
-      <div class="output"><div class="bar">Output of each command · path shortened</div><pre><code><span class="yes">verified</span>  dart::Utils::IsPowerOfTwo&lt;unsigned int&gt;(unsigned int)  App.result : App.Claim App.program
-…/platform/utils.h:32</code></pre></div>
-      <p><code>App.result</code> is your proof. <code>App.Claim</code> is the rule from <a href="#spec">Spec.lean</a>. <code>App.program</code> is the function imported from the corrected header. At zero, both sides now reduce to <code>some false</code>. The same proof still works for positive inputs.</p>
-      <h2>What was checked?</h2>
-      <p>For each of the 4,294,967,296 possible inputs to <code>IsPowerOfTwo&lt;unsigned int&gt;</code>, the modeled call in fresh memory returns the required Boolean within 128 interpreter steps.</p>
-      <p>Both commands translate the current source again, rebuild the Lean files and check the proof’s assumptions. They also run <code>leanchecker</code> to check the compiled proof independently.</p>
-      <h2>Where the result stops</h2>
-      <p>The proof depends on Clang and the translation into the Theseus model. It covers this one function with this template argument. Other integer types, the C++ test driver and the rest of the Dart compiler are outside the claim.</p>
-      <ul class="links">
-        <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">Select a function in your own CMake project ↗</a></li>
-        <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Interpreter.md">Run the interpreter on a C++ file ↗</a></li>
-        <li><a href="https://github.com/akdemironur/theseus/blob/master/DESIGN.md">Read about the model and its assumptions ↗</a></li>
-      </ul>
-      <div class="pager"><a href="#fix">← Previous</a><a class="next" href="#original">Back to the start <span>↑</span></a></div>
-    </section>
-
-    <section id="setup">
-      <div class="label">Local setup</div>
-      <h1>Install the Theseus SDK</h1>
-      <p>The SDK includes the <code>theseus</code> command and the Lean modules it uses. You can read the whole example here without installing anything.</p>
-      <p>To run it locally, use x86-64 Linux with Lean 4.37.1 (including Lake and <code>leanchecker</code>), Clang 22 with <code>clang++-22</code>, Bash, Git, GNU coreutils and diffutils, CMake 3.18 or later, Ninja and unzip.</p>
-      <h2>Build Theseus</h2>
-      <p>Start in a new directory. Lake downloads the pinned dependencies on the first build. Build only projects you trust, since CMake and Lean can run code.</p>
-      <div class="code"><div class="bar">Shell</div><pre><code>git clone https://github.com/akdemironur/theseus.git
-cd theseus</code></pre></div>
-      <div class="code"><div class="bar">Shell · Theseus repository</div><pre data-dart="install"><code>lake build
+  <section class="home-section" id="setup">
+    <div class="label">Install</div>
+    <h2>Build locally</h2>
+    <p class="section-intro">Requires x86-64 Linux, Lean 4.37.1 (with Lake and <code>leanchecker</code>), Clang 22 (<code>clang++-22</code>), CMake 3.18+, Ninja, Bash, GNU coreutils/diffutils, and <code>unzip</code>.</p>
+    <div class="code">
+      <div class="bar"><span>Shell</span> Theseus repository</div>
+      <pre><code>git clone https://github.com/akdemironur/theseus.git
+cd theseus
+lake build
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"
-theseus doctor --json</code></pre></div>
-      <p>Look for <code>"status":"ready"</code> and <code>"installed":true</code>. Keep the same shell open so it can find <code>theseus</code>.</p>
-      <h2>Find the starter project</h2>
-      <p>The repository already contains <code>site/dart.zip</code>. Run <code>cd site</code> and continue from the unzip command in step 2.</p>
-      <div class="pager"><a href="#original">← Introduction</a><a class="next" href="#import">Build the example <span>→</span></a></div>
-    </section>
-  </main>
-</div>
-<footer class="wrap"><span>Theseus</span><a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">Supported C++ features</a><a href="https://github.com/akdemironur/theseus/blob/master/THIRD_PARTY_NOTICES.md">Source notices</a></footer>
+theseus doctor --json</code></pre>
+    </div>
+    <p class="caption">To inspect only the C++20 operational semantics without external packages, run <code>(cd core &amp;&amp; lake build)</code>. Only build CMake or Lean projects you trust.</p>
+  </section>
+
+  <section class="home-section" id="docs">
+    <div class="label">Documentation</div>
+    <h2>Where to read next</h2>
+    <div class="doc-grid">
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">
+        <strong>Documentation index ↗</strong>
+        <span>Guided map of all guides, references, and case studies.</span>
+      </a>
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">
+        <strong>CLI &amp; CMake workflow ↗</strong>
+        <span>Verify functions in your own CMake project from the terminal.</span>
+      </a>
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Interpreter.md">
+        <strong>Standalone interpreter ↗</strong>
+        <span>Run single C++ files, trace steps, and explore evaluation orders with <code>--all</code>.</span>
+      </a>
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">
+        <strong>Trust &amp; independent replay ↗</strong>
+        <span>Audit a specification and replay proofs against the standalone model.</span>
+      </a>
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Logic.md">
+        <strong>Iris-Lean program logic ↗</strong>
+        <span>Separation logic rules and adequacy theorem over all evaluation orders.</span>
+      </a>
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Development.md">
+        <strong>Development &amp; tests ↗</strong>
+        <span>Full builds, test suites, and dependency audits.</span>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Theseus</span>
+  <a href="dart/index.html">Dart walkthrough</a>
+  <a href="interface/index.html">Eval-order demo</a>
+  <a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">C++20 coverage</a>
+  <a href="https://github.com/akdemironur/theseus/blob/master/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+</footer>
 </body>
 </html>

@@ -5,6 +5,23 @@ Lean 4.37.1, Clang 22, CMake, Ninja, GNU coreutils and GNU diffutils. Add the
 SDK's `bin` directory to `PATH`. Run the examples in Bash. Use trusted projects
 because Lean metaprograms and project builds can perform I/O.
 
+For a gentler first example on a single helper function, start with the
+[Dart VM walkthrough](DartWalkthrough.md).
+
+## How the CLI workflow fits together
+
+Every verification project follows the same six steps from the root of a CMake
+project that exports `compile_commands.json`:
+
+| Command | What it does |
+| --- | --- |
+| `theseus init` | Initialize a Theseus verification workspace (`verification/`) in the project. |
+| `theseus inspect --function … --target NAME` | Locate a C++ declaration (or template instantiation) via Clang 22 and record its build settings. |
+| `theseus generate` | Emit `Imported.lean` (the C++ model), plus starter `Spec.lean` and `Proof.lean` files. |
+| `theseus lock` | Hash and pin the reviewed C++ source and `Spec.lean` so later drift is detected. |
+| `theseus session` | Open an interactive JSON-line session to test Lean tactics and probe concrete inputs. |
+| `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
+
 ## Quickstart
 
 Find the first index whose element is at least the key, or the length when

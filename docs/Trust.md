@@ -1,8 +1,15 @@
 # Reviewing a semantic contract
 
-Use `theseus trust` when the property you intend to publish must be independent
-of changes to tactics, search, the interpreter and program logic. The command
-requires a reviewed lock and returns a nonzero exit code on a boundary violation.
+When someone hands you a verified C++ proof, what do you actually have to
+trust? `theseus trust` enforces a strict boundary so that the **statement** of
+a verified property depends only on the small C++20 operational semantics
+(`core/`), never on proof automation, tactics, the interpreter, or Iris.
+
+| You must review / trust | You do NOT have to trust |
+| --- | --- |
+| Your specification (`Spec.lean`) captures the intended behavior | Proof tactics, search engines, or Iris automation used inside `Proof.lean` |
+| Clang 22 + Theseus’s frontend translation into `Imported.lean` | The executable interpreter (`Theseus.Run`) when using `Theseus.Behavior` |
+| The 20-module C++20 model in `core/` (builds with zero external packages) | Unreviewed edits — `theseus trust` requires a reviewed lock and exits nonzero on any boundary violation |
 
 ## Build the model in isolation
 

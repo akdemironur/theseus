@@ -39,9 +39,9 @@ def add(blocks, key, text):
     blocks[key] = text.rstrip() + "\n"
 
 
-def readme_blocks():
+def walkthrough_blocks():
     blocks = {}
-    lines = iter((ROOT / "README.md").read_text().splitlines())
+    lines = iter((ROOT / "docs/DartWalkthrough.md").read_text().splitlines())
     for line in lines:
         if "<!-- dart:" not in line:
             continue
@@ -85,7 +85,7 @@ class Page(HTMLParser):
 def check(data):
     if ZIP.read_bytes() != data:
         raise ValueError("Stale dart.zip. Run python3 tests/terminal/dart_example.py --write-zip")
-    html = (SITE / "index.html").read_text()
+    html = (SITE / "dart/index.html").read_text()
     published = data + b"".join(path.read_bytes() for path in SITE.rglob("*.html"))
     stale = rb"boost\.spirit|strict_ischar|sevenbit|catalog\.zip|[/\\](home|users)[/\\]|\.codex[/\\]"
     if "catalog" in html.lower() or (SITE / "catalog/catalog.zip").exists() or re.search(stale, published, re.I):
@@ -93,15 +93,15 @@ def check(data):
     page = Page()
     page.feed(html)
     page.close()
-    blocks = readme_blocks()
+    blocks = walkthrough_blocks()
     if page.body is not None:
         raise ValueError(f"Unclosed Dart block {page.key} in site")
     missing = (REQUIRED | blocks.keys() | page.blocks.keys()) - (blocks.keys() & page.blocks.keys())
     if missing:
-        raise ValueError(f"Missing Dart blocks in README or site: {sorted(missing)}")
+        raise ValueError(f"Missing Dart blocks in docs/DartWalkthrough.md or site/dart/index.html: {sorted(missing)}")
     for key in blocks:
         if blocks[key] != page.blocks[key]:
-            raise ValueError(f"README and site differ in Dart block {key}")
+            raise ValueError(f"docs/DartWalkthrough.md and site/dart/index.html differ in Dart block {key}")
     old = (ROOT / "examples/dart/platform/utils.h").read_bytes()
     new = old.replace(b"    return (x & (x - 1)) == 0;\n", blocks["fix"].encode())
     if sha256(old).hexdigest() != "cded136d84de4dd89854ca50e217d34ff06ef36301fcb050ba6a5b7f2e1e740d":

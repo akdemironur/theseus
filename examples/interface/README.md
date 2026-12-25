@@ -1,5 +1,21 @@
 # One UTF-8 boundary, two argument orders
 
+This example demonstrates two things on a 12-line C++ UTF-8 validator
+([`decoder.cpp`](decoder.cpp)):
+
+1. **Catching a C++20 evaluation-order bug that passes unit tests:** in
+   `first(lead++, lead++)`, evaluating left-to-right rejects invalid UTF-8
+   `224 128 128`, while evaluating right-to-left accepts it. Theseus finds and
+   proves the 61-step failing path, then verifies the saved-variable fix across
+   all 128 C++20 execution paths.
+2. **Separating code bugs from weak proof rules:** on the *fixed* C++ function,
+   Theseus proves that a restricted set of proof rules cannot derive the
+   specification, identifies two conflicting inputs, and synthesizes a
+   minimum-cost repair (plus a Lean lift to all 1,024 byte pairs).
+
+To explore the recorded runs in your browser without installing Lean, open
+[the interactive demo](../../site/interface/index.html) (works offline).
+
 Run this from the Theseus checkout with the [terminal prerequisites](../../README.md#build-the-sdk).
 The [diagnostic driver](../../docs/ProofInterfaces.md) is a checkout tool.
 The run prints the location of a new directory and preserves both C++
@@ -92,9 +108,12 @@ their residual conditions. Either row alone has a solution.
 The prices are explicit experimental choices. The table rule lets the
 selector ignore the lead at the cost of moving work into the primitive.
 `App.optimal` shows that the two tests together have a derivation and every
-cheaper mask fails. There are 16 possible masks. The runner applies the
-solver's output to the **same** corrected project and checks the returned
-table. Comparing the rows also checks that only the interface changed.
+cheaper mask fails. There are 16 possible masks. In the final replay,
+`App.frontier` proves exactly which ones work. A strategy exists if and
+only if the selector can ask both questions, see the whole lead, or use
+the table rule. The runner applies the solver's output to the **same**
+corrected project and checks the returned table.
+Comparing the rows also checks that only the interface changed.
 
 ### 5. What generalizes?
 
@@ -126,3 +145,19 @@ scripts/theseus-interface --project "$out/saved-lead" --target gate \
   --replay "$out/saved-lead/repaired"
 scripts/theseus-interface --project "$out/saved-lead" --target gate --mask 3
 ~~~
+
+## Refresh the interactive page
+
+After a successful run, regenerate the page data from its output directory.
+The export includes the proof files and CLI output with short run identifiers.
+It omits local paths and full lock files.
+
+~~~sh
+python3 -B tests/terminal/interface_example.py --from-run "$out"
+python3 -B tests/terminal/interface_example.py
+node tests/terminal/interface_demo.js
+~~~
+
+The Pages checks compare the example sources and proof text and exercise
+the browser logic for all 16 settings and 1,024 pairs. Run `run.py` to
+rebuild the proofs and replay them in Lean.

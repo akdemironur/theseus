@@ -1,5 +1,12 @@
 # Diagnosing a proof interface
 
+When a proof fails, there are two completely different reasons: either the C++
+function itself violates the specification, or the C++ is right and the proof
+rules available across a module/abstraction boundary do not expose enough
+information. For an interactive browser walkthrough on a UTF-8 validator, see
+[examples/interface/README.md](../examples/interface/README.md) or open
+[site/interface/index.html](../site/interface/index.html).
+
 The checkout command [theseus-interface](../scripts/theseus-interface) takes
 a locked semantic claim and a separate library of proof rules. It checks
 the C++ behavior once, searches for choices that work across **all** inputs,
