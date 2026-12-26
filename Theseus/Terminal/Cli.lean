@@ -156,6 +156,18 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       else if !(str item "signature").isEmpty then IO.println (str item "signature")
       else IO.println item.compress
   for item in rows r "proposals" do
+    if str item "kind" == "view" then
+      IO.println s!"View {str item "candidate"}  {str item "status"}  {num item "samples"} samples"
+      let splits := rows item "separateOneOf"
+      if splits.size > 1 then IO.println "  Distinguish at least one of these pairs"
+      for pair in splits do
+        IO.println s!"  Same observations {(field pair "equalOn").compress}"
+        if splits.size == 1 then
+          IO.println s!"    Must accept {(field pair "left").compress}"
+          IO.println s!"    Must reject {(field pair "right").compress}"
+        else IO.println s!"    {(field pair "left").compress} or {(field pair "right").compress}"
+      if !(str item "theorem").isEmpty then
+        IO.println s!"  Bad exit in the loop model {(field item "exit").compress}  {str item "theorem"}"
     if str item "kind" == "invariant" then
       IO.println s!"Invariant {str item "candidate"}  {str item "status"}  {num item "samples"} samples"
       if str item "status" == "refuted" then

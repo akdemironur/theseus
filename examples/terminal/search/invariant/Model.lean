@@ -9,7 +9,7 @@ open Theseus Framework Framework.Buffer.Scalar Logic Induction
 structure Input where
   data : List Int
   key : Int
-  deriving Inhabited
+  deriving Inhabited, DecidableEq, Hashable
 
 instance : Lean.ToJson Input where
   toJson q := Lean.Json.mkObj [("data", Lean.toJson q.data), ("key", Lean.toJson q.key),
@@ -18,7 +18,7 @@ instance : Lean.ToJson Input where
 structure Head where
   i : Nat
   count : Nat
-  deriving Inhabited, Lean.ToJson
+  deriving Inhabited, DecidableEq, Hashable, Lean.ToJson
 
 abbrev Inv := Candidate Input Head
 

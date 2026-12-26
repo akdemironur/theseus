@@ -69,6 +69,7 @@ jobs:
       - name: Refute loop invariants before proving the C++ contract
         run: |
           lake env lean -DwarningAsError=true tests/interface/Induction.lean
+          lake env lean -DwarningAsError=true tests/interface/View.lean
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/invariant/run.py"
 
       - name: Reproduce the Dart bug and verify the upstream fix

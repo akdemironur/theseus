@@ -86,7 +86,8 @@ private def phaseSyntax (phase : Phase) : CommandElabM (TSyntax `term) :=
   | .step => `(Phase.step)
   | .exit => `(Phase.exit)
 
-private def checkedTheorem (tag : Name) (proof : TSyntax `command) : CommandElabM Json := do
+/-- Report a name only after synchronous elaboration of the certificate. -/
+def checkedTheorem (tag : Name) (proof : TSyntax `command) : CommandElabM Json := do
   let name := (← getCurrNamespace) ++ tag
   withScope (fun sc => {sc with opts := Elab.async.set sc.opts false}) do
     elabCommand proof

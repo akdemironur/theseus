@@ -67,7 +67,7 @@ if __name__ == "__main__":
     paths = run("lake", "env", "printenv", "LEAN_PATH")
     with tempfile.TemporaryDirectory() as tmp:
         replay(Path(tmp), {m: here / (m + ".lean")
-                          for m in ("Foundations", "Memory", "Execution", "Calculus", "Cuts", "Induction")})
+                          for m in ("Foundations", "Memory", "Execution", "Calculus", "Cuts", "Induction", "View")})
     task("stamp", "main.cpp", ["TaskRepresentation", "TaskStore", "TaskProvider"],
          "--link", "examples/terminal/tasks/stamp/stamp.hpp", "--include", "examples/terminal/tasks/stamp")
     task("flag", "flag.cpp", ["TaskRed", "TaskWhite", "TaskBlue"])

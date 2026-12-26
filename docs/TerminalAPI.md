@@ -102,6 +102,39 @@ theorem. Always check the outer status, diagnostics and current goal.
 The proposal is feedback. Use the generated Lean declarations and the
 ordinary final replay for evidence.
 
+### Can any invariant use only these observations?
+
+Import `Theseus.Interface.View`. Give `cpp_check_view` a function from an
+input and a loop head to the values available to the invariant. The result
+can rule out *every predicate* on those values while the proof is open.
+For example, in the count project with the same `probes` as before, try
+
+```lean
+def progressOnly (_ : Input) (s : Head) := s.i
+cpp_check_view missing for scan observing progressOnly on probes
+example (j) (ok : Valid scan j) : ¬ Visible progressOnly j := missing j ok
+```
+
+The input, state and observation types need `DecidableEq`, `Hashable` and
+`Lean.ToJson`. The input and state also need `Inhabited`. Look for
+`kind = "view"` in `proposals`. Indices in `path` are zero-based sample
+rows from entry through the bad exit. A transfer changes the input or head
+while preserving the observed values. A valid predicate restricted to
+those values must give the same answer on both sides.
+
+* `insufficient_view` names the impossibility theorem. Each valid repair
+  must distinguish at least one pair in `separateOneOf`. With just one
+  pair, `pairTheorem` proves the left head must be accepted and the right
+  head rejected. With several, use `missing.separate` for the disjunction.
+* `model_conflict` has no transfers. A path from entry to a bad exit
+  refutes `Valid` for **every** predicate in this induction problem.
+  Review the model and specification before drawing conclusions about C++.
+* `not_refuted` carries no certificate. Try other inputs or prove the laws.
+
+Search prioritizes paths with fewer transfers. The kernel rechecks the
+reported obstruction. Its proof does not require optimality of the search,
+completeness of the sample or a proof of the program.
+
 ## Files and acceptance
 
 * Keep C++ sources, build inputs, author-owned `verification/NAME/Spec.lean`,
