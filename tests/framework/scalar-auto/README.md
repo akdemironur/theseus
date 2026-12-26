@@ -41,8 +41,10 @@ operational contract on the selected program.
 2. [ScalarInfer](../../../Theseus/Framework/ScalarInfer.lean) proposes
    natural-number coordinates for the integer locals. If the returned
    local is a bound, the proposed interval encloses the requested answer.
-   Otherwise it puts the objective on the consumed prefix in the
-   accumulator slot. The difference of the guard bounds gives a candidate
+   Otherwise it puts the objective on the consumed elements in the
+   accumulator slot. These form a prefix when the upper bound is fixed.
+   If a branch changes the upper bound, the proposal uses
+   `xs.take lo ++ xs.drop hi` instead. The difference of the guard bounds gives a candidate
    rank. The two instances give `lo ≤ answer ≤ hi ≤ size` with rank
    `hi - lo` and `count = (xs.take i).count k` with `i ≤ size` and rank
    `size - i`. The latter equality is encoded in the locals.
@@ -54,6 +56,15 @@ operational contract on the selected program.
    including bounds on the midpoint and increments. The original
    [execution rules](../../../Theseus/Framework/ScalarRead.lean)
    still require proofs for the actual reads and operations.
+
+The [two-ended count](../../../examples/terminal/search/discovery/ends/search.cpp)
+consumes the left element on a hit and the right element on a miss.
+Run `python3 -B examples/terminal/search/discovery/run.py --target ends`
+from the repository root. It first proves a conservation law about the
+unread window, then replays the same contract with the counting script
+alone. [Edit controls](../../interface/ends.py) also check a strict
+inequality, a different choice of endpoint, a flipped test, a stalled
+branch and an out-of-bounds index.
 
 The operational result is a finite silent segment for every admitted
 call, returning a representable `int` and preserving all existing blocks.

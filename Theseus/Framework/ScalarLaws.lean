@@ -30,6 +30,21 @@ theorem countPPrefix (xs : List α) (p : α → Bool) (i : Nat) :
 theorem countPrefix [BEq α] (xs : List α) (key : α) (i : Nat) :
     (xs.take i).count key ≤ i := countPPrefix xs (· == key) i
 
+/-- A two-ended fold consumes the complement of the live interval. -/
+theorem countOutsideLeft (xs : List α) (p : α → Bool) {i : Nat} (r : Nat)
+    (h : i < xs.length) :
+    (xs.take (i+1) ++ xs.drop r).countP p =
+      (xs.take i ++ xs.drop r).countP p + if p xs[i] then 1 else 0 := by
+  rw [List.countP_append, List.countP_append, countPStep _ _ h, Nat.add_right_comm]
+
+theorem countOutsideRight (xs : List α) (p : α → Bool) (i : Nat) {r : Nat}
+    (pos : 0 < r) (last : r ≤ xs.length) :
+    (xs.take i ++ xs.drop (r-1)).countP p =
+      (xs.take i ++ xs.drop r).countP p + if p xs[r-1] then 1 else 0 := by
+  rw [List.drop_eq_getElem_cons (by omega : r-1 < xs.length), Nat.sub_add_cancel pos,
+    List.countP_append, List.countP_append, List.countP_cons]
+  omega
+
 /-- Once true, the predicate stays true on the rest of the list. This
     premise allows repetitions and covers both empty and full partitions. -/
 theorem partitionOfPairwise (p : α → Bool) (xs : List α)

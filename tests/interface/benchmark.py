@@ -1,4 +1,4 @@
-"""Benchmark discovery on two existing runs. Pass count and binary project directories."""
+"""Benchmark discovery on the count, binary and two-ended example projects."""
 import argparse
 import os
 from pathlib import Path
@@ -8,10 +8,18 @@ import tempfile
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
 cases = {
-    "count": """  bench "prefix" scan bounds measures twins
+    "count": """  probeStudy "count" scan bounds measures twins 4
+  bench "prefix" scan bounds measures twins
   bench "comparisons" scan bounds remaining twins
-  bench "sums" scan bounds (withSums remaining) twins""",
-    "binary": """  bench "binary" search bounds fields probes"""
+  bench "sums" scan bounds (withSums remaining) twins
+  let grid := (List.range 16).flatMap fun mask =>
+    let q : Input := ⟨(List.range 4).map (fun i => if mask.testBit i then 7 else 4),7⟩
+    (List.range 5).flatMap fun i => (List.range (i+1)).map fun c => (q,Head.mk i c)
+  bench "grid" scan bounds measures grid""",
+    "binary": """  probeStudy "binary" search bounds fields probes 3
+  bench "binary" search bounds fields probes""",
+    "ends": """  probeStudy "ends" scan bounds (withSums measures) probes 4
+  bench "window" scan bounds (withSums measures) probes"""
 }
 
 

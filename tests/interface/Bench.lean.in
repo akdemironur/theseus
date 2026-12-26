@@ -75,5 +75,26 @@ def bench {X S} (name : String) (p : Problem X S) (base : Candidate X S)
     ("unprunedNs",Lean.toJson t[2]!), ("prunedNs",Lean.toJson t[3]!)]
   IO.println measurements.compress
 
+/-- Same inputs and solver, changing only the way we collect states. -/
+def probeStudy {X S} [DecidableEq X] (name : String) (p : Problem X S) (base : Candidate X S)
+    (ms : List (Measure X S)) (mixed : List (X × S)) (fuel : Nat) : IO Unit := do
+  let seeds := (mixed.map Prod.fst).eraseDups
+  let ordinary := seeds.flatMap fun x =>
+    (traceFrom p x (p.start x) fuel).map fun s => (x,s)
+  let fit := fun rows => (discover p base ms rows 10000).result
+  let a := fit ordinary
+  let b := fit mixed
+  check (a.status == "candidate" && b.status == "candidate") "fit failed"
+  let failed := fun rows inv => (rows.filter fun (x,s) => (failure p inv x s).isSome).length
+  let admitted := strengthen base ms a.parts
+  let better := strengthen base ms b.parts
+  check (failed ordinary admitted == 0 && failed mixed admitted > 0) "control failed"
+  check (failed mixed better == 0 && failed ordinary better == 0) "regression"
+  IO.println (Lean.Json.mkObj [
+    ("ablation", Lean.toJson name), ("seeds", Lean.toJson seeds.length),
+    ("traceRows", Lean.toJson ordinary.length), ("mixedRows", Lean.toJson mixed.length),
+    ("terms", Lean.toJson [a.parts.length,b.parts.length]),
+    ("mixedFailures", Lean.toJson [failed mixed admitted,failed mixed better])]).compress
+
 def main : IO Unit := do
 @CASES@

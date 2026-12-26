@@ -13,10 +13,16 @@ from invariant import run as project
 
 def discover(work, target, leave_open):
     binary = target == "binary"
-    source = here / "binary" if binary else here
+    count = target == "count"
+    source = here if count else here / target
     problem = "search" if binary else "scan"
-    proof, lock = (project.prepare(work, "binary", "lower_bound", "manual", source / "Model.lean")
-                   if binary else project.prepare(work))
+    if binary:
+        proof, lock = project.prepare(work, "binary", "lower_bound", "manual", source / "Model.lean")
+    elif count:
+        proof, lock = project.prepare(work)
+    else:
+        proof, lock = project.prepare(work, "ends", "count_from_ends", source,
+                                      source / "Model.lean", source / "search.cpp")
     # Withhold the proof of the candidate, symbolic analysis and result.
     body, marker, _ = (source / "Proof.lean").read_text().partition("-- Generalization")
     if not marker:
@@ -45,10 +51,15 @@ end App
         print(f"  {v['candidate']} cannot distinguish these heads at {a}.")
         print(f"  {v['pairTheorem']} requires accepting {x['data']} and rejecting {y['data']}.")
     searches = [p for p in response["proposals"] if p["kind"] == "invariant_search"]
-    learned, = (p for p in searches if p["candidate"] == "learned")
+    learned, = (p for p in searches if p["candidate"] == "learned" and p["status"] == "candidate")
     assert learned["status"] == "candidate" and learned["lowerBound"] == "App.learned.lower"
-    assert set(learned["conjuncts"]) == ({"lo ≤ answer", "answer ≤ hi"} if binary
-                                          else {"count = matches(take i)"})
+    expected = {"count": {"count = matches(take i)"}, "binary": {"lo ≤ answer", "answer ≤ hi"},
+                "ends": {"total = count + unread"}}
+    assert set(learned["conjuncts"]) == expected[target]
+    if target == "ends":
+        obstacle, proposal = searches
+        assert obstacle["theorem"] == "App.learned.impossible" and proposal["grammar"] == "with_sums"
+        print("  No conjunction of comparisons works. Retrying with sums.")
     for step in learned["refinements"]:
         prior = " ∧ ".join([learned["requires"], *step["refuted"]])
         case = f"{step['input']['data']} at {step['head']}"
@@ -59,7 +70,7 @@ end App
           f"checked the proposal on all {learned['samples']}.")
     print("  Proposed", " ∧ ".join([learned["requires"], *learned["conjuncts"]]))
     print("  Rows", learned["teachingRows"], "rule out all shorter conjunctions.", flush=True)
-    if not binary:
+    if count:
         plain, widened = (p for p in searches if p["candidate"] == "residual")
         assert plain["status"] == "no_candidate" and plain["theorem"] == "App.residual.impossible"
         assert plain["lessons"][-1]["phase"] == "exit"
@@ -76,7 +87,7 @@ end App
               "must inspect at least 3 flags here.", flush=True)
     project.replay_diagnosis(work, proof, """
 run_cmd do
-  for n in [`App.result, `App.laws, `App.position_eq, `App.cheaper, `App.cheaper_valid] do
+  for n in [`App.result, `App.laws, `App.position_eq, `App.cheaper, `App.everyPolicy, `App.correct] do
     if (← Lean.getEnv).contains n then throwError "premature proof dependency {n}"
 #print axioms learned.lower
 """)
@@ -93,22 +104,37 @@ run_cmd do
     print("  Checked next step  constructor opens entry, preservation and exit.", flush=True)
     if leave_open:
         return
-    if not binary:
+    if count:
         shutil.copy(source / "Summary.lean", proof.parent)
     shutil.copy(source / "Proof.lean", proof)
     reply = project.request(work, "replay", "verified", "replay", "--expect-lock", lock)
-    modules = ["Imported", "Spec", "Model"] + ([] if binary else ["Summary"]) + ["Proof", "TerminalAudit"]
+    modules = ["Imported", "Spec", "Model"] + (["Summary"] if count else []) + ["Proof", "TerminalAudit"]
     assert reply["lock"] == lock and reply["replayed"] == modules
     assert "App.learned" in reply["audit"][0] and "App.laws" in reply["audit"][0]
     print("Verified", reply["theorem"], "using the proposed definition.", flush=True)
-    if not binary:
+    if count:
         print("  App.tight checks the matching 3-read strategy. At any length it reads "
               "at most the shorter side of the cut.", flush=True)
+    if target == "ends":
+        print("  App.everyPolicy checks the same predicate for any choice of endpoint.", flush=True)
+        # Check the original one-ended proof script, with no sample, model or learned lemma.
+        proof.rename(work / "learned.lean")
+        (proof.parent / "Model.lean").rename(work / "Model.lean")
+        shutil.copy(here.parent / "count/Proof.lean", proof)
+        try:
+            auto = project.request(work, "automatic", "verified", "replay", "--expect-lock", lock)
+            assert auto["lock"] == lock and auto["replayed"] == ["Imported", "Spec", "Proof", "TerminalAudit"]
+            assert "App.correct" in auto["audit"][0]
+            print("  The standard cpp_readonly_prove script independently verified the same C++ "
+                  "with no supplied model or samples.", flush=True)
+        finally:
+            (work / "Model.lean").rename(proof.parent / "Model.lean")
+            (work / "learned.lean").replace(proof)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=["count", "binary"], default="count")
+    parser.add_argument("--target", choices=["count", "binary", "ends"], default="count")
     parser.add_argument("--out", type=Path, help="new output directory")
     parser.add_argument("--open", action="store_true", help="leave the universal validity proof open")
     args = parser.parse_args()

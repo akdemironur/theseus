@@ -71,10 +71,13 @@ jobs:
           lake env lean -DwarningAsError=true tests/interface/Induction.lean
           lake env lean -DwarningAsError=true tests/interface/View.lean
           lake env lean -DwarningAsError=true tests/interface/Learn.lean
+          lake env lean -DwarningAsError=true tests/interface/Queries.lean
           lake env lean -DwarningAsError=true tests/interface/Refutations.lean
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/invariant/run.py"
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py"
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py" --target binary
+          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py" --target ends
+          python3 -B tests/interface/ends.py
 
       - name: Reproduce the Dart bug and verify the upstream fix
         run: bash scripts/ci-dart.sh "$RUNNER_TEMP/sdk"

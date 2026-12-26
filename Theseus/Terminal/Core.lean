@@ -182,6 +182,8 @@ private def sdkFiles : List String :=
   sample "ring" ("selector.cpp" :: proof) ++
   sample "search" (["search.cpp", "invariant/Model.lean", "invariant/Proof.lean", "invariant/run.py",
     "discovery/Proof.lean", "discovery/Summary.lean", "discovery/run.py",
+    "discovery/ends/search.cpp", "discovery/ends/Spec.lean", "discovery/ends/Model.lean",
+    "discovery/ends/Proof.lean",
     "discovery/binary/Proof.lean", "discovery/binary/Model.lean"] ++
     ["automatic", "manual", "count"].flatMap
     fun dir => proof.map fun f => s!"{dir}/{f}") ++

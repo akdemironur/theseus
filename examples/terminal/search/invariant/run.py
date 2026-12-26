@@ -30,9 +30,10 @@ def request(work, name, status, *args):
     return reply
 
 
-def prepare(work, target="count", function="count_equal", spec="count", model=here / "Model.lean"):
-    for source in ("search.cpp", "CMakeLists.txt"):
-        shutil.copy(here.parent / source, work)
+def prepare(work, target="count", function="count_equal", spec="count", model=here / "Model.lean",
+            source=here.parent / "search.cpp"):
+    shutil.copy(source, work / "search.cpp")
+    shutil.copy(here.parent / "CMakeLists.txt", work)
     clang = os.environ.get("CXX") or shutil.which("clang++-22") or "clang++"
     run(work, "cmake", "-S", ".", "-B", "build", "-G", "Ninja", f"-DCMAKE_CXX_COMPILER={clang}")
     run(work, "cmake", "--build", "build", "-j2")

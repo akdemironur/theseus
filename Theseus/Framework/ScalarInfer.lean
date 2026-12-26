@@ -45,13 +45,17 @@ macro "scalar_arith " why:str : tactic =>
 
 /-- Only the local slots representing independent coordinates survive in
     the induction state. The returned accumulator can be described by
-    applying the postcondition to the current prefix. A returned guard
+    applying the postcondition to the consumed elements. A returned guard
     endpoint instead constrains the result between the guard operands. -/
 private structure Candidate where
   flow : Plan
   coordinates : List String
   fold : Bool
   deriving Inhabited
+
+private def Candidate.twoEnds (c : Candidate) : Bool :=
+  c.fold && c.flow.hi != c.flow.len &&
+    c.flow.paths.any fun q => q.values.lookup c.flow.hi != some (.var c.flow.hi)
 
 private def propose (p : Plan) : Except String Candidate := do
   let ids := p.locals.map Prod.fst
@@ -94,7 +98,9 @@ private def annotation (c : Candidate) : Except String String := do
   let order := ints.reverse ++ (p.params.erase p.ptr).reverse
   let slots ← order.mapM fun id => do
     if id == p.arg then return "key"
-    if c.fold && id == p.result then return "objective (xs.take " ++ l ++ ") key"
+    if c.fold && id == p.result then
+      let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
+      return "objective (xs.take " ++ l ++ tail ++ ") key"
     number c "xs" (.var id)
   return String.intercalate "\n" [
     "def inferred (xs : List Int) (key : Int) : Loop (" ++ ty ++ ") where",
@@ -118,6 +124,11 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
+  if c.twoEnds then
+    return [step, "simp only [objective, List.count_eq_countP]",
+      "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
+      "try simp only [beq_iff_eq, decide_eq_true_eq]",
+      "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
   return [step, "unfold objective", "first | rw [countStep _ _ inRange] | (rw [countPStep _ _ inRange]; simp only [decide_eq_true_eq])",
     "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"prefix update disagrees with the path\""]
 
@@ -155,7 +166,17 @@ private def propagate (c : Candidate) : Except String (List String) := do
   let l ← coord c p.lo
   let mut lines := ["intro w valid progress"]
   if c.fold then
-    lines := lines ++ ["have inRange : " ++ l ++ " < c.xs.length := by scalar_arith \"array index bound\"",
+    lines := lines ++ ["have inRange : " ++ l ++ " < c.xs.length := by scalar_arith \"array index bound\""]
+  if c.twoEnds then
+    let r ← coord c p.hi
+    lines := lines ++ ["have positive : 0 < " ++ r ++ " := by omega",
+      "have last : " ++ r ++ " ≤ c.xs.length := by omega",
+      "have small : objective (c.xs.take " ++ l ++ " ++ c.xs.drop " ++ r ++ ") key ≤ " ++
+        l ++ " + (c.xs.length - " ++ r ++ ") := by",
+      "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
+      "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.fold then
+    lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", "  first | apply countPrefix | apply countPPrefix"]
   return lines ++ (← discharge c 128 p.paths)
@@ -164,7 +185,10 @@ private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
   let mut exit := ["intro w valid done"]
-  if c.fold then
+  if c.twoEnds then
+    exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = " ++ (← coord c p.hi) ++ " := by omega",
+      "cpp_scalar_run", "rw [atEnd, List.take_append_drop]"]
+  else if c.fold then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = c.xs.length := by omega",
       "cpp_scalar_run", "rw [atEnd, List.take_length]"]
   else exit := exit ++ ["cpp_scalar_run"]
@@ -178,7 +202,8 @@ private def proof (c : Candidate) : Except String String := do
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "cpp_scalar_body", "cpp_scalar_run",
     "cpp_scalar_loop (inferred c.xs key) " ++ start,
-    "all_goals simp only [inferred]",
+    "all_goals simp only [inferred]"] ++
+    (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
     "· intro w valid", "  scalar_sweep", "·"] ++ indent (← propagate c) ++ ["·"] ++ indent exit
   return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
