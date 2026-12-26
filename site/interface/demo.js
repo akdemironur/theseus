@@ -147,21 +147,19 @@ function showDiagnosis() {
   const termOut = byId('report-output')
   termOut.replaceChildren()
   const rawLines = example.terminal[+repaired].trimEnd().split('\n')
-  rawLines.forEach((line, idx) => {
-    let cls = ''
+  for (const line of rawLines) {
+    let cls = 'tline'
     if (line.includes('insufficient_abstraction') || line.includes('incompatible input') || line.includes('current  ∅')) {
-      cls = 'term-warn'
+      cls += ' term-warn'
     } else if (!repaired && (line.includes('[2] (237, 160)') || line.includes('[4] (224, 191)'))) {
-      cls = 'term-warn'
+      cls += ' term-warn'
     } else if (line.includes('gate   verified') || line.includes('current  E0, ED') || line.includes('minimum  E0, ED') || line.includes('leanchecker')) {
-      cls = 'term-ok'
+      cls += ' term-ok'
     } else if (line.trimStart().startsWith('[') || line.trimStart().startsWith('site ')) {
-      cls = 'term-dim'
+      cls += ' term-dim'
     }
-    if (cls) termOut.append(make('span', line, cls))
-    else termOut.append(line)
-    if (idx < rawLines.length - 1) termOut.append('\n')
-  })
+    termOut.append(make('span', line, cls))
+  }
   byId('report-explanation').textContent = repaired
     ? 'After exposing E0 (224) and ED (237), the exact same command reports verified on the exact same lock digest — proving the C++ never needed to change.'
     : 'Notice how one single CLI report separates all three questions: the C++ passes all 6 cases (128 leaves), the current interface (∅) fails on inputs [2] and [4], and the cheapest repair is E0 + ED (cost 2).'

@@ -206,13 +206,12 @@ function renderDiag(mode) {
     b.setAttribute('aria-pressed', String(b.dataset.diagMode === mode))
   }
   diagTerminal.replaceChildren()
-  view.lines.forEach(([text, cls], idx) => {
+  for (const [text, cls] of view.lines) {
     const span = document.createElement('span')
-    span.className = cls
+    span.className = 'tline ' + cls
     span.textContent = text
     diagTerminal.append(span)
-    if (idx < view.lines.length - 1) diagTerminal.append('\n')
-  })
+  }
   diagBadge.textContent = view.badge
   diagBadge.classList.toggle('differs', view.differs)
   diagSummary.textContent = view.summary
@@ -308,13 +307,12 @@ function renderInv(mode) {
     b.setAttribute('aria-pressed', String(b.dataset.invMode === mode))
   }
   invTerminal.replaceChildren()
-  view.lines.forEach(([text, cls], idx) => {
+  for (const [text, cls] of view.lines) {
     const span = document.createElement('span')
-    span.className = cls
+    span.className = 'tline ' + cls
     span.textContent = text
     invTerminal.append(span)
-    if (idx < view.lines.length - 1) invTerminal.append('\n')
-  })
+  }
   invBadge.textContent = view.badge
   invBadge.classList.toggle('differs', view.differs)
   invSummary.textContent = view.summary

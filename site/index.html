@@ -35,11 +35,11 @@
   <section class="home-hero">
     <div class="label">C++20 · Clang 22 · Lean 4</div>
     <h1>Verify C++20 functions in Lean 4.</h1>
-    <p class="lead">Theseus reads real C++ functions from your CMake build using Clang, translates them into an executable C++20 model in Lean 4, and lets you prove properties for every input — or catch bugs hidden by unit tests and compiler evaluation orders.</p>
+    <p class="lead">Theseus imports real C++ functions from your CMake project using Clang, models their C++20 behavior in Lean 4, and checks your specification across every input and evaluation order.</p>
     <div class="btn-row">
-      <a class="btn primary" href="dart/index.html">Follow the Dart bug walkthrough →</a>
-      <a class="btn" href="interface/index.html">Explore the evaluation-order demo →</a>
-      <a class="btn" href="https://github.com/akdemironur/theseus">Source on GitHub ↗</a>
+      <a class="btn primary" href="dart/index.html">Dart bug walkthrough →</a>
+      <a class="btn" href="interface/index.html">Evaluation-order &amp; proof demo →</a>
+      <a class="btn" href="dart.zip" download>Download dart.zip</a>
     </div>
   </section>
 
@@ -202,28 +202,28 @@ theseus replay --target power</code></pre>
         <div class="label">Modeled in Lean 4</div>
         <h3>Supported C++20 subset (x86-64 Linux, LP64)</h3>
         <ul>
-          <li><strong>Scalars &amp; UB:</strong> signed/unsigned integers, bitwise ops, signed overflow and shift UB, IEEE-754 finite <code>float</code>/<code>double</code>.</li>
+          <li><strong>Scalars &amp; UB:</strong> signed/unsigned integers, bitwise ops, signed overflow and shift UB, finite <code>float</code>/<code>double</code>.</li>
           <li><strong>Memory &amp; arrays:</strong> pointers, one-past-the-end arithmetic, local &amp; multidimensional arrays, <code>new</code>/<code>delete</code>.</li>
-          <li><strong>Classes &amp; RAII:</strong> constructors, destructors, temporaries, reference lifetime extension, inheritance, virtual dispatch.</li>
-          <li><strong>Lifetimes &amp; reuse:</strong> scalar unions, placement <code>new</code>, nested member replacement, subobject storage phases.</li>
-          <li><strong>Exceptions &amp; unwinding:</strong> throw, catch, rethrow, partial-construction rollback, second-exception termination.</li>
-          <li><strong>Concurrency &amp; order:</strong> unspecified binary and call-argument evaluation order, plus two-thread message passing.</li>
-          <li><strong>Modules &amp; templates:</strong> concrete template instantiations and named C++20 modules.</li>
+          <li><strong>Classes &amp; RAII:</strong> constructors, destructors, temporaries, lifetime extension, inheritance, virtual dispatch.</li>
+          <li><strong>Object reuse:</strong> scalar unions, placement <code>new</code>, and nested member replacement.</li>
+          <li><strong>Exceptions:</strong> throw, catch, rethrow, partial-construction rollback, and stack unwinding.</li>
+          <li><strong>Order &amp; concurrency:</strong> unspecified binary and argument evaluation order, plus two-thread message passing.</li>
+          <li><strong>Templates &amp; modules:</strong> concrete template instantiations and named C++20 modules.</li>
         </ul>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">See the full feature coverage table ↗</a></div>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">Full feature coverage table ↗</a></div>
       </div>
 
       <div class="card boundary">
         <div class="label">Explicit boundaries</div>
         <h3>What a proof does not claim</h3>
         <ul>
-          <li><strong>No machine-code proof:</strong> Lean checks a theorem about the translated C++20 model, not the x86-64 binary emitted by Clang.</li>
-          <li><strong>Frontend is trusted:</strong> Selecting declarations and translating Clang’s AST into Lean are part of the trusted computing base.</li>
-          <li><strong>Not all of C++:</strong> General multi-translation-unit linking, arbitrary standard library headers, external I/O, and indirect function pointers are excluded.</li>
-          <li><strong>Fixed target ABI:</strong> Hosted C++20 on x86-64 Linux (LP64) only.</li>
-          <li><strong>Review your spec:</strong> A verified theorem only proves the specification you wrote — a weak or vacuous spec can still miss real bugs.</li>
+          <li><strong>No machine-code proof:</strong> Lean proves a theorem about the C++20 model, not the compiled x86-64 binary.</li>
+          <li><strong>Trusted frontend:</strong> Declaration selection and Clang AST translation are outside the Lean proof.</li>
+          <li><strong>Not all of C++:</strong> Multi-TU linking, arbitrary STL headers, external I/O, and indirect calls are excluded.</li>
+          <li><strong>Target ABI:</strong> Hosted C++20 on x86-64 Linux (LP64) only.</li>
+          <li><strong>Spec review still matters:</strong> Lean proves exactly what you wrote in <code>Spec.lean</code> — a weak spec can still miss bugs.</li>
         </ul>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DESIGN.md">Read design decisions and proof boundary ↗</a></div>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DESIGN.md">Design &amp; proof boundary ↗</a></div>
       </div>
     </div>
   </section>
@@ -237,48 +237,22 @@ theseus replay --target power</code></pre>
       <div class="card">
         <div class="label">Small core</div>
         <h3>Standalone 20-module model</h3>
-        <p>Run <code>(cd core &amp;&amp; lake build)</code> to build the C++20 operational semantics (<code>Theseus.Behavior</code>) with zero external Lake dependencies — separate from tactics, search, and Iris.</p>
+        <p>Run <code>(cd core &amp;&amp; lake build)</code> to build the C++20 model with zero external packages — completely separate from proof tactics and search.</p>
         <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Trust &amp; review procedure ↗</a></div>
       </div>
 
       <div class="card">
         <div class="label">Independent replay</div>
-        <h3>Kernel-checked certificates</h3>
-        <p><code>theseus replay</code> runs <code>leanchecker</code> over compiled modules, and <code>theseus trust</code> verifies that your public claim depends only on the reviewed model — not on proof automation.</p>
+        <h3>Checked by <code>leanchecker</code></h3>
+        <p><code>theseus replay</code> rechecks compiled proofs independently, and <code>theseus trust</code> enforces that public claims depend only on the core model.</p>
         <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/docs/ContractAudit.md">Contract auditing ↗</a></div>
       </div>
 
       <div class="card">
         <div class="label">Differential testing</div>
         <h3>Cross-checked against GCC &amp; Clang</h3>
-        <p>A differential test harness using <a href="https://github.com/datadog-labs/ephyra">Ephyra</a> runs generated C++ programs against Theseus, GCC, and Clang. Minimized disagreements are tracked openly.</p>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DISAGREEMENTS.md">Read DISAGREEMENTS.md ↗</a></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="home-section" id="walkthroughs">
-    <div class="label">Hands-on</div>
-    <h2>Interactive walkthroughs</h2>
-    <p class="section-intro">Both walkthroughs work in your browser with recorded runs, and every step can be reproduced locally from this repository.</p>
-
-    <div class="two-col">
-      <div class="card">
-        <div class="label">Walkthrough 01 · CMake + Lean</div>
-        <h3>Dart VM’s <code>IsPowerOfTwo</code> bug</h3>
-        <p>Start with real headers from the 2013 Dart SDK. Build the CMake project, import <code>IsPowerOfTwo&lt;unsigned int&gt;</code>, expose the bug at zero in an interactive session, apply Dart’s one-line fix, and verify all 2³² inputs.</p>
-        <div class="card-foot">
-          <a href="dart/index.html">Start walkthrough →</a> &nbsp;·&nbsp; <a href="dart.zip" download>Download dart.zip</a>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="label">Walkthrough 02 · Evaluation order &amp; proof rules</div>
-        <h3>UTF-8 validation &amp; proof diagnosis</h3>
-        <p>Catch a C++ argument-order bug in <code>first(lead++, lead++)</code> that passes single-order tests, verify the fix across all 128 paths, and see how Theseus proves when a failed proof is caused by weak proof rules rather than broken C++.</p>
-        <div class="card-foot">
-          <a href="interface/index.html">Open interactive demo →</a>
-        </div>
+        <p>Generated C++ programs from <a href="https://github.com/datadog-labs/ephyra">Ephyra</a> are run against Theseus, GCC, and Clang. Minimized disagreements are tracked openly.</p>
+        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DISAGREEMENTS.md">DISAGREEMENTS.md ↗</a></div>
       </div>
     </div>
   </section>
@@ -302,37 +276,23 @@ theseus doctor --json</code></pre>
 
   <section class="home-section" id="docs">
     <div class="label">Documentation</div>
-    <h2>Where to read next</h2>
-    <div class="doc-grid">
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">
-        <strong>Documentation index ↗</strong>
-        <span>Guided map of all guides, references, and case studies.</span>
-      </a>
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">
-        <strong>CLI &amp; CMake workflow ↗</strong>
-        <span>Verify functions in your own CMake project from the terminal.</span>
-      </a>
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Interpreter.md">
-        <strong>Standalone interpreter ↗</strong>
-        <span>Run single C++ files, trace steps, and explore evaluation orders with <code>--all</code>.</span>
-      </a>
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">
-        <strong>Trust &amp; independent replay ↗</strong>
-        <span>Audit a specification and replay proofs against the standalone model.</span>
-      </a>
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Logic.md">
-        <strong>Iris-Lean program logic ↗</strong>
-        <span>Separation logic rules and adequacy theorem over all evaluation orders.</span>
-      </a>
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">
-        <strong>Loop invariant diagnosis ↗</strong>
-        <span>Refute weak loop invariants in Lean while the C++ proof is still open.</span>
-      </a>
-      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Development.md">
-        <strong>Development &amp; tests ↗</strong>
-        <span>Full builds, test suites, and dependency audits.</span>
-      </a>
-    </div>
+    <h2>Go deeper</h2>
+    <dl class="doc-list">
+      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">Verify your own CMake project ↗</a></dt>
+      <dd>Run <code>theseus</code> on a real build using <code>compile_commands.json</code>.</dd>
+
+      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Interpreter.md">Run a single .cpp file ↗</a></dt>
+      <dd>Execute C++20 directly, inspect step traces, or check evaluation orders with <code>--all</code> — no Lean proof needed.</dd>
+
+      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Diagnose weak loop invariants ↗</a></dt>
+      <dd>Refute bad loop invariants on <code>count_equal</code> in Lean while the C++ proof is still open.</dd>
+
+      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Audit what you have to trust ↗</a></dt>
+      <dd>Build the 20-module C++20 core (<code>core/</code>) with zero external packages and replay proofs with <code>leanchecker</code>.</dd>
+
+      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">All documentation ↗</a></dt>
+      <dd>Full index of guides, C++20 coverage, design notes, and development tests.</dd>
+    </dl>
   </section>
 </main>
 
