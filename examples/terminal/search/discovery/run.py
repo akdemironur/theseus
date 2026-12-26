@@ -67,9 +67,16 @@ end App
         assert widened["conjuncts"] == ["total = count + unread"]
         print("  Without a prefix, no conjunction comparing count, total and unread works.")
         print("  Adding sums gives", widened["conjuncts"][0], flush=True)
+        queries, = (p for p in response["proposals"] if p["kind"] == "query_bound")
+        assert queries["theorem"] == "App.cost" and queries["minimumReads"] == 3
+        assert queries["mustHit"] == [[i, j] for i in range(3) for j in range(3, 6)]
+        print(f"  On {queries['input']['data']} after 3 steps, switching a 7 with a 4 "
+              "keeps the total but changes the prefix.")
+        print("  Any valid invariant using the locals, total and individual match flags "
+              "must inspect at least 3 flags here.", flush=True)
     project.replay_diagnosis(work, proof, """
 run_cmd do
-  for n in [`App.result, `App.laws, `App.position_eq, `App.learned_iff, `App.learned_eq] do
+  for n in [`App.result, `App.laws, `App.position_eq, `App.cheaper, `App.cheaper_valid] do
     if (← Lean.getEnv).contains n then throwError "premature proof dependency {n}"
 #print axioms learned.lower
 """)
@@ -94,6 +101,9 @@ run_cmd do
     assert reply["lock"] == lock and reply["replayed"] == modules
     assert "App.learned" in reply["audit"][0] and "App.laws" in reply["audit"][0]
     print("Verified", reply["theorem"], "using the proposed definition.", flush=True)
+    if not binary:
+        print("  App.tight checks the matching 3-read strategy. At any length it reads "
+              "at most the shorter side of the cut.", flush=True)
 
 
 if __name__ == "__main__":

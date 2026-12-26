@@ -156,6 +156,12 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       else if !(str item "signature").isEmpty then IO.println (str item "signature")
       else IO.println item.compress
   for item in rows r "proposals" do
+    if str item "kind" == "query_bound" then
+      IO.println s!"Queries from {str item "fields"}  {str item "status"}  {str item "theorem"}"
+      if str item "status" == "lower_bound" then
+        IO.println s!"  At least {num item "minimumReads"} reads at {(field item "head").compress}"
+        IO.println s!"  Read one field in each set  {(field item "mustHit").compress}"
+        IO.println s!"  One cover of these alternatives  {(field item "exampleCover").compress}"
     if str item "kind" == "invariant_search" then
       IO.println s!"Search for {str item "candidate"}  {str item "grammar"}  {str item "status"}  {num item "explored"} combinations"
       if !(str item "theorem").isEmpty then

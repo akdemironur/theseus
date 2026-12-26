@@ -220,6 +220,38 @@ The count example has two reports for `residual`. The first proves
 The second finds `total = count + unread`. If the enlarged language also
 fails, look for `residual.sumsImpossible`.
 
+### How many measurements must a repair inspect?
+
+Import `Theseus.Interface.Queries`. Choose the free observation `info`
+and a list of paid measurements `flags`. A `Queries.Plan` either returns
+a Boolean or asks for one measurement by index, then chooses the next
+plan using the returned value. Out-of-range indices return zero.
+
+```lean
+cpp_query_bound cost for six observing info from flags at reference after 3 on swaps fuel 3 limit 256
+```
+
+Run `reference` for at most three steps. Keep the resulting locals and
+replace the input by each element of `swaps` in turn. Retain the allowed
+inputs with the same free observation that reach a bad exit in up to
+three further steps. Look for `kind = "query_bound"` in `proposals`.
+
+* `lower_bound` gives two theorems. `cost.hits` requires any valid plan
+  to query at least one index in **each** set in `mustHit` on this
+  particular run. The sets list the fields differing from each alternative.
+  `cost` turns these requirements into a lower bound of `minimumReads`
+  queries, even for adaptive plans. `exampleCover` meets the finite set
+  constraints. Establishing a valid strategy still requires a proof.
+* `insufficient_queries` names a proof ruling out every plan using the
+  given measurements. At least one alternative agrees on all of them.
+* `outside_domain`, `not_refuted` and `budget` give no theorem. `limit`
+  bounds nodes allocated in the finite hitting set search. The search
+  can be exponential. Keep examples small.
+
+The unit of cost is a call to a measurement while evaluating the
+invariant. A measurement can itself do arbitrary work. The bound gives
+no estimate of program runtime, kernel time or agent effort.
+
 ## Files and acceptance
 
 * Keep C++ sources, build inputs, author-owned `verification/NAME/Spec.lean`,

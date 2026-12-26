@@ -4,6 +4,7 @@ import Theseus.Interface.Cuts
 import Theseus.Interface.View
 import Theseus.Interface.Learn
 import Theseus.Interface.Cursor
+import Theseus.Interface.Queries
 import Theseus.Logic.Arguments
 import Theseus.Logic.ManyRules
 import Theseus.Framework

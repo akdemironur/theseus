@@ -68,7 +68,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         replay(Path(tmp), {m: here / (m + ".lean")
                           for m in ("Foundations", "Memory", "Execution", "Calculus", "Cuts",
-                                    "Induction", "View", "Learn", "Refutations")})
+                                    "Induction", "View", "Learn", "Queries", "Refutations")})
     task("stamp", "main.cpp", ["TaskRepresentation", "TaskStore", "TaskProvider"],
          "--link", "examples/terminal/tasks/stamp/stamp.hpp", "--include", "examples/terminal/tasks/stamp")
     task("flag", "flag.cpp", ["TaskRed", "TaskWhite", "TaskBlue"])
