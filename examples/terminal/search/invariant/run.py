@@ -14,8 +14,8 @@ if not cli.exists():
     cli = root / ".lake/build/bin/theseus"
 
 
-def run(work, *cmd, code=0, env=None):
-    p = subprocess.run(cmd, cwd=work, text=True, capture_output=True, env=env)
+def run(work, *cmd, code=0, env=None, stdin=None):
+    p = subprocess.run(cmd, cwd=work, text=True, capture_output=True, env=env, input=stdin)
     if p.returncode != code:
         raise SystemExit(f"{cmd} exited {p.returncode}\n{p.stderr}\n{p.stdout}")
     return p.stdout
@@ -30,7 +30,7 @@ def request(work, name, status, *args):
     return reply
 
 
-def prepare(work):
+def prepare(work, target="count", function="count_equal", spec="count", model=here / "Model.lean"):
     for source in ("search.cpp", "CMakeLists.txt"):
         shutil.copy(here.parent / source, work)
     clang = os.environ.get("CXX") or shutil.which("clang++-22") or "clang++"
@@ -38,11 +38,11 @@ def prepare(work):
     run(work, "cmake", "--build", "build", "-j2")
     request(work, "init", "initialized", "init")
     request(work, "inspect", "selected", "inspect", "--function",
-            "count_equal(int const*, int, int)", "--target", "count")
+            f"{function}(int const*, int, int)", "--target", target)
     request(work, "generate", "generated", "generate")
-    project = work / "verification/count"
-    shutil.copy(here.parent / "count/Spec.lean", project)
-    shutil.copy(here / "Model.lean", project)
+    project = work / "verification" / target
+    shutil.copy(here.parent / spec / "Spec.lean", project)
+    shutil.copy(model, project)
     lock = request(work, "lock", "locked", "lock")
     print("Locked", lock["signature"], lock["boundary"]["profile"], lock["lock"], flush=True)
     return project / "Proof.lean", lock["lock"]
@@ -68,12 +68,16 @@ end App
     if goal["target"] != f"Valid scan {name}" or goal["state"] != "focused":
         raise ValueError(goal)
     row, = (p for p in reply["proposals"] if p.get("kind") == "invariant" and p["candidate"] == name)
+    if row["status"] == "refuted":
+        assert goal["refutations"] == [row["theorem"]]
+        suggestions = json.loads(run(work, cli, "suggest", goal["id"], "--json"))
+        assert suggestions["untried"] == [] and suggestions["counterexamples"] == [row]
     print(f"Open goal  {goal['target']}  {row['status']} ({row['samples']} heads supplied)", flush=True)
     return row
 
 
-def replay_diagnosis(work, proof):
-    # Rebuild only the negative evidence, before the next candidate exists.
+def replay_diagnosis(work, proof, checks):
+    # Rebuild the diagnostic evidence without importing a solution.
     separate = work / "diagnosis"
     separate.mkdir()
     modules = ["Imported", "Spec", "Model"]
@@ -82,15 +86,7 @@ def replay_diagnosis(work, proof):
     before, marker, _ = proof.read_text().partition("theorem result")
     if not marker:
         raise ValueError("Missing open theorem")
-    (separate / "Diagnosis.lean").write_text(before + """
-example : ¬ Valid scan bounds := boundsFail
-example : ¬ Valid scan exitOnly := exitOnlyFails
-run_cmd do
-  for n in [`App.result, `App.prefixLaws, `App.prefixCount] do
-    if (← Lean.getEnv).contains n then throwError "unexpected solution dependency {n}"
-#print axioms distinguish
-end App
-""")
+    (separate / "Diagnosis.lean").write_text(before + checks + "\nend App\n")
     paths = (str(root / "lib/lean") if cli.parent == root / "bin" else
              run(root, "lake", "env", "printenv", "LEAN_PATH").strip())
     env = dict(os.environ, ELAN_TOOLCHAIN=(root / "lean-toolchain").read_text().strip(),
@@ -100,7 +96,7 @@ end App
                       env=env) for m in modules)
     log += run(separate, "leanchecker", "-v", *modules, env=env)
     (separate / "replay.log").write_text(log)
-    print("Replayed both refutations without App.result or the repaired invariant.", flush=True)
+    print("Replayed diagnosis independently before proving App.result.", flush=True)
 
 
 def main(work, until):
@@ -123,7 +119,14 @@ def main(work, until):
     assert edge["exclusionTheorem"] == "App.exitOnlyFails.exclude"
     print(f"  {patch['theorem']}  The last read takes {edge['ifIncluded']} to {edge['mustInclude']}. "
           f"Exclude {edge['exclude']} before the read.", flush=True)
-    replay_diagnosis(work, proof)
+    replay_diagnosis(work, proof, """
+example : ¬ Valid scan bounds := boundsFail
+example : ¬ Valid scan exitOnly := exitOnlyFails
+run_cmd do
+  for n in [`App.result, `App.prefixLaws, `App.prefixCount] do
+    if (← Lean.getEnv).contains n then throwError "unexpected solution dependency {n}"
+#print axioms distinguish
+""")
     print("  App.distinguish requires accepting (i=2, count=1) and rejecting (i=2, count=0).", flush=True)
     if until == "exitOnly":
         return

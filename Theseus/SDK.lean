@@ -3,6 +3,7 @@ import Theseus.Interface.Catalog
 import Theseus.Interface.Cuts
 import Theseus.Interface.View
 import Theseus.Interface.Learn
+import Theseus.Interface.Cursor
 import Theseus.Logic.Arguments
 import Theseus.Logic.ManyRules
 import Theseus.Framework

@@ -162,6 +162,40 @@ with the original lock. This is a library contract for valid input views,
 length at most `INT_MAX` and space for five private slots. It includes
 preservation of the caller's memory.
 
+## Discover the missing observation
+
+Run these examples from the SDK or checkout root. Add `--open` to either
+command to keep the universal validity goal open and edit the draft.
+
+```sh
+python3 -B examples/terminal/search/discovery/run.py
+python3 -B examples/terminal/search/discovery/run.py --target binary
+```
+
+**Counting.** Can any formula using only the scalar locals, the current
+element and even the expected return value work? After one read of
+`[7,4,4,7]`, a valid invariant must allow `count = 1`. On `[4,4,7,7]`,
+allowing that same count at the same index would force the final answer
+3. Every observation in the question agrees, including the expected
+answer 2. Lean rules out the entire class of formulas. Theseus then tries
+the objective on array segments and learns `count = matches(take i)`.
+The [proof](../examples/terminal/search/discovery/Proof.lean) uses that
+generated predicate for every allowed input.
+
+**Binary search.** With the same learner, measurements of `lo`, `hi`, `mid`
+and the required answer suffice to discover the two comparisons
+`lo ≤ answer` and `answer ≤ hi`. The
+[proof](../examples/terminal/search/discovery/binary/Proof.lean) rules out
+using either comparison alone, even with arbitrary logic over that bit and
+the three locals. A separate theorem excludes all single comparisons in
+the chosen language.
+
+Each run writes `open.lean`, `open.json`, `diagnosis/replay.log` and a live
+`session.jsonl` trial. The session tries `constructor` without saving it.
+Only then does the runner supply the example's handwritten universal proof
+and request `replay` against the original lock. See the
+[agent protocol](TerminalAPI.md#invariant-diagnostics) for field meanings.
+
 ## Authoring another contract
 
 The generated files give a starting point for read-only scalar loops, void
