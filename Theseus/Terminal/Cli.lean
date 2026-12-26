@@ -157,7 +157,11 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       else IO.println item.compress
   for item in rows r "proposals" do
     if str item "kind" == "invariant_search" then
-      IO.println s!"Search for {str item "candidate"}  {str item "status"}  {num item "explored"} combinations"
+      IO.println s!"Search for {str item "candidate"}  {str item "grammar"}  {str item "status"}  {num item "explored"} combinations"
+      if !(str item "theorem").isEmpty then
+        IO.println s!"  No conjunction works in this language  {str item "theorem"}"
+        for lesson in rows item "lessons" do
+          IO.println s!"  Row {num lesson "row"}  {str lesson "phase"}  eliminated {(field lesson "eliminated").compress}"
       if str item "status" == "candidate" then
         let tests := (rows item "conjuncts").toList.map fun t => t.getStr?.toOption.getD "?"
         IO.println ("  " ++ String.intercalate " ∧ " (str item "requires" :: tests))

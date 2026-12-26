@@ -178,13 +178,25 @@ of tests in this language** for the original universal obligation, using
 just the `teachingRows`. This is independent of whether the returned formula
 generalizes. The command skips this certificate above 128 competing lists.
 
-`limit` caps the number of distinct truth signatures explored, including
-the empty conjunction. It does not cap measurement or kernel work.
-`budget` means the frontier was cut. `no_samples` means no admissible input.
+`limit` caps the number of distinct truth signatures explored per
+language, including the empty conjunction. It does not cap measurement,
+pruning or kernel work. `budget` means the frontier was cut. `no_samples`
+means no admissible input. Neither emits a certificate.
+
 `entry_conflict` means strengthening the required predicate cannot restore
-entry. `no_candidate` means search ran out of fitting conjunctions. None
-of these statuses emits a definition or impossibility theorem. To rule out
-arbitrary predicates on the same information, use `cpp_check_view`.
+entry. `no_candidate` names a proof that **no conjunction of any length**
+in this language can satisfy the universal laws. Read `lessons` in order.
+Each required state eliminates the tests it violates. At the last row
+even the conjunction of every remaining test admits a contradiction.
+To check arbitrary predicates on the same information use `cpp_check_view`.
+
+Optionally append `with_sums` after the limit. Only a checked
+`no_candidate` triggers a second round with sums of distinct measurements
+added to the original vocabulary. Look at `grammar` as well as `candidate`.
+The count example has two reports for `residual`. The first proves
+`residual.impossible` over comparisons of count, total and unread matches.
+The second finds `total = count + unread`. If the enlarged language also
+fails, look for `residual.sumsImpossible`.
 
 ## Files and acceptance
 

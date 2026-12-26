@@ -44,13 +44,22 @@ end App
         assert a == b and x != y
         print(f"  {v['candidate']} cannot distinguish these heads at {a}.")
         print(f"  {v['pairTheorem']} requires accepting {x['data']} and rejecting {y['data']}.")
-    learned, = (p for p in response["proposals"] if p["kind"] == "invariant_search")
+    searches = [p for p in response["proposals"] if p["kind"] == "invariant_search"]
+    learned, = (p for p in searches if p["candidate"] == "learned")
     assert learned["status"] == "candidate" and learned["lowerBound"] == "App.learned.lower"
     assert set(learned["conjuncts"]) == ({"lo ≤ answer", "answer ≤ hi"} if binary
                                           else {"count = matches(take i)"})
     print(f"  Tried {learned['explored']} combinations of {learned['comparisons']} comparisons.")
     print("  Proposed", " ∧ ".join([learned["requires"], *learned["conjuncts"]]))
     print("  Rows", learned["teachingRows"], "rule out all shorter conjunctions.", flush=True)
+    if not binary:
+        plain, widened = (p for p in searches if p["candidate"] == "residual")
+        assert plain["status"] == "no_candidate" and plain["theorem"] == "App.residual.impossible"
+        assert plain["lessons"][-1]["phase"] == "exit"
+        assert widened["grammar"] == "with_sums" and widened["status"] == "candidate"
+        assert widened["conjuncts"] == ["total = count + unread"]
+        print("  Without a prefix, no conjunction comparing count, total and unread works.")
+        print("  Adding sums gives", widened["conjuncts"][0], flush=True)
     project.replay_diagnosis(work, proof, """
 run_cmd do
   for n in [`App.result, `App.laws, `App.position_eq, `App.learned_iff, `App.learned_eq] do

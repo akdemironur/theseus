@@ -1,80 +1,9 @@
-import Theseus.Interface.Induction
+import Theseus.Interface.Language
 
 /-! Learn small conjunctions of comparisons. Search works on columns of
 truth values. Lean checks refutations directly on the original problem. -/
-namespace Theseus.Induction
-
-variable {X S A : Type}
-
-structure Measure (X S : Type) where
-  label : String
-  read : X → S → Nat
-
-/-- Mutate the input of an existing postcondition at each candidate cut. -/
-def segments (name : String) (data : X → List A) (score : X → List A → Nat)
-    (cuts : List (Measure X S)) : List (Measure X S) :=
-  ⟨name, fun x _ => score x (data x)⟩ :: cuts.flatMap fun c =>
-    [⟨s!"{name}(take {c.label})", fun x s => score x ((data x).take (c.read x s))⟩,
-     ⟨s!"{name}(drop {c.label})", fun x s => score x ((data x).drop (c.read x s))⟩]
-
-namespace Learn
-
-structure Atom where
-  left : Nat
-  right : Nat
-  eq : Bool
-  deriving DecidableEq, Repr, Lean.ToJson
-
-def language (n : Nat) : List Atom := (List.range n).flatMap fun i =>
-  (List.range n).flatMap fun j =>
-    if i < j then [⟨i,j,true⟩, ⟨i,j,false⟩, ⟨j,i,false⟩] else []
-
-def Atom.test (a : Atom) (l r : Nat) : Bool :=
-  if a.eq then decide (l = r) else decide (l ≤ r)
-
-def Atom.eval (a : Atom) (ms : List (Measure X S)) (x : X) (s : S) : Bool :=
-  match ms[a.left]?, ms[a.right]? with
-  | some l, some r => a.test (l.read x s) (r.read x s)
-  | _, _ => false
-
-def strengthen (base : Candidate X S) (ms : List (Measure X S))
-    (parts : List Atom) : Candidate X S := fun x s =>
-  base x s && parts.all fun a => a.eval ms x s
-
-theorem keeps (base : Candidate X S) (ms : List (Measure X S))
-    (parts : List Atom) (x : X) (s : S) (h : strengthen base ms parts x s) :
-    base x s := (Bool.and_eq_true _ _ |>.mp h).1
-
-/-- An independent lower bound. A few counterexamples can rule out every
-shorter conjunction even for the full, infinite induction problem. -/
-def shorter (atoms : List Atom) : Nat → List (List Atom)
-  | 0 => []
-  | n+1 => [] :: atoms.flatMap fun a => (shorter atoms n).map (a :: ·)
-
-theorem short_iff (atoms : List Atom) (n : Nat) (xs : List Atom) :
-    xs ∈ shorter atoms n ↔ xs.length < n ∧ ∀ x ∈ xs, x ∈ atoms := by
-  induction n generalizing xs with
-  | zero => simp [shorter]
-  | succ n ih =>
-    cases xs with
-    | nil => simp [shorter]
-    | cons a rest => simp [shorter, ih, and_left_comm, and_comm, and_assoc]
-
-def RulesOut (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
-    (n : Nat) : Prop :=
-  ∀ parts : List Atom, parts.length < n → (∀ a ∈ parts, a ∈ language ms.length) →
-    ¬ Valid p (strengthen base ms parts)
-
-theorem lower (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
-    (n : Nat) (examples : List (X × S))
-    (kills : (shorter (language ms.length) n).all (fun parts =>
-      examples.any fun r => (failure p (strengthen base ms parts) r.1 r.2).isSome)) :
-    RulesOut p base ms n := by
-  intro parts small wellFormed
-  have h := List.all_eq_true.mp kills parts ((short_iff _ _ _).mpr ⟨small,wellFormed⟩)
-  obtain ⟨⟨x,s⟩, _, hit⟩ := List.any_eq_true.mp h
-  obtain ⟨phase,bad⟩ := Option.isSome_iff_exists.mp hit
-  exact refute _ _ x s phase bad
+namespace Theseus.Induction.Learn
+variable {X S : Type}
 
 /-- Bit i describes row i. On exits the consequent is the postcondition
 and is unaffected by any extra conjunct. -/
@@ -145,10 +74,26 @@ structure Result where
   explored : Nat := 0
   branches : Nat := 0
 
+/-- A row admitted even by the strongest remaining conjunction must be
+admitted by every sub-conjunction. Simultaneously remove all columns that
+reject any of its required successors. At a failing fixed point no subset
+can work. A separate, small certificate checks that claim. -/
+def Table.reduce (t : Table) : Option Table := Id.run do
+  let some base := t.base | return some t
+  let mut cols := t.columns
+  for _ in [:cols.size + 1] do
+    let v := cols.foldl (fun acc col => acc.meet col.2) base
+    let forced := v.pre ^^^ v.consequent
+    if forced == 0 then return some {t with columns := cols}
+    let keep := cols.filter fun col => (forced &&& col.2.consequent) == forced
+    if keep.size == cols.size then return none
+    cols := keep
+  return none
+
 /-- Every strengthening of a failing conjunction must reject the leaking
 head. Adding conjuncts can never restore a rejected successor. Explore just
 those children, in breadth-first order. Only the truth signature matters. -/
-def solve (t : Table) (limit : Nat) : Result := Id.run do
+def explore (t : Table) (limit : Nat) : Result := Id.run do
   if t.eligible == 0 then return {status := "no_samples"}
   let some root := t.base | return {status := "entry_conflict"}
   let mut states : Array (Signature × List Atom) := #[(root,[])]
@@ -169,13 +114,12 @@ def solve (t : Table) (limit : Nat) : Result := Id.run do
   return {status := if states.size > limit then "budget" else "no_candidate",
           explored := min states.size limit, branches}
 
-end Learn
-end Theseus.Induction
-
-namespace Theseus.Induction.Learn
+def solve (t : Table) (limit : Nat) : Result :=
+  match t.reduce with
+  | some reduced => explore reduced limit
+  | none => {status := "no_candidate"}
 
 open Lean Elab Command
-variable {X S : Type}
 
 /-- Retain only rows needed to defeat a cheaper expression. An empty result
 is meaningful for zero conjuncts. Skip a potentially expensive certificate
@@ -208,26 +152,60 @@ private def render (ms : List (Measure X S)) (a : Atom) : String :=
   let label (i : Nat) := (ms[i]?.map (·.label)).getD "?"
   label a.left ++ (if a.eq then " = " else " ≤ ") ++ label a.right
 
-def propose [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
+/-- Reconstruct a sequential elimination trace from original rows,
+without relying on the compressed table or traversal order. -/
+def explain? (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
+    (samples : List (X × S)) : Option (Array (Nat × Phase × List Atom)) := Id.run do
+  let mut pool := language ms.length
+  let mut trace := #[]
+  for _ in [:pool.length+1] do
+    let some (i,phase) := find? p (strengthen base ms pool) samples | return none
+    let some (x,s) := samples[i]? | return none
+    let some keep := pruneRow p base ms pool x s | return some (trace.push (i,phase,[]))
+    trace := trace.push (i,phase,pool.filter fun a => !keep.contains a)
+    pool := keep
+  return none
+
+private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
     (ms : List (Measure X S)) (samples : List (X × S)) (limit : Nat)
-    (tag task keep features cases : Name) : CommandElabM Unit := do
+    (tag task keep features cases : Name) (expanded : Bool) : CommandElabM String := do
   let t := tabulate p base ms samples
-  let result := solve t limit
+  let reduced := t.reduce
+  let result := (reduced.map (explore · limit)).getD {status := "no_candidate"}
   let common := [("kind",toJson "invariant_search"), ("candidate",toJson tag.toString),
+    ("grammar",toJson (if expanded then "with_sums" else "comparisons")),
     ("problem",toJson task.toString), ("requires",toJson keep.toString),
     ("samples",toJson samples.length), ("eligible",toJson t.eligible), ("comparisons",toJson t.width),
     ("signatures",toJson t.columns.size), ("explored",toJson result.explored),
+    ("survivors",toJson (reduced.map (·.columns.size))),
     ("branches",toJson result.branches), ("status",toJson result.status)]
+  let spec := mkIdent task
+  let fixed := mkIdent keep
+  let original := mkIdent features
+  let table ← if expanded then `((withSums $original)) else `($original)
+  let points := mkIdent cases
+  if result.status == "no_candidate" || result.status == "entry_conflict" then
+    let some trail := explain? p base ms samples | throwError "could not recheck conjunction failure"
+    let tests ← trail.mapM fun (i,_,_) => do
+      let n := Syntax.mkNumLit (toString i)
+      `($points[$n]!)
+    let bound := mkIdent (tag ++ if expanded then `sumsImpossible else `impossible)
+    let cert ← checkedTheorem bound.getId (← `(theorem $bound :
+        NoConjunction $spec $fixed $table :=
+      excluded $spec $fixed $table [$tests,*] (by decide +kernel)))
+    let lessons := trail.map fun (i,phase,removed) =>
+      let label := match phase with
+        | .entry => "entry" | .step => "step" | .exit => "exit"
+      Json.mkObj [("row",toJson i), ("phase",toJson label),
+        ("eliminated",toJson (removed.map (render ms)))]
+    logInfo (Json.mkObj (common ++ [("theorem",cert),("lessons",toJson lessons)])).compress
+    return result.status
   unless result.status == "candidate" do
     logInfo (Json.mkObj common).compress
-    return
+    return result.status
   let inv := strengthen base ms result.parts
   if (find? p inv samples).isSome then throwError "invariant search failed direct recheck"
   let goal := mkIdent tag
-  let spec := mkIdent task
-  let fixed := mkIdent keep
-  let table := mkIdent features
-  let points := mkIdent cases
   let terms ← result.parts.toArray.mapM atomSyntax
   let parts ← `([$terms,*])
   elabCommand (← `(def $goal := strengthen $fixed $table $parts))
@@ -247,11 +225,21 @@ def propose [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
       lower $spec $fixed $table $size [$tests,*] (by decide +kernel)))
     metadata := ("lowerBound",cert) :: ("teachingRows",toJson ids) :: metadata
   logInfo (Json.mkObj (common ++ metadata)).compress
+  return result.status
+
+/-- Escalate only after a kernel-checked language obstruction. A timeout,
+an empty sample or a base that rejects entry cannot trigger widening. -/
+def propose [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
+    (ms : List (Measure X S)) (samples : List (X × S)) (limit : Nat)
+    (tag task keep features cases : Name) (sums : Bool) : CommandElabM Unit := do
+  let status ← attempt p base ms samples limit tag task keep features cases false
+  if sums && status == "no_candidate" then
+    discard <| attempt p base (withSums ms) samples limit tag task keep features cases true
 
 macro "cpp_learn_invariant " name:ident " for " task:ident " requiring " base:ident
-    " from " features:ident " on " samples:ident " limit " budget:num : command =>
+    " from " features:ident " on " samples:ident " limit " budget:num widen:(" with_sums")? : command =>
   `(run_cmd propose $task $base $features $samples $budget $(quote name.getId):term
                     $(quote task.getId):term $(quote base.getId):term
-                    $(quote features.getId):term $(quote samples.getId):term)
+                    $(quote features.getId):term $(quote samples.getId):term $(quote widen.isSome):term)
 
 end Theseus.Induction.Learn

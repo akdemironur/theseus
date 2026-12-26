@@ -21,15 +21,19 @@ cpp_learn_invariant corner for corners requiring allHeads from fields on probes 
 example : Learn.RulesOut corners allHeads fields 2 := corner.lower
 example (x s) (h : corner x s) : allHeads x s := corner.safe _ _ h
 example : find? corners corner probes = none := by decide
-cpp_learn_invariant small for corners requiring allHeads from fields on probes limit 1
+cpp_learn_invariant small for corners requiring allHeads from fields on probes limit 1 with_sums
 def empty : List (Measure Bool (Nat × Nat)) := []
-cpp_learn_invariant noneFit for corners requiring allHeads from empty on probes limit 100
+cpp_learn_invariant noneFit for corners requiring allHeads from empty on probes limit 100 with_sums
+example : Learn.NoConjunction corners allHeads empty := noneFit.impossible
+example : Learn.NoConjunction corners allHeads (withSums empty) := noneFit.sumsImpossible
 def bad : Candidate Bool (Nat × Nat) := fun _ _ => false
-cpp_learn_invariant rejectsEntry for corners requiring bad from fields on probes limit 100
+cpp_learn_invariant rejectsEntry for corners requiring bad from fields on probes limit 100 with_sums
+example : Learn.NoConjunction corners bad fields := rejectsEntry.impossible
 def emptyRows : List (Bool × Nat × Nat) := []
 cpp_learn_invariant noEvidence for corners requiring allHeads from fields on emptyRows limit 100
 run_cmd do
-  for n in [`LearnTest.small, `LearnTest.noneFit, `LearnTest.rejectsEntry, `LearnTest.noEvidence] do
+  for n in [`LearnTest.small, `LearnTest.noneFit, `LearnTest.rejectsEntry, `LearnTest.noEvidence,
+            `LearnTest.small.sumsImpossible, `LearnTest.rejectsEntry.sumsImpossible] do
     if (← Lean.getEnv).contains n then throwError "unexpected proposal {n}"
 
 -- Generate independent graphs for the same vocabulary, including cycles.
@@ -53,7 +57,11 @@ run_cmd do
   for start in [:3] do
     for code in [:125] do
       let p := recipe start code
-      let result := Learn.solve (Learn.tabulate p base ms rows) 100
+      let table := Learn.tabulate p base ms rows
+      let result := Learn.solve table 100
+      let prior := Learn.explore table 100
+      unless result.status == prior.status && result.parts.length == prior.parts.length do
+        throwError "pruning changed result at {start}/{code}"
       let mut best := 3
       for terms in options do
         if terms.length < best && (find? p (Learn.strengthen base ms terms) rows).isNone then
@@ -62,7 +70,12 @@ run_cmd do
         let inv := Learn.strengthen base ms result.parts
         unless best == result.parts.length && (find? p inv rows).isNone do
           throwError "incorrect proposal at {start}/{code}"
-      else unless best == 3 && result.status == "no_candidate" do
-        throwError "missed proposal at {start}/{code}"
+      else
+        unless best == 3 && result.status == "no_candidate" do
+          throwError "missed proposal at {start}/{code}"
+        let some trace := Learn.explain? p base ms rows | throwError "missing explanation"
+        let selected := trace.toList.map fun (i,_,_) => rows[i]!
+        unless Learn.obstruction p base ms (Learn.language ms.length) selected do
+          throwError "invalid obstruction at {start}/{code}"
 
 end LearnTest
