@@ -17,7 +17,14 @@ cases = {
     (List.range 5).flatMap fun i => (List.range (i+1)).map fun c => (q,Head.mk i c)
   bench "grid" scan bounds measures grid""",
     "binary": """  probeStudy "binary" search bounds fields probes 3
-  bench "binary" search bounds fields probes""",
+  bench "binary" search bounds fields probes
+  let grid := (List.range 5).flatMap fun a =>
+    (List.range (5-a)).flatMap fun b =>
+      let q : Input := ⟨List.replicate a 1 ++ List.replicate b 3 ++ List.replicate (4-a-b) 5,3⟩
+      (List.range 5).flatMap fun hi =>
+        (List.range (hi+1)).flatMap fun lo =>
+          (List.range 4).map fun mid => (q,Head.mk lo hi mid)
+  bench "binary-grid" search bounds fields grid""",
     "ends": """  probeStudy "ends" scan bounds (withSums measures) probes 4
   bench "window" scan bounds (withSums measures) probes"""
 }

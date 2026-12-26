@@ -10,6 +10,7 @@ under an edge case or an unspecified C++20 evaluation order.
 - **Walkthrough 1 (edge-case bug):** [Dart VM `IsPowerOfTwo` walkthrough](docs/DartWalkthrough.md) ([browser version](https://akdemironur.github.io/theseus/dart/) · [starter project](site/dart.zip))
 - **Walkthrough 2 (evaluation-order bug & proof rules):** [UTF-8 decoder demo](examples/interface/README.md) ([browser version](https://akdemironur.github.io/theseus/interface/))
 - **Walkthrough 3 (weak loop invariants, open proof):** [Loop invariant diagnosis on `count_equal`](docs/InvariantDiagnosis.md)
+- [Discover an invariant and prove which information it needs](docs/InvariantDiscovery.md)
 - **Documentation map:** [docs/README.md](docs/README.md)
 
 ## How it works
@@ -102,6 +103,23 @@ python3 examples/terminal/search/invariant/run.py --until exitOnly
 
 See [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md).
 
+### Find an invariant for a loop that reads from both ends
+
+The [two-ended counter](examples/terminal/search/discovery/ends/search.cpp)
+consumes one end of an array per iteration. Given two inputs, Theseus
+rules out every conjunction of comparisons between the count so far,
+the final count and the number of matches still unread. It then tries
+sums and finds `total = count + unread`.
+
+```bash
+python3 -B examples/terminal/search/discovery/run.py --target ends
+```
+
+The walkthrough checks that equation for every choice of endpoint in
+the loop model. It replays the C++ proof twice, once with the learned
+predicate and once with `cpp_readonly_prove` alone. See
+[what the proof needs to know](docs/InvariantDiscovery.md).
+
 ## Build the SDK
 
 Requirements: x86-64 Linux, Lean 4.37.1 (with Lake and `leanchecker`),
@@ -161,6 +179,7 @@ Start with [docs/README.md](docs/README.md) for the complete guided index.
 | [docs/Trust.md](docs/Trust.md) | Reviewing semantic contracts and independent `core/` replay (`theseus trust`) |
 | [docs/ProofInterfaces.md](docs/ProofInterfaces.md) | Diagnosing code bugs vs. insufficient proof rules (`scripts/theseus-interface`) |
 | [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md) | Refuting weak loop invariants in Lean while `App.result` is still open |
+| [docs/InvariantDiscovery.md](docs/InvariantDiscovery.md) | Discovering formulas, proving observation requirements and replaying two-ended folds |
 | [docs/Logic.md](docs/Logic.md) | Iris-Lean separation logic and all-order adequacy theorem |
 | [COVERAGE.md](COVERAGE.md) | Supported C++20 constructs, examples, and exclusions |
 | [DESIGN.md](DESIGN.md) | Semantic design decisions and proof boundary |

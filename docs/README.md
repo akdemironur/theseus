@@ -11,6 +11,7 @@ when you need a specific subsystem.
 | [Dart VM walkthrough](DartWalkthrough.md) | Best first hands-on tutorial: import a real C++ header from CMake, catch a bug, and prove the fix for all 2³² inputs. |
 | [UTF-8 evaluation-order demo](../examples/interface/README.md) | Catch a C++20 argument-order bug missed by tests and see how Theseus distinguishes code bugs from weak proof rules. |
 | [Loop invariant diagnosis](InvariantDiagnosis.md) | Refute weak loop invariants on `count_equal` in Lean *before* proving the C++ program is correct. |
+| [Invariant discovery](InvariantDiscovery.md) | Learn a formula, prove what any repair needs to observe, and replay a count from both ends. |
 | [CLI & CMake workflow](Terminal.md) | Verify a function in your own CMake project (`init`, `inspect`, `generate`, `lock`, `session`, `verify`, `replay`). |
 | [Standalone interpreter](Interpreter.md) | Run Theseus directly on a `.cpp` file (`--trace`, `--all`, `--allocations`) without writing Lean proofs. |
 

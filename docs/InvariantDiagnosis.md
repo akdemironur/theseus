@@ -11,6 +11,10 @@ proof rules. For a loop over arbitrary-length arrays, you **cannot** prove
 Theseus **prove that a candidate loop invariant is too weak without assuming or
 pre-proving that the C++ program is correct**.
 
+If you have no proposed invariant yet, see [invariant discovery](InvariantDiscovery.md).
+It starts with ordinary inputs, proves which observations are insufficient,
+and finds formulas for counting and binary search.
+
 ## The C++ loop
 
 [`count_equal`](../examples/terminal/search/search.cpp#L15-L24) counts how many
