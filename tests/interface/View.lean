@@ -44,6 +44,23 @@ example (j) : ¬ Valid broken j := unsoundModel j
 
 def cycle : Problem Bool Nat := { maze with next := fun _ _ => 1 }
 cpp_check_view cycleMiss for cycle observing coarse on rows
+
+-- Both actual runs exit successfully. Only the cross-run continuation
+-- from (true,1) reaches (true,2), where a predicate must reject the head.
+def diverge : Problem Bool Nat where
+  allowed _ := true
+  start x := if x then 0 else 1
+  guard _ s := s == 1
+  next x _ := if x then 2 else 0
+  post _ s := s != 2
+
+def mixed := crossRuns diverge [false,true] 1
+cpp_check_view spliced for diverge observing fine on mixed
+example (j) (ok : Valid diverge j) : j false 1 = true ∧ j true 1 = false := spliced.pair j ok
+example : crossRuns maze [false,true] 4 = [(true,0)] := by decide +kernel
+example : crossRuns cycle [true] 4 = [(true,0)] := by decide +kernel
+example : traceFrom cycle true 1 2 = [1,1,1] := by decide +kernel
+example : (true,2) ∉ crossRuns diverge [false,true] 0 := by decide +kernel
 run_cmd do
   for n in [`ViewTest.fineMiss, `ViewTest.cycleMiss, `ViewTest.unsoundModel.separate] do
     if (← Lean.getEnv).contains n then throwError "unexpected theorem {n}"

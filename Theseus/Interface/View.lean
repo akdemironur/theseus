@@ -183,6 +183,23 @@ def searchView [DecidableEq K] [Hashable K] [DecidableEq X] [Hashable X]
     queue := next
   return ⟨none, seen.size, inspected, 0, reads⟩
 
+/-- Collect concrete loop heads through at most `fuel` transitions,
+including the starting point and stopping at the first exit. -/
+def traceFrom (p : Problem X S) (x : X) (s : S) : Nat → List S
+  | 0 => [s]
+  | n+1 => s :: if p.guard x s then traceFrom p x (p.next x s) n else []
+
+/-- Generate probes from inputs alone. Reuse the locals from each run
+with each allowed input and follow the resulting hypothetical continuations.
+Rows are deduplicated per input. The fuel applies independently
+to the prefix and suffix. Returned rows make no reachability claim. -/
+def crossRuns [DecidableEq S] (p : Problem X S) (inputs : List X) (fuel : Nat) :
+    List (X × S) :=
+  let allowed := inputs.filter p.allowed
+  let heads := (allowed.flatMap fun x => traceFrom p x (p.start x) fuel).eraseDups
+  allowed.flatMap fun x =>
+    ((heads.flatMap fun s => traceFrom p x s fuel).eraseDups.map fun s => (x,s))
+
 /-- Independently replay the two concrete halves of a one-switch path.
 The second half starts at a hypothetical head, which need not be reachable. -/
 def drive (p : Problem X S) (x : X) (s : S) : Nat → S

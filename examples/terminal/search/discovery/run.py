@@ -51,7 +51,10 @@ end App
                                           else {"count = matches(take i)"})
     for step in learned["refinements"]:
         prior = " ∧ ".join([learned["requires"], *step["refuted"]])
-        print(f"  Row {step['row']} rules out {prior} at {step['phase']}.")
+        case = f"{step['input']['data']} at {step['head']}"
+        if step["phase"] == "step":
+            case += f" → {step['next']}"
+        print(f"  {step['phase']} rules out {prior} on {case}.")
     print(f"  Built the comparison table on {learned['tabulated']} rows, "
           f"checked the proposal on all {learned['samples']}.")
     print("  Proposed", " ∧ ".join([learned["requires"], *learned["conjuncts"]]))

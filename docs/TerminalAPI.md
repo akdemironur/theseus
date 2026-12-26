@@ -150,9 +150,18 @@ Search prioritizes paths with fewer transfers. The kernel rechecks the
 reported obstruction. Its proof does not require optimality of the search,
 completeness of the sample or a proof of the program.
 
+To start with ordinary inputs use `crossRuns scan inputs 4`. It runs each
+allowed input through at most four iterations, takes the resulting locals
+at every cut, then runs up to four further iterations with those locals
+on each allowed input. This can expose a bad exit from an impossible
+combination of input and locals. A real execution may never reach that
+combination. Use small, varied seeds. The number of continuations grows
+quadratically in the number of inputs.
+
 ### Learn an invariant from measurements
 
-Import `Theseus.Interface.Learn`. Provide named natural-valued measurements
+Import `Theseus.Interface.Learn`. Inputs and heads need `Inhabited` and
+`Lean.ToJson`. Provide named natural-valued measurements
 and any facts that must be preserved by construction. In the count example
 the agent knows the two counters and the objective on a whole array. The
 `segments` combinator re-evaluates that objective on each prefix and suffix
@@ -184,8 +193,9 @@ just the `teachingRows`. This is independent of whether the returned formula
 generalizes. The command skips this certificate above 128 competing lists.
 
 The learner starts with the required predicate. `refinements` records
-each rejected proposal, the first failing row and the obligation it
-violated. `tabulated` counts rows in the last comparison table. Each
+each rejected proposal, the first failing row, the input, the head,
+the obligation it violated and the successor on a step. `tabulated`
+counts rows in the last comparison table. Each
 failure adds one row and rebuilds the table so previously indistinguishable
 comparisons can diverge. The sixth failure triggers a full table. Every
 returned proposal is rechecked against the entire sample.

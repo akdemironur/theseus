@@ -5,12 +5,7 @@ import Theseus.Interface.Learn
 namespace App
 open Theseus.Induction
 
-def heads (q : Input) : List (Input × Head) :=
-  (List.range (q.data.length+1)).flatMap fun hi =>
-    (List.range (hi+1)).flatMap fun lo =>
-      (List.range q.data.length).map fun mid => (q,⟨lo,hi,mid⟩)
-
-def probes := heads ⟨[1,3,5],3⟩ ++ heads ⟨[1,2,5],3⟩
+def probes := crossRuns search [⟨[1,3,5],3⟩, ⟨[1,2,5],3⟩] 3
 
 def leftOnly (q : Input) (w : Head) := (w, decide (w.lo ≤ answer q.key q.data))
 def rightOnly (q : Input) (w : Head) := (w, decide (answer q.key q.data ≤ w.hi))

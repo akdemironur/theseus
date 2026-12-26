@@ -5,11 +5,7 @@ import Theseus.Interface.Learn
 namespace App
 open Theseus.Induction
 
-def heads (q : Input) : List (Input × Head) :=
-  (List.range (q.data.length + 1)).flatMap fun i =>
-    (List.range (i+1)).map fun c => (q, ⟨i,c⟩)
-
-def twins := heads ⟨[7,4,4,7],7⟩ ++ heads ⟨[4,4,7,7],7⟩
+def twins := crossRuns scan [⟨[7,4,4,7],7⟩, ⟨[4,4,7,7],7⟩] 4
 
 structure Snapshot where
   size : Nat

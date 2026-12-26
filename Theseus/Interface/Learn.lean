@@ -209,14 +209,22 @@ def explain? (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
     pool := keep
   return none
 
-private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
+private def witness [ToJson X] [ToJson S] (p : Problem X S) (x : X) (s : S)
+    (phase : Phase) : List (String × Json) :=
+  [("phase",toJson (phaseName phase)), ("input",toJson x)] ++ match phase with
+    | .entry => [("head",toJson (p.start x))]
+    | .step => [("head",toJson s), ("next",toJson (p.next x s))]
+    | .exit => [("head",toJson s)]
+
+private def attempt [Inhabited X] [Inhabited S] [ToJson X] [ToJson S]
+    (p : Problem X S) (base : Candidate X S)
     (ms : List (Measure X S)) (samples : List (X × S)) (limit : Nat)
     (tag task keep features cases : Name) (expanded : Bool) : CommandElabM String := do
   let trace := discover p base ms samples limit
   let result := trace.result
   let counters := trace.counterexamples.map fun (i,phase,prior) =>
-    Json.mkObj [("row",toJson i), ("phase",toJson (phaseName phase)),
-      ("refuted",toJson (prior.map (render ms)))]
+    let (x,s) := samples[i]!
+    Json.mkObj (witness p x s phase ++ [("row",toJson i), ("refuted",toJson (prior.map (render ms)))])
   let common := [("kind",toJson "invariant_search"), ("candidate",toJson tag.toString),
     ("grammar",toJson (if expanded then "with_sums" else "comparisons")),
     ("problem",toJson task.toString), ("requires",toJson keep.toString),
@@ -240,8 +248,9 @@ private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candid
         NoConjunction $spec $fixed $table :=
       excluded $spec $fixed $table [$tests,*] (by decide +kernel)))
     let lessons := trail.map fun (i,phase,removed) =>
-      Json.mkObj [("row",toJson i), ("phase",toJson (phaseName phase)),
-        ("eliminated",toJson (removed.map (render ms)))]
+      let (x,s) := samples[i]!
+      Json.mkObj (witness p x s phase ++ [("row",toJson i),
+        ("eliminated",toJson (removed.map (render ms)))])
     logInfo (Json.mkObj (common ++ [("theorem",cert),("lessons",toJson lessons)])).compress
     return result.status
   unless result.status == "candidate" do
@@ -274,7 +283,8 @@ private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candid
 
 /-- Escalate only after a kernel-checked language obstruction. A timeout,
 an empty sample or a base that rejects entry cannot trigger widening. -/
-def propose [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
+def propose [Inhabited X] [Inhabited S] [ToJson X] [ToJson S]
+    (p : Problem X S) (base : Candidate X S)
     (ms : List (Measure X S)) (samples : List (X × S)) (limit : Nat)
     (tag task keep features cases : Name) (sums : Bool) : CommandElabM Unit := do
   let status ← attempt p base ms samples limit tag task keep features cases false
