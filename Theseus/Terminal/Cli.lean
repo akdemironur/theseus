@@ -117,7 +117,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if ["explain","suggest"].contains op then
     let [id] := o.args | reject "invalid_input" s!"Expected {op} ID"
     let g ← goalById result id
-    if op == "suggest" then return suggest g
+    if op == "suggest" then return suggest g (rows result "proposals")
     return status "context" [("goal",g),("snapshot",field result "snapshot")]
   return result
 
@@ -183,6 +183,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
         IO.println s!"  {str item "theorem"}"
   for g in rows r "goals" do
     IO.println s!"{str g "id"}  {str g "state"}  {str g "first"}  ⊢ {(str g "target").take 200}"
+    unless (rows g "refutations").isEmpty do
+      IO.println s!"  Matching refutations {(field g "refutations").compress}"
   if op == "inspect" && code == "selected" then
     IO.println s!"result {field r "result"}  receiver {field r "receiver"}  key {field r "key"}"
   if code == "open" then IO.println "Inspect with theseus explain ID or use theseus session"

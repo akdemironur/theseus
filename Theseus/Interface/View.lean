@@ -228,7 +228,7 @@ private def certify (tag task key cases : Name) (r : Route) (concrete : Bool) :
   let heads ← r.edges.toArray.mapM (rowAt cases)
   let rows ← `([$heads,*])
   if concrete then
-    return ← checkedTheorem tag (← `(theorem $goal : ∀ j, ¬ Valid $spec j :=
+    return ← checkedTheorem tag (← `(@[theseus_refutation] theorem $goal : ∀ j, ¬ Valid $spec j :=
       noInvariant $spec ($entry).1 $rows (by decide +kernel)))
   let path := mkIdent (tag ++ `path)
   discard <| checkedTheorem path.getId (← `(theorem $path :

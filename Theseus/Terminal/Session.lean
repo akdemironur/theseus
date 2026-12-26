@@ -235,7 +235,7 @@ private def request (c : Context) (req : Json) : IO (Context × Json) := do
   | "why" | "explain" => return (c,status "context" [("goal",← focus s req),("entry",p.entry)])
   | "suggest" =>
     let g ← focus s req
-    let index := suggest g
+    let index := suggest g (rows s.report "proposals")
     let mut trials := #[]
     let mut actions := #[]
     for law in (rows req "laws").extract 0 3 do

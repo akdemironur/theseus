@@ -1,6 +1,7 @@
 import Theseus.Framework.Obligations
 import Theseus.Framework.Occurrence
 import Lean.LabelAttribute
+import Theseus.Interface.Evidence
 
 /-- Include a theorem in bounded, scoped type lookup at proof checkpoints. -/
 register_label_attr theseus_law
@@ -30,6 +31,9 @@ private def details (ty : Lean.Expr) : MetaM Json := do
   -- Observe the optional owner ledger only when present. Importing its
   -- implementation here would expose the library to unrelated open proofs.
   let t := ty.consumeMData
+  if t.isAppOf `Theseus.Induction.Valid then
+    if let #[_,_,p,j] := t.getAppArgs then
+      return ← fields "invariant" [("problem",p),("candidate",j)]
   if t.isAppOf `Theseus.Framework.Automatic.Right then
     if let #[_,_,p,xs,n,stop,_,b,v,ys,d] := t.getAppArgs then
       return ← fields "short circuit" [("program",p),("before",xs),("after",ys),("slots",n),
@@ -98,6 +102,25 @@ private def matchingLaws (target : Lean.Expr) : MetaM (Array Json) := do
       if out.size == 8 then break
   return out
 
+/-- A theorem of type `Q → ¬ P` is not a refutation of `P` unless Q was
+also supplied. Require a fully instantiated term, with no open premises. -/
+private def refutations (target : Lean.Expr) : MetaM (Array Json) := do
+  let mut hits := #[]
+  let names ← labelled `theseus_refutation
+  if names.isEmpty || target.hasMVar || !(← isProp target) then return hits
+  for name in names.toList.eraseDups.take 32 do
+    let some info := (← getEnv).find? name | continue
+    unless info.isTheorem do continue
+    let found ← withoutModifyingState <| withNewMCtxDepth <| withTransparency .reducible do
+      let proof ← mkConstWithFreshMVarLevels name
+      let (args,_,body) ← forallMetaTelescope (← inferType proof)
+      unless ← isDefEq body (mkNot target) do return false
+      let term ← instantiateMVars (mkAppN proof args)
+      return !term.hasMVar
+    if found then hits := hits.push (toJson name.toString)
+    if hits.size == 8 then break
+  return hits
+
 def describe (n : Node) : MetaM Json := n.goal.withContext do
   let ty ← instantiateMVars (← n.goal.getType)
   let c ← source (context (← n.goal.getTag)) ty
@@ -117,6 +140,7 @@ def describe (n : Node) : MetaM Json := n.goal.withContext do
   return Json.mkObj [
     ("parent",toJson (n.parent.map Occurrence.render)), ("declaration",n.selection),
     ("details",← details ty), ("matches",toJson (← matchingLaws ty)),
+    ("refutations", toJson (← refutations ty)),
     ("occurrence",toJson n.id.render), ("path",toJson n.id.path), ("label",toJson c.route),
     ("phase",toJson c.kind), ("rule",toJson c.rule), ("resources",toJson c.resources),
     ("first",toJson c.first), ("last",toJson c.last), ("locals",Json.arr locals),

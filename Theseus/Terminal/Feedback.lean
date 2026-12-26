@@ -155,8 +155,17 @@ def goalById (state : Json) (id : String) : IO Json := do
     | reject "missing_goal" "Unknown or stale goal. Read the latest goals." [("snapshot",field state "snapshot")]
   return g
 
-def suggest (g : Json) : Json := Id.run do
+def suggest (g : Json) (proposals : Array Json := #[]) : Json := Id.run do
   let ty := str g "target"
+  let refs := rows g "refutations"
+  let inductionGoal := str (field g "details") "role" == "invariant"
+  unless refs.isEmpty do
+    let why := proposals.filter fun p => refs.contains (field p "theorem")
+    let advice := if inductionGoal then "Revise the invariant or its model before trying more tactics."
+      else "Check the named refutations and the goal's hypotheses."
+    return status "suggestions" [("goal",g),("untried",.arr #[]),("typeMatches",.arr #[]),
+      ("refutations",toJson refs),("counterexamples",toJson why),("candidates",toJson [advice]),
+      ("evidence", js "These theorems match the negated goal with no open premises. Check their dependencies before relying on them.")]
   let mut rules := ["assumption","rfl"]
   if ty == "Claim program" || ty == "App.Claim App.program" then
     rules := "unfold Claim" :: rules
@@ -167,9 +176,14 @@ def suggest (g : Json) : Json := Id.run do
       else ["cpp_range_enter selected"]) ++ rules
   if ty.contains "Runs" || ty.contains "Expression" then rules := ["cpp_vc_step","cpp_vc_auto"] ++ rules
   let mut notes := #[]
+  if inductionGoal then
+    rules := ["constructor"]
+    notes := notes.push "Prove entry, preservation and exit for every allowed input."
   if ty.contains "length" && ty.contains "<" then
     notes := notes.push "Consider bounding the index by the original length. Check entry and preservation."
-  let index := if ty.contains "Runs" || ty.contains "VC." || ty.contains "contents" then
+  let index := if inductionGoal then
+      [("Theseus.Interface.Induction","examples/terminal/search/discovery/Proof.lean")]
+    else if ty.contains "Runs" || ty.contains "VC." || ty.contains "contents" then
       [("Theseus.Framework.VCMode","examples/terminal/restock/Proof.lean")]
     else if ty.contains "Run " || ty.contains "answer" || ty.contains "Claim" then
       [("Theseus.Framework.ScalarCall","examples/terminal/search/manual/Proof.lean")]

@@ -102,6 +102,21 @@ theorem. Always check the outer status, diagnostics and current goal.
 The proposal is feedback. Use the generated Lean declarations and the
 ordinary final replay for evidence.
 
+### When a goal is already contradicted
+
+The inspector also searches up to 32 in-scope theorems tagged
+`@[theseus_refutation]` for a proof of the negation of the live target.
+It instantiates parameters without changing the goal. `Q → ¬ P` with an
+unfilled premise does not count as a refutation of `P`. At most eight
+names appear in `goals[].refutations`. This is type lookup. A user lemma
+can still depend on assumptions. Check its dependencies in final replay.
+
+`cpp_check_invariant` registers its negative theorem automatically.
+`suggest` returns matching `counterexamples` for a contradicted goal and
+skips automatic tactic trials. The agent can still request explicit
+trials. For an open `Valid` goal without a refutation, session `suggest`
+tries `constructor` and reports the actual entry, step and exit premises.
+
 ### Can any invariant use only these observations?
 
 Import `Theseus.Interface.View`. Give `cpp_check_view` a function from an

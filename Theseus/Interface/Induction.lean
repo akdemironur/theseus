@@ -1,4 +1,5 @@
 import Lean
+import Theseus.Interface.Evidence
 
 /-! Diagnose a proposed loop invariant before discharging the program goal.
 A sample is a logical loop head. No execution or reachability premise is used. -/
@@ -113,7 +114,7 @@ def diagnose [Inhabited X] [Inhabited S] [ToJson X] [ToJson S]
   let index := Syntax.mkNumLit (toString i)
   let kind ← phaseSyntax phase
   let point ← `($points[$index]!)
-  let negative ← checkedTheorem tag (← `(theorem $goal : ¬ Valid $spec $prop :=
+  let negative ← checkedTheorem tag (← `(@[theseus_refutation] theorem $goal : ¬ Valid $spec $prop :=
     refute $spec $prop ($point).1 ($point).2 $kind (by decide +kernel)))
   let (label, fields) := match phase with
     | .entry => ("entry", [("include", toJson (p.start x))])
