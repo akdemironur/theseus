@@ -3,16 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Theseus models C++20 functions in Lean 4 from your CMake project so you can prove properties for all inputs or catch bugs missed by tests.">
+<meta name="description" content="Theseus translates C++20 into Lean 4 and proves impossibility: when no C++ patch inside a function, and no loop invariant over your variables, can ever satisfy the specification.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Theseus · Formal verification for C++20 in Lean 4</title>
-<link rel="stylesheet" href="guide.css">
-<script defer src="home.js"></script>
+<title>Theseus · Prove what C++20 does — and what no patch or proof can fix</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
 <header>
-  <div class="wrap mast">
+  <div class="col mast">
     <a href="index.html" class="brand" aria-label="Theseus home">
       <svg viewBox="0 0 42 38" aria-hidden="true">
         <path fill="currentColor" d="M20 1 4 23h16zm3 4v18h14zM1 26h40l-8 8H10z"/>
@@ -20,292 +19,227 @@
       </svg>
       Theseus
     </a>
-    <span class="tagline">C++20 semantics and verification in Lean 4</span>
-    <nav aria-label="Primary">
-      <a href="index.html" aria-current="page">Overview</a>
-      <a href="dart/index.html">Dart bug</a>
-      <a href="interface/index.html">Eval order</a>
-      <a href="loops/index.html">Loop proofs</a>
-      <a href="repair/index.html">Repairs</a>
-      <a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">Docs</a>
-      <a href="https://github.com/akdemironur/theseus">GitHub <span aria-hidden="true">↗</span></a>
+    <nav aria-label="Navigation">
+      <a href="#patch">Patch impossibility</a>
+      <a href="#loops">Loop impossibility</a>
+      <a href="#cpp20">C++20</a>
+      <a href="#trust">Trust</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/akdemironur/theseus">GitHub ↗</a>
     </nav>
   </div>
 </header>
 
-<main id="main" class="wrap home-main">
-  <section class="home-hero">
-    <div class="label">C++20 · Clang 22 · Lean 4</div>
-    <h1>Verify C++20 functions in Lean 4.</h1>
-    <p class="lead">Theseus imports real C++ functions from your CMake project using Clang, models their C++20 behavior in Lean 4, and checks your specification across every input and evaluation order.</p>
-    <div class="btn-row">
-      <a class="btn primary" href="dart/index.html">Dart bug walkthrough →</a>
-      <a class="btn" href="interface/index.html">Eval-order demo →</a>
-      <a class="btn" href="loops/index.html">Loop proofs &amp; agents →</a>
-      <a class="btn" href="repair/index.html">Which function can fix the bug? →</a>
-    </div>
+<main class="col">
+  <section id="intro">
+    <h1>Prove a bug cannot be fixed here.</h1>
+    <p class="lead">Theseus translates C++20 from your CMake build into Lean 4 and proves <strong>impossibility</strong>: when no C++ edit inside a function, and no loop invariant over your current variables, can ever satisfy the specification.</p>
+    <p>For systems engineers and coding or proof agents: replace blind retries on dead-end patches and unprovable loop invariants with kernel-checked proofs replayed independently in <code>leanchecker</code> against a standalone 20-module C++20 core.</p>
   </section>
 
-  <section class="home-section" id="examples">
-    <div class="label">Concrete examples</div>
-    <h2>Four things Theseus actually outputs</h2>
-    <p class="section-intro">Tests check a handful of inputs under one compiler evaluation order. Theseus checks the rule you state across all inputs in your specification, across every C++20 evaluation order, diagnoses narrow proof interfaces, and even refutes weak loop invariants before the C++ proof exists.</p>
+  <!-- 01: PROVING NO PATCH INSIDE A C++ FUNCTION CAN WORK -->
+  <section id="patch">
+    <span class="sec-num bad">01 · Repairability, Localization &amp; Bit Bounds</span>
+    <h2>Try to patch <code>check_bounds()</code> — Theseus proves no C++ body can work</h2>
+    <p>A network frame parser checks whether <code>header + payload</code> fits in a 1 KB buffer (<a href="https://github.com/akdemironur/theseus/tree/master/examples/frame"><code>examples/frame/</code> ↗</a>). Signed addition hits silent <code>-O2</code> UB; switching to <code>unsigned int</code> removes UB but wraps <code>16u + 4294967280u</code> to <code>0u</code>. Try fixing <code>check_bounds</code> below — or inspect why Lean proves no edit there can ever succeed:</p>
 
-    <div class="tabs" role="tablist" aria-label="Example previews">
-      <button type="button" role="tab" aria-selected="true" data-preview-tab="dart">1. Edge-case bug (Dart VM)</button>
-      <button type="button" role="tab" aria-selected="false" data-preview-tab="order">2. Evaluation-order bug (UTF-8)</button>
-      <button type="button" role="tab" aria-selected="false" data-preview-tab="diag">3. Proof interface (code vs. rules)</button>
-      <button type="button" role="tab" aria-selected="false" data-preview-tab="inv">4. Loop invariant (open proof)</button>
-    </div>
-
-    <div data-preview-panel="dart">
-      <div class="experiment">
-        <div class="versions" role="group" aria-label="Dart source version">
-          <button type="button" data-dart-version="old" aria-pressed="true">Original (2013)</button>
-          <button type="button" data-dart-version="fixed" aria-pressed="false">Dart’s fix</button>
-          <a href="https://github.com/dart-lang/sdk/blob/eb5906ef0147badf04839f47343d4c82772882cc/runtime/platform/utils.h#L31-L34">utils.h ↗</a>
+    <div class="instrument">
+      <div class="inst-bar">
+        <div class="toggle-group" role="group" aria-label="Try a C++ version or patch strategy">
+          <button type="button" class="warn-opt" data-try="signed" aria-pressed="false">Signed (-O2 UB)</button>
+          <button type="button" class="bad-opt" data-try="orig" aria-pressed="true">Unsigned: total &lt;= cap</button>
+          <button type="button" class="bad-opt" data-try="nonzero" aria-pressed="false">Try: total &gt; 0 &amp;&amp; total &lt;= cap</button>
+          <button type="button" data-try="bit" aria-pressed="false">+1 extra bit</button>
+          <button type="button" data-try="caller" aria-pressed="false">Move edit to caller</button>
         </div>
-        <pre class="sample"><code><span class="kw">template</span>&lt;<span class="kw">typename</span> T&gt;
-<span class="kw">static inline bool</span> <span class="fn">IsPowerOfTwo</span>(T x) {
-    <span class="kw">return</span> <span id="home-dart-predicate">(x &amp; (x - 1)) == 0</span>;
-}</code></pre>
-        <div class="inspect">
-          <div class="inputs" role="group" aria-label="Recorded unsigned 32-bit inputs">
-            <span>Input <code>x</code></span>
-            <button type="button" data-dart-input aria-pressed="true">0</button>
-            <button type="button" data-dart-input aria-pressed="false">1</button>
-            <button type="button" data-dart-input aria-pressed="false">2</button>
-            <button type="button" data-dart-input aria-pressed="false">3</button>
-            <button type="button" data-dart-input aria-pressed="false">4</button>
-            <button type="button" data-dart-input aria-pressed="false">2147483648</button>
-            <button type="button" data-dart-input aria-pressed="false">4294967295</button>
+        <span class="mono" id="p-cmd"></span>
+      </div>
+
+      <div class="inst-body" aria-live="polite">
+        <div class="inst-code">
+          <div class="bar"><span id="p-file"></span><span id="p-scope"></span></div>
+          <pre><code id="p-code"></code></pre>
+        </div>
+
+        <div class="flow" id="p-flow"></div>
+
+        <div class="verdict" id="p-verdict">
+          <strong id="p-title"></strong>
+          <p id="p-note"></p>
+        </div>
+
+        <div class="theorem-strip">
+          <div class="th">
+            <code>theseus repairability</code>
+            <span>Proves <strong>no C++ body of any length</strong> inside <code>check_bounds</code> can satisfy both packets.</span>
           </div>
-          <div aria-live="polite">
-            <div class="compare">
-              <span>C++ returned <strong id="home-dart-actual">true</strong></span>
-              <span>Spec requires <strong id="home-dart-wanted">false</strong></span>
-              <b id="home-dart-verdict" class="badge differs">Mismatch (bug)</b>
-            </div>
-            <p id="home-dart-reason" class="reason"></p>
+          <div class="th">
+            <code>theseus requirements</code>
+            <span>Proves 0 extra bits fails and <strong>1 extra bit</strong> (carry flag) is the exact minimum channel width.</span>
+          </div>
+          <div class="th">
+            <code>theseus localize</code>
+            <span>Checks every editable subset and proves <code>accept_frame</code> is a <strong>mandatory edit site</strong>.</span>
           </div>
         </div>
       </div>
-      <p class="caption">Dart’s own unit test expected <code>true</code> for zero, which led to miscompiled code for <code>x ? 0 : 0</code>. In the walkthrough, Theseus pinpoints zero as a counterexample, then verifies Dart’s one-line fix for all 4,294,967,296 <code>unsigned int</code> values. <a href="dart/index.html">Read the full Dart walkthrough →</a></p>
     </div>
 
-    <div data-preview-panel="order" hidden>
-      <div class="experiment">
-        <div class="versions" role="group" aria-label="Evaluation order check">
-          <button type="button" data-order-mode="one" aria-pressed="false">One order (test)</button>
-          <button type="button" data-order-mode="all" aria-pressed="true">All C++20 orders</button>
-          <button type="button" data-order-mode="fixed" aria-pressed="false">Fixed C++</button>
-          <a href="https://github.com/akdemironur/theseus/blob/master/examples/interface/decoder.cpp">decoder.cpp ↗</a>
-        </div>
-        <pre class="sample"><code id="home-order-code"></code></pre>
-        <div class="inspect" aria-live="polite">
-          <div class="compare compare-tight">
-            <span>Input UTF-8 bytes <strong>224 128 128</strong> (overlong, must reject)</span>
-            <b id="home-order-verdict" class="badge differs"></b>
-          </div>
-          <div id="home-order-rows" class="orders-preview"></div>
-          <p id="home-order-reason" class="reason"></p>
-        </div>
-      </div>
-      <p class="caption">After verifying the C++ fix across all 128 execution paths, the same demo also shows how Theseus tells a buggy function apart from an incomplete set of proof rules. <a href="interface/index.html">Open the full interactive demo →</a></p>
-    </div>
-
-    <div data-preview-panel="diag" hidden>
-      <div class="experiment">
-        <div class="versions" role="group" aria-label="Interface diagnosis run">
-          <button type="button" data-diag-mode="missing" aria-pressed="true">Before fix (insufficient_abstraction)</button>
-          <button type="button" data-diag-mode="fixed" aria-pressed="false">After 2-bit interface fix (verified)</button>
-          <a href="interface/index.html#diagnose">Full interactive view →</a>
-        </div>
-        <pre class="sample"><code id="home-diag-terminal"></code></pre>
-        <div class="inspect" aria-live="polite">
-          <div class="compare compare-tight">
-            <span>Recorded output from <code>scripts/theseus-interface</code></span>
-            <b id="home-diag-badge" class="badge differs"></b>
-          </div>
-          <p id="home-diag-summary" class="reason"></p>
-          <ul id="home-diag-notes" class="diag-notes"></ul>
-        </div>
-      </div>
-      <p class="caption">Notice both runs keep the exact same <code>lock 2b1c17829ac9</code> — the C++ code never changed. Only the two 1-bit checks (<code>E0</code>, <code>ED</code>) exposed to the proof interface changed. <a href="interface/index.html#diagnose">Try all 16 rule combinations in the interactive demo →</a></p>
-    </div>
-
-    <div data-preview-panel="inv" hidden>
-      <div class="experiment">
-        <div class="versions" role="group" aria-label="Invariant attempt">
-          <button type="button" data-inv-mode="bounds" aria-pressed="false">1. Bounds only</button>
-          <button type="button" data-inv-mode="exitOnly" aria-pressed="true">2. Bounds + exit check</button>
-          <button type="button" data-inv-mode="prefixCount" aria-pressed="false">3. Prefix count</button>
-          <a href="loops/index.html">Open interactive demo →</a>
-        </div>
-        <pre class="sample"><code id="home-inv-terminal"></code></pre>
-        <div class="inspect" aria-live="polite">
-          <div class="compare compare-tight">
-            <span>Loop: <code>count_equal([7, 4, 7], 3, 7)</code> · expected <strong>2</strong></span>
-            <b id="home-inv-badge" class="badge differs"></b>
-          </div>
-          <p id="home-inv-summary" class="reason"></p>
-          <ul id="home-inv-notes" class="diag-notes"></ul>
-        </div>
-      </div>
-      <p class="caption">Unlike Example 3, <code>App.result</code> is <strong>still open</strong> during attempts 1 and 2 — Theseus refutes weak invariants, proves when local variables or operators cannot suffice, learns formulas across counting &amp; binary search, and certifies read lower bounds. <a href="loops/index.html">Explore the interactive loop-proofs &amp; agentic demo →</a></p>
-    </div>
+    <p>The same Lean certificates cover <strong>heap buffers and use-after-free</strong> (proving when a 1-byte readable slice makes repair impossible and failing closed on freed memory), <strong>unspecified C++20 evaluation orders</strong> (where right-to-left argument evaluation collapses two calls into one callee), and <strong>multi-function call chains</strong>. See <a href="https://github.com/akdemironur/theseus/blob/master/docs/Repairability.md">docs/Repairability.md ↗</a>.</p>
   </section>
 
-  <section class="home-section" id="how-it-works">
-    <div class="label">Workflow</div>
-    <h2>How a verification run works</h2>
-    <p class="section-intro">You do not rewrite your C++ project in another language. Theseus hooks into your existing CMake build and generates a Lean 4 workspace next to it.</p>
+  <!-- 02: PROVING A LOOP PROOF IS IMPOSSIBLE BEFORE THE CODE IS PROVED -->
+  <section id="loops">
+    <span class="sec-num">02 · Open-Proof Loop Impossibility (for Humans &amp; AI Agents)</span>
+    <h2>Prove a loop proof is impossible — before the C++ code is proved</h2>
+    <p>When a developer or AI proof agent gets stuck verifying a C++ loop, plain <code>unsolved goals</code> leaves it guessing blindly. Theseus proves <em>why</em> an invariant family cannot work <strong>while <code>App.result</code> is still open</strong> — without assuming or pre-proving that the C++ program is correct.</p>
 
-    <ol class="pipeline">
-      <li>
-        <span class="step-num">01 · BUILD</span>
-        <h3>Use your real CMake build</h3>
-        <p>Export <code>compile_commands.json</code> with Clang 22. Theseus reads the exact flags, defines, and header paths your project already uses.</p>
-      </li>
-      <li>
-        <span class="step-num">02 · IMPORT</span>
-        <h3>Select a C++ function</h3>
-        <p>Run <code>theseus inspect</code> and <code>theseus generate</code>. Clang resolves types and overloads; Theseus emits a Lean model of that function in <code>Imported.lean</code>.</p>
-      </li>
-      <li>
-        <span class="step-num">03 · SPECIFY</span>
-        <h3>Write the rule &amp; test interactively</h3>
-        <p>State what the function must return in <code>Spec.lean</code>, lock it with <code>theseus lock</code>, and probe concrete inputs or tactics in <code>theseus session</code>.</p>
-      </li>
-      <li>
-        <span class="step-num">04 · VERIFY</span>
-        <h3>Check and replay independently</h3>
-        <p><code>theseus verify</code> and <code>theseus replay</code> re-translate the C++, check the proof, and replay the compiled modules in <code>leanchecker</code>.</p>
-      </li>
-    </ol>
+    <h3>Feel the lower bound directly</h3>
+    <p>A loop scans an array to count matches of <code>7</code> and pauses halfway through <code>[7, 7, 7 | 4, 4, 4]</code> at <code>i = 3, count = 3</code>. Even if the loop invariant gets <code>total = 3</code> for free, click cells below to try checking <code>count = 3</code> with fewer than 3 reads:</p>
 
-    <div class="code">
-      <div class="bar"><span>Typical CLI session</span> project root</div>
-      <pre><code>theseus init
-theseus inspect --function 'dart::Utils::IsPowerOfTwo&lt;unsigned int&gt;(unsigned int)' --target power
-theseus generate          # creates verification/power/{Imported,Spec,Proof}.lean
-theseus lock              # pins the reviewed C++ source and Spec.lean
-theseus verify --target power
-theseus replay --target power</code></pre>
-    </div>
-  </section>
-
-  <section class="home-section" id="scope">
-    <div class="label">Capabilities and limits</div>
-    <h2>What Theseus models — and where it stops</h2>
-    <p class="section-intro">Formal verification is only useful when the boundary is clear. Here is what the C++20 model covers today and what remains outside its guarantee.</p>
-
-    <div class="two-col">
-      <div class="card">
-        <div class="label">Modeled in Lean 4</div>
-        <h3>Supported C++20 subset (x86-64 Linux, LP64)</h3>
-        <ul>
-          <li><strong>Scalars &amp; UB:</strong> signed/unsigned integers, bitwise ops, signed overflow and shift UB, finite <code>float</code>/<code>double</code>.</li>
-          <li><strong>Memory &amp; arrays:</strong> pointers, one-past-the-end arithmetic, local &amp; multidimensional arrays, <code>new</code>/<code>delete</code>.</li>
-          <li><strong>Classes &amp; RAII:</strong> constructors, destructors, temporaries, lifetime extension, inheritance, virtual dispatch.</li>
-          <li><strong>Object reuse:</strong> scalar unions, placement <code>new</code>, and nested member replacement.</li>
-          <li><strong>Exceptions:</strong> throw, catch, rethrow, partial-construction rollback, and stack unwinding.</li>
-          <li><strong>Order &amp; concurrency:</strong> unspecified binary and argument evaluation order, plus two-thread message passing.</li>
-          <li><strong>Templates &amp; modules:</strong> concrete template instantiations and named C++20 modules.</li>
-        </ul>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">Full feature coverage table ↗</a></div>
+    <div class="instrument">
+      <div class="inst-bar">
+        <span class="mono">i = 3 · count = 3 · total = 3 (free) · click cells to read</span>
+        <div class="toggle-group">
+          <button type="button" id="q-left">Read left half (3)</button>
+          <button type="button" id="q-right">Read right half (3)</button>
+          <button type="button" id="q-clear">Clear</button>
+        </div>
       </div>
-
-      <div class="card boundary">
-        <div class="label">Explicit boundaries</div>
-        <h3>What a proof does not claim</h3>
-        <ul>
-          <li><strong>No machine-code proof:</strong> Lean proves a theorem about the C++20 model, not the compiled x86-64 binary.</li>
-          <li><strong>Trusted frontend:</strong> Declaration selection and Clang AST translation are outside the Lean proof.</li>
-          <li><strong>Not all of C++:</strong> Multi-TU linking, arbitrary STL headers, external I/O, and indirect calls are excluded.</li>
-          <li><strong>Target ABI:</strong> Hosted C++20 on x86-64 Linux (LP64) only.</li>
-          <li><strong>Spec review still matters:</strong> Lean proves exactly what you wrote in <code>Spec.lean</code> — a weak spec can still miss bugs.</li>
-        </ul>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DESIGN.md">Design &amp; proof boundary ↗</a></div>
+      <div class="inst-body">
+        <div class="cells" id="q-cells" role="group" aria-label="Array cells to inspect"></div>
+        <div class="verdict" id="q-verdict" aria-live="polite">
+          <strong id="q-title"></strong>
+          <p id="q-note"></p>
+        </div>
       </div>
     </div>
+
+    <p>Lean generalizes that exact swap argument symbolically for <strong>every</strong> array length <code>n</code> and cut <code>i</code>: even an adaptive decision tree must read at least <strong><code>min(i, n − i)</code></strong> cells in the worst case. Inside an open proof session (<code>theseus goals --json</code>, <code>theseus suggest</code>), Theseus gives an agent three machine-checked dead-end certificates instead of blind retries:</p>
+
+    <table>
+      <thead><tr><th>Lean certificate</th><th>What it proves (while <code>App.result</code> is open)</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>cpp_check_view</code></td>
+          <td><strong>Observation impossibility:</strong> even knowing every local variable, the next element, and the final answer, <em>no</em> formula of any size can separate two indistinguishable inputs demanding opposite answers (<code>¬ Visible locals j</code>).</td>
+        </tr>
+        <tr>
+          <td><code>cpp_learn_invariant</code></td>
+          <td><strong>Operator impossibility → discovery:</strong> proves no conjunction over <code>(=, ≤)</code> of any length can express a suffix invariant (<code>Learn.NoConjunction</code>), widens to <code>+</code>, and learns <code>total = count + unread</code> across every two-ended traversal policy.</td>
+        </tr>
+        <tr>
+          <td><code>cpp_check_invariant</code></td>
+          <td><strong>Candidate refutation + exclusion:</strong> refutes a weak invariant on a concrete loop head and proves <code>∀ j, Valid scan j → j x s = false</code> so every subsequent repair must reject that state.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">Full guide, two-ended C++ automation, and benchmarks: <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">docs/InvariantDiscovery.md ↗</a> · <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">docs/InvariantDiagnosis.md ↗</a>.</p>
   </section>
 
-  <section class="home-section" id="trust">
-    <div class="label">Auditability</div>
-    <h2>How Theseus itself is checked</h2>
-    <p class="section-intro">Verification tools can have bugs too. Theseus separates the C++ model from proof tactics and cross-checks the interpreter against real compilers.</p>
+  <!-- 03: ISO C++20 SEMANTICS -->
+  <section id="cpp20">
+    <span class="sec-num">03 · ISO C++20 Semantics</span>
+    <h2>What runs inside the C++20 model</h2>
+    <p>Every impossibility proof and contract check runs on a formal operational semantics for hosted C++20 on x86-64 Linux (LP64). You can run single files directly with <code>theseus --all</code> and <code>--trace</code>, or import targets from your CMake project’s <code>compile_commands.json</code>.</p>
 
-    <div class="three-col">
-      <div class="card">
-        <div class="label">Small core</div>
-        <h3>Standalone 20-module model</h3>
-        <p>Run <code>(cd core &amp;&amp; lake build)</code> to build the C++20 model with zero external packages — completely separate from proof tactics and search.</p>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Trust &amp; review procedure ↗</a></div>
-      </div>
-
-      <div class="card">
-        <div class="label">Independent replay</div>
-        <h3>Checked by <code>leanchecker</code></h3>
-        <p><code>theseus replay</code> rechecks compiled proofs independently, and <code>theseus trust</code> enforces that public claims depend only on the core model.</p>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/docs/ContractAudit.md">Contract auditing ↗</a></div>
-      </div>
-
-      <div class="card">
-        <div class="label">Differential testing</div>
-        <h3>Cross-checked against GCC &amp; Clang</h3>
-        <p>Generated C++ programs from <a href="https://github.com/datadog-labs/ephyra">Ephyra</a> are run against Theseus, GCC, and Clang. Minimized disagreements are tracked openly.</p>
-        <div class="card-foot"><a href="https://github.com/akdemironur/theseus/blob/master/DISAGREEMENTS.md">DISAGREEMENTS.md ↗</a></div>
-      </div>
-    </div>
+    <table>
+      <thead><tr><th>C++20 domain</th><th>Concrete behavior modeled &amp; checked</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>UB &amp; evaluation order</td>
+          <td>Signed overflow (<a href="https://github.com/akdemironur/theseus/blob/master/examples/frame/frame_ub.cpp"><code>frame_ub.cpp</code> ↗</a>), shift UB, finite IEEE-754 floats, and unspecified call-argument orders — e.g. catching the 61-step right-to-left bug in <code>first(lead++, lead++)</code> and verifying the fix across all 128 orders (<a href="https://github.com/akdemironur/theseus/blob/master/examples/interface/README.md">UTF-8 decoder ↗</a>).</td>
+        </tr>
+        <tr>
+          <td>Heap, aliases &amp; UAF</td>
+          <td>Pointers, one-past-the-end arithmetic, multidimensional arrays, <code>new</code>/<code>delete</code>, scalar unions, placement reuse, and heap-slice repairability that fails closed on freed memory (<a href="https://github.com/akdemironur/theseus/blob/master/docs/Memory.md">Memory.md ↗</a>).</td>
+        </tr>
+        <tr>
+          <td>RAII &amp; exceptions</td>
+          <td>Constructors/destructors, temporaries, reference lifetime extension, virtual dispatch, partial-construction rollback on throw, stack unwinding, and exception-safe <a href="https://github.com/akdemironur/theseus/blob/master/docs/MiniVector.md"><code>MiniVector</code> growth ↗</a>.</td>
+        </tr>
+        <tr>
+          <td>Concurrency &amp; modules</td>
+          <td>Two-thread message passing (<a href="https://github.com/akdemironur/theseus/blob/master/examples/publication.cpp"><code>publication.cpp</code> ↗</a>), mutex-guarded FIFO linearizability (<a href="https://github.com/akdemironur/theseus/blob/master/docs/ConcurrentFIFO.md">ConcurrentFIFO.md ↗</a>), concrete template instantiations, and C++20 named module initialization (<a href="https://github.com/akdemironur/theseus/blob/master/docs/Modules.md">Modules.md ↗</a>).</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">Full per-feature table and explicit exclusions: <a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">COVERAGE.md ↗</a>.</p>
   </section>
 
-  <section class="home-section" id="setup">
-    <div class="label">Install</div>
-    <h2>Build locally</h2>
-    <p class="section-intro">Requires x86-64 Linux, Lean 4.37.1 (with Lake and <code>leanchecker</code>), Clang 22 (<code>clang++-22</code>), CMake 3.18+, Ninja, Bash, GNU coreutils/diffutils, and <code>unzip</code>.</p>
-    <div class="code">
-      <div class="bar"><span>Shell</span> Theseus repository</div>
+  <!-- 04: TRUST BOUNDARY -->
+  <section id="trust">
+    <span class="sec-num">04 · Trust Boundary</span>
+    <h2>Standalone 20-module core, independent replay</h2>
+    <p>Proof search, Iris-Lean tactics, and AI-generated Lean files stay strictly outside the trusted core. An auditor can check a contract against the standalone C++20 semantics before loading any proof code.</p>
+
+    <table>
+      <thead><tr><th>Boundary</th><th>Details</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Standalone core</td>
+          <td><code>(cd core &amp;&amp; lake build)</code> builds the 20-module C++20 model (<code>Theseus.Behavior</code>) using only Lean’s <code>Init</code> and <code>Std</code> — zero tactics, search, Iris, or external packages.</td>
+        </tr>
+        <tr>
+          <td>Independent replay</td>
+          <td><code>theseus replay</code> checks compiled modules with <code>leanchecker</code>; <code>theseus trust</code> enforces that public claims depend only on <code>core/</code> and pinned SHA-256 contract locks.</td>
+        </tr>
+        <tr>
+          <td>Differential testing</td>
+          <td>Cross-checked against native GCC and Clang via <a href="https://github.com/datadog-labs/ephyra">Ephyra ↗</a>. Minimized disagreements are tracked openly in <a href="https://github.com/akdemironur/theseus/blob/master/DISAGREEMENTS.md">DISAGREEMENTS.md ↗</a>.</td>
+        </tr>
+        <tr>
+          <td>What is trusted</td>
+          <td>Clang 22’s AST, declaration selection, frontend lowering to <code>Imported.lean</code>, the 20-module core, and your specification in <code>Spec.lean</code>.</td>
+        </tr>
+        <tr>
+          <td>Outside the claim</td>
+          <td>No machine-code equivalence proof (x86-64 binaries are not verified). Excludes general multi-TU linking, arbitrary STL headers, external I/O, and indirect calls. <code>unknown</code> and <code>not_refuted</code> are never proofs.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 05: INSTALL & LINKS -->
+  <section id="install">
+    <span class="sec-num">05 · Build &amp; Try Locally</span>
+    <h2>Run from source</h2>
+    <p class="note">x86-64 Linux · Lean 4.37.1 (with Lake and <code>leanchecker</code>) · <code>clang++-22</code> · CMake 3.18+ · Ninja · Bash · GNU coreutils/diffutils.</p>
+    <div class="block">
+      <div class="block-bar"><span>Shell</span><span>Theseus repository</span></div>
       <pre><code>git clone https://github.com/akdemironur/theseus.git
 cd theseus
 lake build
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"
-theseus doctor --json</code></pre>
+theseus doctor --json
+
+# Run the signed UB, unsigned wrap, and fixed frame checks:
+theseus --all examples/frame/frame_ub.cpp        # ub ...:9:25: signed integer overflow
+theseus --all examples/frame/frame_unsigned.cpp  # ok 1 (4 GB wraps to 0u &lt;= 1024u)
+theseus --all examples/frame/frame_fixed.cpp     # ok 0 (overflow-free rejection)</code></pre>
     </div>
-    <p class="caption">To inspect only the C++20 operational semantics without external packages, run <code>(cd core &amp;&amp; lake build)</code>. Only build CMake or Lean projects you trust.</p>
-  </section>
 
-  <section class="home-section" id="docs">
-    <div class="label">Documentation</div>
-    <h2>Go deeper</h2>
-    <dl class="doc-list">
-      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">Verify your own CMake project ↗</a></dt>
-      <dd>Run <code>theseus</code> on a real build using <code>compile_commands.json</code>.</dd>
-
-      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Interpreter.md">Run a single .cpp file ↗</a></dt>
-      <dd>Execute C++20 directly, inspect step traces, or check evaluation orders with <code>--all</code> — no Lean proof needed.</dd>
-
-      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">Loop invariant discovery &amp; bounds ↗</a></dt>
-      <dd>Prove when local variables or operators cannot suffice, learn invariants automatically, and check adaptive read lower bounds.</dd>
-
-      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Audit what you have to trust ↗</a></dt>
-      <dd>Build the 20-module C++20 core (<code>core/</code>) with zero external packages and replay proofs with <code>leanchecker</code>.</dd>
-
-      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">All documentation ↗</a></dt>
-      <dd>Full index of guides, C++20 coverage, design notes, and development tests.</dd>
-    </dl>
+    <ul class="links">
+      <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Repairability.md">Repairability &amp; localization ↗</a><span><code>repairability</code>, <code>localize</code>, and <code>requirements</code> CLI and contract details.</span></li>
+      <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">Loop invariant discovery ↗</a><span>Open-proof refutations, observation/operator impossibility, and benchmarks.</span></li>
+      <li><a href="https://github.com/akdemironur/theseus/blob/master/examples/interface/README.md">UTF-8 order &amp; proof interfaces ↗</a><span>Catching a 61-step argument-order bug and diagnosing weak proof rules.</span></li>
+      <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">CMake &amp; CLI workflow ↗</a><span>Import and verify functions from your own project via <code>compile_commands.json</code>.</span></li>
+      <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Trust &amp; independent replay ↗</a><span>Review a contract against the 20-module <code>core/</code> before loading proof code.</span></li>
+      <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">All documentation ↗</a><span>Full index of guides, C++20 coverage, and design decisions.</span></li>
+    </ul>
   </section>
 </main>
 
-<footer class="wrap">
-  <span>Theseus</span>
-  <a href="dart/index.html">Dart bug</a>
-  <a href="interface/index.html">Eval order</a>
-  <a href="loops/index.html">Loop proofs</a>
-  <a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">C++20 coverage</a>
-  <a href="https://github.com/akdemironur/theseus/blob/master/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+<footer>
+  <div class="col foot">
+    <strong>Theseus</strong>
+    <a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">C++20 coverage</a>
+    <a href="https://github.com/akdemironur/theseus/blob/master/DESIGN.md">Design</a>
+    <a href="https://github.com/akdemironur/theseus/blob/master/DISAGREEMENTS.md">DISAGREEMENTS.md</a>
+    <a href="https://github.com/akdemironur/theseus/blob/master/THIRD_PARTY_NOTICES.md">Notices</a>
+  </div>
 </footer>
 </body>
 </html>

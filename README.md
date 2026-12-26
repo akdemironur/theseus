@@ -1,62 +1,129 @@
 # Theseus
 
-Theseus is a formal verification tool and C++20 operational semantics built in
-Lean 4. It reads C++ functions directly from your CMake project using Clang 22,
-translates them into an executable model in Lean 4, and lets you prove
-properties for all inputs — or find concrete counterexamples when code fails
-under an edge case or an unspecified C++20 evaluation order.
+Theseus is a formal C++20 operational semantics and verification tool built in
+Lean 4. It translates C++20 from your CMake build via Clang 22 into an
+executable Lean 4 model and produces kernel-checked **impossibility proofs**
+alongside standard verification:
 
-- **Website & interactive demos:** [akdemironur.github.io/theseus](https://akdemironur.github.io/theseus/)
-- **Walkthrough 1 (edge-case bug):** [Dart VM `IsPowerOfTwo` walkthrough](docs/DartWalkthrough.md) ([browser version](https://akdemironur.github.io/theseus/dart/) · [starter project](site/dart.zip))
-- **Walkthrough 2 (evaluation-order bug & proof rules):** [UTF-8 decoder demo](examples/interface/README.md) ([browser version](https://akdemironur.github.io/theseus/interface/))
-- **Walkthrough 3 (loop invariants, discovery & agents):** [Loop invariant discovery & bounds](docs/InvariantDiscovery.md) ([browser demo](https://akdemironur.github.io/theseus/loops/) · [diagnosis guide](docs/InvariantDiagnosis.md))
-- [Discover an invariant and prove which information it needs](docs/InvariantDiscovery.md)
-- **Walkthrough 4 (repairing the Dart bug)** [Which function can fix it?](https://akdemironur.github.io/theseus/repair/) · [Run the example](examples/repairability/README.md) · [Read the command reference](docs/Repairability.md)
+- **Patch impossibility & localization:** prove no C++ replacement body of any
+  length inside an editable function can satisfy a specification, certify the
+  exact minimum extra bits required across a call boundary, and prove which
+  functions are mandatory edit sites ([docs/Repairability.md](docs/Repairability.md)).
+- **Open-proof loop impossibility & discovery:** refute weak loop invariants,
+  prove observation and operator-language impossibility, and prove symbolic
+  `min(i, n - i)` read-cost lower bounds *while `App.result` is still open* —
+  before the C++ code is proved ([docs/InvariantDiscovery.md](docs/InvariantDiscovery.md),
+  [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md)).
+- **ISO C++20 semantics & independent replay:** catch signed overflow UB,
+  unspecified argument evaluation orders, heap/UAF bugs, and exception-rollback
+  issues, and replay every claim independently in `leanchecker` against a
+  standalone 20-module `core/`.
+
+- **Interactive showcase:** [akdemironur.github.io/theseus](https://akdemironur.github.io/theseus/)
 - **Documentation map:** [docs/README.md](docs/README.md)
 
-## How it works
+## Quick look: `examples/frame/`
+
+A 10-line network frame bounds check ([`examples/frame/`](examples/frame/))
+shows both silent `-O2` UB and callee repairability impossibility:
+
+```bash
+# 1. Signed addition: passes -O0 tests, Clang 22 -O2 deletes `total >= 0`
+#    via `add nuw nsw` (2 GB accepted into 1 KB). Theseus catches the UB:
+theseus --all examples/frame/frame_ub.cpp        # ub ...:9:25: signed integer overflow
+
+# 2. Unsigned wraparound: 16u + 4294967280u wraps to 0u <= 1024u, colliding
+#    with valid (0u, 0u, 1024u) at check_bounds(0u, 1024u):
+theseus --all examples/frame/frame_unsigned.cpp  # ok 1
+
+# 3. Overflow-free caller check: header <= cap && payload <= cap - header:
+theseus --all examples/frame/frame_fixed.cpp     # ok 0
+```
+
+Because both `(0u, 0u, 1024u)` and `(16u, 4294967280u, 1024u)` arrive at
+`check_bounds(0u, 1024u)`, `theseus repairability` proves **no C++ body of any
+length** inside `check_bounds` can satisfy both inputs; `theseus requirements`
+proves 1 extra bit (carry flag) is the exact minimum channel width; and
+`theseus localize` proves `accept_frame` is a mandatory edit site.
+
+## How the CMake workflow works
 
 1. **Build your C++ project normally** with CMake and `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` using Clang 22.
-2. **Import one C++ function:** `theseus inspect` and `theseus generate` resolve types, templates, and overloads through Clang and emit a Lean 4 model in `verification/<target>/Imported.lean`.
-3. **Write a specification and probe it:** state the expected behavior in `Spec.lean`, lock the reviewed C++ and spec with `theseus lock`, and test concrete inputs or proof steps in `theseus session`.
-4. **Verify and replay independently:** `theseus verify` and `theseus replay` re-translate the C++, check the proof, and replay compiled modules in `leanchecker`. Use `theseus trust` to confirm a public claim depends only on the standalone C++20 model (`core/`).
+2. **Import a C++ function:** `theseus inspect` and `theseus generate` resolve types, templates, and overloads through Clang and emit `verification/<target>/Imported.lean` plus starter `Spec.lean` and `Proof.lean`.
+3. **Lock and diagnose:** pin the reviewed C++ and `Spec.lean` with `theseus lock`, run `theseus repairability` / `localize` / `requirements`, or step through open proof goals in `theseus session` (`theseus goals --json`, `theseus suggest`).
+4. **Verify and replay independently:** `theseus verify` and `theseus replay` re-translate the C++, check the proof, and replay compiled modules in `leanchecker`. Use `theseus trust` to confirm public claims depend only on the standalone 20-module `core/`.
 
 ```bash
 theseus init
-theseus inspect --function 'dart::Utils::IsPowerOfTwo<unsigned int>(unsigned int)' --target power
-theseus generate          # creates verification/power/{Imported,Spec,Proof}.lean
+theseus inspect --function 'lower_bound(int const*, int, int)' --target search
+theseus generate          # creates verification/search/{Imported,Spec,Proof}.lean
 theseus lock              # pins the reviewed C++ source and Spec.lean
-theseus verify --target power
-theseus replay --target power
+theseus verify --target search
+theseus replay --target search
 ```
 
 You can also run Theseus directly on a single `.cpp` file as an interpreter,
 including `--all` to explore C++20 evaluation orders and `--trace` to inspect
-step-by-step transitions. See [the interpreter guide](docs/Interpreter.md).
+step-by-step transitions. See [docs/Interpreter.md](docs/Interpreter.md) and
+[docs/Terminal.md](docs/Terminal.md).
 
-## Three concrete examples
+## Three worked capabilities
 
-### 1. Dart VM’s `IsPowerOfTwo` bug (all 2³² inputs)
+### 1. Repairability, localization, and bit bounds (`theseus repairability`)
 
-In 2013, the Dart compiler used `(x & (x - 1)) == 0`, which returned `true`
-for `0` (and its unit test expected `true` too), causing miscompiled code for
-`x ? 0 : 0`. In the [Dart walkthrough](docs/DartWalkthrough.md), you import
-Dart’s real pre-fix header into Theseus, expose `0` as a counterexample in an
-interactive session, apply Dart’s one-line fix (`&& (x != 0)`), and prove the
-fixed `unsigned int` instantiation matches the arithmetic definition of powers
-of two for all 4,294,967,296 inputs.
+Instead of letting an engineer or coding agent loop over futile edits inside a
+callee, Theseus builds kernel-checked impossibility certificates directly from
+C++20 semantics:
 
-### 2. A UTF-8 evaluation-order bug and proof-interface diagnosis
+- `theseus repairability` proves no C++ replacement body inside the editable
+  set can satisfy the required input/output pairs.
+- `theseus requirements` certifies exact minimum channel width across a call
+  boundary (e.g., proving 0 extra bits cannot work and 1 bit suffices).
+- `theseus localize` checks editable subsets and proves which functions are
+  mandatory edit sites — including heap-buffer slices (failing closed on freed
+  memory / use-after-free) and unspecified C++20 evaluation orders.
+
+See [docs/Repairability.md](docs/Repairability.md).
+
+### 2. Open-proof loop impossibility and invariant discovery
+
+For loops over arbitrary-length arrays like
+[`count_equal`](examples/terminal/search/search.cpp#L15-L24), you cannot
+pre-prove `App.result` before diagnosing a candidate invariant. Theseus proves
+impossibility *while `App.result` is still open*:
+
+| Candidate invariant on `[7, 4, 7]`, `key = 7` | What Theseus proves (while `App.result` is open) |
+| --- | --- |
+| `count ≤ i ≤ size` | **Refuted (`exit`):** allows exiting at `i = 3` with `count = 0` (`App.boundsFail`). |
+| Bounds + correct count at exit | **Refuted (`step`):** at `(i = 2, count = 0)`, reading the final `7` reaches `(i = 3, count = 1)`, exiting wrong (`App.exitOnlyFails.exclude`). Every valid invariant must accept `(2, 1)` and reject `(2, 0)`. |
+| Bounds + `count == matches in data[0..i]` | `not_refuted` on the 10 probes (never a proof); universal proof then closes and replays `App.result`. |
+
+Beyond single-candidate refutation (`cpp_check_invariant`), Theseus proves
+observation impossibility (`cpp_check_view`), symbolic adaptive read-cost lower
+bounds `min(i, n - i)` (`cpp_query_bound`), and operator-language impossibility
+followed by automatic discovery (`cpp_learn_invariant`) — e.g. proving no
+conjunction over `(=, ≤)` can express a two-ended loop invariant, widening to
+`+`, and discovering `total = count + unread` across every traversal policy:
+
+```bash
+python3 examples/terminal/search/invariant/run.py --until exitOnly
+python3 -B examples/terminal/search/discovery/run.py --target ends
+```
+
+See [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md) and
+[docs/InvariantDiscovery.md](docs/InvariantDiscovery.md).
+
+### 3. Evaluation-order bugs and proof-interface diagnosis
 
 In `first(lead++, lead++)` ([`examples/interface/decoder.cpp`](examples/interface/decoder.cpp)),
-evaluating arguments left-to-right rejects invalid UTF-8 (`224 128 128`), so a
-single-order test passes. Evaluating right-to-left increments `lead` first and
-accepts invalid UTF-8. Theseus finds and proves the 61-step failing execution,
-then verifies the saved-variable fix across all 128 C++20 paths.
+left-to-right argument evaluation rejects invalid UTF-8 (`224 128 128`), so a
+single-order test passes; right-to-left increments `lead` first and accepts it.
+Theseus proves the 61-step failing path and verifies the saved-variable fix
+across all 128 C++20 paths.
 
-On the *fixed* C++ function, `scripts/theseus-interface` also shows how Theseus
-diagnoses a stuck proof — separating a buggy C++ function from an overly narrow
-proof interface and certifying the cheapest fix in Lean:
+On the *fixed* C++ function, `scripts/theseus-interface` separates a C++ bug
+from an overly narrow proof interface and certifies the cheapest rule repair in
+Lean:
 
 ```text
 gate   insufficient_abstraction   lock 2b1c17829ac9   rules 17fcb915e7d3
@@ -70,56 +137,8 @@ gate   insufficient_abstraction   lock 2b1c17829ac9   rules 17fcb915e7d3
   leanchecker  Imported Spec Rules Proof
 ```
 
-In one report, Theseus proves three things independently checked by `leanchecker`:
-(1) the C++ code passes all 6 cases across all 128 orders (`App.result`),
-(2) no proof exists while `lead` is hidden because `(237, 160)` and `(224, 191)`
-conflict under every available rule (`App.missing`), and
-(3) exposing just two 1-bit checks (`E0`, `ED`, cost 2) is the cheapest repair
-(`App.optimal`). See [examples/interface/README.md](examples/interface/README.md).
-
-### 3. Diagnosing a weak loop invariant before the C++ proof exists
-
-For loops over arbitrary-length arrays like
-[`count_equal`](examples/terminal/search/search.cpp#L15-L24), you cannot
-pre-prove `App.result` before diagnosing a candidate invariant. Using
-`cpp_check_invariant`, Theseus refutes weak loop invariants in Lean while
-`App.result` is still open — without assuming or pre-proving that the C++
-function is correct.
-
-On `[7, 4, 7]` with `key = 7` (expected `2`):
-
-| Candidate invariant | What Theseus proves (while `App.result` is open) |
-| --- | --- |
-| `count ≤ i ≤ size` | **Refuted (`exit`):** allows exiting at `i = 3` with `count = 0` (`App.boundsFail`). |
-| Bounds + correct count at exit | **Refuted (`step`):** at `(i = 2, count = 0)`, reading the final `7` reaches `(i = 3, count = 1)`, exiting wrong (`App.exitOnlyFails.exclude`). Every valid invariant must accept `(2, 1)` and reject `(2, 0)`. |
-| Bounds + `count == matches in data[0..i]` | `not_refuted` on the 10 probes (no theorem); universal proof then closes and replays `App.result`. |
-
-Both refutations replay independently with `leanchecker` in an isolated
-directory that contains neither `App.result` nor the repaired invariant. Stop
-right at the second diagnosis with:
-
-```bash
-python3 examples/terminal/search/invariant/run.py --until exitOnly
-```
-
-See [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md).
-
-### Find an invariant for a loop that reads from both ends
-
-The [two-ended counter](examples/terminal/search/discovery/ends/search.cpp)
-consumes one end of an array per iteration. Given two inputs, Theseus
-rules out every conjunction of comparisons between the count so far,
-the final count and the number of matches still unread. It then tries
-sums and finds `total = count + unread`.
-
-```bash
-python3 -B examples/terminal/search/discovery/run.py --target ends
-```
-
-The walkthrough checks that equation for every choice of endpoint in
-the loop model. It replays the C++ proof twice, once with the learned
-predicate and once with `cpp_readonly_prove` alone. See
-[what the proof needs to know](docs/InvariantDiscovery.md).
+See [examples/interface/README.md](examples/interface/README.md) and
+[docs/ProofInterfaces.md](docs/ProofInterfaces.md).
 
 ## Build the SDK
 
@@ -155,7 +174,7 @@ I/O.
 - Classes, constructors/destructors, RAII, temporaries, reference lifetime extension, inheritance, virtual dispatch.
 - Object lifetime and reuse: scalar unions, placement `new`, nested member replacement, subobject phases.
 - Exceptions, partial-construction rollback, stack unwinding, second-exception termination.
-- Unspecified binary and call-argument evaluation order, plus two-thread message passing.
+- Unspecified binary and call-argument evaluation order, plus two-thread message passing and mutex-guarded FIFO concurrency.
 - Concrete template instantiations and named C++20 modules.
 
 See [COVERAGE.md](COVERAGE.md) for the exact per-feature table and examples.
@@ -165,7 +184,7 @@ See [COVERAGE.md](COVERAGE.md) for the exact per-feature table and examples.
 - **No machine-code verification:** Lean proves a theorem about the translated C++20 model, not the compiled x86-64 binary.
 - **Trusted frontend:** Declaration selection and translating Clang’s AST into Lean are trusted ([docs/Frontend.md](docs/Frontend.md)).
 - **Subset exclusions:** General multi-translation-unit linking, arbitrary standard library headers, external I/O, and indirect function pointers are excluded ([COVERAGE.md#exclusions](COVERAGE.md#exclusions)).
-- **Search bounds:** The standalone interpreter runs one evaluation order by default; `--all` explores alternatives up to a budget.
+- **Search bounds:** The standalone interpreter runs one evaluation order by default; `--all` explores alternatives up to a budget. `unknown` and `not_refuted` are never proofs.
 - **Specification review:** A verified proof establishes only the claim written in `Spec.lean`.
 
 ## Documentation
@@ -174,13 +193,13 @@ Start with [docs/README.md](docs/README.md) for the complete guided index.
 
 | Guide | What it covers |
 | --- | --- |
-| [docs/DartWalkthrough.md](docs/DartWalkthrough.md) | Complete step-by-step walkthrough on Dart’s `IsPowerOfTwo` bug |
+| [docs/Repairability.md](docs/Repairability.md) | Proving patch impossibility, mandatory edit sites, and minimum channel bits |
+| [docs/InvariantDiscovery.md](docs/InvariantDiscovery.md) | Open-proof impossibility, read-cost lower bounds, and invariant learning |
+| [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md) | Refuting weak loop invariants in Lean while `App.result` is still open |
+| [examples/interface/README.md](examples/interface/README.md) | UTF-8 argument-order bug and minimum-cost proof-rule repair |
 | [docs/Terminal.md](docs/Terminal.md) | Using the `theseus` CLI on your own CMake project |
 | [docs/Interpreter.md](docs/Interpreter.md) | Running the standalone C++20 interpreter (`--trace`, `--all`, `--allocations`) |
 | [docs/Trust.md](docs/Trust.md) | Reviewing semantic contracts and independent `core/` replay (`theseus trust`) |
-| [docs/ProofInterfaces.md](docs/ProofInterfaces.md) | Diagnosing code bugs vs. insufficient proof rules (`scripts/theseus-interface`) |
-| [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md) | Refuting weak loop invariants in Lean while `App.result` is still open |
-| [docs/InvariantDiscovery.md](docs/InvariantDiscovery.md) | Discovering formulas, proving observation requirements and replaying two-ended folds |
 | [docs/Logic.md](docs/Logic.md) | Iris-Lean separation logic and all-order adequacy theorem |
 | [COVERAGE.md](COVERAGE.md) | Supported C++20 constructs, examples, and exclusions |
 | [DESIGN.md](DESIGN.md) | Semantic design decisions and proof boundary |

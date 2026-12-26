@@ -27,9 +27,6 @@ jobs:
       - name: Check the logic and CLI source manifest
         run: sha256sum -c --quiet docs/LogicVersion.sha256
 
-      - name: Check the Dart download and walkthrough against the README
-        run: python3 tests/terminal/dart_example.py
-
       - name: Install the toolchain
         run: |
           sudo apt-get update
@@ -77,7 +74,6 @@ jobs:
           python3 -B tests/repairability/cli.py "$cli"
           python3 -B tests/repairability/bound.py "$cli"
           python3 -B tests/repairability/cases.py --cli "$cli"
-          python3 -B examples/repairability/run.py --cli "$cli" --out "$RUNNER_TEMP/dart-repair"
 
       - name: Refute loop invariants before proving the C++ contract
         run: |
@@ -91,9 +87,6 @@ jobs:
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py" --target binary
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py" --target ends
           python3 -B tests/interface/ends.py
-
-      - name: Reproduce the Dart bug and verify the upstream fix
-        run: bash scripts/ci-dart.sh "$RUNNER_TEMP/sdk"
 
       - name: Test interactive sessions, proof tasks and contract diagnostics
         run: |

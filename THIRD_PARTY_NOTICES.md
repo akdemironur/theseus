@@ -30,9 +30,3 @@ The original header carries the following notices.
 > Copyright (c) 2015 Arthur O'Dwyer
 >
 > Copyright 2017-2019 by Martin Moene
-
-The [Dart example](https://github.com/akdemironur/theseus/blob/master/examples/dart/SOURCES.md)
-and its downloadable archive include five headers from the Dart SDK.
-They retain their original notices,
-[BSD license](https://github.com/akdemironur/theseus/blob/master/examples/dart/platform/LICENSE)
-and [list of authors](https://github.com/akdemironur/theseus/blob/master/examples/dart/platform/AUTHORS).

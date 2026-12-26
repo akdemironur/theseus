@@ -5,9 +5,6 @@ Lean 4.37.1, Clang 22, CMake, Ninja, GNU coreutils and GNU diffutils. Add the
 SDK's `bin` directory to `PATH`. Run the examples in Bash. Use trusted projects
 because Lean metaprograms and project builds can perform I/O.
 
-For a gentler first example on a single helper function, start with the
-[Dart VM walkthrough](https://akdemironur.github.io/theseus/dart/).
-
 ## How the CLI workflow fits together
 
 Every verification project follows the same six steps from the root of a CMake

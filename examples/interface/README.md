@@ -13,9 +13,6 @@ This example demonstrates two things on a 12-line C++ UTF-8 validator
    specification, identifies two conflicting inputs, and synthesizes a
    minimum-cost repair (plus a Lean lift to all 1,024 byte pairs).
 
-To explore the recorded runs in your browser without installing Lean, open
-[the interactive demo](../../site/interface/index.html) (works offline).
-
 Run this from the Theseus checkout with the [terminal prerequisites](../../README.md#build-the-sdk).
 The [diagnostic driver](../../docs/ProofInterfaces.md) is a checkout tool.
 The run prints the location of a new directory and preserves both C++
@@ -145,19 +142,3 @@ scripts/theseus-interface --project "$out/saved-lead" --target gate \
   --replay "$out/saved-lead/repaired"
 scripts/theseus-interface --project "$out/saved-lead" --target gate --mask 3
 ~~~
-
-## Refresh the interactive page
-
-After a successful run, regenerate the page data from its output directory.
-The export includes the proof files and CLI output with short run identifiers.
-It omits local paths and full lock files.
-
-~~~sh
-python3 -B tests/terminal/interface_example.py --from-run "$out"
-python3 -B tests/terminal/interface_example.py
-node tests/terminal/interface_demo.js
-~~~
-
-The Pages checks compare the example sources and proof text and exercise
-the browser logic for all 16 settings and 1,024 pairs. Run `run.py` to
-rebuild the proofs and replay them in Lean.

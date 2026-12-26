@@ -109,23 +109,6 @@ after establishing the three parameter slots from their respective syntax.
 The import checks keep these rules independent of both clients, the growth
 implementations and the corresponding witnesses.
 
-## Check the Dart walkthrough
-
-Run these from the repository root with `jq` and `unzip` installed.
-
-```bash
-python3 tests/terminal/dart_example.py
-bash scripts/ci-dart.sh "$sdk"
-```
-
-The first command compares the ZIP with [the example](../examples/dart/)
-and matches the commands and Lean files on the site against the README.
-Use `python3 tests/terminal/dart_example.py --write-zip` to rebuild the archive.
-
-The second command runs those instructions on the original Dart source.
-It checks the counterexample at zero, applies Dart's one-line fix and
-replays the proof without changing the Lean files.
-
 ## Run the regression suite
 
 Lake manages the pinned Iris-Lean dependencies for program logic.

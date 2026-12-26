@@ -9,7 +9,7 @@ Clang resolves names and types. The [frontend](Frontend.md) translates
 the elaborated syntax tree into a Lean value, and a machine executes one
 [transition](../DESIGN.md#what-should-count-as-one-transition) at a time.
 To prove properties about functions inside a CMake project, see the
-[Dart walkthrough](DartWalkthrough.md) or the [CLI guide](Terminal.md).
+[CLI guide](Terminal.md).
 
 ## Run a program
 

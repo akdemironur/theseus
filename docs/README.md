@@ -8,11 +8,10 @@ when you need a specific subsystem.
 
 | Document | When to read it |
 | --- | --- |
-| [Dart VM walkthrough](DartWalkthrough.md) | Best first hands-on tutorial: import a real C++ header from CMake, catch a bug, and prove the fix for all 2³² inputs. |
-| [UTF-8 evaluation-order demo](../examples/interface/README.md) | Catch a C++20 argument-order bug missed by tests and see how Theseus distinguishes code bugs from weak proof rules. |
+| [Repairability](Repairability.md) | Prove no C++ patch inside a function can fix a bug, localize mandatory edit sites, and certify minimum channel bits. |
+| [Invariant discovery](InvariantDiscovery.md) | Prove observation/operator impossibility, symbolic read-cost lower bounds, and learn loop invariants while `App.result` is open. |
 | [Loop invariant diagnosis](InvariantDiagnosis.md) | Refute weak loop invariants on `count_equal` in Lean *before* proving the C++ program is correct. |
-| [Invariant discovery](InvariantDiscovery.md) | Learn a formula, prove what any repair needs to observe, and replay a count from both ends. |
-| [Repairability](Repairability.md) | Prove which C++ helpers could fix a set of examples and how much information a call needs. |
+| [UTF-8 evaluation-order demo](../examples/interface/README.md) | Catch a C++20 argument-order bug missed by tests and see how Theseus distinguishes code bugs from weak proof rules. |
 | [CLI & CMake workflow](Terminal.md) | Verify a function in your own CMake project (`init`, `inspect`, `generate`, `lock`, `session`, `verify`, `replay`). |
 | [Standalone interpreter](Interpreter.md) | Run Theseus directly on a `.cpp` file (`--trace`, `--all`, `--allocations`) without writing Lean proofs. |
 
