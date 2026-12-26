@@ -77,6 +77,7 @@ jobs:
           python3 -B tests/repairability/cli.py "$cli"
           python3 -B tests/repairability/bound.py "$cli"
           python3 -B tests/repairability/cases.py --cli "$cli"
+          python3 -B examples/repairability/run.py --cli "$cli" --out "$RUNNER_TEMP/dart-repair"
 
       - name: Refute loop invariants before proving the C++ contract
         run: |

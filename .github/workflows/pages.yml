@@ -7,6 +7,7 @@ on:
       - .github/workflows/pages.yml
       - site/**
       - examples/dart/**
+      - examples/repairability/**
       - tests/terminal/dart_example.py
       - examples/interface/**
       - scripts/interface/evidence.py
@@ -33,14 +34,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Check and stage both examples and the CMake project
+      - name: Check and stage the walkthroughs and proof downloads
         run: |
           python3 tests/terminal/dart_example.py
           python3 -B tests/terminal/interface_example.py
           node tests/terminal/interface_demo.js
+          python3 -B examples/repairability/evidence.py
+          node --check site/repair/demo.js
           for file in index.html guide.css chapters.js home.js guide.js dart.zip dart/index.html catalog/index.html \
               interface/index.html interface/demo.css interface/evidence.js interface/rules.js interface/demo.js \
-              loops/index.html loops/demo.css loops/demo.js; do
+              loops/index.html loops/demo.css loops/demo.js \
+              repair/index.html repair/demo.css repair/evidence.js repair/demo.js repair/proofs.zip; do
             test "$(realpath "site/$file")" = "$PWD/site/$file"
             test -s "site/$file"
             install -Dm644 "site/$file" "$RUNNER_TEMP/pages/$file"
