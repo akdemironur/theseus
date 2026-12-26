@@ -5,6 +5,8 @@ import Theseus.Interface.View
 import Theseus.Interface.Learn
 import Theseus.Interface.Cursor
 import Theseus.Interface.Queries
+import Theseus.Repairability.Emit
+import Theseus.Repairability.Inhabited
 import Theseus.Logic.Arguments
 import Theseus.Logic.ManyRules
 import Theseus.Framework

@@ -164,11 +164,13 @@ private def sdkFiles : List String :=
   let sample (dir : String) (files : List String) :=
     ("CMakeLists.txt" :: files).map fun f => s!"examples/terminal/{dir}/{f}"
   let proof := ["Proof.lean", "Spec.lean"]
-  ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/Trust.lean"] ++
+  ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/Trust.lean",
+    "examples/interface/decoder.cpp", "tests/repairability/bound.py",
+    "tests/repairability/memory/buffers.cpp"] ++
   (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map
     fun name => s!"licenses/{name}.txt") ++
   (["Terminal", "TerminalAPI", "TerminalProof", "TerminalTroubleshooting", "CompilationDatabase",
-    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback", "Trust"].map
+    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback", "Repairability", "Trust"].map
     fun name => s!"docs/{name}.md") ++
   sample "audit" ("flag.cpp" :: proof) ++
   sample "calendar" (proof ++ ["selector.cpp", "Provider.lean", "check.sh", "caller/Client.lean",

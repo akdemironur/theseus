@@ -22,6 +22,8 @@ project that exports `compile_commands.json`:
 | `theseus session` | Open an interactive JSON-line session to test Lean tactics and probe concrete inputs. |
 | `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
 
+After `generate`, you can also [check whether editing a helper can fix the program](Repairability.md) using input and output examples. The original proof can remain open.
+
 ## Quickstart
 
 Find the first index whose element is at least the key, or the length when

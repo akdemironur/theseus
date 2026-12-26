@@ -12,6 +12,7 @@ when you need a specific subsystem.
 | [UTF-8 evaluation-order demo](../examples/interface/README.md) | Catch a C++20 argument-order bug missed by tests and see how Theseus distinguishes code bugs from weak proof rules. |
 | [Loop invariant diagnosis](InvariantDiagnosis.md) | Refute weak loop invariants on `count_equal` in Lean *before* proving the C++ program is correct. |
 | [Invariant discovery](InvariantDiscovery.md) | Learn a formula, prove what any repair needs to observe, and replay a count from both ends. |
+| [Repairability](Repairability.md) | Prove which C++ helpers could fix a set of examples and how much information a call needs. |
 | [CLI & CMake workflow](Terminal.md) | Verify a function in your own CMake project (`init`, `inspect`, `generate`, `lock`, `session`, `verify`, `replay`). |
 | [Standalone interpreter](Interpreter.md) | Run Theseus directly on a `.cpp` file (`--trace`, `--all`, `--allocations`) without writing Lean proofs. |
 

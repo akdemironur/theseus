@@ -38,6 +38,7 @@ lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean
 sha256sum -c --quiet docs/LogicVersion.sha256
 lake build theseus Theseus
+python3 -B tests/repairability/check.py
 python3 -B examples/terminal/search/invariant/run.py
 python3 -B examples/terminal/search/discovery/run.py
 python3 -B examples/terminal/search/discovery/run.py --target binary

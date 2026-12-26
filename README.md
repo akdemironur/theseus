@@ -11,6 +11,7 @@ under an edge case or an unspecified C++20 evaluation order.
 - **Walkthrough 2 (evaluation-order bug & proof rules):** [UTF-8 decoder demo](examples/interface/README.md) ([browser version](https://akdemironur.github.io/theseus/interface/))
 - **Walkthrough 3 (loop invariants, discovery & agents):** [Loop invariant discovery & bounds](docs/InvariantDiscovery.md) ([browser demo](https://akdemironur.github.io/theseus/loops/) · [diagnosis guide](docs/InvariantDiagnosis.md))
 - [Discover an invariant and prove which information it needs](docs/InvariantDiscovery.md)
+- [Which functions can fix a bug?](docs/Repairability.md) Check proposed edits, rule out whole classes of repairs and measure the extra information a call needs.
 - **Documentation map:** [docs/README.md](docs/README.md)
 
 ## How it works

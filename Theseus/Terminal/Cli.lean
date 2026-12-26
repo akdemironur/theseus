@@ -1,12 +1,14 @@
 import Theseus.Terminal.Audit
 import Theseus.Terminal.Session
 import Theseus.Terminal.Playback
+import Theseus.Terminal.Repair
 
 namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"]
+  "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"] ++
+  Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
@@ -18,6 +20,10 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
   theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
+  theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
+  theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
+    Search limits: --arity 0..7 --depth N --nodes N. Default input: verification/TARGET/repair.json
+  theseus verify | replay | trust --bundle DIRECTORY [--expect-lock DIGEST]
   theseus session | cancel                    JSON lines, or interrupt a worker
   theseus audit | playback [--native]          optional contract and witness checks
   theseus task graph | export | worker | check | compose | diff
@@ -38,11 +44,17 @@ structure Options where
   timeout : Nat := 240
   lock : String := "lock"
   expectedLock : Option String := none
+  bundle : Option String := none
+  repair : Repair.Options := {}
   args : List String := []
 
 private def parse (op : String) (o : Options) : List String → IO Options
   | [] => pure o
   | "--target" :: v :: xs => parse op {o with target := v} xs
+  | "--bundle" :: v :: xs => do
+    unless ["verify","replay","trust"].contains op && !v.isEmpty && !v.startsWith "--" do
+      reject "invalid_input" "Use verify, replay or trust --bundle DIRECTORY"
+    parse op {o with bundle := some v} xs
   | "--expect-lock" :: v :: xs => do
     unless ["trust","verify","replay"].contains op && v.length == 64 &&
         v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
@@ -70,14 +82,18 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--fresh" :: xs => parse op {o with fresh := true} xs
   | "--changed" :: xs => parse op o xs
   | a :: xs =>
-    if op == "lock" && ["--revision","--update-source"].contains a && o.lock == "lock" then
+    if Repair.commands.contains op then do
+      let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
+      parse op {o with repair := ← o.repair.set a value} rest
+    else if op == "lock" && ["--revision","--update-source"].contains a && o.lock == "lock" then
       parse op {o with lock := a} xs
     else if op == "task" || ["install","explain","suggest"].contains op && !a.startsWith "--" then
       parse op {o with args := o.args ++ [a]} xs
     else reject "invalid_input" s!"Unexpected argument {a}. Run theseus help."
 
 private def options (op : String) (args : List String) : IO Options := do
-  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock"] do
+  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
+      "--bundle","--request","--out","--depth","--arity","--nodes"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
@@ -102,7 +118,15 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "inspect" then return ← p.inspect o.query
   if op == "generate" then return ← p.generate o.apply
   if op == "cancel" then return ← Session.cancel p
-  let p ← p.refresh
+  let p ← match o.bundle with
+    | none => p.refresh
+    | some dir => do
+      unless ← (FilePath.mk dir).isDir do reject "missing_input" s!"Missing repair bundle {dir}"
+      let dir ← IO.FS.realPath dir
+      let p ← ({p with dir} : Project).refresh
+      Repair.checkPreview dir
+      pure p
+  if Repair.commands.contains op then return ← Repair.run p op o.repair o.timeout
   if op == "task" then
     let answer ← Tasks.dispatch rt o.args p.dir p.revision
     discard p.refresh
@@ -114,6 +138,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "audit" then return ← Audit.run p o.timeout
   let result ← p.check (if op == "lock" then o.lock else op) o.fresh o.timeout
     (expectedLock := o.expectedLock)
+  if o.bundle.isSome then Repair.checkPreview p.dir
   if ["explain","suggest"].contains op then
     let [id] := o.args | reject "invalid_input" s!"Expected {op} ID"
     let g ← goalById result id
@@ -124,7 +149,8 @@ def dispatch (op : String) (o : Options) : IO Json := do
 def exitCode (code : String) : UInt32 :=
   if ["ready","installed","initialized","selected","candidates","generated","locked",
       "verified","checked","context","suggestions","graph","exported","compared","conditional",
-      "composed","played","cancelling","audited"].contains code then 0 else if code == "open" then 2 else 1
+      "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information"].contains code
+    then 0 else if code == "open" then 2 else 1
 
 def envelope (answer : Json) := answer.setObjVal! "schema" (js schema)
 
@@ -133,6 +159,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   IO.println <| String.intercalate "  " <|
     ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
+  if Repair.commands.contains op then Repair.display r
   let boundary := field r "boundary"
   if !boundary.isNull then
     IO.println s!"Contract {str boundary "profile"}  lock {str r "lock"}"

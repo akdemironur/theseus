@@ -53,6 +53,21 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
 | `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
 
+[Repairability](Repairability.md) adds three queries after `generate`.
+All accept `--target`, repeated `--editable`, `--request FILE`, `--out NEW_DIRECTORY`
+and the search budgets `--arity`, `--depth`, `--nodes`.
+
+| Command | Status and decision fields |
+|---|---|
+| `repairability` | `impossible` with a replayed obstruction, or `verified_repair` with a checked replacement or `unchanged:true`. |
+| `localize` | `analyzed` with numbered `reports`, the selection `universe` and a `mandatory` summary. A positive subreport with `requiredKeys` includes a necessity theorem in its own contract. |
+| `requirements` | `minimum_information` with the exact fixed-width `bits`, example `encoder` and `decoder`, and lower-bound `witnesses`. |
+
+An inconclusive search can return `unknown` with exit code zero and no theorem.
+Failed verification is an error. Check the individual lock, semantic profile and
+empty-kernel replay. The summary and previews are untrusted. Use
+`trust --bundle DIRECTORY --expect-lock DIGEST` on the chosen contract.
+
 `--target NAME` selects a saved target. Names begin with a letter and continue
 with letters, digits, underscores or hyphens. Without it, commands use the
 last selected target, initially `default`. `init` changes the common build
