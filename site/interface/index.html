@@ -27,8 +27,9 @@
     <span class="tagline">C++20 semantics and verification in Lean 4</span>
     <nav aria-label="Primary">
       <a href="../index.html">Overview</a>
-      <a href="../dart/index.html">Dart walkthrough</a>
-      <a href="index.html" aria-current="page">Eval-order demo</a>
+      <a href="../dart/index.html">Dart bug</a>
+      <a href="index.html" aria-current="page">Eval order</a>
+      <a href="../loops/index.html">Loop proofs</a>
       <a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">Docs</a>
       <a href="https://github.com/akdemironur/theseus">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
@@ -174,7 +175,7 @@
         <div class="code"><div class="bar">Proof.lean · excerpts</div><pre><code id="certificate"></code></pre></div>
         <a href="#proofs">Inspect the complete Lean files below</a>
       </details>
-      <p class="caption"><strong>What about loops over arbitrary inputs where <code>App.result</code> isn’t proved yet?</strong> Theseus can also refute weak loop invariants (and prove exclusion constraints on every valid invariant) while <code>App.result</code> is still open — see <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Loop invariant diagnosis on <code>count_equal</code> ↗</a>.</p>
+      <p class="caption"><strong>What about loops over arbitrary inputs where <code>App.result</code> isn’t proved yet?</strong> Theseus can also refute weak loop invariants, prove observation and operator impossibility, and learn formulas while <code>App.result</code> is still open — see the <a href="../loops/index.html">interactive loop proofs &amp; agentic demo →</a>.</p>
       <div class="pager"><a href="#fix">← Previous</a><a class="next" href="#clues">Next: Compare all 16 rule sets →</a></div>
     </section>
 
@@ -269,7 +270,8 @@ python3 -B examples/interface/run.py</code></pre></div>
 <footer class="wrap">
   <span>Theseus</span>
   <a href="../index.html">Overview</a>
-  <a href="../dart/index.html">Dart walkthrough</a>
+  <a href="../dart/index.html">Dart bug</a>
+  <a href="../loops/index.html">Loop proofs</a>
   <a href="https://github.com/akdemironur/theseus/blob/master/docs/ProofInterfaces.md">Proof interface guide ↗</a>
 </footer>
 </body>

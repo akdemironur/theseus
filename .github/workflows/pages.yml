@@ -14,6 +14,7 @@ on:
       - tests/terminal/interface_demo.js
       - README.md
       - docs/DartWalkthrough.md
+      - docs/InvariantDiscovery.md
   workflow_dispatch:
     inputs:
       publish:
@@ -38,7 +39,8 @@ jobs:
           python3 -B tests/terminal/interface_example.py
           node tests/terminal/interface_demo.js
           for file in index.html guide.css chapters.js home.js guide.js dart.zip dart/index.html catalog/index.html \
-              interface/index.html interface/demo.css interface/evidence.js interface/rules.js interface/demo.js; do
+              interface/index.html interface/demo.css interface/evidence.js interface/rules.js interface/demo.js \
+              loops/index.html loops/demo.css loops/demo.js; do
             test "$(realpath "site/$file")" = "$PWD/site/$file"
             test -s "site/$file"
             install -Dm644 "site/$file" "$RUNNER_TEMP/pages/$file"

@@ -9,7 +9,7 @@ under an edge case or an unspecified C++20 evaluation order.
 - **Website & interactive demos:** [akdemironur.github.io/theseus](https://akdemironur.github.io/theseus/)
 - **Walkthrough 1 (edge-case bug):** [Dart VM `IsPowerOfTwo` walkthrough](docs/DartWalkthrough.md) ([browser version](https://akdemironur.github.io/theseus/dart/) · [starter project](site/dart.zip))
 - **Walkthrough 2 (evaluation-order bug & proof rules):** [UTF-8 decoder demo](examples/interface/README.md) ([browser version](https://akdemironur.github.io/theseus/interface/))
-- **Walkthrough 3 (weak loop invariants, open proof):** [Loop invariant diagnosis on `count_equal`](docs/InvariantDiagnosis.md)
+- **Walkthrough 3 (loop invariants, discovery & agents):** [Loop invariant discovery & bounds](docs/InvariantDiscovery.md) ([browser demo](https://akdemironur.github.io/theseus/loops/) · [diagnosis guide](docs/InvariantDiagnosis.md))
 - [Discover an invariant and prove which information it needs](docs/InvariantDiscovery.md)
 - **Documentation map:** [docs/README.md](docs/README.md)
 

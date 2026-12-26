@@ -23,8 +23,9 @@
     <span class="tagline">C++20 semantics and verification in Lean 4</span>
     <nav aria-label="Primary">
       <a href="index.html" aria-current="page">Overview</a>
-      <a href="dart/index.html">Dart walkthrough</a>
-      <a href="interface/index.html">Eval-order demo</a>
+      <a href="dart/index.html">Dart bug</a>
+      <a href="interface/index.html">Eval order</a>
+      <a href="loops/index.html">Loop proofs</a>
       <a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">Docs</a>
       <a href="https://github.com/akdemironur/theseus">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
@@ -38,8 +39,8 @@
     <p class="lead">Theseus imports real C++ functions from your CMake project using Clang, models their C++20 behavior in Lean 4, and checks your specification across every input and evaluation order.</p>
     <div class="btn-row">
       <a class="btn primary" href="dart/index.html">Dart bug walkthrough →</a>
-      <a class="btn" href="interface/index.html">Evaluation-order &amp; proof demo →</a>
-      <a class="btn" href="dart.zip" download>Download dart.zip</a>
+      <a class="btn" href="interface/index.html">Eval-order demo →</a>
+      <a class="btn" href="loops/index.html">Loop proofs &amp; agents →</a>
     </div>
   </section>
 
@@ -137,7 +138,7 @@
           <button type="button" data-inv-mode="bounds" aria-pressed="false">1. Bounds only</button>
           <button type="button" data-inv-mode="exitOnly" aria-pressed="true">2. Bounds + exit check</button>
           <button type="button" data-inv-mode="prefixCount" aria-pressed="false">3. Prefix count</button>
-          <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Full guide ↗</a>
+          <a href="loops/index.html">Open interactive demo →</a>
         </div>
         <pre class="sample"><code id="home-inv-terminal"></code></pre>
         <div class="inspect" aria-live="polite">
@@ -149,7 +150,7 @@
           <ul id="home-inv-notes" class="diag-notes"></ul>
         </div>
       </div>
-      <p class="caption">Unlike Example 3, <code>App.result</code> is <strong>still open</strong> during attempts 1 and 2 — Theseus proves an invariant is too weak without assuming or pre-proving that the C++ program is correct (both refutations replay in <code>leanchecker</code> in a separate directory with no <code>App.result</code>). The deterministic loop model and candidates are written by hand; <code>not_refuted</code> checks supplied probes and produces no theorem. <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Read the invariant diagnosis guide ↗</a></p>
+      <p class="caption">Unlike Example 3, <code>App.result</code> is <strong>still open</strong> during attempts 1 and 2 — Theseus refutes weak invariants, proves when local variables or operators cannot suffice, learns formulas across counting &amp; binary search, and certifies read lower bounds. <a href="loops/index.html">Explore the interactive loop-proofs &amp; agentic demo →</a></p>
     </div>
   </section>
 
@@ -284,8 +285,8 @@ theseus doctor --json</code></pre>
       <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Interpreter.md">Run a single .cpp file ↗</a></dt>
       <dd>Execute C++20 directly, inspect step traces, or check evaluation orders with <code>--all</code> — no Lean proof needed.</dd>
 
-      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Diagnose weak loop invariants ↗</a></dt>
-      <dd>Refute bad loop invariants on <code>count_equal</code> in Lean while the C++ proof is still open.</dd>
+      <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">Loop invariant discovery &amp; bounds ↗</a></dt>
+      <dd>Prove when local variables or operators cannot suffice, learn invariants automatically, and check adaptive read lower bounds.</dd>
 
       <dt><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Audit what you have to trust ↗</a></dt>
       <dd>Build the 20-module C++20 core (<code>core/</code>) with zero external packages and replay proofs with <code>leanchecker</code>.</dd>
@@ -298,8 +299,9 @@ theseus doctor --json</code></pre>
 
 <footer class="wrap">
   <span>Theseus</span>
-  <a href="dart/index.html">Dart walkthrough</a>
-  <a href="interface/index.html">Eval-order demo</a>
+  <a href="dart/index.html">Dart bug</a>
+  <a href="interface/index.html">Eval order</a>
+  <a href="loops/index.html">Loop proofs</a>
   <a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">C++20 coverage</a>
   <a href="https://github.com/akdemironur/theseus/blob/master/THIRD_PARTY_NOTICES.md">Third-party notices</a>
 </footer>

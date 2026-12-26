@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive walkthrough: how Theseus diagnoses weak loop invariants, proves when local variables or operators cannot suffice, learns formulas, and gives proof agents Lean-checked feedback.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Loop invariants &amp; agentic proofs · Theseus</title>
+<link rel="stylesheet" href="../guide.css">
+<link rel="stylesheet" href="demo.css">
+<script defer src="../chapters.js"></script>
+<script defer src="demo.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to the walkthrough</a>
+<header>
+  <div class="wrap mast">
+    <a href="../index.html" class="brand" aria-label="Theseus home">
+      <svg viewBox="0 0 42 38" aria-hidden="true">
+        <path fill="currentColor" d="M20 1 4 23h16zm3 4v18h14zM1 26h40l-8 8H10z"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" d="M7 37h28"/>
+      </svg>
+      Theseus
+    </a>
+    <span class="tagline">C++20 semantics and verification in Lean 4</span>
+    <nav aria-label="Primary">
+      <a href="../index.html">Overview</a>
+      <a href="../dart/index.html">Dart bug</a>
+      <a href="../interface/index.html">Eval order</a>
+      <a href="index.html" aria-current="page">Loop proofs</a>
+      <a href="https://github.com/akdemironur/theseus/blob/master/docs/README.md">Docs</a>
+      <a href="https://github.com/akdemironur/theseus">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside>
+    <nav aria-label="Loop proof walkthrough" id="chapters">
+      <div class="label">Loop proofs &amp; agents</div>
+      <ol>
+        <li><a href="#loop">What a loop invariant is</a></li>
+        <li><a href="#blind">When locals aren’t enough</a></li>
+        <li><a href="#learn">Missing data vs. missing +</a></li>
+        <li><a href="#queries">Minimum array reads</a></li>
+        <li><a href="#agent">Agentic proof workflow</a></li>
+        <li><a href="#reproduce">Run it locally</a></li>
+      </ol>
+    </nav>
+    <div class="download">
+      <a href="https://github.com/akdemironur/theseus/tree/master/examples/terminal/search/discovery">Discovery examples ↗</a>
+      <span>count · binary · two-ended</span>
+    </div>
+  </aside>
+
+  <main id="guide">
+    <label class="mobile-nav">Jump to <select id="chapter" aria-label="Walkthrough section"></select></label>
+    <noscript>This interactive walkthrough requires JavaScript. You can also <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">read the full guide on GitHub</a>.</noscript>
+
+    <section id="loop">
+      <div class="label">Step 01 / 06 · The C++ loop</div>
+      <h1>What is a loop invariant? Think of an <code>assert(...)</code> inside <code>while</code>.</h1>
+      <p class="lead">To prove a C++ loop works for <em>any</em> array length, Lean cannot run the loop a billion times. Instead, you (or a proof agent) write one Boolean check — a <strong>loop invariant</strong> — that must stay true at the top of every iteration.</p>
+
+      <div class="code">
+        <div class="bar"><span>C++ function</span> examples/terminal/search/search.cpp</div>
+        <pre><code><span class="kw">int</span> <span class="fn">count_equal</span>(<span class="kw">const int</span>* data, <span class="kw">int</span> size, <span class="kw">int</span> key) {
+    <span class="kw">int</span> i = 0;
+    <span class="kw">int</span> count = 0;
+    <span class="kw">while</span> (i &lt; size) {
+        <span class="comment">// ← Your assert(...) (loop invariant) must hold here on every iteration</span>
+        <span class="kw">if</span> (data[i] == key)
+            ++count;
+        ++i;
+    }
+    <span class="kw">return</span> count;
+}</code></pre>
+      </div>
+
+      <p>Any valid <code>assert(...)</code> has to obey three rules: <strong>Entry</strong> (true when entering the loop), <strong>Step</strong> (if true before one iteration, still true after), and <strong>Exit</strong> (when <code>i == size</code>, guarantees <code>return count</code> is right). Crucially, Theseus can <strong>refute a weak candidate in Lean before the C++ correctness proof even exists</strong>.</p>
+
+      <div class="experiment">
+        <div class="versions" role="group" aria-label="Choose an invariant candidate">
+          <button type="button" data-cand="bounds" aria-pressed="false">1. Bounds only</button>
+          <button type="button" data-cand="exitOnly" aria-pressed="true">2. Bounds + exit check</button>
+          <button type="button" data-cand="prefixCount" aria-pressed="false">3. Prefix count</button>
+          <a href="https://github.com/akdemironur/theseus/blob/master/examples/terminal/search/invariant/Proof.lean">Proof.lean ↗</a>
+        </div>
+        <pre class="sample"><code id="cand-assert"></code></pre>
+        <div class="inspect" aria-live="polite">
+          <div class="compare compare-tight">
+            <span>Input <code>data = [7, 4, 7]</code>, <code>key = 7</code> (expected <strong>2</strong>)</span>
+            <b id="cand-verdict" class="badge differs"></b>
+          </div>
+          <div id="cand-rules" class="rule-strip"></div>
+          <p id="cand-explain" class="reason"></p>
+          <div class="code compact-term">
+            <div class="bar"><span>theseus goals --json</span> Recorded proposal (App.result still open)</div>
+            <pre><code id="cand-json"></code></pre>
+          </div>
+        </div>
+      </div>
+      <p class="caption">Notice Attempt 2: after reading <code>[7, 4]</code>, every valid invariant must <strong>accept <code>(i=2, count=1)</code></strong> and <strong>reject <code>(i=2, count=0)</code></strong>. Both refutations replay in <code>leanchecker</code> inside an isolated directory that does not even contain <code>App.result</code>.</p>
+      <div class="pager"><a class="next" href="#blind">Next: When local variables aren’t enough →</a></div>
+    </section>
+
+    <section id="blind">
+      <div class="label">Step 02 / 06 · Observation impossibility</div>
+      <h1>Why proof agents spin in circles — and how Theseus stops them</h1>
+      <p class="lead">Suppose an agent writes formulas using <strong>every local variable</strong> (<code>i</code>, <code>count</code>, <code>size</code>, <code>key</code>), the <strong>next array element</strong> (<code>data[i]</code>), and even the <strong>expected final count</strong> (<code>total</code>). Can <em>any</em> formula over those 6 numbers prove <code>count_equal</code>?</p>
+      <p><strong>No — and Theseus proves it for every possible formula, of any length or syntax.</strong> It takes two ordinary arrays, crosses their intermediate state at <code>i = 1, count = 1</code>, and shows they look 100% identical while demanding opposite answers:</p>
+
+      <div class="experiment">
+        <div class="versions" role="group" aria-label="Simulation step">
+          <button type="button" data-twin="cut" aria-pressed="true">At cut i = 1, count = 1</button>
+          <button type="button" data-twin="run" aria-pressed="false">Simulate rest of loop →</button>
+          <a href="https://github.com/akdemironur/theseus/blob/master/Theseus/Interface/View.lean">View.lean ↗</a>
+        </div>
+        <div class="inspect" aria-live="polite">
+          <div class="twin-grid" id="twin-grid"></div>
+          <div class="twin-shared">
+            <strong>What the formula can see (identical for both arrays):</strong>
+            <code id="twin-obs">size = 4,  key = 7,  total = 2,  i = 1,  count = 1,  next = 4</code>
+          </div>
+          <div id="twin-verdict" class="diagnosis"><strong></strong><p></p></div>
+        </div>
+      </div>
+
+      <div class="code">
+        <div class="bar"><span>Lean certificate</span> examples/terminal/search/discovery/Proof.lean</div>
+        <pre><code>cpp_check_view lost for scan observing locals on twins
+
+<span class="comment">-- Proves NO invariant depending only on `locals` can ever satisfy `Valid scan`:</span>
+<span class="kw">example</span> (j) (ok : Valid scan j) : ¬ Visible locals j := lost j ok
+
+<span class="comment">-- The concrete pair every repair MUST separate:</span>
+<span class="kw">example</span> (j) (ok : Valid scan j) :
+    j ⟨[7,4,4,7], 7⟩ ⟨1, 1⟩ = true ∧ j ⟨[4,4,7,7], 7⟩ ⟨1, 1⟩ = false :=
+  lost.pair j ok</code></pre>
+      </div>
+      <p class="caption">Notice Array B’s state <code>(i=1, count=1)</code> is <strong>hypothetical</strong> — a real run on <code>[4, 4, 7, 7]</code> would have <code>count = 0</code> there. Hypothetical continuations are why ordinary execution traces alone miss weak invariants: <code>crossRuns</code> generates them automatically from two ordinary inputs.</p>
+      <div class="pager"><a href="#loop">← Previous</a><a class="next" href="#learn">Next: Missing data vs. missing + →</a></div>
+    </section>
+
+    <section id="learn">
+      <div class="label">Step 03 / 06 · Automated invariant learning</div>
+      <h1>Missing data vs. missing operator — across three real C++ loops</h1>
+      <p class="lead">Once you give the right observations, Theseus searches for a working invariant itself by counterexample-guided search — and if the current operator language (e.g., <code>=</code> and <code>≤</code> without <code>+</code>) cannot express any invariant, it <strong>proves that first</strong> before widening the language.</p>
+
+      <div class="experiment">
+        <div class="versions" role="group" aria-label="Select a C++ loop">
+          <button type="button" data-loop="count" aria-pressed="true">1. count_equal</button>
+          <button type="button" data-loop="binary" aria-pressed="false">2. lower_bound (binary search)</button>
+          <button type="button" data-loop="ends" aria-pressed="false">3. count_from_ends (two-ended)</button>
+        </div>
+        <pre class="sample"><code id="loop-cpp"></code></pre>
+        <div class="inspect" aria-live="polite">
+          <div id="loop-modes" class="inputs"></div>
+          <div class="compare">
+            <span>Result</span>
+            <b id="loop-status" class="badge"></b>
+          </div>
+          <p id="loop-learned" class="learned-box"></p>
+          <p id="loop-note" class="reason"></p>
+          <div class="code compact-term">
+            <div class="bar"><span>Lean statement &amp; C++ link</span></div>
+            <pre><code id="loop-lean"></code></pre>
+          </div>
+        </div>
+      </div>
+      <p class="caption">In loop 3 (<code>count_from_ends</code>), the conservation law <code>total == count + unread</code> holds for <em>every</em> deterministic endpoint policy (<code>everyPolicy</code>) — and the same insight now lets <code>ScalarInfer</code> prove two-ended C++ counting loops automatically using <code>xs.take lo ++ xs.drop hi</code>.</p>
+      <div class="pager"><a href="#blind">← Previous</a><a class="next" href="#queries">Next: Interactive read-cost puzzle →</a></div>
+    </section>
+
+    <section id="queries">
+      <div class="label">Step 04 / 06 · Exact observation lower bound</div>
+      <h1>Try it yourself: how many array cells must a check inspect?</h1>
+      <p class="lead">Suppose you are halfway through <code>[7, 7, 7 | 4, 4, 4]</code> at <code>i = 3, count = 3</code>, and you get <code>total = 3</code> for free. Click cells below to inspect them — and see whether an adversary can still break your check without changing any cell you looked at.</p>
+
+      <div class="output query-box">
+        <div class="bar">
+          <span>Click cells to inspect (key = 7 · cut after index 2 · total = 3 is free)</span>
+          <div class="actions">
+            <button type="button" id="q-left">Read left half (3)</button>
+            <button type="button" id="q-right">Read right half (3)</button>
+            <button type="button" id="q-clear">Clear</button>
+          </div>
+        </div>
+        <div class="query-body">
+          <div class="array-wrap">
+            <div class="half-label">
+              <span>Processed prefix: <code>data[0..3)</code></span>
+              <span>Unread suffix: <code>data[3..6)</code></span>
+            </div>
+            <div id="q-cells" class="cell-row" role="group" aria-label="Array cells to inspect"></div>
+          </div>
+          <div class="compare">
+            <span>Cells inspected: <strong id="q-count">0</strong></span>
+            <span>Theoretical minimum: <strong>3</strong></span>
+            <b id="q-badge" class="badge differs">Foolable</b>
+          </div>
+          <div id="q-result" class="diagnosis" aria-live="polite"><strong></strong><p></p></div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>The general theorem proved in Lean (<code>optimal</code>):</strong> for <em>any</em> array of length <code>n</code> at cut <code>i</code>, even an adaptive decision tree that picks each next cell based on previous answers must read at least <strong><code>min(i, n - i)</code></strong> cells in the worst case — because skipping even one cell on each side lets you swap them without changing any observed value. Choosing whichever of the two learned formulas is shorter (<code>prefix</code> when <code>i ≤ n - i</code>, else <code>total == count + suffix</code>) hits this exact lower bound.
+      </div>
+      <div class="pager"><a href="#learn">← Previous</a><a class="next" href="#agent">Next: Agentic proof workflow →</a></div>
+    </section>
+
+    <section id="agent">
+      <div class="label">Step 05 / 06 · Agentic proof development</div>
+      <h1>Why this matters for AI proof agents</h1>
+      <p class="lead">When an LLM or automated prover tries to verify a C++ loop and gets only <code>unsolved goals</code>, it cannot tell whether to fix the C++, try another tactic, add an observation, or widen its formula syntax. Theseus turns that dead end into Lean-checked guidance inside <code>theseus goals --json</code>, <code>theseus session</code>, and <code>theseus suggest</code>.</p>
+
+      <div class="two-col">
+        <div class="card boundary">
+          <div class="label">Without diagnosis</div>
+          <h3>Blind trial and error</h3>
+          <ul>
+            <li>Proof fails with <code>unsolved goals</code> — no explanation of <em>why</em>.</li>
+            <li>Agent rewrites dozens of formulas over local variables that can never work.</li>
+            <li>Cannot tell a real C++ bug apart from a weak invariant or missing <code>+</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="label">With Theseus diagnosis</div>
+          <h3>Lean-checked next step</h3>
+          <ul>
+            <li>Refutes bad invariants and observation views <em>before</em> <code>App.result</code> exists.</li>
+            <li>Hands the agent the exact pair of inputs every repair must separate.</li>
+            <li>Learns candidate predicates and surfaces <code>theseus suggest</code> directly in the session.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="output agent-table-wrap">
+        <div class="bar"><span>Structured feedback in open projects</span> theseus goals --json / theseus session</div>
+        <table class="agent-table">
+          <thead><tr><th>Signal</th><th>What Lean proved</th><th>Agent’s next move</th></tr></thead>
+          <tbody>
+            <tr><td><code>model_conflict</code></td><td>Entry reaches a bad exit with no state switch</td><td>Check the C++ code or specification for a real bug</td></tr>
+            <tr><td><code>refuted</code></td><td>Candidate fails <code>entry</code>, <code>step</code>, or <code>exit</code> (plus <code>exclude</code>)</td><td>Strengthen invariant to reject the excluded head</td></tr>
+            <tr><td><code>insufficient_view</code></td><td><strong>No</strong> formula over current observations can work</td><td>Stop retrying formulas; add data separating the pair</td></tr>
+            <tr><td><code>no_candidate</code></td><td><strong>No</strong> conjunction in current operators can work</td><td>Widen operator language (e.g. enable <code>with_sums</code>)</td></tr>
+            <tr><td><code>candidate</code></td><td>Fits all probes; emits <code>.safe</code> and <code>.spec</code></td><td>Prove universal <code>Valid</code> and run <code>theseus replay</code></td></tr>
+            <tr><td><code>not_refuted</code></td><td>No supplied probe failed (no theorem emitted)</td><td>Expand samples or attempt the universal proof</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <strong>Honest scope:</strong> No agent win-rate claim is made here. Discovery runs over an explicit, deterministic Lean loop model linked to C++ via <code>viaInvariant</code>; search is bounded to supplied probes (so <code>not_refuted</code> is feedback, not a proof). Every negative certificate (<code>refuted</code>, <code>insufficient_view</code>, <code>no_candidate</code>, query lower bounds) and every final C++ contract is checked by Lean’s kernel and replayed with <code>leanchecker</code>.
+      </div>
+      <div class="pager"><a href="#queries">← Previous</a><a class="next" href="#reproduce">Next: Run it locally →</a></div>
+    </section>
+
+    <section id="reproduce">
+      <div class="label">Step 06 / 06 · Reproduce locally</div>
+      <h1>Run all three loops and benchmarks yourself</h1>
+      <p class="lead">With an <a href="../dart/index.html#setup">installed Theseus SDK</a>, run the discovery pipeline on counting, binary search, and two-ended counting. Add <code>--open</code> to pause right after the diagnosis and first suggestion.</p>
+
+      <div class="code">
+        <div class="bar"><span>Shell</span> Theseus repository</div>
+        <pre><code>work=$(mktemp -d)
+demo=examples/terminal/search/discovery/run.py
+python3 -B "$demo" --target count  --out "$work/count"
+python3 -B "$demo" --target binary --out "$work/binary"
+python3 -B "$demo" --target ends   --out "$work/ends"</code></pre>
+      </div>
+
+      <p>To run the standalone benchmark comparing ordinary traces vs. hypothetical continuations and Direct / Full / On-demand search timings:</p>
+      <div class="code">
+        <div class="bar"><span>Shell</span> Same shell after the three runs above</div>
+        <pre><code>python3 -B tests/interface/benchmark.py "$work/count" "$work/binary" "$work/ends"
+python3 -B tests/interface/ends.py
+python3 -B tests/interface/replay.py</code></pre>
+      </div>
+
+      <ul class="links">
+        <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">Full guide, timings, and related work (InvariantDiscovery.md) ↗</a></li>
+        <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Step-by-step invariant refutation guide (InvariantDiagnosis.md) ↗</a></li>
+        <li><a href="https://github.com/akdemironur/theseus/blob/master/docs/TerminalAPI.md">JSON protocol and CLI reference (TerminalAPI.md) ↗</a></li>
+      </ul>
+      <div class="pager"><a href="#agent">← Previous</a><a class="next" href="../index.html">Back to Theseus overview →</a></div>
+    </section>
+  </main>
+</div>
+
+<footer class="wrap">
+  <span>Theseus</span>
+  <a href="../index.html">Overview</a>
+  <a href="../dart/index.html">Dart bug</a>
+  <a href="../interface/index.html">Eval order</a>
+  <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiscovery.md">InvariantDiscovery.md ↗</a>
+</footer>
+</body>
+</html>
