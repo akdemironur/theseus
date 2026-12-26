@@ -292,7 +292,7 @@ def diagnoseView [DecidableEq K] [Hashable K] [DecidableEq X] [Hashable X]
     ("origin", toJson r.origin), ("path", toJson r.edges), ("exit", toJson exitRow),
     ("separateOneOf", Json.arr switches)])).compress
 
-macro "cpp_check_view " name:ident " for " task:ident " observing " key:ident
+macro "cpp_check_view " name:ident " for " task:ident &"observing" key:ident
     " on " samples:ident : command =>
   `(run_cmd diagnoseView $task $key $samples $(quote name.getId):term
                       $(quote task.getId):term $(quote key.getId):term $(quote samples.getId):term)

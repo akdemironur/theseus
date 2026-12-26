@@ -165,6 +165,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       if str item "status" == "candidate" then
         let tests := (rows item "conjuncts").toList.map fun t => t.getStr?.toOption.getD "?"
         IO.println ("  " ++ String.intercalate " ∧ " (str item "requires" :: tests))
+        let law := field item "rewrite"
+        IO.println s!"  {str law "name"}  {str law "type"}"
         unless (str item "lowerBound").isEmpty do
           IO.println s!"  Shorter conjunctions ruled out by {str item "lowerBound"}"
         IO.println s!"  Still need Valid {str item "problem"} {str item "candidate"}"

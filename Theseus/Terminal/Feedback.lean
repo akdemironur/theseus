@@ -179,6 +179,14 @@ def suggest (g : Json) (proposals : Array Json := #[]) : Json := Id.run do
   if inductionGoal then
     rules := ["constructor"]
     notes := notes.push "Prove entry, preservation and exit for every allowed input."
+  let mut rewrites := #[]
+  if inductionGoal then
+    let inv := str (field g "details") "candidate"
+    for proposal in proposals do
+      let law := field proposal "rewrite"
+      if str law "name" == inv ++ ".spec" then
+        rewrites := rewrites.push law
+        notes := notes.push s!"Use simp only [{str law "name"}] to expose the learned predicate."
   if ty.contains "length" && ty.contains "<" then
     notes := notes.push "Consider bounding the index by the original length. Check entry and preservation."
   let index := if inductionGoal then
@@ -189,6 +197,7 @@ def suggest (g : Json) (proposals : Array Json := #[]) : Json := Id.run do
       [("Theseus.Framework.ScalarCall","examples/terminal/search/manual/Proof.lean")]
     else [("Theseus.Framework.Inspect","docs/TerminalProof.md")]
   return status "suggestions" [("goal",g),("untried",toJson rules),("candidates",toJson notes),
+    ("rewrites",toJson rewrites),
     ("typeMatches",field g "matches"),
     ("examples",toJson (index.map fun (name,path) => obj [("module",js name),("path",js path)])),
     ("imports",toJson ["Theseus.Framework.Inspect","Theseus.Framework.ScalarCall","Theseus.Framework.VCMode"]),

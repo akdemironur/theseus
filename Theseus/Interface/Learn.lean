@@ -1,4 +1,4 @@
-import Theseus.Interface.Language
+import Theseus.Interface.Formula
 
 /-! Learn small conjunctions of comparisons. Search works on columns of
 truth values. Lean checks refutations directly on the original problem. -/
@@ -102,7 +102,11 @@ def explore (t : Table) (limit : Nat) : Result := Id.run do
   for i in [:limit] do
     let some (v,path) := states[i]? | break
     if v.pre == v.consequent then
-      return ⟨"candidate", path.reverse, i+1, branches⟩
+      -- Keep the rewrite theorem in vocabulary order even when two
+      -- counterexamples arrive in the opposite order.
+      let chosen := t.columns.toList.filterMap fun (a,_) =>
+        if path.contains a then some a else none
+      return ⟨"candidate", chosen, i+1, branches⟩
     let fail := (v.pre ^^^ v.consequent).log2
     for (atom,mask) in t.columns do
       if mask.pre.testBit fail then continue
@@ -118,6 +122,42 @@ def solve (t : Table) (limit : Nat) : Result :=
   match t.reduce with
   | some reduced => explore reduced limit
   | none => {status := "no_candidate"}
+
+structure Discovery where
+  result : Result
+  counterexamples : Array (Nat × Phase × List Atom) := #[]
+  tabulated : Nat := 0
+  signatures : Nat := 0
+  survivors : Option Nat := none
+
+/-- Learn on demand. A candidate fitting the current rows is tested against
+all supplied rows. Every failure adds a new row. Rebuild signatures from
+scratch so tests that agreed earlier can become distinct. After six failures
+use the entire table to bound the cost of rebuilding it. -/
+def discover (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
+    (samples : List (X × S)) (limit : Nat) : Discovery := Id.run do
+  unless samples.any (p.allowed ·.1) do return {result := {status := "no_samples"}}
+  if limit == 0 then return {result := {status := "budget"}}
+  let mut current : Discovery := {result := {status := "candidate", explored := 1}}
+  let mut pool := []
+  for round in [:6] do
+    let best := current.result
+    let inv := if best.parts.isEmpty then base else strengthen base ms best.parts
+    let some (i,phase) := find? p inv samples | return current
+    let some row := samples[i]? | return {result := {status := "budget"}}
+    pool := if round == 5 then samples else row :: pool
+    let t := tabulate p base ms pool
+    let reduced := t.reduce
+    let next := (reduced.map (explore · (limit - best.explored))).getD {status := "no_candidate"}
+    current := {
+      result := {next with explored := next.explored + best.explored,
+                           branches := next.branches + best.branches}
+      counterexamples := current.counterexamples.push (i,phase,best.parts)
+      tabulated := pool.length
+      signatures := t.columns.size
+      survivors := reduced.map (·.columns.size) }
+    unless next.status == "candidate" do return current
+  return current
 
 open Lean Elab Command
 
@@ -152,6 +192,9 @@ private def render (ms : List (Measure X S)) (a : Atom) : String :=
   let label (i : Nat) := (ms[i]?.map (·.label)).getD "?"
   label a.left ++ (if a.eq then " = " else " ≤ ") ++ label a.right
 
+private def phaseName : Phase → String
+  | .entry => "entry" | .step => "step" | .exit => "exit"
+
 /-- Reconstruct a sequential elimination trace from original rows,
 without relying on the compressed table or traversal order. -/
 def explain? (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
@@ -169,15 +212,18 @@ def explain? (p : Problem X S) (base : Candidate X S) (ms : List (Measure X S))
 private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
     (ms : List (Measure X S)) (samples : List (X × S)) (limit : Nat)
     (tag task keep features cases : Name) (expanded : Bool) : CommandElabM String := do
-  let t := tabulate p base ms samples
-  let reduced := t.reduce
-  let result := (reduced.map (explore · limit)).getD {status := "no_candidate"}
+  let trace := discover p base ms samples limit
+  let result := trace.result
+  let counters := trace.counterexamples.map fun (i,phase,prior) =>
+    Json.mkObj [("row",toJson i), ("phase",toJson (phaseName phase)),
+      ("refuted",toJson (prior.map (render ms)))]
   let common := [("kind",toJson "invariant_search"), ("candidate",toJson tag.toString),
     ("grammar",toJson (if expanded then "with_sums" else "comparisons")),
     ("problem",toJson task.toString), ("requires",toJson keep.toString),
-    ("samples",toJson samples.length), ("eligible",toJson t.eligible), ("comparisons",toJson t.width),
-    ("signatures",toJson t.columns.size), ("explored",toJson result.explored),
-    ("survivors",toJson (reduced.map (·.columns.size))),
+    ("samples",toJson samples.length), ("comparisons",toJson (language ms.length).length),
+    ("tabulated",toJson trace.tabulated), ("refinements",toJson counters),
+    ("signatures",toJson trace.signatures), ("explored",toJson result.explored),
+    ("survivors",toJson trace.survivors),
     ("branches",toJson result.branches), ("status",toJson result.status)]
   let spec := mkIdent task
   let fixed := mkIdent keep
@@ -194,9 +240,7 @@ private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candid
         NoConjunction $spec $fixed $table :=
       excluded $spec $fixed $table [$tests,*] (by decide +kernel)))
     let lessons := trail.map fun (i,phase,removed) =>
-      let label := match phase with
-        | .entry => "entry" | .step => "step" | .exit => "exit"
-      Json.mkObj [("row",toJson i), ("phase",toJson label),
+      Json.mkObj [("row",toJson i), ("phase",toJson (phaseName phase)),
         ("eliminated",toJson (removed.map (render ms)))]
     logInfo (Json.mkObj (common ++ [("theorem",cert),("lessons",toJson lessons)])).compress
     return result.status
@@ -212,7 +256,8 @@ private def attempt [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candid
   let safety := mkIdent (tag ++ `safe)
   let safe ← checkedTheorem safety.getId (← `(theorem $safety :
       ∀ x s, $goal x s → $fixed x s := keeps $fixed $table $parts))
-  let mut metadata := [("conjuncts",toJson (result.parts.map (render ms))),
+  let rewrite ← exposeFormula ((← getCurrNamespace) ++ tag) fixed table result.parts
+  let mut metadata := [("rewrite",rewrite), ("conjuncts",toJson (result.parts.map (render ms))),
     ("atoms",toJson result.parts), ("safety",safe)]
   if let some ids := teachingSet? p base ms samples result.parts.length then
     let tests ← ids.toArray.mapM fun i => do
@@ -236,8 +281,8 @@ def propose [Inhabited X] [Inhabited S] (p : Problem X S) (base : Candidate X S)
   if sums && status == "no_candidate" then
     discard <| attempt p base (withSums ms) samples limit tag task keep features cases true
 
-macro "cpp_learn_invariant " name:ident " for " task:ident " requiring " base:ident
-    " from " features:ident " on " samples:ident " limit " budget:num widen:(" with_sums")? : command =>
+macro "cpp_learn_invariant " name:ident " for " task:ident &"requiring" base:ident
+    " from " features:ident " on " samples:ident &"limit" budget:num widen:(&"with_sums")? : command =>
   `(run_cmd propose $task $base $features $samples $budget $(quote name.getId):term
                     $(quote task.getId):term $(quote base.getId):term
                     $(quote features.getId):term $(quote samples.getId):term $(quote widen.isSome):term)

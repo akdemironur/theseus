@@ -170,16 +170,28 @@ Use `proposals[]` with `kind = "invariant_search"`. A `candidate` defines
 `learned` and proves `learned.safe` (it implies `bounds`). The generated
 definition is a conjunction of the required predicate and `=` or `≤` tests
 between measurements. `atoms` indexes the measurements starting at zero.
-`conjuncts` renders those tests for reading. Use the Lean definition directly
-and supply a universal proof of `Valid scan learned` to `viaInvariant`.
+`conjuncts` renders the author-supplied labels. Use `rewrite.name` and
+`rewrite.type` for the actual Lean theorem. For example, `simp only
+[learned.spec] at prior ⊢` unfolds a preservation premise and conclusion
+to the comparisons without exposing any measurement indices. Session
+`suggest` includes a matching rule under `rewrites`. Use the Lean
+definition directly and supply a universal proof of `Valid scan learned`
+to `viaInvariant`.
 
 The optional `lowerBound` theorem rules out **every strictly shorter list
 of tests in this language** for the original universal obligation, using
 just the `teachingRows`. This is independent of whether the returned formula
 generalizes. The command skips this certificate above 128 competing lists.
 
-`limit` caps the number of distinct truth signatures explored per
-language, including the empty conjunction. It does not cap measurement,
+The learner starts with the required predicate. `refinements` records
+each rejected proposal, the first failing row and the obligation it
+violated. `tabulated` counts rows in the last comparison table. Each
+failure adds one row and rebuilds the table so previously indistinguishable
+comparisons can diverge. The sixth failure triggers a full table. Every
+returned proposal is rechecked against the entire sample.
+
+`limit` caps search states explored per language across all rounds,
+including repeated visits to the empty conjunction. It does not cap measurement,
 pruning or kernel work. `budget` means the frontier was cut. `no_samples`
 means no admissible input. Neither emits a certificate.
 

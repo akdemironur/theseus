@@ -56,7 +56,13 @@ theorem refute (x : X) (s : S) (phase : Phase)
 /-- Discovery enumerates supplied states only. No hit says nothing about
 the other states, even when all the supplied cases pass. -/
 def find? (samples : List (X × S)) : Option (Nat × Phase) :=
-  samples.zipIdx.findSome? fun ((x,s),i) => (failure p inv x s).map (i, ·)
+  go 0 samples
+where
+  go (i : Nat) : List (X × S) → Option (Nat × Phase)
+    | [] => none
+    | (x,s)::rest => match failure p inv x s with
+      | none => go (i+1) rest
+      | some phase => some (i,phase)
 
 /-- A failed step normally allows two repairs. If the successor already
 exits with the wrong answer, admitting it would violate the exit law. -/

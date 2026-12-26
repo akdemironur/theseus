@@ -49,7 +49,11 @@ end App
     assert learned["status"] == "candidate" and learned["lowerBound"] == "App.learned.lower"
     assert set(learned["conjuncts"]) == ({"lo ≤ answer", "answer ≤ hi"} if binary
                                           else {"count = matches(take i)"})
-    print(f"  Tried {learned['explored']} combinations of {learned['comparisons']} comparisons.")
+    for step in learned["refinements"]:
+        prior = " ∧ ".join([learned["requires"], *step["refuted"]])
+        print(f"  Row {step['row']} rules out {prior} at {step['phase']}.")
+    print(f"  Built the comparison table on {learned['tabulated']} rows, "
+          f"checked the proposal on all {learned['samples']}.")
     print("  Proposed", " ∧ ".join([learned["requires"], *learned["conjuncts"]]))
     print("  Rows", learned["teachingRows"], "rule out all shorter conjunctions.", flush=True)
     if not binary:
@@ -72,6 +76,8 @@ run_cmd do
     (work / "session.jsonl").write_text(transcript)
     suggestions, close = map(json.loads, transcript.splitlines())
     assert close["status"] == "closed" and proof.read_text() == draft
+    assert suggestions["rewrites"] == [learned["rewrite"]]
+    assert "App.learned.spec" == learned["rewrite"]["name"]
     step, = (t for t in suggestions["alternatives"] if t["tactic"] == "constructor")
     assert step["accepted"] and len(step["premises"]) == 3, step
     print("  Checked next step  constructor opens entry, preservation and exit.", flush=True)

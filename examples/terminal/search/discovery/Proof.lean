@@ -53,18 +53,12 @@ cpp_learn_invariant residual for scan requiring bounds from remaining on twins l
 example : Learn.NoConjunction scan bounds remaining := residual.impossible
 
 -- Generalization
-theorem learned_eq (q : Input) (w : Head) : learned q w =
-    (bounds q w && decide (w.count = objective (q.data.take w.i) q.key)) := by
-  change (_ && (_ && true)) = _
-  rw [Bool.and_true]
-  rfl
-
 theorem exactAt (q : Input) (w : Head) :
     learned q w ↔ w.i ≤ q.data.length ∧ w = position scan q w.i := by
   rcases w with ⟨i,v⟩
   have small : objective (q.data.take i) q.key ≤ i :=
     Theseus.Framework.Buffer.Scalar.countPrefix q.data q.key i
-  simp [learned_eq, bounds]
+  simp [learned.spec, bounds]
   by_cases h : i ≤ q.data.length
   · rw [position_eq _ _ h]
     simp only [Head.mk.injEq]
@@ -89,15 +83,12 @@ theorem laws : Valid scan learned := by
 
 theorem residual_eq : residual = learned := by
   funext q w
-  rw [learned_eq]
-  change (bounds q w && (decide (objective q.data q.key =
-    w.count + objective (q.data.drop w.i) q.key) && true)) = _
+  apply Bool.eq_iff_iff.mpr
+  rw [residual.spec, learned.spec]
   have partition : objective q.data q.key =
       objective (q.data.take w.i) q.key + objective (q.data.drop w.i) q.key := by
     simp only [objective, ← List.count_append, List.take_append_drop]
-  rw [partition, Bool.and_true]
-  apply Bool.eq_iff_iff.mpr
-  simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.add_right_cancel_iff]
+  rw [partition, Nat.add_right_cancel_iff]
   exact and_congr_right fun _ => eq_comm
 
 theorem fromSuffix : Claim program :=

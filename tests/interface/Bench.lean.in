@@ -1,0 +1,79 @@
+import Diagnosis
+
+/-! Measure discovery on the same imported problems and rows as the walkthrough.
+Lean startup, project elaboration and kernel replay are outside these timers. -/
+open Theseus.Induction Theseus.Induction.Learn App
+
+def check (ok : Bool) (why : String) : IO Unit := unless ok do throw (IO.userError why)
+
+/-- Independent literal-by-literal baseline. Search through two conjuncts.
+Check the base and all singletons before trying unordered distinct pairs. -/
+def direct {X S} (p : Problem X S) (base : Candidate X S)
+    (ms : List (Measure X S)) (rows : List (X × S)) : Nat := Id.run do
+  let fits := fun parts => (find? p (strengthen base ms parts) rows).isNone
+  if fits [] then return 0
+  let atoms := language ms.length
+  for a in atoms do
+    if fits [a] then return 1
+  for a in atoms, i in [:atoms.length] do
+    for b in atoms.drop (i+1) do
+      if fits [a,b] then return 2
+  return 3
+
+private def median (times : Array Nat) : Nat :=
+  (times.qsort (· < ·))[times.size / 2]!
+
+-- Rotate order on alternate rounds. Consume the results, including every
+-- repeated query, and fail the measurement if two solvers disagree.
+def bench {X S} (name : String) (p : Problem X S) (base : Candidate X S)
+    (ms : List (Measure X S)) (rows : List (X × S)) : IO Unit := do
+  let tab := tabulate p base ms rows
+  let raw := explore tab 10000
+  let pruned := solve tab 10000
+  let learned := discover p base ms rows 10000
+  let cost := fun (r : Result) => if r.status == "candidate" then r.parts.length else 3
+  let wanted := direct p base ms rows
+  check (wanted == cost raw && wanted == cost pruned) "cost mismatch"
+  for r in [raw, pruned, learned.result] do
+    check (r.status == "candidate" || r.status == "no_candidate") "search incomplete"
+    check (wanted == cost r) "cost mismatch"
+    if r.status == "candidate" then
+      check (find? p (strengthen base ms r.parts) rows).isNone "bad fit"
+  let mut times := Array.replicate 5 (#[] : Array Nat)
+  -- Keep all measured calls inside the timer. Varying the budget
+  -- alone still lets Lean hoist the whole table and the direct search.
+  let rowsRef ← IO.mkRef rows
+  let tableRef ← IO.mkRef tab
+  let repeats := 5
+  for trial in [:10] do
+    let order := if trial % 2 == 0 then [0,1,2,3,4] else [4,3,2,1,0]
+    for method in order do
+      let start ← IO.monoNanosNow
+      let mut total := 0
+      for rep in [:repeats] do
+        let input ← rowsRef.get
+        let prepared ← tableRef.get
+        let limit := 10000 + rep
+        let n := match method with
+          | 0 => direct p base ms input
+          | 1 => cost (solve (tabulate p base ms input) limit)
+          | 2 => cost (explore prepared limit)
+          | 3 => cost (solve prepared limit)
+          | _ => cost (discover p base ms input limit).result
+        total := n + total
+      let elapsed := (← IO.monoNanosNow) - start
+      check (total == wanted * repeats) "unstable benchmark"
+      if trial > 0 then times := times.modify method (·.push (elapsed/repeats))
+  let t := times.map median
+  let measurements := Lean.Json.mkObj [
+    ("case",Lean.toJson name), ("rows",Lean.toJson rows.length), ("columns",Lean.toJson tab.width),
+    ("cost",Lean.toJson (if wanted == 3 then none else some wanted)),
+    ("lazyNs",Lean.toJson t[4]!), ("tabulated",Lean.toJson learned.tabulated),
+    ("states",Lean.toJson [raw.explored, pruned.explored]),
+    ("branches",Lean.toJson [raw.branches, pruned.branches]),
+    ("directNs",Lean.toJson t[0]!), ("tabulateAndSolveNs",Lean.toJson t[1]!),
+    ("unprunedNs",Lean.toJson t[2]!), ("prunedNs",Lean.toJson t[3]!)]
+  IO.println measurements.compress
+
+def main : IO Unit := do
+@CASES@
