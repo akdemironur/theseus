@@ -135,6 +135,42 @@ Search prioritizes paths with fewer transfers. The kernel rechecks the
 reported obstruction. Its proof does not require optimality of the search,
 completeness of the sample or a proof of the program.
 
+### Learn an invariant from measurements
+
+Import `Theseus.Interface.Learn`. Provide named natural-valued measurements
+and any facts that must be preserved by construction. In the count example
+the agent knows the two counters and the objective on a whole array. The
+`segments` combinator re-evaluates that objective on each prefix and suffix
+defined by a counter. It needs no candidate formula.
+
+```lean
+def counters : List (Measure Input Head) :=
+  [⟨"count", fun _ w => w.count⟩, ⟨"i", fun _ w => w.i⟩]
+def measures := counters ++
+  segments "matches" Input.data (fun q xs => objective xs q.key) counters
+cpp_learn_invariant learned for scan requiring bounds from measures on probes limit 2000
+```
+
+Use `proposals[]` with `kind = "invariant_search"`. A `candidate` defines
+`learned` and proves `learned.safe` (it implies `bounds`). The generated
+definition is a conjunction of the required predicate and `=` or `≤` tests
+between measurements. `atoms` indexes the measurements starting at zero.
+`conjuncts` renders those tests for reading. Use the Lean definition directly
+and supply a universal proof of `Valid scan learned` to `viaInvariant`.
+
+The optional `lowerBound` theorem rules out **every strictly shorter list
+of tests in this language** for the original universal obligation, using
+just the `teachingRows`. This is independent of whether the returned formula
+generalizes. The command skips this certificate above 128 competing lists.
+
+`limit` caps the number of distinct truth signatures explored, including
+the empty conjunction. It does not cap measurement or kernel work.
+`budget` means the frontier was cut. `no_samples` means no admissible input.
+`entry_conflict` means strengthening the required predicate cannot restore
+entry. `no_candidate` means search ran out of fitting conjunctions. None
+of these statuses emits a definition or impossibility theorem. To rule out
+arbitrary predicates on the same information, use `cpp_check_view`.
+
 ## Files and acceptance
 
 * Keep C++ sources, build inputs, author-owned `verification/NAME/Spec.lean`,

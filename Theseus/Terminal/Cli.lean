@@ -156,6 +156,14 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       else if !(str item "signature").isEmpty then IO.println (str item "signature")
       else IO.println item.compress
   for item in rows r "proposals" do
+    if str item "kind" == "invariant_search" then
+      IO.println s!"Search for {str item "candidate"}  {str item "status"}  {num item "explored"} combinations"
+      if str item "status" == "candidate" then
+        let tests := (rows item "conjuncts").toList.map fun t => t.getStr?.toOption.getD "?"
+        IO.println ("  " ++ String.intercalate " ∧ " (str item "requires" :: tests))
+        unless (str item "lowerBound").isEmpty do
+          IO.println s!"  Shorter conjunctions ruled out by {str item "lowerBound"}"
+        IO.println s!"  Still need Valid {str item "problem"} {str item "candidate"}"
     if str item "kind" == "view" then
       IO.println s!"View {str item "candidate"}  {str item "status"}  {num item "samples"} samples"
       let splits := rows item "separateOneOf"
