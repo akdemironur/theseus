@@ -73,6 +73,109 @@ example (plan) (ok : Valid six (Queries.eval info flags plan)) :
     3 ≤ (Queries.reads info flags plan reference ⟨3,3⟩).length := cost plan ok
 
 -- Generalization
+open Queries
+
+/-- The forced-head property also applies to the model restricted to a
+single length. This proof uses no correctness theorem for the program. -/
+theorem fixed_at {n : Nat} {j : Inv} (ok : Valid (fixed n) j)
+    (q : Input) (len : q.data.length = n) (fits : n ≤ 2147483647)
+    (i : Nat) (le : i ≤ n) :
+    j q ⟨i,i⟩ ↔ i = objective (q.data.take i) q.key := by
+  let c : Cursor (fixed n) := ⟨Head.i,fun x => x.data.length,fun _ => rfl,
+    fun _ _ => decide_eq_true_iff,fun _ _ _ => rfl⟩
+  have rev : c.Cancellable := by
+    constructor
+    · intro x s t hx
+      exact cancellable.cancel x s t (Bool.and_eq_true _ _ |>.mp hx).1
+    · intro x s t hx
+      exact cancellable.unique x s t (Bool.and_eq_true _ _ |>.mp hx).1
+  have legal : (fixed n).allowed q := by simp [fixed, scan, allowed, len, fits]
+  have same (k : Nat) : position (fixed n) q k = position scan q k := by
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [position, position, ih]; rfl
+  have cut : i ≤ q.data.length := by omega
+  have iff := c.forced rev ok q legal ⟨i,i⟩ cut
+  change _ ↔ (⟨i,i⟩ : Head) = position (fixed n) q i at iff
+  simpa only [same, position_eq _ _ cut, Head.mk.injEq, true_and] using iff
+
+def hardest (a b : Nat) : Input := ⟨List.replicate a 7 ++ List.replicate b 4,7⟩
+
+/-- At the cut between a hits and b misses, swapping any two opposite
+items preserves the total. A valid strategy must inspect an entire side. -/
+theorem wholeSide (a b : Nat) (fits : a+b ≤ 2147483647)
+    (plan) (ok : Valid (fixed (a+b)) (eval info (cells (a+b)) plan)) :
+    let seen := reads info (cells (a+b)) plan (hardest a b) ⟨a,a⟩
+    List.range a ⊆ seen ∨ List.range' a b ⊆ seen := by
+  intro seen
+  let left := List.replicate a (7 : Int)
+  let right := List.replicate b (4 : Int)
+  let x := hardest a b
+  let w : Head := ⟨a,a⟩
+  have good : eval info (cells (a+b)) plan x w := by
+    apply (fixed_at ok x (by simp [x, hardest]) fits a (by omega)).mpr
+    simp [x, hardest, objective]
+  by_cases allLeft : List.range a ⊆ seen
+  · exact Or.inl allLeft
+  right
+  obtain ⟨i,hi,miss⟩ : ∃ i ∈ List.range a, i ∉ seen :=
+    Classical.byContradiction fun no => allLeft fun {i} hi =>
+      Classical.byContradiction fun miss => no ⟨i,hi,miss⟩
+  rw [List.mem_range] at hi
+  intro k hk
+  obtain ⟨j,hj,rfl⟩ := List.mem_range'.mp hk
+  simp only [Nat.one_mul]
+  apply Classical.byContradiction; intro skip
+  let y : Input := ⟨left.set i 4 ++ right.set j 7,7⟩
+  have il : i < left.length := by simpa [left]
+  have jr : j < right.length := by simpa [right]
+  have before : (left.set i 4).count 7 = a-1 := by
+    rw [List.count_set il]
+    simp [left]
+  have after : (right.set j 7).count 7 = 1 := by
+    rw [List.count_set jr]
+    simp [right, List.count_replicate]
+  have free : info x w = info y w := by
+    simp only [info, x, hardest, y, objective, List.count_append, before, after]
+    simp [List.count_replicate]; omega
+  have same : ∀ t ∈ seen, valueAt (cells (a+b)) x w t = valueAt (cells (a+b)) y w t := by
+    intro t use
+    have pair : x.data[t]? = y.data[t]? := by
+      change (left ++ right)[t]? = (left.set i 4 ++ right.set j 7)[t]?
+      by_cases h : t < a
+      · rw [List.getElem?_append_left (by simpa [left]),
+          List.getElem?_append_left (by simpa [left]), List.getElem?_set_ne]
+        rintro rfl; contradiction
+      rw [List.getElem?_append_right (by simp [left]; omega),
+        List.getElem?_append_right (by simp [left]; omega), List.length_set, List.getElem?_set_ne]
+      intro e
+      have : t = a+j := by simp [left] at e; omega
+      exact skip (this ▸ use)
+    by_cases h : t < a+b
+    · simp [valueAt, cells, h, pair, show x.key = y.key by rfl]
+    simp [valueAt, cells, List.getElem?_eq_none (by simp; omega :
+      (List.range (a+b)).length ≤ t)]
+  have accepted : eval info (cells (a+b)) plan y w := by
+    unfold eval
+    rw [← free, ← Plan.agree _ _ _ same]
+    exact good
+  have fact := (fixed_at ok y (by simp [y, left, right]) fits a (by omega)).mp accepted
+  have len : (left.set i 4).length = a := by simp [left]
+  change a = ((left.set i 4 ++ right.set j 7).take a).count 7 at fact
+  rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega), before] at fact
+  omega
+
+theorem lowerBound (a b : Nat) (fits : a+b ≤ 2147483647)
+    (plan) (ok : Valid (fixed (a+b)) (eval info (cells (a+b)) plan)) :
+    min a b ≤ (reads info (cells (a+b)) plan (hardest a b) ⟨a,a⟩).length := by
+  rcases wholeSide a b fits plan ok with h|h
+  · have bound := List.nodup_range.length_le_of_subset h
+    rw [List.length_range] at bound
+    omega
+  · have bound := (List.nodup_range' 1).length_le_of_subset h
+    rw [List.length_range'] at bound
+    omega
+
 theorem exactAt (q : Input) (w : Head) :
     learned q w ↔ w.i ≤ q.data.length ∧ w = position scan q w.i := by
   rcases w with ⟨i,v⟩
@@ -113,8 +216,6 @@ theorem residual_eq : residual = learned := by
 
 theorem fromSuffix : Claim program :=
   viaInvariant residual residual.safe (by rw [residual_eq]; exact laws)
-
-open Queries
 
 /-- Read a contiguous range. The accumulator starts at a supplied value. -/
 def tally (start width value goal : Nat) : Plan :=
@@ -192,6 +293,15 @@ theorem cheaper_valid (n : Nat) : Valid (fixed n) (eval info (cells n) (cheaper 
 
 theorem tight : (reads info flags (cheaper 6) reference ⟨3,3⟩).length = 3 :=
   Nat.le_antisymm (cheaper_spec reference ⟨3,3⟩).2 (cost _ (cheaper_valid 6))
+
+/-- Exact worst-case cost at every legal cut. The witness is the input
+with all hits before the cut and all misses after it. -/
+theorem optimal (a b : Nat) (fits : a+b ≤ 2147483647) :
+    (reads info (cells (a+b)) (cheaper (a+b)) (hardest a b) ⟨a,a⟩).length = min a b := by
+  have upper := (cheaper_spec (hardest a b) ⟨a,a⟩).2
+  rw [show (hardest a b).data.length = a+b by simp [hardest]] at upper
+  exact Nat.le_antisymm (by simpa only [Nat.add_sub_cancel_left] using upper)
+    (lowerBound a b fits _ (cheaper_valid _))
 
 theorem result : Claim program := viaInvariant learned learned.safe laws
 end App

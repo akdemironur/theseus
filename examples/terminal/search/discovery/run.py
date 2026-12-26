@@ -113,8 +113,8 @@ run_cmd do
     assert "App.learned" in reply["audit"][0] and "App.laws" in reply["audit"][0]
     print("Verified", reply["theorem"], "using the proposed definition.", flush=True)
     if count:
-        print("  App.tight checks the matching 3-read strategy. At any length it reads "
-              "at most the shorter side of the cut.", flush=True)
+        print("  App.optimal checks the exact worst-case cost at every cut. Reading the "
+              "shorter side uses min(i, n-i) flags, and some inputs require that many.", flush=True)
     if target == "ends":
         print("  App.everyPolicy checks the same predicate for any choice of endpoint.", flush=True)
         # Check the original one-ended proof script, with no sample, model or learned lemma.

@@ -202,6 +202,21 @@ the six-element witness. The automatic lower bound is local to the chosen
 input, fields and cut. A list hitting every observed pair alone does
 not prove a strategy works elsewhere.
 
+**The worst-case cost is exactly `min(i,n-i)` at every legal cut.**
+The [symbolic argument](../examples/terminal/search/discovery/Proof.lean)
+generalizes the six-element experiment. Put `i` hits before the cut and
+`n-i` misses after it. Even with free access to the total, any valid
+decision tree must inspect every flag on at least one side. If it skips
+one on each side, swap those two items. The same sequence of answers
+would make it accept the same locals on the modified input, where the
+prefix count is one smaller. This contradicts the forced-head property.
+`wholeSide` proves this disjunction for all adaptive plans and `lowerBound`
+deduces the read count. Together with `cheaper_valid` and `cheaper_spec`,
+`optimal` shows that the two learned formulas suffice to attain the bound.
+This is a worst-case statement for the match-flag interface. It includes
+empty arrays and both end cuts. A different paid operation, such as
+querying a prefix sum in one step, changes the question.
+
 ## Experiments
 
 After completing the three commands above, keep the same shell and run
