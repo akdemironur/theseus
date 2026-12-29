@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="We verified Mapnik’s 8-bit compositing with Theseus and Lean. Three layers gave us two answers. Now move a pair of parentheses to play a 16-frame movie.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>A movie made by moving parentheses · Theseus</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="parentheses.css">
+<script defer src="parentheses.js"></script>
+</head>
+<body>
+<header><div class="col mast">
+  <a class="brand" href="../index.html" aria-label="Theseus home">
+    <svg viewBox="0 0 42 38" aria-hidden="true"><path fill="currentColor" d="M20 1 4 23h16zm3 4v18h14zM1 26h40l-8 8H10z"/><path fill="none" stroke="currentColor" stroke-width="1.5" d="M7 37h28"/></svg>
+    Theseus
+  </a>
+  <nav aria-label="Article"><a href="#try">Play</a><a href="#proof">Proof</a><a href="proofs.zip" download>Download ↓</a></nav>
+</div></header>
+<main class="col">
+<section>
+  <span class="sec-num">Mapnik · C++ · Lean 4</span>
+  <h1>A movie made by moving parentheses</h1>
+  <p class="lead">While verifying Mapnik’s pixel math with Theseus, we kept three layers in the same order. Would it matter which two we combined first?</p>
+  <div class="equations" aria-label="Mapnik results for three black layers">
+    <div><span>Top two first</span><b>(1 over 1)</b> over 86 = <strong>87</strong></div>
+    <div><span>Bottom two first</span>1 over <b>(1 over 86)</b> = <strong>88</strong></div>
+  </div>
+  <p>Each number is the opacity of a black pixel, from 0 to 255. Moving the parentheses changes the answer by one. What if we could use that rounding effect to play a movie?</p>
+
+  <div id="try">
+    <span class="sec-num">Live · Canvas 2D</span>
+    <h2>Same 2,033 layers. Sixteen frames.</h2>
+    <p>Press <strong>Ungroup</strong> to erase the picture, then <strong>Play</strong> to bring it back. Only the parentheses move. Your browser draws the layers inside them on a transparent canvas first.</p>
+    <div id="fallback"><a href="orbit.gif">Watch the recorded result (GIF) ↗</a></div>
+    <div id="film" hidden>
+      <div class="stage">
+        <figure><canvas id="screen" width="448" height="224" aria-label="Final image of a rocket orbiting a ringed planet"></canvas></figure>
+        <div id="scope">
+          <div class="row"><h3>Group canvas</h3><small id="scopeRange"></small></div>
+          <div id="buffer"><canvas id="scratch" width="448" height="224" aria-label="Layers drawn inside the parentheses"></canvas><span id="empty" hidden>No group</span></div>
+          <dl>
+            <div><dt>Draw before</dt><dd id="before"></dd></div>
+            <div><dt>Paste group</dt><dd id="paste"></dd></div>
+            <div><dt>Draw after</dt><dd id="after"></dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="controls row">
+        <div class="row"><button id="play" aria-pressed="false">▶ Play</button><button id="clear" aria-pressed="false">Ungroup</button><button id="mix">Mix two frames</button></div>
+        <label><input id="boost" type="checkbox"> Boost contrast</label>
+      </div>
+      <div id="editor" role="group" aria-label="Change the grouping">
+        <div class="row"><small id="counter"></small><span class="mono">Draw left to right · 2033 is black</span></div>
+        <div id="expression">
+          <span id="prefix"></span>
+          <span id="pair"><b>(</b><input id="lo" aria-label="First layer in the group" type="number" inputmode="numeric" min="1" max="2032" required>…<input id="hi" aria-label="Last layer in the group" type="number" inputmode="numeric" min="1" max="2032" required><b>)</b></span>
+          <span id="suffix"></span>
+          <button class="tiny" id="restore" hidden>Restore group</button>
+        </div>
+        <div id="rail">
+          <div id="track"></div>
+          <div id="band" title="Drag the group">
+            <button id="open" class="grip" aria-label="Opening parenthesis" title="First layer · use arrow keys">(</button>
+            <button id="close" class="grip" aria-label="Closing parenthesis" title="Last layer · use arrow keys">)</button>
+          </div>
+        </div>
+        <div class="strip" id="strip" role="group" aria-label="Select a frame of 127 layers"></div>
+        <div class="row adjust">
+          <span>Drag either parenthesis, move the bar or edit the numbers.</span>
+          <div class="row"><button id="back" aria-label="Move group one layer left">← 1</button><button id="forward" aria-label="Move group one layer right">1 →</button></div>
+        </div>
+        <div id="error" role="alert" hidden></div>
+      </div>
+      <div class="status row"><span id="order"></span><span id="read"></span></div>
+      <details id="inspect">
+        <summary>Inspect the actual draw calls</summary>
+        <p>The arrows show paint order. Each row counts consecutive calls with the same source and destination. The arrow in the layer column marks the transfer to the main canvas.</p>
+        <div class="row"><span class="mono" id="calls"></span><button id="download" class="tiny">Download JSON ↓</button></div>
+        <div id="trace"><table><thead><tr><th>Layer</th><th>Source</th><th>Target</th><th>Calls</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <details id="full"><summary>Expand all 2,033 layers</summary><pre id="expanded"></pre></details>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="proof">
+  <span class="sec-num">01 · The verification</span>
+  <h2>Where did 87 and 88 come from?</h2>
+  <p>In exact arithmetic, drawing A over B over C gives the same result either way. That property is called <strong>associativity</strong>. Mapnik’s <a href="https://github.com/mapnik/mapnik/blob/83956155128ab61b7292eedd0a623e21dd6d5b2f/deps/agg/include/agg_pixfmt_rgba.h#L842-L858">AGG source-over code</a> saves an 8-bit result after each step. At full coverage it computes the opacity of foreground <code>a</code> over background <code>b</code> like this.</p>
+  <div class="block"><pre><code>over(a, b) = a + ((b * (255 - a) + 255) &gt;&gt; 8)</code></pre></div>
+  <p>Combine the top two first and you get <strong>2</strong>. Put that over 86 and you get <strong>87</strong>. Combine the bottom two first and you already have <strong>87</strong>. Put 1 over that and you get <strong>88</strong>. Each grouping discards a different fraction along the way.</p>
+  <p>Theseus translated the C++ for 12 compositing operators into Lean. For source-over, we proved the imported code follows the byte formula for every pair of valid premultiplied RGBA8 pixels at full coverage. We supplied the three pixels above and Lean checked all four calls. This single counterexample settles the question.</p>
+  <details>
+    <summary>See the four calls Lean checked</summary>
+    <p>Read each line as foreground, background, result. <code>ink</code> creates a black pixel with the given opacity. <code>Call</code> states that the program imported by Theseus returns the indicated pixel.</p>
+    <div class="block"><div class="block-bar"><span>GroupingExample.lean</span><span>PD.grouping_example</span></div>
+<pre><code>theorem grouping_example :
+    Call .srcOver (ink 1) (ink 1) (ink 2) ∧
+    Call .srcOver (ink 2) (ink 86) (ink 87) ∧
+    Call .srcOver (ink 1) (ink 86) (ink 87) ∧
+    Call .srcOver (ink 1) (ink 87) (ink 88) ∧
+    (ink 87).a ≠ (ink 88).a := by
+  exact ⟨ink_call 1 1 2 (by decide) (by decide) (by decide),
+         ink_call 2 86 87 (by decide) (by decide) (by decide),
+         ink_call 1 86 87 (by decide) (by decide) (by decide),
+         ink_call 1 87 88 (by decide) (by decide) (by decide),
+         by decide⟩</code></pre></div>
+    <p><a href="proofs.zip" download>Download the proof and replay instructions ↓</a></p>
+  </details>
+  <details>
+    <summary>What did Theseus import?</summary>
+    <p>The original C++ template uses a type alias that the pinned Theseus frontend could not import directly. We mechanically specialized the method for RGBA8 and compared Clang’s typed syntax trees. That comparison and the translation are outside Lean’s proof. The archive includes the specialized C++, the Theseus output and the Lean proofs.</p>
+  </details>
+</section>
+<section>
+  <span class="sec-num">02 · The construction</span>
+  <h2>How rounding selects a frame</h2>
+  <p>We drew 16 pictures in nearly transparent white, each with opacity 1/255. We stacked 127 copies of each, then added one equally faint black layer. That’s the whole film.</p>
+  <p>Draw them one at a time on gray 127 and the white pixels stall at 128. The last black layer brings everything back to <strong>127</strong>. Group one picture’s 127 copies on a transparent canvas first and its marks build up enough opacity to finish at <strong>190</strong>. The background stays at 127. Moving the group selects the next picture.</p>
+  <p>The demo uses a separate model that rounds to the nearest byte. Lean verified the model. Your browser runs real Canvas draws and compares each pixel and the group’s opacity with the prediction. Rendering can vary by device. Boosting contrast only changes the preview.</p>
+  <p class="note"><a href="https://digital.library.unt.edu/ark:/67531/metadc1406193/m2/1/high_res_d/15004537.pdf#page=13">Williams, Frank and LaMar documented this rounding effect in 2003</a>. We used it to select pictures. The measurements alone don’t establish a browser bug.</p>
+  <ul class="links">
+    <li><a href="proofs.zip" download>Download the proofs ↓</a><span>ZIP · C++, Lean, replay logs and offline instructions</span></li>
+    <li><a href="orbit.gif">Watch the recording ↗</a><span>16 frames captured from Chrome</span></li>
+  </ul>
+</section>
+</main>
+<footer><div class="col foot"><strong>Theseus</strong><a href="../index.html">Home</a><a href="https://github.com/akdemironur/theseus">GitHub ↗</a></div></footer>
+</body>
+</html>

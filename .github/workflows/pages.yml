@@ -31,7 +31,8 @@ jobs:
       - name: Check and stage the site
         run: |
           node --check site/app.js
-          for file in index.html style.css app.js catalog/index.html; do
+          node --check site/parentheses/parentheses.js
+          for file in index.html style.css app.js catalog/index.html parentheses/index.html parentheses/parentheses.css parentheses/parentheses.js parentheses/orbit.gif parentheses/proofs.zip; do
             test "$(realpath "site/$file")" = "$PWD/site/$file"
             test -s "site/$file"
             install -Dm644 "site/$file" "$RUNNER_TEMP/pages/$file"
