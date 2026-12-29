@@ -6,6 +6,11 @@ modeled, then check the [exclusions](#exclusions) for restrictions on how
 it can be used. The [measurements](#current-measurements) report which
 cases the tests exercised.
 
+The [N4861 clause index](docs/ClauseCoverage.md) links individual rules to
+Lean theorems, positive and negative tests, and the assumptions of each proof.
+The [rounding example](examples/rounding/README.md) applies the right-shift
+rule to two imported C++ functions on all 65,536 unsigned 16-bit inputs.
+
 ## Supported slices
 
 The [step and execution theorems](DESIGN.md#what-exactly-did-lean-check)

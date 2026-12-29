@@ -1,11 +1,11 @@
 import Theseus.Frontend.SystemHeaders
+import Theseus.Frontend.Integral
 import Theseus.Binding
 
 namespace Theseus.Frontend
 open Lean (Json)
 
-private def assignmentOps := ["=", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "&=", "|=", "^="]
-private def arithmeticOps := ["+", "-", "*", "/", "%", "&", "|", "^", "==", "!=", "<", ">", "<=", ">="]
+open Integral (assignmentOps arithmeticOps)
 private def sequencedOps := [",", "&&", "||", "<<", ">>"]
 
 /-- A direct access to a non-reference local variable or parameter cannot alias
@@ -97,6 +97,7 @@ def usesDecl (id : String) : Nat → Json → Bool
 private def checkBinary (s : Source) (idx : Index) (i : Info) (j x y : Json) :
     Check String := do
   let op := str j "opcode"
+  Integral.checkBinary s j x y
   if kind j == "CompoundAssignOperator" then
     for key in ["computeLHSType", "computeResultType"] do
       let type := field j key
@@ -513,11 +514,13 @@ private def readExpr (s : Source) (idx : Index) :
       let decl := field j "referencedDecl"
       unless ["VarDecl", "ParmVarDecl"].contains (kind decl) do
         s.reject j "unsupported declaration reference"
+      Integral.checkRef s j decl
       return .var i (str decl "id")
     | "ParenExpr", [x] => read site x
     | "ImplicitCastExpr", [x] | "CXXStaticCastExpr", [x] | "CStyleCastExpr", [x]
     | "CXXReinterpretCastExpr", [x] | "CXXFunctionalCastExpr", [x] =>
       let k := str j "castKind"
+      Integral.checkCast s j x
       if k == "LValueToRValue" && !idx.unions.isEmpty then
         if let some u ← unionAccess? s idx (unparen depth x) then
           unless i.ty == u.member.ty do s.reject j "union member read type mismatch"
@@ -548,6 +551,7 @@ private def readExpr (s : Source) (idx : Index) :
       let op := str j "opcode"
       unless ["+", "-", "!", "~", "++", "--", "&", "*"].contains op do
         s.reject j s!"unsupported unary operator '{op}'"
+      Integral.checkUnary s j x
       return .unary i op (flag j "isPostfix") (← sub x)
     | "BinaryOperator", [x, y] | "CompoundAssignOperator", [x, y] =>
       let op ← checkBinary s idx i j x y
@@ -557,6 +561,7 @@ private def readExpr (s : Source) (idx : Index) :
       let idx := if rhs == some .result then {idx with commaResult := true} else idx
       return .binary i op lhs (← readExpr s idx depth false rhs y)
     | "ConditionalOperator", [c, x, y] =>
+      Integral.checkConditional s j c x y
       return .cond i (← sub c) (← along selected x) (← along selected y)
     | "CallExpr", f :: args =>
       if SystemHeaders.assertionFailure idx j f args then return .call i assertionTarget []

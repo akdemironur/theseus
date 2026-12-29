@@ -440,7 +440,9 @@ private def diagnostics (acc : Closure) (msg : String) : Fields :=
   [("chain", toJson (path.getD [])), ("paths", toJson (acc.paths.map Prod.snd))]
 
 private def render (cat : Catalog) (d : Decl) : IO Json := do
-  if d.key == "main" then
+  -- Darwin spells the entry point "_main" in mangledName. Keep that
+  -- symbol intact and also recognize the global source declaration.
+  if d.key == "main" || d.qualified == "main" then
     if let some g := cat.startup[0]? then
       fail s!"Unmodeled startup or teardown declaration {g.qualified} at {g.file.source.loc g.node}"
         [("chain", toJson [note d.file d.node "declaration" d.qualified,

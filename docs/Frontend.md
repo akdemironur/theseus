@@ -23,6 +23,12 @@ it were parentheses. See C++20 draft N4861
 The frontend is outside the proof. In particular, Clang JSON is version-sensitive
 and its declaration IDs are meaningful only within the current dump.
 
+The [importer](../Theseus/Frontend/Import.lean) numbers declarations and
+references in the program tree before printing it. For example, the symbol
+`_Z2f0x` for `f0(long long)` contains `0x`. It keeps its spelling, as do
+file names, type names and field keys. Linked imports reserve the header's
+numbers before numbering the caller.
+
 [Scalar regression checks](../tests/frontend.lean) inspect both reference
 results and calling conversions. They also check that exchanging summands
 preserves the division node, its site and its enclosing handler. The
@@ -32,6 +38,29 @@ unsequenced writes against reads or other writes, including writes in
 arguments of opposing calls. Calls in the two operands can still modify
 the same object in their bodies. Two arguments of one call have a separate
 parameter-initialization rule. See [the evaluation assumptions](Evaluation.md).
+
+## Which integer conversions are checked independently?
+
+The [integral checks](../Theseus/Frontend/Integral.lean) run while Clang's
+tree still distinguishes `long` from `long long`. On Linux LP64 the two
+types share a width, but have different conversion ranks. For example,
+`long long` has higher rank than `unsigned long` and cannot represent its
+entire range. Adding them must produce `unsigned long long` in either order.
+
+Lean checks the promotion and common-type tables against rank and range
+rules for `bool`, `unsigned char`, and the signed and unsigned versions of
+`int`, `long` and `long long`. The reader checks the operand loads, implicit
+casts, result types and value categories for this fragment. Comparisons
+produce `bool`. A conditional can preserve a common lvalue. A shift promotes
+the operands separately. Compound assignment has an object type and a
+computation type. The reader rejects a computation that requires a different
+left-hand machine type.
+
+The [matrix](../tests/integral_conversions.py) generates Clang expressions,
+compares their translation with an independent LP64 calculation and removes
+or changes conversions to test rejection. This is a check of selected tree
+shapes. Clang's declared types and the correspondence with the original
+source remain assumptions. See the [clause index](ClauseCoverage.md).
 
 ## How are class calls and cleanup boundaries recovered?
 

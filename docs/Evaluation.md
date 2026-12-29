@@ -60,11 +60,41 @@ The draft's pairwise wording motivates an explicit assumption here.
 all-before or all-after wording. No coroutine rules are imported.
 An outside body may still run during argument preparation. The initializations
 of *different parameters of the same call* are indeterminately sequenced
-as units under [expr.call]/8. The existing indexed argument permutations
+as units under [N4861 expr.call/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8).
+The existing indexed argument permutations
 preserve this grouping, with the postfix receiver first. Thus
 `pair(g(x),h(x))`, taking both arguments by value, cannot put the body
 of h between g and its argument load. This does not constrain h in
 `id(g(x)) + h(x)`.
+
+## Which argument events does the machine realize?
+
+[ArgumentEvents](../Theseus/ArgumentEvents.lean) gives a separate source
+rule for flat integer arguments. Pick any remaining argument occurrence,
+perform its loads, writes and value capture, then repeat in the resulting
+memory. Capture marks the end of that group. Positions distinguish repeated
+expressions even if their syntax and storage coincide.
+
+For a direct call with by-value `int` parameters, `ValueCall.events`
+equates the legal traces with observations of `Step .all` up to the pending
+invoke. `path_iff` also characterizes every machine endpoint at that step
+count. `gather_iff` shows that the computed values reach the correct formal
+positions and the saved stack survives. The fragment admits integer literals,
+loads, `x++` and `++x` on live integer objects. Every order must complete
+without overflow or a fault for the machine-to-source implication. A single
+legal source trace suffices for the other direction. The proof ends before
+parameter binding and execution of the body.
+
+The [imported calls](../tests/argument_events.cpp) include `pair(x, ++x)`
+and `triple(x++, x++, x++)`. Starting at zero, evaluating the middle
+argument first and the left argument next gives formal values `1, 0, 2`
+and leaves `x` equal to three. The [Lean tests](../tests/ArgumentEvents.lean)
+also rule out overlapping reads. The [CLI test](../tests/argument_events.py)
+checks the six possible triples and the nested calls in the
+[pixel filter](../tests/argument_events.cpp#L6). The three nested calls can
+return a weighted average of 75, 100 or 125 for inputs 0, 100 and 200.
+Reading into three locals first always gives 100. These nested calls
+exercise the interpreter beyond the flat fragment.
 
 ## From a region to machine steps
 

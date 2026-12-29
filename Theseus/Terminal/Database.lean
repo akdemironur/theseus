@@ -159,9 +159,18 @@ private def installedClang22 : IO FilePath := do
     if v.exitCode == 0 && v.stdout.contains "version 22." then return p
     error "missing_input" "Install Clang 22 (clang++-22 or clang++) on PATH."
 
+private def dottedVersion (s : String) : Bool :=
+  (s.splitOn ".").all fun part => !part.isEmpty && part.toList.all Char.isDigit
+
+-- The native driver reports darwin, but -MJ records the macosx deployment
+-- triple. Both spellings can select a driver configuration file.
+private def macTarget (s : String) : Bool :=
+  ["arm64-apple-darwin", "arm64-apple-macosx"].any fun os =>
+    s == os || (s.startsWith os && dottedVersion (s.drop os.length).toString)
+
 private def targetOK (s : String) : Bool :=
   ["x86_64-linux-gnu","x86_64-pc-linux-gnu","x86_64-unknown-linux-gnu"].contains s ||
-  s.startsWith "arm64-apple-darwin"
+  macTarget s
 
 private def standardOK (s : String) : Bool :=
   ["c++20","gnu++20","c++2a","gnu++2a"].contains s
@@ -174,7 +183,8 @@ private def singleFlag (arg : String) : Bool :=
    "-ffp-contract=off","-pedantic","-pedantic-errors","-pthread","-stdlib=libstdc++",
    "-stdlib=libc++","--no-default-config"].contains arg ||
   (arg.startsWith "--target=" && targetOK (arg.drop 9).toString) ||
-  (arg.startsWith "-mmacosx-version-min=" && arg.length > 21) ||
+  (["-mlinker-version=", "-mmacos-version-min=", "-mmacosx-version-min="].any fun opt =>
+    arg.startsWith opt && dottedVersion (arg.drop opt.length).toString) ||
   (arg.startsWith "-W" && arg.toList.all fun c => c.isAlphanum || ['-','_','='].contains c) ||
   (arg != "-I-" && !arg.startsWith "-isystem-after" && !arg.startsWith "-include-" &&
     ["-I","-D","-U","-isystem","-iquote","-idirafter","-include","-imacros","-isysroot",
@@ -350,7 +360,7 @@ def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
   if plan.exitCode == 124 then error "budget_exhausted" "Clang driver exceeded 120 seconds"
   let lines := plan.stderr.splitOn "\n"
   let version := String.intercalate "\n" (lines.take 4)
-  let isDarwin := lines.any (fun line => line.startsWith "Target: arm64-apple-darwin")
+  let isDarwin := lines.any (fun line => line.startsWith "Target: " && macTarget (line.drop 8).toString)
   unless plan.exitCode == 0 && version.contains "clang version 22." &&
       lines.any (fun line => line.startsWith "Target: " && targetOK (line.drop 8).toString) &&
       plan.stderr.contains "\"-cc1\"" do

@@ -38,6 +38,7 @@ lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean
 sha256sum -c --quiet docs/LogicVersion.sha256
 lake build theseus Theseus
+python3 -B scripts/clauses.py --test
 python3 -B tests/repairability/check.py
 python3 -B examples/terminal/search/invariant/run.py
 python3 -B examples/terminal/search/discovery/run.py
@@ -150,7 +151,6 @@ lake env lean tests/concurrency.lean
 lake env lean --run tests/frontend.lean
 python3 scripts/logic_fixtures.py
 python3 tests/logic_fixtures.py
-python3 tests/logic_import.py
 python3 tests/library_probes.py
 python3 tests/framework_import.py
 python3 tests/header_import.py

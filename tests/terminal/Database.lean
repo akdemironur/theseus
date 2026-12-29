@@ -61,6 +61,10 @@ private def clangEntry (args : Array String) (expected : String) : IO Unit := do
   discard <| evidence entry
   checkThat ((← term entry) == expected) "Clang -MJ did not reproduce the selected translation"
   let argv ← IO.ofExcept (entry.getObjValAs? (Array String) "argv")
+  let flags ← IO.ofExcept (entry.getObjValAs? (Array String) "flags")
+  for arg in argv do
+    if arg.startsWith "-mlinker-version=" || arg.startsWith "-mmacos" || arg.startsWith "--target=" then
+      checkThat (flags.contains arg) s!"lost Clang -MJ flag {arg}"
   let stripped := argv.filter (· != "--driver-mode=g++")
   IO.FS.writeFile db (Json.arr #[entry.setObjVal! "arguments" (toJson stripped)]).compress
   fails "unsupported_option" read "clang++-22"
@@ -168,7 +172,9 @@ private def exercise : IO Unit := do
   IO.FS.writeFile "build/macros.hpp" "#define SELECT 7\n"
   IO.FS.createDirAll "build/later"
   IO.FS.writeFile "build/later/gen.hpp" "#error wrong include order\n"
-  let ordered := #["clang++-22","--std=c++20","-target","x86_64-linux-gnu","-xc++",
+  -- Compare the same ABI. Darwin and Linux mangle test() differently.
+  let target := (← IO.Process.run {cmd := "clang++-22", args := #["-dumpmachine"]}).trimAscii.toString
+  let ordered := #["clang++-22","--std=c++20","-target",target,"-xc++",
     "-Igenerated headers","-Ilater","-DOLD","-UOLD","-imacrosmacros.hpp","-include../force.hpp",
     "-c","-MD","-MFforbidden.d","-MTunit","-MJforbidden.json","--","../source code.cpp"]
   writeEntry (Json.mkObj [("arguments",toJson ordered)])
@@ -187,7 +193,18 @@ private def exercise : IO Unit := do
     writeEntry (Json.mkObj [("command",.str (argv ++ bad))])
     fails "invalid_input" read
   checkThat (!(← (FilePath.mk "forbidden").pathExists)) "shell executed"
-  for bad in ["-m32","-fwrapv","-Xclang","@rsp","-include-pch","-include-pchFILE",
+  -- Exercise the Darwin fragment spellings even on the Linux CI runner.
+  let mac := #["-mlinker-version=1266.8", "-mmacos-version-min=28", "--target=arm64-apple-macosx28.0.0"]
+  writeEntry (Json.mkObj [("arguments",toJson (args ++ mac))])
+  let flags ← IO.ofExcept ((← read).getObjValAs? (Array String) "flags")
+  checkThat (flags.extract (flags.size - mac.size) flags.size == mac) "changed macOS driver options"
+  let darwin := #["-mmacosx-version-min=14", "--target=arm64-apple-darwin23.0.0"]
+  writeEntry (Json.mkObj [("arguments",toJson (args ++ darwin))])
+  discard read
+  for bad in ["-mlinker-version=","-mlinker-version=1.foo","-mlinker-version=1..2",
+      "-mlinker-version=1.","-mmacos-version-min=","-mmacosx-version-min=12beta",
+      "--target=arm64-apple-macosx28..0","--target=arm64-apple-darwinbad","--target=arm64-apple-ios18.0",
+      "-m32","-fwrapv","-Xclang","@rsp","-include-pch","-include-pchFILE",
       "-I-","-isystem-afterDIR","--target","--target=aarch64-linux-gnu","--driver-mode=cl"] do
     writeEntry (Json.mkObj [("arguments",toJson (args.push bad))])
     fails "unsupported_option" read

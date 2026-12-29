@@ -78,7 +78,8 @@ Theseus invokes its installed driver separately with validated argument arrays.
 | --- | --- |
 | Source | Exactly one matching `.cpp`, `.cc`, `.cxx`, `.C` or `.c++` file, or explicit `-x c++` or `-xc++` before the input. An optional `--` ends option parsing. |
 | Language | Explicit `-std=`, `--std=` or `--std` followed by `c++20`, `gnu++20`, `c++2a` or `gnu++2a` |
-| ABI | Host x86-64 Linux, `-m64`, `-target` or `--target=` with `x86_64-linux-gnu`, `x86_64-pc-linux-gnu` or `x86_64-unknown-linux-gnu` |
+| ABI | x86-64 Linux or Apple Silicon macOS. Explicit `-target` or `--target=` accepts `x86_64-linux-gnu`, `x86_64-pc-linux-gnu`, `x86_64-unknown-linux-gnu`, `arm64-apple-darwin` or `arm64-apple-macosx`. Both Apple triples may end in a version. |
+| Driver | `-m64`, `-arch arm64`, `-arch x86_64`, `-mlinker-version=`, `-mmacos-version-min=`, `-mmacosx-version-min=`. Versions have one or more decimal components separated by dots. |
 | Search and macros | Ordered `-I`, `-isystem`, `-iquote`, `-idirafter`, `-D`, `-U`, `-include`, `-imacros`, `-isysroot` with separate or joined values, plus `--sysroot=DIR` or `--sysroot DIR` |
 | Build options | `-O` and levels 0–3, g, s, z, `-g` and levels 0–3, ordinary `-W` diagnostics, `-pedantic`, `-pedantic-errors`, `-pthread`, `-stdlib=libstdc++`, `-fPIC`, `-fPIE`, `-fpic`, `-fpie`, `-fexceptions`, `-frtti`, `-fno-omit-frame-pointer`, `-ffp-contract=off` |
 | Discarded outputs | `-c`, `-MD`, `-MMD`, `-MP`, separate `-o FILE`, and `-MF`, `-MT`, `-MQ`, `-MJ` with separate or joined values |
@@ -94,8 +95,12 @@ handwritten command would verify a different build.
 
 Clang can automatically select a neighboring `.pch` or `.gch` for
 `-include`. Theseus checks the driver's plan before preprocessing and
-rejects this case. Implicit driver configuration files and
-`CCC_OVERRIDE_OPTIONS` are also unsupported. For code expanding
+rejects this case. On macOS, Clang's `-MJ` output can spell the native
+`arm64-apple-darwin` target as `arm64-apple-macosx28.0.0`. Theseus preserves
+the recorded target, deployment version and linker version in argument
+order and hashes the configuration files selected by the driver. Implicit
+driver configuration files remain unsupported for Linux targets.
+Unset `CCC_OVERRIDE_OPTIONS` before importing. For code expanding
 `__DATE__`, `__TIME__` or `__TIMESTAMP__`, use the same fixed
 `SOURCE_DATE_EPOCH` when building and verifying. Without a fixed epoch,
 Theseus enables Clang's `-Werror=date-time` during preprocessing. If a

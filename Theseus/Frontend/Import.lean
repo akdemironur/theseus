@@ -20,49 +20,136 @@ private def validName (name : String) : Bool :=
     | [] => false
     | c :: cs => (c.isAlpha || c == '_') && cs.all (fun x => x.isAlphanum || x == '_')
 
-private def digits (s : String) : Bool := !s.isEmpty && s.toList.all Char.isDigit
-
 private abbrev Ids := Std.HashMap String String
+private abbrev Renumber := StateT Ids Check
 
-/-- Preserve the pretty printer layout of existing imports. Only a complete quoted
-    Clang identity is renamed. In particular escaped quotes in filenames are data. -/
-private def normalize (text : String) (initial : Ids := {}) : Check (String × Ids) := do
-  let mut ids := initial
-  let mut out := ""
-  let mut token := ""
-  let mut quoted := false
-  let mut escaped := false
-  for c in text do
-    if !quoted then
-      out := out.push c
-      quoted := c == '"'
-    else if escaped || c != '"' then
-      token := token.push c
-      escaped := !escaped && c == '\\'
-    else
-      if token.startsWith "0x" && token.length > 2 &&
-          (token.drop 2).toString.toList.all Char.isHexDigit then
-        let id := ids.getD token s!"d{ids.size}"
-        ids := ids.insert token id
-        out := out ++ id
-      else
-        if token.startsWith "d" && digits (token.drop 1).toString then
-          throw "Name collides with a normalized declaration ID"
-        if token.contains "0x" then
-          let col :: line :: _ :: _ := (token.splitOn ":").reverse
-            | throw "Unrecognized Clang declaration ID"
-          unless digits col && digits line do throw "Unrecognized Clang declaration ID"
-        out := out ++ token
-      out := out.push c
-      token := ""
-      quoted := false
-  if quoted then throw "Unterminated string in printed program"
-  return (out, ids)
+/-- Only declaration and reference slots carry Clang identities. Synthetic
+    slots (the receiver, base subobjects and named fields) are already stable.
+    A symbol, type spelling or source location never goes through this map. -/
+private def identity (id : String) : Renumber String := do
+  if id == "this" || ["base:", "virtual:", "field:", "overlap:"].any (id.startsWith ·) then
+    return id
+  let caught := id.dropPrefix "catch."
+  let raw := (caught.dropPrefix? "module.").getD (caught.dropPrefix "importer.")
+  let some hex := raw.dropPrefix? "0x" | throw "Unrecognized Clang declaration ID"
+  unless !hex.isEmpty && hex.toString.toList.all Char.isHexDigit do
+    throw "Unrecognized Clang declaration ID"
+  let ids ← get
+  if let some name := ids[id]? then return name
+  let name := s!"d{ids.size}"
+  set (ids.insert id name)
+  return name
+
+private def parameter (p : Param) : Renumber Param := do
+  return {p with id := ← identity p.id}
+
+/-- Visit fields in constructor order to retain first-occurrence numbering.
+    Repeated references and declarations share the same map. -/
+private def expression : Expr → Renumber Expr
+  | e@(.lit ..) | e@(.fpLit ..) | e@(.isConstant ..) => pure e
+  | .var i id => return .var i (← identity id)
+  | .cast i k e => return .cast i k (← expression e)
+  | .baseCast i path e => return .baseCast i path (← expression e)
+  | .unary i op post e => return .unary i op post (← expression e)
+  | .binary i op x y => return .binary i op (← expression x) (← expression y)
+  | .cond i c x y => return .cond i (← expression c) (← expression x) (← expression y)
+  | .call i name args => return .call i name (← args.mapM expression)
+  | .specialization i name args => return .specialization i name (← args.mapM expression)
+  | .initList i xs => return .initList i (← xs.mapM expression)
+  | .arrayAt i a n => return .arrayAt i (← expression a) (← expression n)
+  | .recordArray i xs fill => return .recordArray i (← xs.mapM expression) (← fill.mapM expression)
+  | .unionRead i obj f => return .unionRead i (← identity obj) (← identity f)
+  | .place i id init => return .place i (← identity id) (← init.mapM expression)
+  | .endInt i id => return .endInt i (← identity id)
+  | .placeClass i id name init => return .placeClass i (← identity id) name (← expression init)
+  | .endClass i id name => return .endClass i (← identity id) name
+  | .newObj i n init => return .newObj i (← n.mapM expression) (← init.mapM expression)
+  | .deleteObj i arr e => return .deleteObj i arr (← expression e)
+  | .member i base f => return .member i (← expression base) (← identity f)
+  | .aggregate i form args => return .aggregate i form (← args.mapM expression)
+  | .construct i name args => return .construct i name (← args.mapM expression)
+  | .extended i e => return .extended i (← expression e)
+  | .cleanup i e => return .cleanup i (← expression e)
+  | .raise i e => return .raise i (← e.mapM expression)
+
+private def statement : Stmt → Renumber Stmt
+  | .skip => pure .skip
+  | .seq xs => return .seq (← xs.mapM statement)
+  | .block xs => return .block (← xs.mapM statement)
+  | .decl p init => return .decl (← parameter p) (← expression init)
+  | .uninit i p => return .uninit i (← parameter p)
+  | .arrayDecl p init => return .arrayDecl (← parameter p) (← expression init)
+  | .unionDecl i p fields init => do
+    let p ← parameter p
+    let fields ← fields.mapM parameter
+    let init ← init.mapM fun (f, e) => do pure (← identity f, ← expression e)
+    return .unionDecl i p fields init
+  | .unionAssign i obj f e => return .unionAssign i (← identity obj) (← identity f) (← expression e)
+  | .constDecl p init => return .constDecl (← parameter p) (← expression init)
+  | .fieldInit p init => return .fieldInit (← parameter p) (← expression init)
+  | .fieldDefault i p => return .fieldDefault i (← parameter p)
+  | .arrayCopy i p src ctor => return .arrayCopy i (← parameter p) (← expression src) ctor
+  | .eval e => return .eval (← expression e)
+  | .ret e => return .ret (← e.mapM expression)
+  | .branch test a b => return .branch (← expression test) (← statement a) (← statement b)
+  | .loop test body incr first => return .loop (← expression test) (← statement body) (← statement incr) first
+  | .arrayFor p arr body => return .arrayFor (← parameter p) (← expression arr) (← statement body)
+  | .publish i a b n rel acq => return .publish i (← identity a) (← identity b) n rel acq
+  | .brk => pure .brk
+  | .cont => pure .cont
+  | .attempt body handlers => do
+    let body ← statement body
+    let handlers ← handlers.mapM fun h => do pure (← h.1.mapM parameter, ← statement h.2)
+    return .attempt body handlers
+decreasing_by
+  all_goals try decreasing_tactic
+  rename_i mem
+  have smaller := List.sizeOf_lt_of_mem mem
+  cases h
+  simp at smaller ⊢
+  omega
+
+private def normalize (p : Program) (initial : Ids := {}) : Check (Program × Ids) :=
+  StateT.run (s := initial) do
+    let funcs ← p.funcs.mapM fun f => do
+      return {f with params := ← f.params.mapM parameter, body := ← statement f.body}
+    let records ← p.records.mapM fun r => do
+      let fields ← r.fields.mapM parameter
+      let aggregateTails ← r.aggregateTails.mapM fun (key, tail) => do
+        let items ← tail.mapM fun (f, e) => do pure (← parameter f, ← expression e)
+        pure (key, items)
+      return {r with fields, aggregateTails}
+    let global := fun (g : Global) => do
+      return {g with param := ← parameter g.param, init := ← expression g.init}
+    let moduleLink ← p.moduleLink.mapM fun m => do
+      let interfaceGlobals ← m.interfaceGlobals.mapM global
+      let importerGlobals ← m.importerGlobals.mapM global
+      return {m with interfaceGlobals, importerGlobals}
+    return {p with funcs, records, moduleLink}
+
+/-- Existing snapshots reserve fourteen columns for a Clang ID plus its
+    quotes. Only renamed leaves need this space. Compare the two format trees
+    to locate those leaves, without reading any pointer width. A raw NUL is
+    safe as layout padding because Repr escapes it in every string literal. -/
+private def layout : Std.Format → Std.Format → Std.Format
+  -- Option.repr prepends "some " without nesting its argument. If a catch
+  -- parameter wraps, Lean requires the remaining fields under the first one.
+  | .append (.text "some ") a@(.group (.nest _ (.append (.append (.text "{ ") _) _)) _),
+    .append _ b => .append (.text "some ") (.nest 5 (layout a b))
+  | .append a b, .append c d => .append (layout a c) (layout b d)
+  | .group a k, .group b _ => .group (layout a b) k
+  | .nest n a, .nest _ b => .nest n (layout a b)
+  | .tag n a, .tag _ b => .tag n (layout a b)
+  | .text s, .text t => .text (if s == t then s else s.pushn '\x00' (16 - s.length))
+  | f, _ => f
+
+private def render (p : Program) (initial : Ids := {}) : Check String := do
+  let (canonical, _) ← normalize p initial
+  return (layout (repr canonical) (repr p)).pretty.replace "\x00" ""
 
 /-- Use the same ID normalization and printer for a project selection. -/
 def renderProject (p : Program) : Check String := do
-  let (term, _) ← normalize (repr p).pretty
-  return header ++ s!"def App.program : Theseus.Program :=\n{term}\n"
+  return header ++ s!"def App.program : Theseus.Program :=\n{← render p}\n"
 
 /-- Reserve the header's IDs before numbering caller declarations. A field
     first used by a caller is still the field from the standalone library.
@@ -70,15 +157,15 @@ def renderProject (p : Program) : Check String := do
 private def checkedHeader (path : String) (link : Option String) (includes : List String)
     (instantiate : Option String) (symbols : List String := []) : IO (Header.Translation × String) := do
   let t ← Header.read path link includes instantiate symbols
-  let (original, _) ← IO.ofExcept (normalize (reprStr t.expected))
-  let (included, active) ← IO.ofExcept (normalize (reprStr t.library))
-  unless original == included do
+  let (original, _) ← IO.ofExcept (normalize t.expected)
+  let (included, active) ← IO.ofExcept (normalize t.library)
+  unless reprStr original == reprStr included do
     throw (IO.userError "Conflicting header definition in client translation unit")
   let ids ← if instantiate.isSome then do
-      pure (← IO.ofExcept (normalize (reprStr t.standalone))).2
+      pure (← IO.ofExcept (normalize t.standalone)).2
     else pure active
-  let (term, _) ← IO.ofExcept (normalize ((repr t.program).pretty ++ "\n") ids)
-  return (t, term)
+  let term ← IO.ofExcept (render t.program ids)
+  return (t, term ++ "\n")
 
 def loadLinked (path header : String) (includes : List String) (instantiate : Option String) :
     IO (Check Program) := do
@@ -123,8 +210,8 @@ private def translate (path : String) (opts : Options) : IO Translation := do
   if !opts.library && opts.link.isNone then
     let source ← IO.FS.readBinFile path
     let program ← IO.ofExcept (← loadProgram path)
-    let (term, _) ← IO.ofExcept (normalize ((repr program).pretty ++ "\n"))
-    return {term, metadata := s!"-- Source SHA256 {← sourceHash source}\n",
+    let term ← IO.ofExcept (render program)
+    return {term := term ++ "\n", metadata := s!"-- Source SHA256 {← sourceHash source}\n",
             files := [⟨path, ⟨path, source⟩⟩]}
   let (t, term) ← checkedHeader path opts.link opts.includes opts.instantiate opts.symbols
   let mut metadata := s!"-- Clang {t.options}\n"

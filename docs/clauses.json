@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "draft": "N4861",
+  "language": "C++20",
+  "target": "x86_64-pc-linux-gnu",
+  "abi": "LP64",
+  "rows": [
+    {
+      "paragraphs": ["conv.prom/1", "conv.prom/6"],
+      "theorems": ["Theseus.Frontend.Integral.promote_spec"],
+      "positive": "tests/integral_conversions.py#cases",
+      "negative": "tests/integral_conversions.py#mutants",
+      "scope": "Type selection for the eight source types. Only `bool` and `unsigned char` promote to `int` in this set."
+    },
+    {
+      "paragraphs": ["expr.arith.conv/1.5"],
+      "theorems": ["Theseus.Frontend.Integral.common_spec", "Theseus.Frontend.Integral.common_comm"],
+      "positive": "tests/integral_conversions.py#import_and_run",
+      "negative": "tests/integral_conversions.py#mutants",
+      "scope": "All 64 ordered integral pairs before type erasure. Checks rank and representability. Arithmetic overflow is a separate question."
+    },
+    {
+      "paragraphs": ["conv.integral/3"],
+      "theorems": ["Theseus.Framework.Integral.Width.conversion", "Theseus.Framework.Integral.Width.exact"],
+      "positive": "tests/integral_conversions.lean#narrowSigned",
+      "negative": "tests/integral_conversions.lean#rejectUnchanged",
+      "scope": "Range and congruence for signed and unsigned 32- and 64-bit destinations. Excludes conversion to bool."
+    },
+    {
+      "paragraphs": ["expr.shift/1"],
+      "theorems": ["Theseus.Framework.Integral.Width.shiftInvalid", "Theseus.Logic.Eval.shiftInvalid"],
+      "positive": "tests/framework/IntegralShift.lean#mixedWidth",
+      "negative": "tests/framework/IntegralShift.lean#invalidCount",
+      "scope": "The promoted left operand supplies the width. Negative and out-of-range counts reach the model's undefined-behavior diagnostic."
+    },
+    {
+      "paragraphs": ["expr.shift/2"],
+      "theorems": ["Theseus.Framework.Integral.Width.shiftLeft_exact", "Theseus.Logic.Source.Reads.shl"],
+      "positive": "tests/framework/IntegralShift.lean#leftSigned",
+      "negative": "tests/framework/IntegralShift.lean#leftRejectOutOfRange",
+      "scope": "Built-in left shift with a valid count. The result fits the promoted type and is congruent to the product."
+    },
+    {
+      "paragraphs": ["expr.shift/3"],
+      "theorems": ["Theseus.Framework.Integral.Width.shiftRight_exact", "Theseus.Logic.Source.Reads.shr"],
+      "positive": "tests/framework/IntegralShift.lean#rightNegative",
+      "negative": "tests/framework/IntegralShift.lean#rightRejectTruncation",
+      "scope": "Built-in right shift of a representable value with a valid count. Division rounds down, including for negative odd values."
+    },
+    {
+      "paragraphs": ["expr.shift/4"],
+      "theorems": ["Theseus.Logic.Eval.shiftOrdered"],
+      "positive": "tests/framework/IntegralShift.lean#ordered",
+      "negative": "tests/framework/IntegralShift.lean#rejectEarlyCounts",
+      "scope": "Left operand before right for built-in shifts with normally evaluating operands. The test reads the count after an update."
+    },
+    {
+      "paragraphs": ["intro.execution/8"],
+      "theorems": ["Theseus.ArgumentEvents.path_iff", "Theseus.ArgumentEvents.Groups.tag_complete"],
+      "positive": "tests/ArgumentEvents.lean#preBeforeRead",
+      "negative": "tests/ArgumentEvents.lean#rejectInterleaving",
+      "scope": "Non-overlapping parameter evaluations for direct calls. Each source order must complete. Covers integer literals, loads and pre/post increment."
+    },
+    {
+      "paragraphs": ["expr.call/8"],
+      "theorems": ["Theseus.ArgumentEvents.steps_all_iff", "Theseus.ArgumentEvents.gather_iff", "Theseus.ArgumentEvents.ValueCall.events"],
+      "positive": "tests/ArgumentEvents.lean#middleFirst",
+      "negative": "tests/ArgumentEvents.lean#rejectWrongSlot",
+      "scope": "By-value integer arguments through the pending invoke instruction. Includes repeated expressions, parameter positions and final memory. Excludes binding and the body."
+    }
+  ]
+}

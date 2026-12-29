@@ -8,6 +8,17 @@ open Theseus.Terminal.Database (selectEntry evidence)
 private def ensure (ok : Bool) (what : String) : IO Unit := do
   unless ok do throw <| IO.userError what
 
+private def checkIdentities : IO Unit := do
+  let render := fun (id : String) => Import.renderProject {
+    funcs := [{name := "_Z2f0x", params := [⟨id, .long, false⟩], result := .long,
+               body := .ret (some (.var ⟨.long, .lvalue, "0x123"⟩ id))}] }
+  let short ← IO.ofExcept (render "0x123")
+  let long ← IO.ofExcept (render "0x123456789abcdef0")
+  ensure (short == long && short.contains "atLoc := \"0x123\"" &&
+    (short.splitOn "\"d0\"").length == 3) "identity depends on pointer width or location"
+  for broken in ["d0", "0x", "0xyz", "name0x1"] do
+    let .error _ := render broken | throw (IO.userError s!"accepted declaration ID {broken}")
+
 private def expect (entry : Json) (query status : String) : IO Json := do
   try
     discard <| Project.select entry (some query)
@@ -46,6 +57,7 @@ int hidden() { return global; }
 "
 
 def main : IO Unit := IO.FS.withTempDir fun dir => do
+  checkIdentities
   IO.FS.createDirAll (dir / "my headers")
   IO.FS.writeFile (dir / "my headers/lib.hpp") header
   IO.FS.writeFile (dir / "unit.cpp") unit
@@ -88,6 +100,19 @@ def main : IO Unit := IO.FS.withTempDir fun dir => do
   let hidden ← expect entry "hidden" "unsupported"
   let chain ← IO.ofExcept (field hidden "chain").getArr?
   ensure (chain.size == 2 && str chain[1]! "use" == "global") "missing external use site"
+  -- Both the mangling of f0(long long) and the stable field key contain
+  -- "0x". The type spelling d0 also coincides with the first normalized ID.
+  IO.FS.writeFile (dir / "unit.cpp") "struct d0 { long long member0x42; };
+long long f0(long long x) { return x; }
+long long f1(long long y) { return f0(y); }
+long long select0x42(d0& box) { return f1(box.member0x42); }
+"
+  let symbols ← Project.select entry (some "select0x42")
+  let printed := str symbols "source"
+  for symbol in ["_Z2f0x", "_Z2f1x", "field:d0/member0x42", "Theseus.Ty.record \"d0\""] do
+    ensure (printed.contains symbol) s!"renamed source symbol {symbol}"
+  ensure (printed == str (← Project.select entry (some "select0x42")) "source")
+    "unstable declaration numbering"
   IO.FS.writeFile (dir / "unit.cpp") (unit.replace "return lib::choose(x)" "return lib::via(x)")
   ensure ((← evidence entry) != start) "changed source not detected"
   let unsupported ← expect entry "runner" "unsupported"
@@ -113,6 +138,9 @@ def main : IO Unit := IO.FS.withTempDir fun dir => do
   ensure ((str friendOp "message").contains "deallocation") "ignored friend replacement operator"
   IO.FS.writeFile (dir / "unit.cpp") "int f() { return 1; } int counter = f(); int main() { return 0; }\n"
   discard <| expect entry "main" "unsupported"
+  IO.FS.writeFile (dir / "unit.cpp")
+    "int counter = 1; namespace detail { int main() { return 0; } }\n"
+  discard <| Project.select entry (some "detail::main")
   for startup in ["struct S { inline static int x = f(); };",
       "__attribute__((constructor)) void early() { throw 13; }",
       "__attribute__((destructor)) void late() { throw 13; }"] do

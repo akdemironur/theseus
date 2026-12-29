@@ -8,8 +8,10 @@ import Theseus.Interface.Queries
 import Theseus.Repairability.Emit
 import Theseus.Repairability.Inhabited
 import Theseus.Logic.Arguments
+import Theseus.ArgumentEvents
 import Theseus.Logic.ManyRules
 import Theseus.Framework
+import Theseus.Framework.IntegralShift
 import Theseus.Framework.Inspect
 import Theseus.Framework.VCMode
 import Theseus.Framework.ScalarInfer

@@ -82,6 +82,40 @@ with tempfile.TemporaryDirectory() as tmp:
     dst.write_text(old)
     src.write_bytes(src.read_bytes() + b"// trailing comment\r\n")
     reject(src, dst, *name, message="stale translation")
+
+    # The ABI spelling for f0(long long) ends in "0x". Neither it nor
+    # the type d0 is a Clang identity, even when parameter d0 also exists.
+    header = Path(tmp) / "types0x123.hpp"
+    header.write_text("""struct d0 { long long member0x42; };
+long long f0(long long x) { return x; }
+long long f1(long long y) { return f0(y); }
+int value0x42(d0& box) { return static_cast<int>(f1(box.member0x42)); }
+""")
+    body = "int main() { d0 box{42}; return value0x42(box); }\n"
+    src.write_text(header.read_text() + body)
+    client = Path(tmp) / "client.cpp"
+    client.write_text(f'#include "{header.name}"\n' + body)
+    linked = [CLI, "import", client, dst, *name, "--link", header, "--declarations"]
+    for invocation in [cmd, linked]:
+        subprocess.run([*invocation, "--write"], check=True, env=env)
+        subprocess.run(invocation, check=True, env=env)
+        program, _, labels = dst.read_text().partition("def Trial.demo_declarations")
+        for symbol in ["_Z2f0x", "_Z2f1x", "_Z9value0x42R2d0"]:
+            assert program.count(f'"{symbol}"') == 2, symbol  # definition and call
+        assert 'Theseus.Ty.record "d0"' in program
+        assert re.findall(r'id := "(d[0-9]+)"', program) == ["d0", "d1", "d2", "d4", "d3"]
+        assert program.count('"d3"') == 2  # member reference and field
+        if invocation == linked:
+            assert '("FieldDecl", "member0x42"' in labels
+            assert '("FunctionDecl", "f0", "_Z2f0x"' in labels
+            assert header.name in labels
+        else:
+            assert escaped in program
+
+    # A nested class catch can wrap the fields of a "some" parameter.
+    # Require Lean to accept the resulting declaration and its references.
+    subprocess.run([CLI, "import", "examples/class_exception.cpp", dst, *name, "--write"],
+                   check=True, env=env)
     src.write_text("int main() { return 0; }\n")
     subprocess.run([*cmd, "--write"], check=True, env=env)
 

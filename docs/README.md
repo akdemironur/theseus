@@ -20,6 +20,7 @@ when you need a specific subsystem.
 | Document | What it explains |
 | --- | --- |
 | [C++20 feature coverage](../COVERAGE.md) | Which C++20 constructs are modeled, with examples and explicit exclusions. |
+| [N4861 clause index](ClauseCoverage.md) | Theorems, tests and limits for specific integral and evaluation-order rules. |
 | [Design & proof boundary](../DESIGN.md) | Operational semantics design choices, evaluation contexts, and what Lean checks. |
 | [Trust & independent replay](Trust.md) | The standalone 20-module `core/` model, `theseus trust`, and reviewing a spec before loading proof code. |
 | [Frontend translation](Frontend.md) | How Clang 22 ASTs are lowered into Theseus’s Lean representation. |
