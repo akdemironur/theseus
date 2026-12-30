@@ -36,6 +36,7 @@ Obtain actual names, IDs and fingerprints from the current response.
 
 | Command after `theseus` | Example fields | Next action |
 |---|---|---|
+| `spec --examples cases.json --json` | `{"status":"suggestions","decision":"ambiguous","candidates":["count-lt","lower-bound"],"question":{"xs":[0,-1],"key":0}}` | Use an answer from the requirement to [resolve the ambiguity](QueryContracts.md#choose-from-examples). No project required. |
 | `start --target hits --tu search.cpp --function count_equal --contract count-equal --preview --json` | `{"status":"preview","spec":"…","proof":"…"}` | Review the [generated files](QueryContracts.md). Remove `--preview` to pin the build entry, select the declaration and write the new target. Existing names return `conflict`. |
 | `init --json` | `{"status":"initialized","entry":{"index":0,"flags":["-std=c++20"]}}` | Check `database`, `directory`, `file`, `argv` and effective `flags` inside `entry`. |
 | `init --tu search.cpp --json` | `{"status":"ambiguous","choices":[{"index":0},{"index":1}]}` | On a multi-build project use `init --compile-commands PATH --entry 0` after reviewing that row. |
@@ -54,6 +55,15 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `replay --json` | `{"status":"stale","diff":"…"}` | For changed source, review `generate` then `generate --apply`. Compare `lock` before `lock --update-source`. Replay again. |
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
 | `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
+
+`spec` accepts zero or one `--examples FILE`. A successful response has
+`decision: unique` or `ambiguous`. For ambiguity, `question.answers` maps
+each possible `expected` to its remaining `contracts`. The largest group
+has `question.maxRemaining` entries. The suggestions do not inspect C++.
+Both `start` and `generate` accept the same file. With multiple matches,
+they report `ambiguous_contract` unless a matching `--contract` was supplied.
+`inconsistent` identifies the first zero-based `index` eliminating the
+remaining candidates and their `predictions`. Both errors exit 1.
 
 [Repairability](Repairability.md) adds three queries after `generate`.
 All accept `--target`, repeated `--editable`, `--request FILE`, `--out NEW_DIRECTORY`

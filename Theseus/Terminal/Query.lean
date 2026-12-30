@@ -40,13 +40,32 @@ def Kind.objective : Kind → String
   | .lower => "xs.findIdx (fun x => decide (key ≤ x))"
   | .upper => "xs.findIdx (fun x => decide (key < x))"
 
+structure Sample where
+  xs : List Int
+  key : Int
+  expected : Option Nat
+
+structure Intent where
+  kind : Kind
+  samples : List Sample := []
+
+/-- Record the author's examples as checked facts about this exact spec.
+    The only interpolated data are parsed integers and lists of integers. -/
+private def Sample.lemmaText (row : Sample) (i : Nat) : String :=
+  let args := s!"{(toJson row.xs).compress} ({row.key})"
+  let claim := match row.expected with
+    | some n => s!"allowed {args} ∧ objective {args} = {n} := by unfold allowed objective; decide"
+    | none => s!"¬ allowed {args} := by unfold allowed; decide"
+  s!"theorem Audit.sample{i} : {claim}\n"
+
 structure Template where
   spec : String
   proof : String
   report : Json
   review : List String
 
-def prepare (kind : Kind) (decl : Json) (fn : Func) : IO Template := do
+def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
+  let kind := intent.kind
   let types := (rows decl "parameters").toList.map fun p => str p "type"
   unless (field decl "receiver").isNull && str decl "result" == "int" &&
       types.count "int" == 2 && (types.filter (· != "int")) == ["const int *"] do
@@ -70,7 +89,8 @@ def allowed (xs : List Int) (_ : Int) : Prop := {domain}
 def objective (xs : List Int) (key : Int) : Nat := {kind.objective}
 
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide
-" ++ QueryBridge.spec plan.slots values ++ "\nend App\n"
+" ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
+    QueryBridge.spec plan.slots values ++ "\nend App\n"
   let proof := s!"import Spec
 import Theseus.Framework.ScalarInfer
 import Theseus.Logic.SegmentSound
@@ -86,7 +106,8 @@ cpp_readonly_plan selected
 cpp_readonly_prove selected
 " ++ QueryBridge.proof ++ "\nend App\n"
   let report := obj [("name", js kind.name), ("roles", toJson roles), ("slots", toJson plan.slots),
-    ("parameters", field decl "parameters"), ("domain", js domain), ("objective", js kind.objective)]
+    ("parameters", field decl "parameters"), ("domain", js domain), ("objective", js kind.objective),
+    ("examples", toJson intent.samples.length)]
   return ⟨spec, proof, report, [
     s!"Review {kind.name} for ({String.intercalate ", " roles}) with {plan.slots} private slots.",
     s!"Require {domain}. Return {kind.objective} and preserve caller blocks.",

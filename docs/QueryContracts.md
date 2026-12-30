@@ -55,6 +55,67 @@ On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
 
+## Choose from examples
+
+Run `theseus spec --json` anywhere. It starts with the eight contracts
+above and proposes a question. You can also begin with examples from a
+requirement or test suite. For example, save this array as `cases.json`.
+
+```json
+[{"xs":[1,2,2,3,3,3],"key":2,"expected":1}]
+```
+
+Run `theseus spec --examples cases.json --json`. The remaining candidates
+are `count-lt` and `lower-bound`. The proposed input is `[0,-1]` with
+key 0. If the requirement covers unordered inputs and expects 1, choose
+`count-lt`. If it requires sorted input, exclude that example with
+`null`. For the latter choice, the file becomes
+
+```json
+[
+  {"xs":[1,2,2,3,3,3],"key":2,"expected":1},
+  {"xs":[0,-1],"key":0,"expected":null}
+]
+```
+
+Here `null` means the input must fall **outside** the contract domain.
+Leave out unknown answers. Use the requirement as the oracle. Copying
+outputs from the implementation can reproduce its mistakes in the spec.
+
+```sh
+theseus spec --examples cases.json --json
+theseus start --target bounds --function lower_bound --tu search.cpp --examples cases.json --preview --json
+theseus start --target bounds --function lower_bound --tu search.cpp --examples cases.json
+theseus check --target bounds
+```
+
+Each example becomes a theorem in `App.Audit` in the generated spec.
+Lean checks domain membership and the expected return, or proves domain
+exclusion. The lock pins these facts in `Spec.lean`. Editing the original
+JSON afterwards does not change the claim. The universal C++ proof still
+has to pass on the full admitted domain. Run `lock` and `trust` after
+review as above, using `--target bounds`.
+
+The selector tries all 120 lists of length 1 through 4 over `[-1,0,1]`
+at key 0. It minimizes the largest remaining group of contracts, choosing
+a shortest input on ties. Starting from all eight, at most two answers
+identify a contract within this family. A unique candidate says nothing
+about unlisted specifications. If several fit, generation stops before
+writing files. You can supply `--contract` alongside `--examples` to select
+one explicitly. All supplied examples must agree.
+
+For a batch interview, ask about `[0,-1,-1]` and `[0,1]`, both with key
+0. The two answers distinguish all eight contracts. One input can never
+do that. On sorted inputs `count-lt` and `lower-bound` coincide, and on
+unsorted inputs both searches exclude the input. The Lean theorems
+`one_insufficient` and `two_suffice` in `tests/terminal/Interview.lean`
+prove these facts about the selector's predictions. The CLI can choose
+different follow-up questions as it narrows the candidates.
+
+Use 1 to 32 objects, each with exactly `xs` (up to 16 signed 32-bit
+integers), `key` (signed 32-bit integer) and `expected` (a natural number
+or null). These limits bound the example checks only.
+
 ## What the theorem says
 
 For every admitted integer slice, key, runtime memory with a valid base

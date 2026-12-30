@@ -2,22 +2,24 @@ import Theseus.Terminal.Audit
 import Theseus.Terminal.Session
 import Theseus.Terminal.Playback
 import Theseus.Terminal.Repair
+import Theseus.Terminal.QueryExamples
 
 namespace Theseus.Terminal
 open Lean System
 
-def commands := ["doctor","install","start","init","inspect","generate","check","goals","explain",
+def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
   "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
-  theseus start --target NEW --function SIGNATURE [--contract NAME] [--preview]
+  theseus spec [--examples FILE]             narrow query contracts before import
+  theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
-  theseus generate --contract NAME            write a query spec and proof for review
+  theseus generate [--contract NAME] [--examples FILE]  write a query spec and proof for review
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
   theseus check [--changed | --fresh]         feedback only
   theseus goals | explain ID | suggest ID | profile
@@ -41,6 +43,7 @@ structure Options where
   index : Option Nat := none
   query : Option String := none
   contract : Option Query.Kind := none
+  examples : Option String := none
   preview : Bool := false
   apply : Bool := false
   fresh : Bool := false
@@ -85,6 +88,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
+  | "--examples" :: v :: xs => do
+    unless ["spec","start","generate"].contains op && !v.isEmpty && !v.startsWith "--" do
+      reject "invalid_input" "Use spec, start or generate --examples FILE"
+    parse op {o with examples := some v} xs
   | "--apply" :: xs => if op == "generate" then parse op {o with apply := true} xs else reject "invalid_input" guide
   | "--with-model-laws" :: xs =>
     if op == "install" && !o.modelLaws then parse op {o with modelLaws := true} xs
@@ -104,18 +111,19 @@ private def parse (op : String) (o : Options) : List String → IO Options
 
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
-      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview"] do
+      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  if args.contains "--contract" && args.contains "--apply" then
+  if (args.contains "--contract" || args.contains "--examples") && args.contains "--apply" then
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
-  if args.contains "--target" && ["doctor","install"].contains op then
+  if args.contains "--target" && ["doctor","install","spec"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
   parse op {} args
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
+  if op == "spec" then return ← Query.suggest o.examples
   let rt ← runtime
   if op == "doctor" then
     return (← rt.doctor).mergeObj (obj [("commands",toJson commands),("session",toJson
@@ -128,13 +136,13 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let some target := o.target | reject "invalid_input" "Use start --target NEW --function SIGNATURE"
     let some query := o.query | reject "invalid_input" "Supply --function SIGNATURE"
     if query.trimAscii.isEmpty || query.startsWith "--" then reject "invalid_input" "Supply --function SIGNATURE"
-    return ← Project.start rt target query o.file o.unit o.index o.contract o.preview
+    return ← Project.start rt target query o.file o.unit o.index (← Query.resolve o.contract o.examples) o.preview
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
   let p ← load rt o.target
   if op == "inspect" then return ← p.inspect o.query
-  if op == "generate" then return ← p.generate o.apply o.contract
+  if op == "generate" then return ← p.generate o.apply (← Query.resolve o.contract o.examples)
   if op == "cancel" then return ← Session.cancel p
   let p ← match o.bundle with
     | none => p.refresh
@@ -192,6 +200,14 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if code == "preview" then
     IO.println (str r "spec")
     IO.println (str r "proof")
+  let question := field r "question"
+  if !question.isNull then
+    IO.println s!"For {(field question "xs").compress} with key {field question "key"}, which answer fits?"
+    for answer in rows question "answers" do
+      let outcome := field answer "expected"
+      let label := if outcome.isNull then "outside domain" else outcome.compress
+      IO.println s!"  {label}  {(field answer "contracts").compress}"
+  if code == "inconsistent" then IO.println (field r "predictions").compress
   if ["inspect","init","start"].contains op then
     let e := field r "entry"
     if !e.isNull then IO.println s!"{str e "database"} [{num e "index"}] {str e "file"} {field e "flags"}"

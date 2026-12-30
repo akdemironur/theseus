@@ -1,0 +1,96 @@
+import Theseus.Terminal.Query
+
+/-! Interview the author about a query independently of any implementation.
+    Null is an explicit domain exclusion, never an unknown expected value. -/
+namespace Theseus.Terminal.Query
+open Lean
+
+private def parseSample (j : Json) : Except String Sample := do
+  unless (← j.getObj?).size == 3 do throw "Expected exactly xs, key and expected"
+  let xs : List Int ← fromJson? (← j.getObjVal? "xs")
+  let key ← (← j.getObjVal? "key").getInt?
+  let result ← j.getObjVal? "expected"
+  let expected ← if result.isNull then pure none else some <$> result.getNat?
+  unless xs.length ≤ 16 do throw "Use at most 16 elements per example"
+  unless (key :: xs).all (fun n => -2147483648 ≤ n && n ≤ 2147483647) do
+    throw "Elements and key must be signed 32-bit integers"
+  return ⟨xs, key, expected⟩
+
+private def readSamples (file : Option String) : IO (List Sample) := do
+  let some path := file | return []
+  let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
+  unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
+  data.toList.zipIdx.mapM fun (j,i) => do
+    match parseSample j with
+    | .ok row => return row
+    | .error why => reject "invalid_input" s!"Example {i}. {why}" [("index",toJson i)]
+
+def predict (xs : List Int) (key : Int) (kind : Kind) : Option Nat := do
+  if kind.sorted then guard (xs.Pairwise (· ≤ ·))
+  return match kind with
+    | .equal => xs.count key
+    | .ne => xs.countP (· != key)
+    | .lt => xs.countP (· < key)
+    | .le => xs.countP (· ≤ key)
+    | .gt => xs.countP (· > key)
+    | .ge => xs.countP (· ≥ key)
+    | .lower => xs.findIdx (key ≤ ·)
+    | .upper => xs.findIdx (key < ·)
+
+private def probes : Nat → List (List Int)
+  | 0 => [[]]
+  | n+1 => (probes n).flatMap fun xs => [-1,0,1].map (· :: xs)
+
+/-- Minimize the largest remaining group. Use the shortest input on a tie.
+    Predictions are about the contracts only. No C++ input is executed. -/
+private def question (options : List Kind) : Json := Id.run do
+  let mut best := options.length
+  let mut result := Json.null
+  for n in [1:5] do
+    for xs in probes n do
+      let predictions := options.map (predict xs 0)
+      let answers := predictions.eraseDups
+      let worst := answers.foldl (fun k a => max k (predictions.count a)) 0
+      if worst ≥ best then continue
+      let groups := answers.map fun answer =>
+        let left := options.filter fun kind => predict xs 0 kind == answer
+        obj [("expected",toJson answer),("contracts",toJson (left.map Kind.name))]
+      result := obj [("xs",toJson xs),("key",toJson 0),("answers",toJson groups),
+        ("maxRemaining",toJson worst)]
+      best := worst
+      if best == 1 then return result
+  return result
+
+private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) := do
+  let mut left := options
+  for (row,i) in samples.zipIdx do
+    let matchesRow := left.filter fun k => predict row.xs row.key k == row.expected
+    if matchesRow.isEmpty then
+      let predictions := left.map fun k => obj [("name",js k.name),("expected",toJson (predict row.xs row.key k))]
+      reject "inconsistent" s!"Example {i} rules out every remaining contract. Check the examples or write a custom spec."
+        [("index",toJson i),("predictions",toJson predictions),("expected",toJson row.expected)]
+    left := matchesRow
+  return left
+
+private def choices (options : List Kind) :=
+  [("candidates",toJson (options.map Kind.name)), ("question",question options),
+   ("next",js "Add the intended answer (replace a redundant example at the 32-row limit) or choose --contract when generating. Null excludes this input from the domain.")]
+
+def suggest (file : Option String) : IO Json := do
+  let samples ← readSamples file
+  let options ← compatible kinds samples
+  let fields := if let [kind] := options then
+      [("decision",js "unique"),("candidates",toJson [kind.name]),("objective",js kind.objective),
+       ("next",js s!"Review {kind.name} with theseus start --preview and the same examples.")]
+    else ("decision",js "ambiguous") :: choices options
+  return status "suggestions" (("examples",toJson samples.length) :: fields)
+
+def resolve (kind : Option Kind) (file : Option String) : IO (Option Intent) := do
+  if kind.isNone && file.isNone then return none
+  let samples ← readSamples file
+  let options ← compatible (if let some k := kind then [k] else kinds) samples
+  let [chosen] := options
+    | reject "ambiguous_contract" "Several contracts match. No files generated." (choices options)
+  return some ⟨chosen,samples⟩
+
+end Theseus.Terminal.Query

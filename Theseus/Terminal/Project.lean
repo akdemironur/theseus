@@ -148,7 +148,7 @@ def refresh (p : Project) : IO Project := do
   p.syncImport false false
   return p
 
-private def prepare (p : Project) (fn : Func) (contract : Option Query.Kind) : IO Query.Template := do
+private def prepare (p : Project) (fn : Func) (contract : Option Query.Intent) : IO Query.Template := do
   if let some kind := contract then return ← Query.prepare kind p.decl fn
   let (spec, proof, choices) := draft p.decl
   return ⟨spec, proof, .null, choices⟩
@@ -174,14 +174,14 @@ private def materialize (p : Project) (template : Query.Template) (apply : Bool)
     ("directory",js p.dir.toString),("choices",toJson template.review),
     ("next",js s!"theseus check --target {p.target} --json")]))
 
-def generate (p : Project) (apply : Bool) (contract : Option Query.Kind := none) : IO Json := do
+def generate (p : Project) (apply : Bool) (contract : Option Query.Intent := none) : IO Json := do
   let (p, fn) ← p.reselect
   p.materialize (← p.prepare fn contract) apply
 
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
-    (contract : Option Query.Kind) (preview : Bool) : IO Json := do
+    (contract : Option Query.Intent) (preview : Bool) : IO Json := do
   checkTarget name
   let before ← currentConfig
   let dir := (← IO.currentDir)/"verification"/name
