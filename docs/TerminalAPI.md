@@ -41,6 +41,7 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `inspect --json` | `{"status":"candidates","candidates":[{"qualified":"lower_bound"}]}` | Select by `signature`. Ambiguous and missing declarations need an explicit choice or a compiled instantiation. |
 | `inspect --target search --function 'lower_bound(int const*, int, int)' --json` | `{"status":"selected","signature":"lower_bound(const int *, int, int)","result":"int","receiver":null}` | Inspect parameters, owner, file, line, included and excluded definitions, layouts and translation. |
 | `generate --json` | `{"status":"generated","created":["Spec.lean","Proof.lean"]}` | Read `choices`, check the memory bindings and supply the intent. |
+| `generate --contract count-equal --json` | `{"status":"generated","contract":{"name":"count-equal","roles":["data","length","key"],"slots":5}}` | Review [the domain, objective and parameter roles](QueryContracts.md). Run `check`, then `lock` and `trust` for the reviewed statement. |
 | `lock --json` | `{"status":"locked","lock":"…","statement":["…"]}` | Compare the statement, model and spec with the request. Preserve the lock separately for evaluation. |
 | `goals --json` | `{"status":"open","module":"Proof","goals":[{"id":"G","target":"Claim program"}]}` | Use the latest ID at a `cpp_inspect` checkpoint. Read `diagnostics` even when there are no checkpoints. |
 | `explain G --json` | `{"status":"context","goal":{"path":[],"phase":"proof"}}` | Inspect binders, premise, guards and ownership. |

@@ -439,7 +439,7 @@ private def diagnostics (acc : Closure) (msg : String) : Fields :=
     return path
   [("chain", toJson (path.getD [])), ("paths", toJson (acc.paths.map Prod.snd))]
 
-private def render (cat : Catalog) (d : Decl) : IO Json := do
+private def render (cat : Catalog) (d : Decl) : IO (Json × Func) := do
   -- Darwin spells the entry point "_main" in mangledName. Keep that
   -- symbol intact and also recognize the global source declaration.
   if d.key == "main" || d.qualified == "main" then
@@ -474,12 +474,14 @@ private def render (cat : Catalog) (d : Decl) : IO Json := do
       ("layoutRequired", toJson (needed.any (·.qualified == r.qualified)))] ++ location r.file r.node
   let points := acc.funcs.toList.zipIdx.flatMap fun (fn,i) =>
     occurrences fn 1024 (toString i) ((body fn.node).getD fn.node)
-  return Json.mkObj <| d.fields ++ [
+  let some fn := p.funcs.find? (·.name == d.key) | fail "Missing selected function"
+  let report := Json.mkObj <| d.fields ++ [
     ("source", .str source), ("occurrences", toJson points),
     ("included", toJson (acc.funcs.map (fun f => Json.mkObj f.fields))),
     ("owners", toJson owners), ("modeledSymbols", toJson (p.funcs.map Func.name)),
     ("paths", toJson (acc.paths.map Prod.snd)),
     ("layouts", toJson (layouts.map Decl.qualified)), ("excluded", toJson excluded)]
+  return (report, fn)
 
 private def clang (entry : Json) (args : Array String) : IO String := do
   let flags ← IO.ofExcept (Lean.fromJson? (field entry "flags") : Except String (Array String))
@@ -495,7 +497,7 @@ private def clang (entry : Json) (args : Array String) : IO String := do
 
 /-- Use -MM for declaration-root selection only. The build receipt always
 includes **all** -M dependencies, including system and omitted definitions. -/
-def select (entry : Json) (query : Option String) : IO Json := do
+private def catalog (entry : Json) : IO Catalog := do
   let deps ← clang entry #["-MM","-MT","unit"]
   let paths ← IO.ofExcept (Terminal.Database.makeWords deps)
   let mut files : Files := []
@@ -518,7 +520,16 @@ def select (entry : Json) (query : Option String) : IO Json := do
     let origins ← IO.ofExcept (locations 1024 {last := start} j)
     last := origins.last
     cat ← IO.ofExcept (visit files origins 128 f "" "" [] cat j)
-  let some query := query | return Json.mkObj (choices cat.candidates)
+  return cat
+
+/-- Keep the selected definition available for structural analysis without
+    serializing Clang's temporary identifiers into the translation receipt. -/
+def selectFunction (entry : Json) (query : String) : IO (Json × Func) := do
+  let cat ← catalog entry
   render cat (← choose cat query)
+
+def select (entry : Json) (query : Option String) : IO Json := do
+  if let some q := query then return (← selectFunction entry q).1
+  return Json.mkObj (choices (← catalog entry).candidates)
 
 end Theseus.Frontend.Project

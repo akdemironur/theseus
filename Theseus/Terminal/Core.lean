@@ -170,7 +170,7 @@ private def sdkFiles : List String :=
   (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map
     fun name => s!"licenses/{name}.txt") ++
   (["Terminal", "TerminalAPI", "TerminalProof", "TerminalTroubleshooting", "CompilationDatabase",
-    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback", "Repairability", "Trust"].map
+    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback", "Repairability", "Trust", "QueryContracts"].map
     fun name => s!"docs/{name}.md") ++
   sample "audit" ("flag.cpp" :: proof) ++
   sample "calendar" (proof ++ ["selector.cpp", "Provider.lean", "check.sh", "caller/Client.lean",

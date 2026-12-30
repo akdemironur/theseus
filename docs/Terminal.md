@@ -23,6 +23,10 @@ After `generate`, you can also [check whether editing a helper can fix the progr
 
 ## Quickstart
 
+For a count or binary search you can [generate both author files from a
+named contract](QueryContracts.md) without writing Lean. The walkthrough
+below shows how to edit them by hand and explore unfinished goals.
+
 Find the first index whose element is at least the key, or the length when
 none qualifies. Require sorted signed integers, preserve the input and allow
 duplicates and empty views. This exercise starts with just C++ and CMake.

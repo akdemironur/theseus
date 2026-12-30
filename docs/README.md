@@ -8,6 +8,7 @@ when you need a specific subsystem.
 
 | Document | When to read it |
 | --- | --- |
+| [Query contracts](QueryContracts.md) | Generate a spec and proof for a count or binary search in your own CMake build, then check the semantic theorem. |
 | [Repairability](Repairability.md) | Prove no C++ patch inside a function can fix a bug, localize mandatory edit sites, and certify minimum channel bits. |
 | [Invariant discovery](InvariantDiscovery.md) | Prove observation/operator impossibility, symbolic read-cost lower bounds, and learn loop invariants while `App.result` is open. |
 | [Loop invariant diagnosis](InvariantDiagnosis.md) | Refute weak loop invariants on `count_equal` in Lean *before* proving the C++ program is correct. |

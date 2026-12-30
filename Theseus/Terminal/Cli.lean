@@ -15,6 +15,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
+  theseus generate --contract NAME            write a query spec and proof for review
+    count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
   theseus check [--changed | --fresh]         feedback only
   theseus goals | explain ID | suggest ID | profile
   theseus lock [--update-source | --revision] freeze the reviewed claim
@@ -36,6 +38,7 @@ structure Options where
   unit : Option String := none
   index : Option Nat := none
   query : Option String := none
+  contract : Option Query.Kind := none
   apply : Bool := false
   fresh : Bool := false
   detail : Bool := false
@@ -74,6 +77,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
     if op == "init" then parse op {o with file := v} xs else reject "invalid_input" guide
   | "--function" :: v :: xs =>
     if op == "inspect" then parse op {o with query := v} xs else reject "invalid_input" guide
+  | "--contract" :: v :: xs => do
+    if op != "generate" then reject "invalid_input" "Use generate --contract NAME"
+    parse op {o with contract := some (← Query.parse v)} xs
   | "--apply" :: xs => if op == "generate" then parse op {o with apply := true} xs else reject "invalid_input" guide
   | "--with-model-laws" :: xs =>
     if op == "install" && !o.modelLaws then parse op {o with modelLaws := true} xs
@@ -93,10 +99,12 @@ private def parse (op : String) (o : Options) : List String → IO Options
 
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
-      "--bundle","--request","--out","--depth","--arity","--nodes"] do
+      "--bundle","--request","--out","--depth","--arity","--nodes","--contract"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
+  if args.contains "--contract" && args.contains "--apply" then
+    reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
   if args.contains "--target" && ["doctor","install"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
   parse op {} args
@@ -116,7 +124,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
   let p ← load rt o.target
   if op == "inspect" then return ← p.inspect o.query
-  if op == "generate" then return ← p.generate o.apply
+  if op == "generate" then return ← p.generate o.apply o.contract
   if op == "cancel" then return ← Session.cancel p
   let p ← match o.bundle with
     | none => p.refresh

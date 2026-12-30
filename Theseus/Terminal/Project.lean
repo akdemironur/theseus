@@ -1,5 +1,6 @@
 import Theseus.Frontend.Project
 import Theseus.Terminal.Draft
+import Theseus.Terminal.Query
 import Theseus.Terminal.Tasks
 
 namespace Theseus.Terminal
@@ -80,14 +81,14 @@ def summary (p : Project) : Json := obj <|
   [("target",js p.target),("entry",p.entry)] ++
   ["signature","file","line","result","key","translation"].map fun k => (k,field p.decl k)
 
-def translate (p : Project) (query : String) : IO Project := do
+private def translate (p : Project) (query : String) : IO (Project × Func) := do
   let ev ← Database.evidence p.entry
-  let raw ← Frontend.Project.select p.entry (some query)
+  let (raw, fn) ← Frontend.Project.selectFunction p.entry query
   if (← Database.evidence p.entry) != ev then reject "stale" "Build changed during translation"
   let decl := (without raw ["source"]).mergeObj (obj [("build",ev),("schema",js schema)])
   let code := "-- Theseus source " ++ (← sha decl.compress) ++ "\n" ++ str raw "source" ++
     "\ndef App.symbol : String := " ++ reprStr (str raw "key") ++ "\n"
-  return {p with code, decl := decl.setObjVal! "translation" (js (← sha code))}
+  return ({p with code, decl := decl.setObjVal! "translation" (js (← sha code))}, fn)
 
 private def selection (d : Json) := obj (["signature","key","result","file"].map fun k => (k,field d k))
 
@@ -95,18 +96,21 @@ def inspect (p : Project) (query : Option String) : IO Json := do
   let some q := query | do
     discard <| Database.evidence p.entry
     return (status "candidates" [("entry",p.entry)]).mergeObj (← Frontend.Project.select p.entry none)
-  let s ← p.translate q
+  let (s, _) ← p.translate q
   let targets := (field p.cfg "targets").setObjVal! p.target (selection s.decl)
   write configFile (p.cfg.mergeObj (obj [("active",js p.target),("targets",targets)]))
   return ((status "selected" [("next",js s!"theseus generate --target {p.target}")]).mergeObj
     s.summary).mergeObj s.decl
 
-def refresh (p : Project) (generate apply : Bool := false) : IO Project := do
+private def reselect (p : Project) : IO (Project × Func) := do
   let sel := field (field p.cfg "targets") p.target
   if sel.isNull then reject "missing_input" "Run theseus inspect --function SIGNATURE --target NAME"
-  let p ← p.translate (str sel "signature")
+  let (p, fn) ← p.translate (str sel "signature")
   unless selection p.decl == sel do
     reject "stale" "Declaration changed. Repeat inspect." [("old",sel),("new",selection p.decl)]
+  return (p, fn)
+
+private def syncImport (p : Project) (generate apply : Bool) : IO Unit := do
   let imp := p.dir/"Imported.lean"
   let metadata := p.dir/"source.json"
   let present ← imp.pathExists
@@ -118,17 +122,43 @@ def refresh (p : Project) (generate apply : Bool := false) : IO Project := do
     if (← sha text) != str old "translation" then
       reject "stale" "Imported.lean edited. Move the generated pair aside and regenerate."
         [("diff",js (← difference text p.code))]
-    if old == p.decl && text == p.code then return p
+    if old == p.decl && text == p.code then return
     unless generate && apply do
       reject "stale" s!"Review changes and run theseus generate --apply --target {p.target}"
         [("diff",js (← difference text p.code)),("provenance",js (← difference old.pretty p.decl.pretty))]
   else if !generate then reject "missing_input" s!"Run theseus generate --target {p.target}"
   save imp p.code
   write metadata p.decl
+
+def refresh (p : Project) : IO Project := do
+  let (p, _) ← p.reselect
+  p.syncImport false false
   return p
 
-def generate (p : Project) (apply : Bool) : IO Json := do
-  let p ← p.refresh true apply
+private def generateQuery (p : Project) (template : Query.Template) : IO Json := do
+  let files := [("Spec.lean",template.spec),("Proof.lean",template.proof)]
+  let existing ← files.filterM fun (name, _) => (p.dir/name).pathExists
+  if existing.isEmpty then
+    if (← (p.dir/"contract.lock.json").pathExists) || (← (p.dir/"tasks.json").pathExists) then
+      reject "conflict" "This target already has a lock or proof tasks. Restore the author files or use a new target."
+  else
+    unless existing.length == files.length &&
+        (← existing.allM fun (name, body) => do return (← IO.FS.readFile (p.dir/name)) == body) do
+      reject "conflict" "Existing Spec.lean or Proof.lean differs or is missing. Choose a new target or keep editing this pair."
+  p.syncImport true false
+  if existing.isEmpty then
+    for (name, body) in files do
+      IO.FS.withFile (p.dir/name) .writeNew fun h => h.putStr body
+  return p.summary.mergeObj (status "generated" [
+    ("created",toJson (if existing.isEmpty then files.map Prod.fst else [])),
+    ("directory",js p.dir.toString),("contract",template.report),("choices",toJson template.review),
+    ("next",js s!"theseus check --target {p.target} --json")])
+
+def generate (p : Project) (apply : Bool) (contract : Option Query.Kind := none) : IO Json := do
+  let (p, fn) ← p.reselect
+  if let some kind := contract then
+    return ← p.generateQuery (← Query.prepare kind p.decl fn)
+  p.syncImport true apply
   let (spec,proof,choices) := draft p.decl
   let mut created := #[]
   for (name,text) in [("Spec.lean",spec),("Proof.lean",proof)] do
