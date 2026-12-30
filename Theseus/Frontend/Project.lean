@@ -1,4 +1,5 @@
 import Theseus.Frontend.Import
+import Theseus.Frontend.Enumerators
 import Theseus.Terminal.Database
 
 /-! Declaration selection in one Clang 22 translation unit.
@@ -107,6 +108,7 @@ private abbrev Files := List (String × Header.File)
 
 private structure Catalog where
   files : Files := []
+  enumerators : Enumerators.Table := {}
   functions : Array Decl := #[]
   records : Array Decl := #[]
   startup : Array Decl := #[]
@@ -172,6 +174,9 @@ private def visit (files : Files) (origins : Origins) : Nat → Header.File → 
       scope := scope ++ (if name.isEmpty then "(anonymous)" else name) ++ "::"
       cat := {cat with contexts := cat.contexts.insert (str j "id") (scope,owner)}
     | "LinkageSpecDecl" | "FriendDecl" => pure ()
+    | "EnumDecl" =>
+      if owner.isEmpty then return cat
+      return {cat with enumerators := Enumerators.collect cat.enumerators j}
     | "TypeAliasDecl" | "TypedefDecl" =>
       return {cat with typeNames := cat.typeNames.push (scope ++ name)}
     | "VarTemplateDecl" => pure ()
@@ -244,7 +249,7 @@ private def choose (cat : Catalog) (query : String) : IO Decl := do
   fail s!"No concrete definition for {query}. Supply a compiled caller or selector that includes the header and instantiates the desired specialization."
     (choices (candidates.filter fun d => str d.node "name" == name)) "missing_input"
 
-private def occurrence (d : Decl) (path : String) (j : Json) : Json :=
+private def occurrence (enums : Enumerators.Table) (d : Decl) (path : String) (j : Json) : Json :=
   let f := d.file
   let r := field j "range"
   let first := field r "begin"
@@ -254,15 +259,19 @@ private def occurrence (d : Decl) (path : String) (j : Json) : Json :=
   let bytes := f.source.bytes.extract (num a "offset") (num b "offset" + num b "tokLen")
   let accuracy := if !(field first "expansionLoc").isNull || !(field stop "expansionLoc").isNull
     then "macro_expansion" else "source"
-  Json.mkObj <| [("path", .str path), ("key", .str d.key), ("signature", .str d.signature),
+  let facts : Fields := match Enumerators.resolve? enums j with
+    | none => []
+    | some c => [("enumerator", Json.mkObj [
+        ("name", .str c.name), ("type", .str c.ty), ("value", toJson c.value)])]
+  Json.mkObj <| facts ++ [("path", .str path), ("key", .str d.key), ("signature", .str d.signature),
     ("kind", .str (kind j)), ("opcode", field j "opcode"),
     ("accuracy", .str accuracy), ("expression", toJson (String.fromUTF8? bytes))] ++ location f j
 
-private def occurrences (d : Decl) : Nat → String → Json → List Json
+private def occurrences (enums : Enumerators.Table) (d : Decl) : Nat → String → Json → List Json
   | 0, _, _ => []
   | n+1, path, j =>
-    let xs := (children j).zipIdx.flatMap fun (child,i) => occurrences d n s!"{path}.{i}" child
-    if (field (position j) "offset").isNull then xs else occurrence d path j :: xs
+    let xs := (children j).zipIdx.flatMap fun (child,i) => occurrences enums d n s!"{path}.{i}" child
+    if (field (position j) "offset").isNull then xs else occurrence enums d path j :: xs
 
 private inductive Need where
   | function (key : String)
@@ -471,7 +480,10 @@ private def render (cat : Catalog) (d : Decl) : IO (Json × Func) := do
   let needed := cat.records.filter fun d => acc.layouts.any (·.qualified == d.qualified)
   let .ok layouts := needed.mapM (fun r => projectLayout r keys)
     | fail "Unsupported record projection"
-  let directRows ← match acc.directRows.mapM (scopedStatic cat) with
+  let prepare := fun (d : Decl) => do
+    let d ← scopedStatic cat d
+    pure {d with node := ← Enumerators.project cat.enumerators 1024 d.node}
+  let directRows ← match acc.directRows.mapM prepare with
     | .ok rows => pure rows
     | .error message => fail message (diagnostics acc message)
   let rows := (directRows ++ layouts).toList
@@ -495,7 +507,7 @@ private def render (cat : Catalog) (d : Decl) : IO (Json × Func) := do
     return some <| Json.mkObj <| [("owner", .str r.qualified), ("aliases", toJson aliases),
       ("layoutRequired", toJson (needed.any (·.qualified == r.qualified)))] ++ location r.file r.node
   let points := acc.funcs.toList.zipIdx.flatMap fun (fn,i) =>
-    occurrences fn 1024 (toString i) ((body fn.node).getD fn.node)
+    occurrences cat.enumerators fn 1024 (toString i) ((body fn.node).getD fn.node)
   let some fn := p.funcs.find? (·.name == d.key) | fail "Missing selected function"
   let report := Json.mkObj <| d.fields ++ [
     ("source", .str source), ("occurrences", toJson points),

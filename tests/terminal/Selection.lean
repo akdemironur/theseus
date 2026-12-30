@@ -56,6 +56,49 @@ int global = 1;
 int hidden() { return global; }
 "
 
+private def checkEnums (dir : FilePath) (entry : Json) : IO Unit := do
+  -- The two R declarations share a source location. Only their instantiated
+  -- declaration IDs distinguish the indices. The unused sibling is implicit.
+  IO.FS.writeFile (dir / "unit.cpp") "template<int N> struct Order {
+    enum Channel { R = N * 2, unused };
+};
+int difference(const int* p) { return p[Order<0>::R] - p[Order<1>::R]; }
+int signedIndex() { return Order<1>::R; }
+unsigned unsignedIndex() { return Order<2>::R; }
+struct Other {
+    enum class Scoped { S = 1 };
+    enum Fixed : unsigned { F = 1 };
+    enum Wide { W = 2147483648u };
+    enum Negative { M = -1 };
+};
+int implicitIndex(const int* p) { return p[Order<0>::unused]; }
+int scoped() { return static_cast<int>(Other::Scoped::S); }
+unsigned fixed() { return Other::F; }
+unsigned wide() { return Other::W; }
+int negative() { return Other::M; }
+int runtime(const int* p) { Order<1>::Channel c = Order<1>::R; return p[c]; }
+"
+  let (report, fn) ← Project.selectFunction entry "difference"
+  let points ← IO.ofExcept (field report "occurrences").getArr?
+  let evidence := points.filterMap fun p => (field (field p "enumerator") "value").getNat?.toOption
+  ensure (evidence == #[0, 2]) "missing enumerator values in the source receipt"
+  let .block [.ret (some (.binary _ "-" lhs rhs))] := fn.body
+    | throw (IO.userError "missing indexed subtraction")
+  for (arg, expected) in [(lhs, (0 : Int)), (rhs, 2)] do
+    let .cast _ "LValueToRValue" (.binary _ "[]" _ (.lit _ n)) := arg
+      | throw (IO.userError "expected a literal channel index")
+    ensure (n == expected) "confused enumerators across specializations"
+  let (_, signed) ← Project.selectFunction entry "signedIndex"
+  let .block [.ret (some (.lit i 2))] := signed.body
+    | throw (IO.userError "missing signed enumerator")
+  ensure (i.ty == .int) "wrong signed enumerator type"
+  let (_, unsigned) ← Project.selectFunction entry "unsignedIndex"
+  let .block [.ret (some (.cast u "IntegralCast" (.lit v 4)))] := unsigned.body
+    | throw (IO.userError "lost unsigned enumerator conversion")
+  ensure (u.ty == .uint && v.ty == .int) "wrong unsigned enumerator type"
+  for name in ["implicitIndex", "scoped", "fixed", "wide", "negative", "runtime"] do
+    discard <| expect entry name "unsupported"
+
 def main : IO Unit := IO.FS.withTempDir fun dir => do
   checkIdentities
   IO.FS.createDirAll (dir / "my headers")
@@ -252,4 +295,5 @@ int id(unsigned int x) { return 1; }
   let last ← Project.select entry (some "g()")
   ensure ((str last "file").endsWith "/unit.cpp" && field last "line" == toJson 4)
     "lost origin after a split namespace"
+  checkEnums dir entry
   IO.println "Selection passed. Overload, instantiation, layout, exclusion and rejection controls checked."

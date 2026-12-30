@@ -276,6 +276,19 @@ This needs no receiver layout. A local alias that shadows the class alias,
 a conflict with a known type, or an unsupported scalar such as `short`
 fails translation. A separately defined method cannot rely on this lookup.
 
+For direct functions, the projector also recognizes a limited use of
+unscoped class enumerators. It matches a unique declaration ID, name and
+enum type. Clang must provide an explicit evaluated `ConstantExpr` whose
+value lies in `[0, 2147483647]`. One surrounding conversion to `int` or
+`unsigned int` at the declaration is allowed. A direct array index or an
+implicit conversion to `int` becomes an integer literal. A conversion to
+`unsigned int` keeps the cast around the literal. The original reference
+in `source.json` retains the source text and an `enumerator` object with
+the name, type and numeric value. Clang's temporary IDs stay local to the
+translation. Scoped enums, a fixed underlying type, implicit enumerators,
+negative values and enum objects remain outside this rule. A class with
+an enum need not have an imported layout to supply a constant.
+
 Keep these limits in mind.
 
 * Supply an actual compiled caller or selector for a missing specialization.
