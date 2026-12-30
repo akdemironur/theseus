@@ -186,7 +186,19 @@ private def readPart (idx : Index) (decls : List (Source × Json)) : Check Progr
     | "TypeAliasDecl" | "TypedefDecl" =>
       let _ ← readTy s idx j 32 (qual j)
     | "FunctionDecl" =>
-      if let some fn ← readFunction s idx j then funcs := fn :: funcs
+      -- Projected static methods have no receiver. Resolve only their own
+      -- scalar aliases, locally to this declaration and its body.
+      let aliases := (Aliases.forRecord j).filter fun (_, target) =>
+        ["bool","unsigned char","int","unsigned int","long","unsigned long",
+          "long long","unsigned long long","float","double"].contains target
+      for (name, target) in aliases do
+        -- Some short names such as uint8_t have built-in interpretations
+        -- under pointers. Never let one override a different class type.
+        if let .ok prior := readTy s idx j 32 name then
+          unless prior == (← readTy s idx j 32 target) do
+            s.reject j s!"class alias shadows a known type '{name}'"
+      let localIdx := {idx with aliases := aliases ++ idx.aliases}
+      if let some fn ← readFunction s localIdx j then funcs := fn :: funcs
     | "CXXRecordDecl" =>
       if flag j "completeDefinition" && str j "tagUsed" != "union" then
         let (r, methods) ← readRecord s idx j

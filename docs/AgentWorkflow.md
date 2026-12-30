@@ -32,3 +32,10 @@ own translation unit. Check the model assumptions before replaying the proof.
    and the [semantic boundary and empty-kernel replay](Trust.md).
    Record coverage gaps and external translation assumptions with the
    theorem. A library-profile proof has a different boundary.
+
+## Import a Mapnik specialization
+
+The [Mapnik Source Over method](https://github.com/mapnik/mapnik/blob/83956155128ab61b7292eedd0a623e21dd6d5b2f/deps/agg/include/agg_pixfmt_rgba.h#L842-L858)
+uses a class-local `value_type` alias. [Selection](Selection.md) resolves the
+alias for each concrete class. The [regression](../tests/terminal/Selection.lean)
+checks two element types in one caller and rejects shadowing and unsupported types.

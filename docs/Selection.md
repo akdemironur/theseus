@@ -266,6 +266,16 @@ The regression in `tests/terminal/Selection.lean` checks that
 `(++x, m).positive(x)` fails with `unsupported callee`, preserving the
 requirement to account for the increment.
 
+For an inline static method of a concrete class template specialization,
+the projector matches both the owner and the method's Clang declaration
+ID. It takes preceding typedefs and type aliases from that specialization.
+The reader uses the supported scalar aliases only while translating that
+method. For example, two calls with the same spelling `value_type *` can
+have distinct `unsigned char *` and `int *` parameters in one program.
+This needs no receiver layout. A local alias that shadows the class alias,
+a conflict with a known type, or an unsupported scalar such as `short`
+fails translation. A separately defined method cannot rely on this lookup.
+
 Keep these limits in mind.
 
 * Supply an actual compiled caller or selector for a missing specialization.

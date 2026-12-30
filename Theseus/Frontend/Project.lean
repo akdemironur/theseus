@@ -439,6 +439,25 @@ private def diagnostics (acc : Closure) (msg : String) : Fields :=
     return path
   [("chain", toJson (path.getD [])), ("paths", toJson (acc.paths.map Prod.snd))]
 
+/-- An inline static member is projected as a direct function. Keep the
+    concrete type declarations visible at its declaration even though its
+    owner needs no object layout. A qualified name alone is insufficient
+    to identify the specialization. -/
+private def scopedStatic (cat : Catalog) (d : Decl) : Check Decl := do
+  unless direct d.node && !(str d.node "id").isEmpty do return d
+  let owners := cat.records.filter fun r =>
+    r.qualified == d.owner && kind r.node == "ClassTemplateSpecializationDecl" &&
+    (children r.node).any (fun m => str m "id" == str d.node "id")
+  if owners.isEmpty then return d
+  let #[r] := owners | d.file.source.reject d.node "ambiguous static method owner"
+  let mut aliases := #[]
+  for m in children r.node do
+    if str m "id" == str d.node "id" then break
+    if ["TypedefDecl","TypeAliasDecl"].contains (kind m) then
+      checkAttributes r.file.source m
+      aliases := aliases.push m
+  return {d with node := d.node.setObjVal! "concreteAliases" (.arr aliases)}
+
 private def render (cat : Catalog) (d : Decl) : IO (Json × Func) := do
   -- Darwin spells the entry point "_main" in mangledName. Keep that
   -- symbol intact and also recognize the global source declaration.
@@ -452,7 +471,10 @@ private def render (cat : Catalog) (d : Decl) : IO (Json × Func) := do
   let needed := cat.records.filter fun d => acc.layouts.any (·.qualified == d.qualified)
   let .ok layouts := needed.mapM (fun r => projectLayout r keys)
     | fail "Unsupported record projection"
-  let rows := (acc.directRows ++ layouts).toList
+  let directRows ← match acc.directRows.mapM (scopedStatic cat) with
+    | .ok rows => pure rows
+    | .error message => fail message (diagnostics acc message)
+  let rows := (directRows ++ layouts).toList
   for a in rows do
     if rows.any (fun b => b.file.absolute != a.file.absolute && b.file.source.path == a.file.source.path) then
       fail s!"Ambiguous source label {a.file.source.path}"

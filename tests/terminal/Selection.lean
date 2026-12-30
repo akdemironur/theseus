@@ -190,6 +190,48 @@ int main() { return B<true>::f() + B<false>::f() + g<true>() + g<false>(); }
     field no "line" == toJson 1) "wrong boolean specialization"
   let checkFn ← Project.select entry (some "g<true>()")
   ensure (field checkFn "line" == toJson 4) "wrong explicit function specialization"
+  -- Clang can leave value_type* spelled identically in several static methods.
+  -- Each definition must use the aliases of its own instantiated class.
+  IO.FS.writeFile (dir / "unit.cpp") "struct Color { typedef unsigned char value_type; };
+struct Integer { typedef int value_type; };
+struct Small { typedef short value_type; };
+template<class ColorT> struct Compositor {
+    typedef ColorT color_type;
+    typedef typename color_type::value_type value_type;
+    static void blend_pix(value_type* p) { p[0] = 0; }
+    static void shadow(value_type* p) { using value_type = int; p[0] = 0; }
+};
+template<class T> struct Misleading {
+    using uint8_t = T;
+    static void write(uint8_t* p) { p[0] = 0; }
+};
+void conflict(unsigned char* p, int* q) {
+    Compositor<Color>::shadow(p);
+    Misleading<int>::write(q);
+}
+void blend(unsigned char* p) { Compositor<Color>::blend_pix(p); }
+void blend_both(unsigned char* p, int* q) {
+    Compositor<Color>::blend_pix(p);
+    Compositor<Integer>::blend_pix(q);
+}
+void blend_short(short* p) { Compositor<Small>::blend_pix(p); }
+"
+  let (blend, wrapper) ← Project.selectFunction entry "blend"
+  ensure (wrapper.params.map (·.ty) == [.ptr .uchar] &&
+    (← IO.ofExcept (field blend "included").getArr?).size == 2) "lost byte compositor call"
+  let (mixed, _) ← Project.selectFunction entry "blend_both"
+  let callees ← IO.ofExcept (field mixed "included").getArr?
+  ensure (callees.size == 3) "merged static specializations"
+  for (owner, ty) in [("Compositor<Color>", Theseus.Ty.uchar), ("Compositor<Integer>", .int)] do
+    let some method := callees.find? (fun d => str d "owner" == owner)
+      | throw (IO.userError s!"missing {owner} method")
+    let (_, fn) ← Project.selectFunction entry (str method "signature")
+    ensure (fn.params.map (·.ty) == [.ptr ty]) s!"wrong value_type in {owner}"
+  discard <| expect entry "Compositor<Small>::blend_pix" "unsupported"
+  let shadow ← expect entry "Compositor<Color>::shadow" "unsupported"
+  ensure ((str shadow "message").contains "shadows a class alias") "missed local shadow"
+  let collision ← expect entry "Misleading<int>::write" "unsupported"
+  ensure ((str collision "message").contains "shadows a known type") "lost redefined uint8_t"
   IO.FS.writeFile (dir / "unit.cpp") "template<unsigned X> int q() { return 1; }
 template<auto X> int h() { return 2; }
 int use() { return q<4294967295U>() + h<true>(); }
