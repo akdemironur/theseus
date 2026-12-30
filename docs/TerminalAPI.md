@@ -71,7 +71,9 @@ empty-kernel replay. The summary and previews are untrusted. Use
 `--target NAME` selects a saved target. Names begin with a letter and continue
 with letters, digits, underscores or hyphens. Without it, commands use the
 last selected target, initially `default`. `init` changes the common build
-selection. Change it explicitly when switching translation units. See the
+selection. Use `init --target NAME --tu FILE` to pin and activate a target
+with its own build entry. Subsequent changes to the default leave that
+target's selection intact. See the
 [flag profile](CompilationDatabase.md) and [provenance fields](Selection.md).
 
 ## Invariant diagnostics

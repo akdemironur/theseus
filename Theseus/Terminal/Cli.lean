@@ -12,7 +12,7 @@ def commands := ["doctor","install","init","inspect","generate","check","goals",
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
-  theseus init [--compile-commands PATH] [--tu FILE] [--entry INDEX]
+  theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
   theseus check [--changed | --fresh]         feedback only
@@ -97,7 +97,7 @@ private def options (op : String) (args : List String) : IO Options := do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  if args.contains "--target" && ["init","doctor","install"].contains op then
+  if args.contains "--target" && ["doctor","install"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
   parse op {} args
 
@@ -111,7 +111,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "install" then
     let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY [--with-model-laws]"
     return ← install rt dir o.modelLaws
-  if op == "init" then return ← init o.file o.unit o.index
+  if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
   let p ← load rt o.target

@@ -8,13 +8,36 @@ open Lean System
 def schema := "theseus.project/v1"
 def configFile : FilePath := ".theseus/project.json"
 
-def init (path unit : Option String) (index : Option Nat) : IO Json := do
+private def checkTarget (name : String) : IO Unit := do
+  unless valid (name.replace "-" "_") do reject "invalid_input" "Use a simple --target name"
+
+private def validEntry (j : Json) : Bool :=
+  (field j "entry").getNat?.isOk && !(str j "database").isEmpty &&
+    (str j "identity").length == 64 && (str j "identity").toList.all Char.isHexDigit
+
+/-- A missing map is a v1 project with only the shared build selection.
+    An explicitly malformed map must never silently redirect a target. -/
+private def targetEntries (cfg : Json) : IO Json := do
+  let .ok entries := cfg.getObjVal? "targetEntries" | return obj []
+  unless entries.getObj?.isOk do
+    reject "invalid_input" "Expected an object for targetEntries in .theseus/project.json"
+  return entries
+
+def init (path unit : Option String) (index : Option Nat) (target : Option String := none) : IO Json := do
+  if let some name := target then checkTarget name
   let e ← Database.selectEntry path unit index none
-  let cfg ← if ← configFile.pathExists then read configFile
+  let present ← configFile.pathExists
+  let cfg ← if present then read configFile
     else pure (obj [("schema",js schema),("targets",obj [])])
   unless str cfg "schema" == schema do reject "invalid_input" "Incompatible project schema"
-  write configFile (cfg.mergeObj (obj [("database",field e "database"),("entry",field e "index"),
-    ("identity",field e "id")]))
+  let pins ← targetEntries cfg
+  let binding := obj [("database",field e "database"),("entry",field e "index"),("identity",field e "id")]
+  let cfg := if present && target.isSome then cfg else cfg.mergeObj binding
+  if let some name := target then
+    unless validEntry cfg do reject "invalid_input" "Run theseus init to restore the default build entry"
+    write configFile ((cfg.setObjVal! "targetEntries" (pins.setObjVal! name binding)).setObjVal! "active" (js name))
+    return status "initialized" [("entry",e),("target",js name),("next",js s!"theseus inspect --target {name}")]
+  write configFile cfg
   return status "initialized" [("entry",e),("next",js "theseus inspect")]
 
 structure Project where
@@ -30,14 +53,24 @@ def load (rt : Runtime) (target : Option String) : IO Project := do
   unless ← configFile.pathExists do reject "missing_input" "Run theseus init from the application root"
   let cfg ← read configFile
   unless str cfg "schema" == schema do reject "invalid_input" "Incompatible project schema"
-  unless (field cfg "targets").getObj?.isOk && (field cfg "entry").getNat?.isOk &&
-      !(str cfg "identity").isEmpty && !(str cfg "database").isEmpty &&
+  unless (field cfg "targets").getObj?.isOk && validEntry cfg &&
       (!(cfg.getObjVal? "active").isOk || !(str cfg "active").isEmpty) do
     reject "invalid_input" "Invalid .theseus/project.json. Check the recorded selection and run init again."
   let name := target.getD ((field cfg "active").getStr?.toOption.getD "default")
-  unless valid (name.replace "-" "_") do reject "invalid_input" "Use a simple --target name"
-  let entry ← Database.selectEntry (some (str cfg "database")) none (some (num cfg "entry"))
-    (some (str cfg "identity"))
+  checkTarget name
+  let pin := (← targetEntries cfg).getObjVal? name
+  let binding := pin.toOption.getD cfg
+  unless validEntry binding do
+    reject "invalid_input" s!"Invalid build entry for {name}. Run theseus init --target {name}."
+  let entry ← try
+    Database.selectEntry (some (str binding "database")) none (some (num binding "entry"))
+      (some (str binding "identity"))
+  catch e =>
+    let err := diagnostic e
+    if pin.isOk && str err "status" == "stale" then
+      reject "stale" s!"Build entry changed for {name}. Review choices and run init --target {name} --compile-commands PATH --entry INDEX"
+        [("target",js name),("database",field binding "database"),("choices",field err "choices")]
+    throw e
   return ⟨rt,cfg,name,(← IO.currentDir)/"verification"/name,entry,obj [],""⟩
 
 namespace Project

@@ -38,9 +38,43 @@ theseus inspect --function 'configured(int)' --target chosen --json
 The output contains the database filename, original working directory,
 source, full argument list, compiler, effective flags, input spelling,
 entry index and identity. The project remembers the selected row in
-`.theseus/project.json`. All targets in a project use the current selection.
-Changing it invalidates previous source receipts. Avoid placing secrets in
-build flags since these records include definitions and absolute paths.
+`.theseus/project.json`. Avoid placing secrets in build flags since these
+records include definitions and absolute paths.
+
+### Verify multiple files or build configurations side by side
+
+Use `init --target NAME` to pin a translation unit to one verification
+target. The same C++ source can also have multiple targets with different
+compiler definitions. For example, in the configuration example above,
+suppose rows 0 and 1 define `CHOICE` as 7 and 8 respectively. Check the
+actual row numbers in `choices` before running these commands.
+
+```sh
+theseus init --target seven --entry 0
+theseus inspect --target seven --function 'configured(int)'
+theseus generate --target seven
+theseus init --target eight --entry 1
+theseus inspect --target eight --function 'configured(int)'
+theseus generate --target eight
+# Both targets retain their own selection.
+theseus inspect --target seven --json
+theseus inspect --target eight --json
+```
+
+For separate source files, replace `--entry 0` and `--entry 1` with
+`--tu first.cpp` and `--tu second.cpp`. You can also supply separate
+`--compile-commands PATH` values. Each scoped init saves a database path,
+row index and identity in `targetEntries[NAME]` and makes that target
+active. Pass `--target NAME` explicitly in scripts. The first init also
+sets the shared default. Later `init` calls without `--target` update the
+default for unpinned targets and leave the active target and all pins
+unchanged. Existing projects continue using the shared selection until
+you pin a target.
+
+Changing a pin requires another `init --target NAME`. Review any resulting
+translation differences before applying them. A stale or malformed pin
+stops that target's request. Each receipt still covers its entire database,
+so changing a database file can require refreshing several targets.
 
 The [calendar example](Calendar.md) uses an explicit out-of-tree path and
 a small client to make a static class-template member concrete. An uncalled
@@ -135,7 +169,7 @@ The checker cannot certify that stale build recipes were rerun.
 | `invalid_input` | Correct malformed JSON, missing values or unterminated quotes in the build generator and regenerate. |
 | `missing_input` | Check the database, working directory and selected source. Reconfigure the tree if it moved. |
 | `import_failure` | Read the Clang diagnostic, including the missing header name. Run `cmake --build build` or the appropriate generating target. |
-| `stale` with entry choices | Review the new command and rerun `theseus init --compile-commands PATH --entry INDEX`. |
+| `stale` with entry choices | Review the new command and rerun `theseus init --compile-commands PATH --entry INDEX`. Include `--target NAME` for a pinned selection. |
 | `stale` with a translation diff | Review `theseus generate --json`. If intentional, run `theseus generate --apply` and `theseus check --changed`. The author files are preserved. |
 | Lock drift after an intentional edit | Compare the old and new lock, use `theseus lock --update-source` only for the unchanged claim, then `theseus verify`. |
 
