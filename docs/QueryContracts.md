@@ -142,8 +142,8 @@ The proof then converts the resulting segment into `Behavior.MustReach`.
   a single `while` loop, integer locals and a final returned local.
   For `unsupported`, inspect the reason and use plain `generate` for a
   manual proof when the shape is outside this fragment.
-- A new target gets an editable pair. Identical reruns return
-  `created: []`. A partial or modified pair yields `conflict`. Keep
+- A new target gets an editable pair. An identical `generate --contract`
+  rerun returns `created: []`. A partial or modified pair yields `conflict`. Keep
   editing it or choose another target. To refresh a changed translation,
   review the diff and run `generate --apply` separately.
 - On a failed proof, read `diagnostics` and the proposed invariant and

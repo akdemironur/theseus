@@ -28,10 +28,15 @@ private def currentConfig : IO (Option Json) := do
   if ← configFile.pathExists then return some (← read configFile)
   return none
 
-private def configure (before : Option Json) (path unit : Option String) (index : Option Nat)
-    (target : Option String) : IO (Json × Json) := do
-  if let some name := target then checkTarget name
-  let e ← Database.selectEntry path unit index none
+/-- The JSON file is replaced by rename, so lock a stable sibling instead.
+    Keep Clang and Lean work outside the critical section. -/
+private def withConfigLock (action : IO α) : IO α := do
+  IO.FS.createDirAll ".theseus"
+  IO.FS.withFile ".theseus/project.write.lock" .append fun h => do
+    h.lock
+    try action finally h.unlock
+
+private def configure (before : Option Json) (e : Json) (target : Option String) : IO Json := do
   let cfg := before.getD (obj [("schema",js schema),("targets",obj [])])
   unless str cfg "schema" == schema && (field cfg "targets").getObj?.isOk do
     reject "invalid_input" "Incompatible project schema"
@@ -41,14 +46,25 @@ private def configure (before : Option Json) (path unit : Option String) (index 
   if let some name := target then
     unless validEntry cfg do reject "invalid_input" "Run theseus init to restore the default build entry"
     let cfg := cfg.setObjVal! "targetEntries" (pins.setObjVal! name binding)
-    return (cfg.setObjVal! "active" (js name), e)
-  return (cfg, e)
+    return cfg.setObjVal! "active" (js name)
+  return cfg
 
 def init (path unit : Option String) (index : Option Nat) (target : Option String := none) : IO Json := do
-  let (cfg, e) ← configure (← currentConfig) path unit index target
-  write configFile cfg
+  if let some name := target then checkTarget name
+  let e ← Database.selectEntry path unit index none
+  let cfg ← withConfigLock do
+    let cfg ← configure (← currentConfig) e target
+    write configFile cfg
+    return cfg
   if let some name := target then
     return status "initialized" [("entry",e),("target",js name),("next",js s!"theseus inspect --target {name}")]
+  let pins ← targetEntries cfg
+  let active := str cfg "active"
+  if (pins.getObjVal? active).isOk then
+    let names := (List.range ((pairs pins).length + 1)).map fun i => s!"shared{i}"
+    let name := (names.find? (fun n => !(pins.getObjVal? n).isOk)).getD "default"
+    return status "initialized" [("entry",e),("next",js s!"theseus inspect --target {name}"),
+      ("message",js s!"Changed the shared default. Active target {active} retains its own build entry.")]
   return status "initialized" [("entry",e),("next",js "theseus inspect")]
 
 structure Project where
@@ -111,7 +127,9 @@ def inspect (p : Project) (query : Option String) : IO Json := do
     discard <| Database.evidence p.entry
     return (status "candidates" [("entry",p.entry)]).mergeObj (← Frontend.Project.select p.entry none)
   let (s, _) ← p.translate q
-  write configFile s.selectedConfig
+  withConfigLock do
+    unless (← currentConfig) == some p.cfg do reject "stale" "Selection changed. Repeat inspect."
+    write configFile s.selectedConfig
   return ((status "selected" [("next",js s!"theseus generate --target {p.target}")]).mergeObj
     s.summary).mergeObj s.decl
 
@@ -149,7 +167,7 @@ def refresh (p : Project) : IO Project := do
   return p
 
 private def prepare (p : Project) (fn : Func) (contract : Option Query.Intent) : IO Query.Template := do
-  if let some kind := contract then return ← Query.prepare kind p.decl fn
+  if let some intent := contract then return ← Query.prepare intent p.decl fn
   let (spec, proof, choices) := draft p.decl
   return ⟨spec, proof, .null, choices⟩
 
@@ -176,34 +194,42 @@ private def materialize (p : Project) (template : Query.Template) (apply : Bool)
 
 def generate (p : Project) (apply : Bool) (contract : Option Query.Intent := none) : IO Json := do
   let (p, fn) ← p.reselect
-  p.materialize (← p.prepare fn contract) apply
+  let template ← p.prepare fn contract
+  withConfigLock do
+    unless (← currentConfig) == some p.cfg do reject "stale" "Selection changed. Repeat generate."
+    p.materialize template apply
+
+private def newTargetConfig (name : String) (dir : FilePath) : IO (Option Json) := do
+  let before ← currentConfig
+  let cfg := before.getD (obj [])
+  if ((field cfg "targets").getObjVal? name).isOk ||
+      ((← targetEntries cfg).getObjVal? name).isOk || (← dir.pathExists) then
+    reject "conflict" s!"Target {name} already exists. Use a new name or continue with inspect or generate."
+  return before
 
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
     (contract : Option Query.Intent) (preview : Bool) : IO Json := do
   checkTarget name
-  let before ← currentConfig
   let dir := (← IO.currentDir)/"verification"/name
-  let cfg := before.getD (obj [])
-  if ((field cfg "targets").getObjVal? name).isOk ||
-      ((← targetEntries cfg).getObjVal? name).isOk || (← dir.pathExists) then
-    reject "conflict" s!"Target {name} already exists. Use a new name or continue with inspect or generate."
-  let (cfg, entry) ← configure before path unit index name
+  let before ← newTargetConfig name dir
+  let entry ← Database.selectEntry path unit index none
+  let cfg ← configure before entry name
   let initial : Project := {rt, cfg, target := name, dir, entry}
   let (p, fn) ← initial.translate query
   let template ← p.prepare fn contract
   if preview then
     return p.summary.mergeObj (status "preview" [("spec",js template.spec),("proof",js template.proof),
       ("contract",template.report),("choices",toJson template.review)])
-  unless (← currentConfig) == before do reject "stale" "Project selection changed during start"
-  IO.FS.createDirAll "verification"
-  IO.FS.createDir dir
-  let answer ← p.materialize template false
-  unless (← currentConfig) == before do
-    reject "stale" s!"Selection changed during start. Review the files in {dir} before continuing."
-  write configFile p.selectedConfig
-  return answer
+  withConfigLock do
+    -- Merge independent registrations made while translating this definition.
+    let cfg ← configure (← newTargetConfig name dir) entry name
+    IO.FS.createDirAll "verification"
+    IO.FS.createDir dir
+    let answer ← p.materialize template false
+    write configFile {p with cfg}.selectedConfig
+    return answer
 
 def projectFiles (p : Project) : IO (Array FilePath) := do
   let files := (← p.dir.readDir).map (·.path)

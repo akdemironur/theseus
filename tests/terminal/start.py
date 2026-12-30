@@ -12,7 +12,9 @@ def exercise(app, exe):
     search = Path(__file__).resolve().parents[2] / "examples/terminal/search"
     for name in ("CMakeLists.txt", "search.cpp"):
         shutil.copy(search / name, app)
-    (app / "other.cpp").write_text("int identity(int x) { return x; }\n")
+    (app / "other.cpp").write_text(
+        "int identity(int x) { return x; }\n"
+        "int size(const int* xs, int n, int k) { int i=0; while(i<n) ++i; return n; }\n")
     with (app / "CMakeLists.txt").open("a") as cmake:
         cmake.write("\nadd_library(other STATIC other.cpp)\n"
                     "target_compile_features(other PRIVATE cxx_std_20)\n")
@@ -49,6 +51,8 @@ def exercise(app, exe):
     cli("start", "--function", "identity", expect="invalid_input", code=1)
     cli("start", "--target", "count", expect="invalid_input", code=1)
     cli(*other, "--tu", "other.cpp", "--contract", "count-equal", expect="unsupported", code=1)
+    cli("start", "--target", "bad", "--function", "size", "--tu", "other.cpp",
+        "--contract", "count-equal", expect="unsupported", code=1)
     rows = cli(*count, expect="ambiguous", code=1)["choices"]
     index = next(row["index"] for row in rows if Path(row["file"]).name == "other.cpp")
     count += ["--tu", "search.cpp"]
@@ -81,6 +85,20 @@ def exercise(app, exe):
     for name in ("pinned", "selected", "owned"):
         cli("start", "--target", name, "--tu", "search.cpp", *query, expect="conflict", code=1)
     cli("check", "--target", "count", expect="checked")
+
+    # Simultaneous agent registrations must both survive. A reused name wins once.
+    requests = [("left", *count[3:]), ("right", *other[3:]), ("left", *count[3:])]
+    children = [subprocess.Popen([exe, "start", "--target", *args, "--json"], cwd=app,
+                                 env=env, text=True, stdout=subprocess.PIPE) for args in requests]
+    responses = [json.loads(p.communicate(timeout=180)[0]) for p in children]
+    assert sorted(r["status"] for r in responses) == ["conflict", "generated", "generated"], responses
+    assert responses[1]["status"] == "generated"
+    cfg = json.loads(config.read_text())
+    for name, function in [("left", "count_equal"), ("right", "identity")]:
+        assert cfg["targets"][name]["signature"].startswith(function + "(")
+        assert cfg["targetEntries"][name]["entry"] == cfg["targetEntries"][
+            "count" if name == "left" else "other"]["entry"]
+        assert (verification / name / "Proof.lean").is_file()
 
 
 if __name__ == "__main__":

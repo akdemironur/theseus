@@ -71,6 +71,15 @@ default for unpinned targets and leave the active target and all pins
 unchanged. Existing projects continue using the shared selection until
 you pin a target.
 
+Agents can run `start` concurrently with different target names.
+Translation happens first. When registering a new target, Theseus takes
+an advisory file lock on `.theseus/project.write.lock` and merges the
+current selections. If two registrations use the same name, one returns
+`conflict`. Always pass `--target` for subsequent commands. The active
+target is whichever was registered last. Existing checks can still report
+`stale` if the project configuration changes during verification. Retry
+from a stable configuration. Coordinate manual edits separately.
+
 Changing a pin requires another `init --target NAME`. Review any resulting
 translation differences before applying them. A stale or malformed pin
 stops that target's request. Each receipt still covers its entire database,

@@ -61,7 +61,9 @@ def exercise(exe, app):
     run("init", "--target", "identity", "--tu", "other.cpp", expect="initialized")
     run("inspect", "--function", "other(int)", expect="selected")
     other = run("generate", expect="generated")
-    run("init", "--tu", "other.cpp", expect="initialized")
+    default = run("init", "--tu", "other.cpp", expect="initialized")
+    assert default["next"].startswith("theseus inspect --target ")
+    assert run(*default["next"].split()[1:], expect="candidates")["entry"] == other["entry"]
     shared = run("inspect", "--target", "shared", expect="candidates")
     assert shared["entry"] == other["entry"]
     for name, lock in locks.items():

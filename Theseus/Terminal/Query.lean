@@ -73,6 +73,8 @@ def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let plan ← match Scalar.Flow.infer fn with
     | .ok plan => pure plan
     | .error why => reject "unsupported" s!"Cannot infer a read-only query layout. {why}"
+  unless (plan.locals.lookup plan.lo).isSome && (plan.locals.lookup plan.result).isSome do
+    reject "unsupported" "The read-only planner needs a local induction variable and a returned local."
   let roles := plan.params.map fun id =>
     if id == plan.ptr then "data" else if id == plan.len then "length" else "key"
   let values := String.intercalate ", " <| plan.params.map fun id =>
