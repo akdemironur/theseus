@@ -9,9 +9,7 @@ following commands there.
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build
-theseus init --target hits --tu search.cpp
-theseus inspect --target hits --function count_equal
-theseus generate --target hits --contract count-equal --json
+theseus start --target hits --tu search.cpp --function count_equal --contract count-equal --json
 theseus check --target hits --json
 ```
 
@@ -21,6 +19,12 @@ order. Read `verification/hits/Spec.lean` and compare its `allowed`,
 For this example the author requests `xs.count key` for any order, including
 the empty list. The private slot count is five. The source determines the
 layout and cost. The chosen contract determines the meaning of the result.
+
+For a dry run add `--preview` to `start`. It returns both Lean files
+as strings and leaves the project unchanged. Use a new target name for
+`start`. If you already ran `init` and `inspect` for this target, run
+`theseus generate --target hits --contract count-equal --json` instead.
+Omit `--contract` to start a [manual draft](Terminal.md#quickstart).
 
 After reviewing the spec, model and selected source, run
 
@@ -64,8 +68,7 @@ about the compiled binary. `App.nonempty` witnesses the list/key predicate
 alone, as described in [contract audit](ContractAudit.md).
 
 The public statement imports the translated program and the execution
-model. Proof automation lives in `Proof.lean`. The
-[read-only planner](../tests/framework/scalar-auto/README.md) traces the
+model. Proof automation lives in `Proof.lean`. The read-only planner traces the
 initial upper bound back to one integer argument, uses the other as key
 and locates the pointer by type. It proposes an invariant and ranking
 function. Lean must prove the entry, progress, each branch and exit.

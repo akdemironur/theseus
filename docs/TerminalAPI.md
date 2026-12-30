@@ -36,6 +36,7 @@ Obtain actual names, IDs and fingerprints from the current response.
 
 | Command after `theseus` | Example fields | Next action |
 |---|---|---|
+| `start --target hits --tu search.cpp --function count_equal --contract count-equal --preview --json` | `{"status":"preview","spec":"…","proof":"…"}` | Review the [generated files](QueryContracts.md). Remove `--preview` to pin the build entry, select the declaration and write the new target. Existing names return `conflict`. |
 | `init --json` | `{"status":"initialized","entry":{"index":0,"flags":["-std=c++20"]}}` | Check `database`, `directory`, `file`, `argv` and effective `flags` inside `entry`. |
 | `init --tu search.cpp --json` | `{"status":"ambiguous","choices":[{"index":0},{"index":1}]}` | On a multi-build project use `init --compile-commands PATH --entry 0` after reviewing that row. |
 | `inspect --json` | `{"status":"candidates","candidates":[{"qualified":"lower_bound"}]}` | Select by `signature`. Ambiguous and missing declarations need an explicit choice or a compiled instantiation. |

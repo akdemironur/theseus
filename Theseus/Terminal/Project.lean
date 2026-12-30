@@ -24,21 +24,31 @@ private def targetEntries (cfg : Json) : IO Json := do
     reject "invalid_input" "Expected an object for targetEntries in .theseus/project.json"
   return entries
 
-def init (path unit : Option String) (index : Option Nat) (target : Option String := none) : IO Json := do
+private def currentConfig : IO (Option Json) := do
+  if ← configFile.pathExists then return some (← read configFile)
+  return none
+
+private def configure (before : Option Json) (path unit : Option String) (index : Option Nat)
+    (target : Option String) : IO (Json × Json) := do
   if let some name := target then checkTarget name
   let e ← Database.selectEntry path unit index none
-  let present ← configFile.pathExists
-  let cfg ← if present then read configFile
-    else pure (obj [("schema",js schema),("targets",obj [])])
-  unless str cfg "schema" == schema do reject "invalid_input" "Incompatible project schema"
+  let cfg := before.getD (obj [("schema",js schema),("targets",obj [])])
+  unless str cfg "schema" == schema && (field cfg "targets").getObj?.isOk do
+    reject "invalid_input" "Incompatible project schema"
   let pins ← targetEntries cfg
   let binding := obj [("database",field e "database"),("entry",field e "index"),("identity",field e "id")]
-  let cfg := if present && target.isSome then cfg else cfg.mergeObj binding
+  let cfg := if before.isSome && target.isSome then cfg else cfg.mergeObj binding
   if let some name := target then
     unless validEntry cfg do reject "invalid_input" "Run theseus init to restore the default build entry"
-    write configFile ((cfg.setObjVal! "targetEntries" (pins.setObjVal! name binding)).setObjVal! "active" (js name))
-    return status "initialized" [("entry",e),("target",js name),("next",js s!"theseus inspect --target {name}")]
+    let cfg := cfg.setObjVal! "targetEntries" (pins.setObjVal! name binding)
+    return (cfg.setObjVal! "active" (js name), e)
+  return (cfg, e)
+
+def init (path unit : Option String) (index : Option Nat) (target : Option String := none) : IO Json := do
+  let (cfg, e) ← configure (← currentConfig) path unit index target
   write configFile cfg
+  if let some name := target then
+    return status "initialized" [("entry",e),("target",js name),("next",js s!"theseus inspect --target {name}")]
   return status "initialized" [("entry",e),("next",js "theseus inspect")]
 
 structure Project where
@@ -92,13 +102,16 @@ private def translate (p : Project) (query : String) : IO (Project × Func) := d
 
 private def selection (d : Json) := obj (["signature","key","result","file"].map fun k => (k,field d k))
 
+private def selectedConfig (p : Project) : Json :=
+  let targets := (field p.cfg "targets").setObjVal! p.target (selection p.decl)
+  p.cfg.mergeObj (obj [("active",js p.target),("targets",targets)])
+
 def inspect (p : Project) (query : Option String) : IO Json := do
   let some q := query | do
     discard <| Database.evidence p.entry
     return (status "candidates" [("entry",p.entry)]).mergeObj (← Frontend.Project.select p.entry none)
   let (s, _) ← p.translate q
-  let targets := (field p.cfg "targets").setObjVal! p.target (selection s.decl)
-  write configFile (p.cfg.mergeObj (obj [("active",js p.target),("targets",targets)]))
+  write configFile s.selectedConfig
   return ((status "selected" [("next",js s!"theseus generate --target {p.target}")]).mergeObj
     s.summary).mergeObj s.decl
 
@@ -135,38 +148,62 @@ def refresh (p : Project) : IO Project := do
   p.syncImport false false
   return p
 
-private def generateQuery (p : Project) (template : Query.Template) : IO Json := do
+private def prepare (p : Project) (fn : Func) (contract : Option Query.Kind) : IO Query.Template := do
+  if let some kind := contract then return ← Query.prepare kind p.decl fn
+  let (spec, proof, choices) := draft p.decl
+  return ⟨spec, proof, .null, choices⟩
+
+private def materialize (p : Project) (template : Query.Template) (apply : Bool) : IO Json := do
   let files := [("Spec.lean",template.spec),("Proof.lean",template.proof)]
   let existing ← files.filterM fun (name, _) => (p.dir/name).pathExists
-  if existing.isEmpty then
+  if !template.report.isNull && existing.isEmpty then
     if (← (p.dir/"contract.lock.json").pathExists) || (← (p.dir/"tasks.json").pathExists) then
       reject "conflict" "This target already has a lock or proof tasks. Restore the author files or use a new target."
-  else
+  else if !template.report.isNull then
     unless existing.length == files.length &&
         (← existing.allM fun (name, body) => do return (← IO.FS.readFile (p.dir/name)) == body) do
       reject "conflict" "Existing Spec.lean or Proof.lean differs or is missing. Choose a new target or keep editing this pair."
-  p.syncImport true false
-  if existing.isEmpty then
-    for (name, body) in files do
+  p.syncImport true apply
+  let mut created := #[]
+  for (name, body) in files do
+    unless existing.any (·.1 == name) do
       IO.FS.withFile (p.dir/name) .writeNew fun h => h.putStr body
-  return p.summary.mergeObj (status "generated" [
-    ("created",toJson (if existing.isEmpty then files.map Prod.fst else [])),
-    ("directory",js p.dir.toString),("contract",template.report),("choices",toJson template.review),
-    ("next",js s!"theseus check --target {p.target} --json")])
+      created := created.push name
+  let report := if template.report.isNull then [] else [("contract",template.report)]
+  return p.summary.mergeObj (status "generated" (report ++ [("created",toJson created),
+    ("directory",js p.dir.toString),("choices",toJson template.review),
+    ("next",js s!"theseus check --target {p.target} --json")]))
 
 def generate (p : Project) (apply : Bool) (contract : Option Query.Kind := none) : IO Json := do
   let (p, fn) ← p.reselect
-  if let some kind := contract then
-    return ← p.generateQuery (← Query.prepare kind p.decl fn)
-  p.syncImport true apply
-  let (spec,proof,choices) := draft p.decl
-  let mut created := #[]
-  for (name,text) in [("Spec.lean",spec),("Proof.lean",proof)] do
-    unless ← (p.dir/name).pathExists do
-      save (p.dir/name) text
-      created := created.push name
-  return p.summary.mergeObj (status "generated" [("created",toJson created),
-    ("directory",js p.dir.toString),("choices",toJson choices),("next",js "theseus check")])
+  p.materialize (← p.prepare fn contract) apply
+
+/-- Translate once, before creating a target. A failed selection or unsupported
+    contract must not change the active target or the shared build entry. -/
+def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
+    (contract : Option Query.Kind) (preview : Bool) : IO Json := do
+  checkTarget name
+  let before ← currentConfig
+  let dir := (← IO.currentDir)/"verification"/name
+  let cfg := before.getD (obj [])
+  if ((field cfg "targets").getObjVal? name).isOk ||
+      ((← targetEntries cfg).getObjVal? name).isOk || (← dir.pathExists) then
+    reject "conflict" s!"Target {name} already exists. Use a new name or continue with inspect or generate."
+  let (cfg, entry) ← configure before path unit index name
+  let initial : Project := {rt, cfg, target := name, dir, entry}
+  let (p, fn) ← initial.translate query
+  let template ← p.prepare fn contract
+  if preview then
+    return p.summary.mergeObj (status "preview" [("spec",js template.spec),("proof",js template.proof),
+      ("contract",template.report),("choices",toJson template.review)])
+  unless (← currentConfig) == before do reject "stale" "Project selection changed during start"
+  IO.FS.createDirAll "verification"
+  IO.FS.createDir dir
+  let answer ← p.materialize template false
+  unless (← currentConfig) == before do
+    reject "stale" s!"Selection changed during start. Review the files in {dir} before continuing."
+  write configFile p.selectedConfig
+  return answer
 
 def projectFiles (p : Project) : IO (Array FilePath) := do
   let files := (← p.dir.readDir).map (·.path)

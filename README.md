@@ -48,6 +48,23 @@ proves 1 extra bit (carry flag) is the exact minimum channel width; and
 
 ## How the CMake workflow works
 
+For a count or binary search in an existing Clang 22 build, a single
+command can [generate the Lean spec and proof](docs/QueryContracts.md).
+The C++ stays unchanged. Try it with [search.cpp](examples/terminal/search/search.cpp)
+after exporting the compilation database.
+
+```bash
+theseus start --target search --tu search.cpp --function lower_bound --contract lower-bound
+theseus check --target search
+# Review the generated Spec.lean, including sortedness, argument roles and memory conditions.
+theseus lock --target search --json
+theseus trust --target search --expect-lock DIGEST  # insert the reviewed lock digest
+```
+
+Add `--preview --json` to `start` to inspect both files without writing.
+Each new target retains its own build entry. For other properties, use the
+[manual workflow](docs/Terminal.md).
+
 1. **Build your C++ project normally** with CMake and `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` using Clang 22.
 2. **Import a C++ function:** `theseus inspect` and `theseus generate` resolve types, templates, and overloads through Clang and emit `verification/<target>/Imported.lean` plus starter `Spec.lean` and `Proof.lean`.
 3. **Lock and diagnose:** pin the reviewed C++ and `Spec.lean` with `theseus lock`, run `theseus repairability` / `localize` / `requirements`, or step through open proof goals in `theseus session` (`theseus goals --json`, `theseus suggest`).
@@ -57,6 +74,7 @@ proves 1 extra bit (carry flag) is the exact minimum channel width; and
 theseus init
 theseus inspect --function 'lower_bound(int const*, int, int)' --target search
 theseus generate          # creates verification/search/{Imported,Spec,Proof}.lean
+# Edit Spec.lean and Proof.lean as in docs/Terminal.md before locking.
 theseus lock              # pins the reviewed C++ source and Spec.lean
 theseus verify --target search
 theseus replay --target search

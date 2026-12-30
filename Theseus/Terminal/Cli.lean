@@ -6,12 +6,14 @@ import Theseus.Terminal.Repair
 namespace Theseus.Terminal
 open Lean System
 
-def commands := ["doctor","install","init","inspect","generate","check","goals","explain",
+def commands := ["doctor","install","start","init","inspect","generate","check","goals","explain",
   "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
+  theseus start --target NEW --function SIGNATURE [--contract NAME] [--preview]
+    Accepts --compile-commands, --tu and --entry as for init.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
@@ -39,6 +41,7 @@ structure Options where
   index : Option Nat := none
   query : Option String := none
   contract : Option Query.Kind := none
+  preview : Bool := false
   apply : Bool := false
   fresh : Bool := false
   detail : Bool := false
@@ -70,15 +73,17 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with timeout := t} xs
   | "--entry" :: v :: xs => do
     let some n := v.toNat? | reject "invalid_input" "Use a numeric --entry"
-    if op != "init" then reject "invalid_input" "Use init --entry INDEX"
+    unless ["init","start"].contains op do reject "invalid_input" "Use init or start --entry INDEX"
     parse op {o with index := n} xs
-  | "--tu" :: v :: xs => if op == "init" then parse op {o with unit := v} xs else reject "invalid_input" guide
+  | "--tu" :: v :: xs => if ["init","start"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
   | "--compile-commands" :: v :: xs =>
-    if op == "init" then parse op {o with file := v} xs else reject "invalid_input" guide
+    if ["init","start"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
   | "--function" :: v :: xs =>
-    if op == "inspect" then parse op {o with query := v} xs else reject "invalid_input" guide
+    if ["inspect","start"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
+  | "--preview" :: xs =>
+    if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
   | "--contract" :: v :: xs => do
-    if op != "generate" then reject "invalid_input" "Use generate --contract NAME"
+    unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
   | "--apply" :: xs => if op == "generate" then parse op {o with apply := true} xs else reject "invalid_input" guide
   | "--with-model-laws" :: xs =>
@@ -99,7 +104,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
 
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
-      "--bundle","--request","--out","--depth","--arity","--nodes","--contract"] do
+      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
@@ -119,6 +124,11 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "install" then
     let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY [--with-model-laws]"
     return ← install rt dir o.modelLaws
+  if op == "start" then
+    let some target := o.target | reject "invalid_input" "Use start --target NEW --function SIGNATURE"
+    let some query := o.query | reject "invalid_input" "Supply --function SIGNATURE"
+    if query.trimAscii.isEmpty || query.startsWith "--" then reject "invalid_input" "Supply --function SIGNATURE"
+    return ← Project.start rt target query o.file o.unit o.index o.contract o.preview
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
@@ -155,7 +165,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   return result
 
 def exitCode (code : String) : UInt32 :=
-  if ["ready","installed","initialized","selected","candidates","generated","locked",
+  if ["ready","installed","initialized","selected","candidates","preview","generated","locked",
       "verified","checked","context","suggestions","graph","exported","compared","conditional",
       "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information"].contains code
     then 0 else if code == "open" then 2 else 1
@@ -179,7 +189,10 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
         IO.println s!"Translation {str r "translation"}"
         IO.println s!"Axioms {field proof "axioms"}"
         IO.println s!"Empty-kernel replay passed for {num proof "declarations"} declarations"
-  if ["inspect","init"].contains op then
+  if code == "preview" then
+    IO.println (str r "spec")
+    IO.println (str r "proof")
+  if ["inspect","init","start"].contains op then
     let e := field r "entry"
     if !e.isNull then IO.println s!"{str e "database"} [{num e "index"}] {str e "file"} {field e "flags"}"
   for key in ["diff","directory","next","log"] do
