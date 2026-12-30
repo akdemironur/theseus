@@ -39,3 +39,39 @@ The [Mapnik Source Over method](https://github.com/mapnik/mapnik/blob/8395615512
 uses a class-local `value_type` alias. [Selection](Selection.md) resolves the
 alias for each concrete class. The [regression](../tests/terminal/Selection.lean)
 checks two element types in one caller and rejects shadowing and unsupported types.
+
+With Clang 22.1.4 and C++20, include the pinned `include` and `deps/agg/include`
+directories. For a wrapper named `upstream` that calls
+`agg::comp_op_rgba_src_over<agg::rgba8, agg::order_rgba>::blend_pix`,
+inspect the translation with
+`theseus start --target upstream --function upstream --preview --json`.
+Check the channel indices, shift and mask against the original header.
+
+To check the method contract, select the static method itself. The extra
+wrapper call would change the execution and private slot count. The
+[optional integration test](../tests/terminal/mapnik.py) uses a local
+`mapnik-proof` fixture with the pinned headers, `source/instantiate.cpp`,
+and the `evidence` directory. Run it from this repository with Clang 22
+and GNU coreutils on PATH. Use `--replay` only with reviewed Lean sources.
+
+```sh
+lake build theseus Theseus.SDK Theseus.Logic.Arguments Theseus.Logic.SegmentSound Theseus.KernelEq
+python3 -B tests/terminal/mapnik.py ../mapnik-proof
+python3 -B tests/terminal/mapnik.py ../mapnik-proof --op src_over --replay
+```
+
+The integration test compares twelve scalar RGBA8 methods with their
+separately specialized C++ bodies. The comparison ignores the source
+digest, source locations, mangled function name and formatting. It retains
+the operations, types, casts, binding identities and control flow. Each
+direct translation uses the original header. The specialized bodies serve
+only as comparison data. This check can detect a translation difference
+but cannot prove that Clang or the Theseus frontend is correct.
+
+For Source Over, the theorem starts at method invocation with valid premultiplied RGBA8 pixels, four
+writable destination bytes and coverage 255. It bounds the maximum
+channel error against the once-rounded reference by one unit and
+exhibits an attaining pair. Dispatch, SIMD, partial coverage and compiled
+machine code are outside this statement. Omit `--op src_over` to run
+the proof check on all twelve. The script creates disposable test locks.
+For an application, keep the reviewed digest separately.
