@@ -247,10 +247,13 @@ template<class ColorT> struct Compositor {
 template<class T> struct Misleading {
     using uint8_t = T;
     static void write(uint8_t* p) { p[0] = 0; }
+    static int ignore(uint8_t*) { return 7; }
 };
-void conflict(unsigned char* p, int* q) {
+void conflict(unsigned char* p, int* q, short* r) {
     Compositor<Color>::shadow(p);
     Misleading<int>::write(q);
+    Misleading<short>::ignore(r);
+    Misleading<unsigned char>::ignore(p);
 }
 void blend(unsigned char* p) { Compositor<Color>::blend_pix(p); }
 void blend_both(unsigned char* p, int* q) {
@@ -275,6 +278,10 @@ void blend_short(short* p) { Compositor<Small>::blend_pix(p); }
   ensure ((str shadow "message").contains "shadows a class alias") "missed local shadow"
   let collision ← expect entry "Misleading<int>::write" "unsupported"
   ensure ((str collision "message").contains "shadows a known type") "lost redefined uint8_t"
+  let unsupported ← expect entry "Misleading<short>::ignore" "unsupported"
+  ensure ((str unsupported "message").contains "shadows a known type") "mistook short for a byte"
+  let (_, byte) ← Project.selectFunction entry "Misleading<unsigned char>::ignore"
+  ensure (byte.params.map (·.ty) == [.ptr .uchar]) "lost a matching uint8_t alias"
   IO.FS.writeFile (dir / "unit.cpp") "template<unsigned X> int q() { return 1; }
 template<auto X> int h() { return 2; }
 int use() { return q<4294967295U>() + h<true>(); }
