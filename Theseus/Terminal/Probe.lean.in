@@ -88,11 +88,34 @@ private def probePairs (fuel : Nat) (samples : List (List Int × Int)) (minimize
       return (candidate xs key n tested excluded).setObjVal! "origin" origin
   return report "no_mismatch" tested excluded
 
+private def runBatch (batch : Json) (name : String) (fuel : Nat) : Except String Json := do
+  if name == "examples" || name == "boundaries" then
+    return probePairs fuel (← batch.getObjValAs? _ "inputs") (name == "examples")
+  unless name == "bounded" do throw "unknown search strategy"
+  return search (← batch.getObjValAs? Nat "maxLength") fuel (← batch.getObjValAs? _ "inputs")
+
+/-- Stop on a candidate or the first incomplete evaluation. No phase can
+    erase a fault or a spent fuel budget from a previous phase. -/
+private def runPlan (batches : List Json) (fuel : Nat) : Except String Json := do
+  let mut phases := #[]
+  let mut tested := 0
+  let mut excluded := 0
+  for batch in batches do
+    let name ← batch.getObjValAs? String "search"
+    let row ← runBatch batch name fuel
+    if batches.length == 1 then return row
+    let reason ← row.getObjValAs? String "reason"
+    let calls ← row.getObjValAs? Nat "tested"
+    let skipped ← row.getObjValAs? Nat "excluded"
+    tested := tested + calls
+    excluded := excluded + skipped
+    phases := phases.push ((report reason calls skipped).mergeObj (Json.mkObj [
+      ("search", .str name), ("pairs", ← batch.getObjVal? "pairs")]))
+    if reason != "no_mismatch" || phases.size == batches.length then
+      return (row.mergeObj (report reason tested excluded)).setObjVal! "phases" (.arr phases)
+  throw "empty search plan"
+
 def main (argv : List String) : IO Unit := do
-  let [limit, fuel, values] := argv | throw (IO.userError "missing search bounds")
-  if limit == "examples" || limit == "boundaries" then
-    let samples ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List (List Int × Int))
-    IO.println (probePairs fuel.toNat! samples (limit == "examples")).compress
-  else
-    let xs ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List Int)
-    IO.println (search limit.toNat! fuel.toNat! xs).compress
+  let [fuel, requests] := argv | throw (IO.userError "missing search bounds")
+  let batches ← IO.ofExcept <| Json.parse requests >>= Lean.fromJson? (α := List Json)
+  IO.println (← IO.ofExcept (runPlan batches fuel.toNat!)).compress

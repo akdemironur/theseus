@@ -151,7 +151,7 @@ zero and a checked refutation at length one. Only the positive result
 permits the CI job to pass.
 
 The [example test](../tests/terminal/shrink.py) deletes the original
-examples file after locking. The default search misses a change that
+examples file after locking. The default `counterexample` search misses a change that
 only affects key 42. [Searching the reviewed examples](QueryContracts.md#shrink-a-reviewed-example)
 reduces a five-element case to one element and checks the smaller claim.
 
@@ -175,7 +175,14 @@ spec, including the objective and sample theorems, before accepting it.
 After an edit to a threshold, [probe the reviewed boundaries](QueryContracts.md#probe-the-thresholds-in-the-reviewed-spec).
 The [boundary test](../tests/terminal/boundary_search.py) locks a filter
 without examples. Replacing `>= 42` with `> 42` passes all 363 default
-probes. The threshold search finds and proves the mismatch at 42.
+probes of `counterexample`. The threshold search finds and proves the mismatch at 42.
+
+The [automatic search test](../tests/terminal/auto_search.py) runs
+`check-change` without choosing a strategy. A reviewed case at 50 passes
+while the boundary at 42 fails. A different edit only affects the empty
+list, so the search has to continue beyond all the singleton probes.
+Both failures require a replayed theorem. The same command on the
+restored code with an invalid proof must remain inconclusive.
 
 ## Reuse the counterexample in C++
 

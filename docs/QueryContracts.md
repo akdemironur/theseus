@@ -275,8 +275,31 @@ The command reads the original query, recreates the proof from the
 reviewed layout, examples and slot budget, and tries it on a fresh
 translation. Your working `Proof.lean` can be unfinished. The checker
 does not execute that file or use cached project objects. If the generated
-proof fails to elaborate, Theseus searches for a counterexample. Only
+proof leaves the claim open, Theseus searches for a counterexample. Only
 independent replay of a theorem can settle the question.
+
+By default one invocation tries three sources of inputs in order.
+
+1. Run [examples stored in the spec](#shrink-a-reviewed-example), if any.
+   Shrink the first normal disagreement.
+2. Probe [comparison thresholds](#probe-the-thresholds-in-the-reviewed-spec)
+   from the reviewed predicate, including values far from zero.
+3. Check 363 [short lists and keys](#find-a-counterexample-after-a-source-edit),
+   starting with the empty list.
+
+The search runs once against the fresh translation. It stops at the
+first candidate or incomplete execution. A fault or spent fuel budget
+leaves the result inconclusive. When reading `search: "auto"`, inspect
+`phases` for the attempts that actually ran. Each row gives `search`,
+`pairs`, `tested`, `excluded` and `reason`. The top-level `pairs` includes
+all planned phases. The other two counts sum the phases reached. The
+same pair can occur in more than one phase. Shrink attempts count
+separately under `origin`. An automatic witness need not be shortest.
+
+Choose just one strategy with `--from-examples`, `--from-boundaries` or
+explicit `--values` or `--max-length`. For example, `--max-length 4` alone
+selects the original 363 pairs. `--fuel` applies to each modeled call
+and preserves the automatic selection.
 
 | Status | Exit | Action |
 | --- | --- | --- |
@@ -376,7 +399,7 @@ absolute. Only use trusted Lean files. Omit `PROOF` to regenerate the
 script. Select either `FROM_BOUNDARIES` to
 [probe the thresholds](#probe-the-thresholds-in-the-reviewed-spec) or
 `FROM_EXAMPLES` to [shrink reviewed examples](#shrink-a-reviewed-example).
-Omit both to enumerate bounded lists.
+Omit both for the automatic sequence used by `check-change`.
 
 Only a checked positive theorem passes. The CTest command neither
 creates a lock in your project nor refreshes it. To save a refutation
@@ -415,7 +438,7 @@ changed function may have a different loop shape. No native C++ is run.
 Use the same SDK and an unmodified generated query spec. A custom Lean
 definition could depend on the imported program and change meaning with it.
 
-The default search enumerates 363 list/key pairs in increasing list length.
+The default `counterexample` search enumerates 363 list/key pairs in increasing list length.
 It applies `allowed` first, counting skipped inputs in `excluded`. For a
 sorted query, a full pass tests 105 inputs and excludes 258. Customize
 the search with `--values '[-3,4]'` (both elements and keys), `--max-length 3`

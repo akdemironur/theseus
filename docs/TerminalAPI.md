@@ -492,10 +492,13 @@ selects a separate positive proof for this run. Track it by `proofSource`
 and `proofHash`. Read failed elaboration feedback under `proofAttempt`
 (`script`, `diagnostics`, `goals`, `proposals`, `attempts`, `obligations`, `steps`).
 Only the top-level `proof` belongs to the replayed statement.
-For both commands, select one search strategy. The default enumerates
-bounded lists. [`--from-boundaries`](QueryContracts.md#probe-the-thresholds-in-the-reviewed-spec)
-tests singleton inputs near the reviewed comparisons. `--from-examples`
-searches the examples stored in the spec.
+The [default `check-change` search](QueryContracts.md#check-a-change-in-ci)
+reports `search: "auto"` and the `phases` reached after an unsuccessful
+proof. It tries reviewed examples when available, comparison boundaries
+and bounded lists, in that order. `counterexample` defaults to bounded
+lists alone. Select a single strategy on either command with
+`--from-examples`, [`--from-boundaries`](QueryContracts.md#probe-the-thresholds-in-the-reviewed-spec)
+or explicit enumeration bounds.
 Both `open` and `inconclusive` exit 2.
 All other failures exit 1. Session subrequests use the JSON status directly.
 See [diagnostics](TerminalTroubleshooting.md) for recovery.

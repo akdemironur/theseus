@@ -32,7 +32,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
-    Use --from-examples to shrink reviewed examples or --from-boundaries to probe comparison thresholds.
+    check-change tries examples, comparison boundaries and short lists in order if the proof fails.
+    Choose one with --from-examples, --from-boundaries, or explicit --max-length / --values.
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
   theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
     Search limits: --arity 0..7 --depth N --nodes N. Default input: verification/TARGET/repair.json
@@ -153,7 +154,9 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
   if args.contains "--target" && ["doctor","install","spec"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
-  parse op {} args
+  let auto := op == "check-change" && !args.contains "--max-length" && !args.contains "--values"
+  let initial : Options := if auto then {search := {inputs := .automatic}} else {}
+  parse op initial args
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."

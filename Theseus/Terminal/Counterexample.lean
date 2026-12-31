@@ -12,6 +12,7 @@ inductive Mode where
   deriving BEq
 
 inductive Inputs where
+  | automatic
   | bounded
   | examples
   | boundaries
@@ -115,10 +116,25 @@ private def thresholds (query : Query.Reviewed) : List (Int × Int) :=
     | .countWhere clauses => clauses
     | .named _ => [])
 
+/-- Describe the exact batches passed to the probe. Explicit search options
+    always restrict the run to one batch. -/
+private def plan (query : Query.Reviewed) (opts : Options) (total : Nat) : List Json :=
+  let samples := query.samples.map fun row => (row.xs, row.key)
+  let edges := (thresholds query).map fun (x,k) => ([x],k)
+  let examples := obj [("search",js "examples"),("pairs",toJson samples.length),("inputs",toJson samples)]
+  let boundaries := obj [("search",js "boundaries"),("pairs",toJson edges.length),("inputs",toJson edges)]
+  let bounded := obj [("search",js "bounded"),("pairs",toJson total),("inputs",toJson opts.values),
+    ("maxLength",toJson opts.maxLength)]
+  match opts.inputs with
+  | .automatic => (if samples.isEmpty then [] else [examples]) ++ [boundaries, bounded]
+  | .bounded => [bounded]
+  | .examples => [examples]
+  | .boundaries => [boundaries]
+
 /-- Evaluate the actual locked predicates and argument order. The edited
     implementation need not match the loop shape used to author the query. -/
 private def discover (p : Project) (old : Baseline) (positive : Option String)
-    (opts : Options) (timeout : Nat) : IO Json :=
+    (opts : Options) (batches : List Json) (timeout : Nat) : IO Json :=
     IO.FS.withTempDir fun work => do
   let mut b : Build := {rt := p.rt, dir := p.dir, work, tools := "", cache := none, timeout}
   for (name, source) in [("Imported",p.code), ("Spec",old.spec)] do
@@ -142,11 +158,7 @@ private def discover (p : Project) (old : Baseline) (positive : Option String)
     attempt := obj [("proofAttempt",info.mergeObj (obj [("script",js script),
       ("phase",js (if compiled then "audit" else "elaboration"))]))]
   save (work/"Probe.lean") probeSource
-  let (limit, inputs) : String × Json := match opts.inputs with
-    | .examples => ("examples", toJson (old.query.samples.map fun (sample : Query.Sample) => (sample.xs, sample.key)))
-    | .boundaries => ("boundaries", toJson ((thresholds old.query).map fun (p : Int × Int) => ([p.1],p.2)))
-    | .bounded => (toString opts.maxLength, toJson opts.values)
-  let r ← b.run b.rt.lean.toString #["--run","Probe.lean",limit,toString opts.fuel,inputs.compress]
+  let r ← b.run b.rt.lean.toString #["--run","Probe.lean",toString opts.fuel,(toJson batches).compress]
   let .ok report := Json.parse r.stdout
     | reject "lean_error" "Could not run query search" [("log",js (r.stdout ++ r.stderr))]
   unless r.exitCode == 0 do reject "lean_error" "Query search failed"
@@ -177,11 +189,19 @@ private def refute (p : Project) (old : Baseline) (row : Json) (opts : Options) 
   let key ← IO.ofExcept (row.getObjValAs? Int "key")
   let expected ← IO.ofExcept (row.getObjValAs? Nat "expected")
   let observed ← IO.ofExcept (row.getObjValAs? Int "observed")
-  if opts.inputs == .boundaries then
+  let inputs ← if opts.inputs == .automatic then do
+      let some phase := (rows row "phases").back? | reject "rejected" "Missing candidate phase"
+      match str phase "search" with
+      | "examples" => pure Inputs.examples
+      | "boundaries" => pure Inputs.boundaries
+      | "bounded" => pure Inputs.bounded
+      | _ => reject "rejected" "Unexpected candidate phase"
+    else pure opts.inputs
+  if inputs == .boundaries then
     let [x] := xs | reject "rejected" "Expected a singleton boundary probe"
     unless (thresholds old.query).contains (x,key) do
       reject "rejected" "Candidate outside the reviewed comparison boundaries"
-  else if opts.inputs == .examples then
+  else if inputs == .examples then
     let origin := field row "origin"
     let index ← IO.ofExcept (origin.getObjValAs? Nat "sample")
     let some sample := old.query.samples[index]? | reject "rejected" "Unknown reviewed example"
@@ -222,7 +242,7 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
     IO.FS.withTempDir fun dir => do
   if let some dst := opts.out then requireNew dst
   let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + opts.values.length^(i+1)) 0
-  if opts.inputs == .bounded && total > 10000 then
+  if (opts.inputs == .bounded || opts.inputs == .automatic) && total > 10000 then
     reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
   let old ← baseline p digest timeout
   if opts.inputs == .examples && old.query.samples.isEmpty then
@@ -242,11 +262,13 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
   unless settings old.source == settings live.decl do
     reject "stale" "Build settings changed since the query was reviewed"
   let inputKey := if mode == .find then "lock" else "reviewedLock"
-  let bounds := match opts.inputs with
-    | .examples => [("search",js "examples"), ("pairs",toJson old.query.samples.length)]
-    | .boundaries => [("search",js "boundaries"), ("pairs",toJson (thresholds old.query).length)]
-    | .bounded => [("search",js "bounded"), ("values",toJson opts.values),
-      ("maxLength",toJson opts.maxLength), ("pairs",toJson total)]
+  let batches := plan old.query opts total
+  let bounds := match batches with
+    | [one] => pairs (without one ["inputs"])
+    | _ => [("search",js "auto"), ("pairs",toJson ((batches.map (num · "pairs")).sum)),
+        ("maxLength",toJson opts.maxLength)]
+  let bounds := if opts.inputs == .bounded || opts.inputs == .automatic then
+      ("values",toJson opts.values) :: bounds else bounds
   let proposal ← match positive with
     | some script => pure [("proofSource",js (if opts.proof.isSome then "file" else "generated")),
                            ("proofHash",js (← sha script))]
@@ -254,7 +276,7 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
   let context := live.summary.mergeObj (obj ([(inputKey,js digest), ("originalTranslation",js old.translation),
     ("operatorChanges",.arr (changes old.source live.decl)), ("fuel",toJson opts.fuel)] ++ bounds ++ proposal))
   let answer ← try
-    let report ← discover live old positive opts timeout
+    let report ← discover live old positive opts batches timeout
     if str report "reason" == "prove" then
       let some script := positive | reject "rejected" "Unexpected proof result during search"
       let certificate ← certify live old.spec script timeout dir
@@ -266,7 +288,7 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
       if mode == .find && str result "status" == "refuted" then
         result := (without result ["lock","boundary"]).mergeObj
           (status "counterexample" [("refutationLock",field result "lock")])
-      let details := (pairs report).filter fun (k,_) => ["tested","excluded","proofAttempt","origin"].contains k
+      let details := (pairs report).filter fun (k,_) => ["tested","excluded","proofAttempt","origin","phases"].contains k
       pure (result.mergeObj (obj details))
   catch e =>
     let error := diagnostic e
