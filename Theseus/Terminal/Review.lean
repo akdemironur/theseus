@@ -115,6 +115,7 @@ def replayQuery (rt : Runtime) (path : FilePath) (digest : String)
       let some (xs, key, expected, observed) := QueryBridge.witness? old.spec digest spec
           old.query.op.signed old.query.op.arithmetic? old.query.op.sumWhere? old.query.op.flag?
           old.query.op.indexWhere? old.query.keyed old.query.op.unseeded? old.query.op.subarray?
+          old.query.op.excursion?
         | reject "rejected" "The bundle proves neither this reviewed statement nor its generated refutation"
       pure <| old.query.refuted xs key expected observed (archived := true)
   let trust ← replaySources rt lock code spec approved timeout proof

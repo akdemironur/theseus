@@ -132,11 +132,15 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 24 named queries, including records and balance extrema.
+distinguish all 26 named queries, including records, balance extrema
+and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
+pair each reading with the best starting point available so far.
+The [test](../tests/terminal/excursions.py) independently enumerates all
+ordered pairs and replays a regression that forgets the earlier low.
 [Lean checks the selector](../tests/terminal/Interview.lean) and rules
 out any single probe. The first input leaves at most five options. The
-second resolves all remaining ambiguity. For the 18 queries excluding
-records and balance extrema, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
+second resolves all remaining ambiguity. For the original 18
+queries, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
 The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.

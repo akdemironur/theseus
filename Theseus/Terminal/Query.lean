@@ -188,6 +188,7 @@ inductive Operation where
   | unseeded (kind : Extremum)
   | subarray (kind : Extremum) (nonempty : Bool)
   | arithmetic (kind : QueryBridge.Arithmetic)
+  | excursion (kind : QueryBridge.Excursion)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
   | indexWhere (clauses : List CountWhere.Clause)
@@ -211,6 +212,8 @@ def Operation.name : Operation → String
   | .subarray kind nonempty =>
     (if kind == .minimum then "subarray-min" else "subarray-max") ++
       if nonempty then "-nonempty" else ""
+  | .excursion .rise => "max-rise"
+  | .excursion .drop => "max-drop"
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
   | .arithmetic .balanceMin => "balance-min"
@@ -230,6 +233,10 @@ def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
 
 def balances : List Operation := [.arithmetic .balanceMin, .arithmetic .balanceMax]
+
+def excursions : List Operation := [.excursion .rise, .excursion .drop]
+
+def excursionProbe : List Int × Int := ([2], -1)
 
 def balanceProbe : List Int × Int := ([5,-4], -2)
 
@@ -280,7 +287,7 @@ def subarrayModes : List Operation :=
 def sliceModes := neighborModes ++ extrema ++ subarrayModes
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
-def keyedModes := keyedCore ++ recordModes ++ balances
+def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions
 
 private def contracts : List Operation := keyedModes ++ sliceModes
 
@@ -290,7 +297,7 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .unseeded _ | .subarray .. | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
+  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
   | _ => false
 
 def Operation.unseeded? : Operation → Option Extremum
@@ -304,6 +311,10 @@ def Operation.subarray? : Operation → Option (Extremum × Bool)
 def Operation.requiresNonempty : Operation → Bool
   | .unseeded _ | .subarray _ true => true
   | _ => false
+
+def Operation.excursion? : Operation → Option QueryBridge.Excursion
+  | .excursion kind => some kind
+  | _ => none
 
 def Operation.arithmetic? : Operation → Option QueryBridge.Arithmetic
   | .arithmetic kind => some kind
@@ -329,6 +340,10 @@ private def Extremum.pick (kind : Extremum) : String :=
 private def Extremum.sums (kind : Extremum) : String :=
   s!"xs.scanl (fun acc x => {kind.pick} 0 acc + x) 0"
 
+private def excursionGaps : QueryBridge.Excursion → String
+  | .rise => "List.zipWith (fun x low => x - low) xs (xs.scanl min key).tail"
+  | .drop => "List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail"
+
 def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
@@ -339,6 +354,7 @@ def Operation.objective : Operation → String
   | .subarray kind nonempty =>
     let seed := if nonempty then "(xs.headD 0)" else "0"
     s!"({kind.sums}).tail.foldl {kind.pick} {seed}"
+  | .excursion kind => s!"({excursionGaps kind}).foldl max 0"
   | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
   | .arithmetic .balanceMax => "(xs.scanl (· + ·) key).foldl max key"
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
@@ -371,7 +387,7 @@ def Operation.requiresKey : Operation → Bool
 def Operation.withKeyRole (op : Operation) (base : Json) : Json := Id.run do
   if !op.requiresKey then return base
   let role := match op with
-    | .transition _ => "previous"
+    | .transition _ | .excursion _ => "previous"
     | .records _ => "record"
     | .arithmetic _ | .extremum _ => "seed"
     | _ => "comparison"
@@ -413,6 +429,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
     [([],0), ([1],0), ([-1],0), ([2,-1,3],0), ([-2,1,-3],0), ([-2,3,4],0), ([2,-3,-4],0),
      ([2147483647,1,-1],0), ([-2147483648,-1,1],0)]
   | .extremum _ => extremumProbes
+  | .excursion _ =>
+    [excursionProbe, ([],1), ([2,-3,1],0), ([-2,3,-1],0),
+      ([2147483647],-1), ([-2147483648],0), ([-1,2147483647],0), ([1,-2147483648],0)]
   | .arithmetic .sum => sumProbes
   | .arithmetic .balanceMin | .arithmetic .balanceMax =>
     [([1,1],0), ([-1,-1],0), ([1,-2],0), ([-1,2],0), balanceProbe] ++ sumProbes
@@ -447,6 +466,57 @@ private def violations (op : CountWhere.Op) (samples : List Sample) : List Viola
 
 private def Violation.detail (v : Violation) : Json :=
   obj [("index",toJson v.index), ("previous",toJson v.previous), ("current",toJson v.current)]
+
+private structure ReadingPair where
+  start : Nat
+  stop : Nat
+  earlier : Int
+  later : Int
+  gap : Int
+
+/-- Number the opening reading zero. For a sample, compare all ordered
+    pairs through the first unsafe endpoint or the end of the batch. -/
+private def readingPair (kind : QueryBridge.Excursion) (xs : List Int) (key : Int) : ReadingPair := Id.run do
+  let readings := key :: xs
+  let mut best : ReadingPair := ⟨0, 0, key, key, 0⟩
+  for (later, j) in readings.zipIdx do
+    for (earlier, i) in (readings.take (j+1)).zipIdx do
+      let gap := if kind == .rise then later - earlier else earlier - later
+      if gap > best.gap then best := ⟨i, j, earlier, later, gap⟩
+    if best.gap > 2147483647 then break
+  return best
+
+private def ReadingPair.detail (p : ReadingPair) : Json :=
+  obj [("start",toJson p.start), ("endInclusive",toJson p.stop),
+    ("earlier",toJson p.earlier), ("later",toJson p.later), ("difference",toJson p.gap),
+    ("role",js (if p.gap > 2147483647 then "overflow" else "optimum"))]
+
+def excursionOverflow? (kind : QueryBridge.Excursion) (row : Sample) : Option Json := do
+  let p := readingPair kind row.xs row.key
+  guard (p.gap > 2147483647)
+  let (a,b) := if kind == .rise then (p.later,p.earlier) else (p.earlier,p.later)
+  return obj [("index",toJson (p.stop-1)), ("accumulator",toJson a), ("operand",toJson b),
+    ("operator",js "-"), ("exactResult",js (toString p.gap)), ("prefix",toJson (row.xs.take p.stop))]
+
+private def pairName (i : Nat) := s!"Audit.orderedPair{i}"
+
+private def ReadingPair.lemmaText (p : ReadingPair) (row : Sample) (i : Nat)
+    (kind : QueryBridge.Excursion) : String :=
+  let xs := (toJson row.xs).compress
+  let readings := (toJson (row.key :: row.xs)).compress
+  let gap := if kind == .rise then s!"({p.later} : Int) - ({p.earlier})"
+    else s!"({p.earlier} : Int) - ({p.later})"
+  let evidence := if p.gap > 2147483647 then s!"2147483647 < {gap}"
+    else s!"objective {xs} ({row.key}) = {gap}"
+  let proof := if p.gap > 2147483647 then "decide" else s!"rw [Audit.sample{i}.2]; decide"
+  s!"
+theorem {pairName i} :
+    {p.start} ≤ {p.stop} ∧
+    ({readings} : List Int)[{p.start}]? = some ({p.earlier}) ∧
+    ({readings} : List Int)[{p.stop}]? = some ({p.later}) ∧
+    {gap} = {p.gap} ∧ {evidence} := by
+  {proof}
+"
 
 private structure Interval where
   start : Nat
@@ -521,7 +591,9 @@ theorem {intervalName sample} :
 
 /-- Diagnostics describe the contract on the given input. Only a
     generated example gets a sample number and a named proof. -/
-def Operation.explainInput (op : Operation) (xs : List Int) (base : Json) : Json := Id.run do
+def Operation.explainInput (op : Operation) (xs : List Int) (key : Int) (base : Json) : Json := Id.run do
+  if let .excursion kind := op then
+    return base.setObjVal! "orderedPair" (readingPair kind xs key).detail
   if let .subarray kind nonempty := op then
     let some v := sumInterval? kind nonempty xs | return base
     return base.setObjVal! "sumInterval" v.sumDetail
@@ -578,9 +650,30 @@ theorem Audit.safe (xs : List Int) (items : ∀ x ∈ xs, -2147483648 ≤ x ∧ 
   {base}Safe_iff xs items
 "
 
+private def excursionProof (kind : QueryBridge.Excursion) : String :=
+  let base := if kind == .rise then "rise" else "drop"
+  let gap := if kind == .rise then "mid.getLastD 0 - mid.headD 0" else "mid.headD 0 - mid.getLastD 0"
+  s!"
+theorem Audit.attained (xs : List Int) (key : Int) :
+    ∃ pre mid post : List Int, key :: xs = pre ++ mid ++ post ∧ mid ≠ [] ∧ objective xs key = {gap} :=
+  ({base}_spec xs key).1
+
+theorem Audit.optimal (xs : List Int) (key : Int) :
+    ∀ pre mid post : List Int, key :: xs = pre ++ mid ++ post → mid ≠ [] → {gap} ≤ objective xs key :=
+  ({base}_spec xs key).2
+
+theorem Audit.safe (xs : List Int) (key : Int) :
+    (∀ z ∈ {excursionGaps kind}, -2147483648 ≤ z ∧ z ≤ 2147483647) ↔
+    objective xs key ≤ 2147483647 :=
+  {base}Safe_iff xs key
+"
+
 private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .argExtremum mode := intent.op then return mode.proof
   if let .records mode := intent.op then return mode.proof
+  if let .excursion kind := intent.op then
+    return excursionProof kind ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
+      (readingPair kind row.xs row.key).lemmaText row i kind)
   if let .arithmetic .balanceMin := intent.op then return balanceProof true
   if let .arithmetic .balanceMax := intent.op then return balanceProof false
   if let .unseeded kind := intent.op then return kind.proof
@@ -594,6 +687,10 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
   return CountWhere.prefixProof op flag ++ String.join ((violations op intent.samples).map (·.lemmaText))
 
 def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
+  if let .excursion kind := intent.op then
+    let rows := intent.samples.zipIdx.map fun (row,i) =>
+      (readingPair kind row.xs row.key).detail.mergeObj (obj [("sample",toJson i), ("lemma",js (pairName i))])
+    return base.setObjVal! "orderedPairs" (toJson rows)
   if let .subarray kind nonempty := intent.op then
     let rows := intent.samples.zipIdx.filterMap fun (row, i) => do
       let v ← sumInterval? kind nonempty row.xs
@@ -639,6 +736,8 @@ def Operation.domain (op : Operation) : String :=
     | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .excursion kind => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
+        s!" ∧ ∀ z ∈ {excursionGaps kind}, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .subarray kind nonempty =>
         let items := "∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
         let inputs := if nonempty then "0 < xs.length ∧ " ++ items else items
@@ -653,7 +752,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .arithmetic _ | .transition _ | .records _ => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .transition _ | .records _ => ("", "key")
     | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
@@ -801,7 +900,7 @@ def Reviewed.refuted (query : Reviewed) (xs : List Int) (key expected observed :
     ("observed",toJson observed)]
   let input := if query.keyed then s!"{xs} with key {key}" else toString xs
   let model := if archived then "archived model" else "model"
-  query.op.explainInput xs <| status "refuted" [("witness",witness),
+  query.op.explainInput xs key <| status "refuted" [("witness",witness),
     ("regression_cpp",js (query.regression xs key expected)),
     ("message",js s!"On {input}, the {model} returned {observed}. Expected {expected}.")]
 

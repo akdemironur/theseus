@@ -33,6 +33,7 @@ private inductive ReturnClass where
   | scan (mode : Scan)
   | extremum (kind : Extremum)
   | arithmetic (kind : QueryBridge.Arithmetic)
+  | excursion (kind : QueryBridge.Excursion)
   | sumWhere
   | indexWhere
   | transition
@@ -53,6 +54,7 @@ private def comparisonClass : Operation → ReturnClass
   | .filtered mode _ => .scan mode.comparisonClass
   | .extremum kind => .extremum kind
   | .arithmetic kind => .arithmetic kind
+  | .excursion kind => .excursion kind
   | .sumWhere _ => .sumWhere
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
   | .transition _ => .transition
@@ -82,7 +84,8 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
     if CountWhere.sameSum a b then return ("same", .null, .null)
   let filtered := before.sumWhere?.isSome || after.sumWhere?.isSome
   let subarray := before.subarray?.isSome || after.subarray?.isSome
-  let extra := if filtered || subarray then before.orderProbes ++ after.orderProbes else []
+  let excursion := before.excursion?.isSome || after.excursion?.isSome
+  let extra := if filtered || subarray || excursion then before.orderProbes ++ after.orderProbes else []
   -- A nonempty extremum ignores the logical key but excludes the empty slice.
   let nonempty := if before.requiresNonempty || after.requiresNonempty then
       [([],0),([1],2147483648)] else []
@@ -96,7 +99,7 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   -- incomparability, but cannot certify containment on its own.
   let comparable := match before.subarray?, after.subarray? with
     | some (a,_), some (b,_) => a == b
-    | _, _ => !subarray && !filtered
+    | _, _ => !subarray && !excursion && !filtered
   match lost, gained with
   | some x, some y => return ("incomparable", report x, report y)
   | some x, none =>

@@ -94,23 +94,26 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record or an initial balance. `theseus spec --infer-keyed --json`
-distinguishes **24 contracts with two questions**. Both use key −1.
+distinguishes **26 contracts with two questions**. Both use key −1.
 The sorted input contains two values below the key and three ties.
-The second input returns to a previous high. This last rise ties the
-record and the inversion excludes both searches requiring sorted data.
+The second input dips before reaching a new high. The inversion
+excludes both searches requiring sorted data. From the opening level
+there are three rises, two strict records and one four-unit climb.
 Here are some possible requirements for the same two inputs.
 
-| Intended result | `[-2,-2,-1,-1,-1]` | `[3,-1,3]` | Contract | `keyRole` |
+| Intended result | `[-2,-2,-1,-1,-1]` | `[1,-1,0,3]` | Contract | `keyRole` |
 | --- | ---: | ---: | --- | --- |
-| Count values greater than the key | 0 | 2 | `count-gt` | `comparison` |
+| Count values greater than the key | 0 | 3 | `count-gt` | `comparison` |
 | Count values below the key | 2 | 0 | `count-lt` | `comparison` |
 | First index with value ≥ key on sorted data | 2 | `null` | `lower-bound` | `comparison` |
-| Count rises since the previous reading | 1 | 2 | `count-rises` | `previous` |
-| Count new highs above the prior record | 0 | 1 | `record-high` | `record` |
+| Count rises since the previous reading | 1 | 3 | `count-rises` | `previous` |
+| Largest rise over any ordered pair | 1 | 4 | `max-rise` | `previous` |
+| Largest drop over any ordered pair | 1 | 2 | `max-drop` | `previous` |
+| Count new highs above the prior record | 0 | 2 | `record-high` | `record` |
 | Count new highs and ties | 3 | 2 | `record-high-or-tie` | `record` |
-| Add the readings to an initial balance | −8 | 4 | `seeded-sum` | `seed` |
+| Add the readings to an initial balance | −8 | 2 | `seeded-sum` | `seed` |
 | Lowest balance reached | −8 | −1 | `balance-min` | `seed` |
-| Highest balance reached | −1 | 4 | `balance-max` | `seed` |
+| Highest balance reached | −1 | 2 | `balance-max` | `seed` |
 
 For example, count a rise on the first reading if it exceeds the
 previous reading from the last batch. Compare each later reading
@@ -122,7 +125,7 @@ cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
 [{"xs":[-2,-2,-1,-1,-1],"key":-1,"expected":1},
- {"xs":[3,-1,3],"key":-1,"expected":2}]
+ {"xs":[1,-1,0,3],"key":-1,"expected":3}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
@@ -1045,6 +1048,49 @@ Take the answer from the caller's requirement. A unique result includes
 The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
+
+## Find the largest rise or drop
+
+A sensor previously read 10, then reported `[8,2,6,11]`. The biggest
+rise was 9, from 2 to 11. The biggest drop was 8, from the previous
+reading of 10 to 2. Subtracting the minimum from the maximum would
+incorrectly give a drop of 9 because the value 11 came later.
+
+Choose `max-rise` for the largest later reading minus an earlier
+reading, or `max-drop` for the largest earlier reading minus a later
+one. The same position can serve as both endpoints. An empty batch
+and a batch with no movement in the requested direction return zero.
+
+Try `theseus spec --infer-excursion --json`. For `key = -1` and `xs = [2]`,
+an answer of 3 selects `max-rise` and 0 selects `max-drop`. If each
+element describes an adjustment to a running total, −1 selects
+`balance-min` and 1 selects `balance-max`. The [SDK example](../examples/terminal/excursions/excursions.cpp)
+includes [answers](../examples/terminal/excursions/cases.json) for a rise.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/excursions" my-sensor-log
+cd my-sensor-log
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus spec --infer-excursion --examples cases.json --json
+theseus start --target climb --function max_rise --infer-excursion --examples cases.json --preview
+# Review whether the previous reading should be eligible as an endpoint.
+theseus start --target climb --function max_rise --infer-excursion --examples cases.json
+theseus check --target climb
+```
+
+The opening reading has index 0. Reading 1 is `xs[0]`. The proof
+of `Audit.orderedPair1` checks the two endpoint values, their order
+and the difference in the sample above. `Audit.attained` and
+`Audit.optimal` cover every input, including ties. `Audit.safe` proves
+that the differences checked by the scan fit exactly when the optimum
+is at most 2147483647. The domain also requires signed 32-bit readings
+and a length representable as a signed 32-bit integer.
+
+For example, a change from −2147483648 to 2147483647 excludes
+`max-rise` because the difference is 4294967295. A drop of zero is
+safe here. The C++ loop updates its running high and skips subtraction.
+Check `orderedPairs` for the endpoints and `exclusions` for the arithmetic.
 
 ## Find the best contiguous sum
 

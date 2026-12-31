@@ -371,9 +371,10 @@ theorem one_insufficient (xs : List Int) (key : Int) :
 theorem keyed_one_insufficient (xs : List Int) (key : Int) :
     ¬(keyedModes.map fun op => op.answer xs key).Nodup := by
   intro distinct
-  rw [keyedModes, List.map_append, List.nodup_append, List.map_append, List.nodup_append, keyedCore, List.map_append,
-    List.nodup_append, List.map_append, List.nodup_append] at distinct
-  have named := distinct.1.1.1.1
+  have names : (kinds.map Operation.named).Sublist keyedModes := by
+    unfold keyedModes keyedCore
+    repeat' first | exact List.Sublist.refl _ | apply List.Sublist.trans _ (List.sublist_append_left _ _)
+  have named := List.Nodup.sublist (names.map _) distinct
   let f := fun k => (Operation.named k).answer xs key
   have distinctThree : [f .lt, f .lower, f .upper].Nodup := by
     apply List.Nodup.sublist _ named
@@ -388,16 +389,41 @@ theorem keyed_one_insufficient (xs : List Int) (key : Int) :
       rfl
     simp [collision] at distinctThree
 
-/-- Excluding record counts and balance extrema, two triples suffice. KeyedOptimal.lean
+/-- For the original set of 18 scalar queries, two triples suffice. KeyedOptimal.lean
     proves the matching lower bound for this subset. -/
 theorem keyed_core_batch :
     keyedCore.length = 18 ∧
     (keyedCore.map fun op =>
       (op.answer [-1,-1,-2] (-3), op.answer [-1,0,1] 1)).Nodup := by decide +kernel
 
-/-- Two questions still suffice when the scalar can be a prior record. -/
+/-- The admissible differences are the endpoint scores for each
+    prefix, including zero whenever a new low or high is reached. -/
+theorem excursion_answer_iff (kind : QueryBridge.Excursion) (xs : List Int) (key z : Int) :
+    let gaps := match kind with
+      | .rise => List.zipWith (fun x low => x - low) xs (xs.scanl min key).tail
+      | .drop => List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail
+    (Operation.excursion kind).answer xs key = some z ↔
+      (xs.length ≤ 2147483647 ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧
+        ∀ d ∈ gaps, -2147483648 ≤ d ∧ d ≤ 2147483647) ∧ z = gaps.foldl max 0 := by
+  intro gaps
+  have check (b : Bool) (r : Option Int) :
+      (do guard b; r) = some z ↔ b ∧ r = some z := by
+    cases b <;> simp [guard, Option.bind]
+  let fits := fun x : Int => -2147483648 ≤ x && x ≤ 2147483647
+  change (do
+    guard (xs.length ≤ 2147483647 && (key :: xs).all fits)
+    guard (gaps.all fits)
+    some (gaps.foldl max 0)) = some z ↔ _
+  rw [check, check]
+  simp [fits, and_assoc, eq_comm (b := z)]
+
+theorem excursion_question_separates :
+    let answers := (balances ++ excursions).map fun op => op.answer excursionProbe.1 excursionProbe.2
+    answers.Nodup ∧ answers = [some (-1), some 1, some 3, some 0] := by decide
+
+/-- The same opening level can be a starting balance or an earlier reading. -/
 theorem keyed_batch :
-    keyedModes.length = 24 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 3 ∧
+    keyedModes.length = 26 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
     (keyedModes.map fun op =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
   decide +kernel
@@ -435,7 +461,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 70
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 72
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

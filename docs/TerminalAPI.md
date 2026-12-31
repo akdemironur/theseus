@@ -101,8 +101,8 @@ passes. The refutation itself certifies the expected and observed values.
 
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,
-four signed folds, six transition counts, four record counts and two
-running balance extrema.
+four signed folds, six transition counts, four record counts, two
+running balance extrema and two ordered differences.
 Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
@@ -110,6 +110,18 @@ generation result. It is `comparison` for a fixed comparator, `seed` for
 an initial accumulator, `previous` for the preceding reading or `record`
 for a high or low carried over from earlier readings.
 The `roles` array still identifies the parameter as `key`.
+
+[`--infer-excursion`](QueryContracts.md#find-the-largest-rise-or-drop)
+on the same three commands asks one question about `max-rise`, `max-drop`,
+`balance-min` and `balance-max`. The first two use `keyRole: previous`.
+Read `orderedPairs` on the suggestion or generated contract. Each entry
+includes a `sample`, a `lemma`, the two readings `earlier` and `later`,
+a `difference` and a `role` of `optimum` or `overflow`. Both `start` and
+`endInclusive` index the sequence beginning with the opening key at 0.
+The first excluded difference uses `operator` set to `-` with the left
+operand in `accumulator` and the right operand in `operand`. Its
+`index` in `xs` is one less than `endInclusive`. A prediction or refutation
+includes one `orderedPair` without a sample or lemma.
 
 Use `spec --contract NAME` to check an explicit named objective.
 [`seeded-min` and `seeded-max`](QueryContracts.md#reduce-signed-values-with-a-seed)

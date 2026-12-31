@@ -82,6 +82,18 @@ private def intervalStatement (kind : Query.Extremum) (nonempty : Bool)
 #guard !intervalStatement .maximum false [-2147483648,2147483647,1] 2147483647 0
 #guard !intervalStatement .minimum true [2147483647,-2147483648,-1] (-2147483648) 0
 
+private def rise := Query.renderSpec ⟨.excursion .rise, []⟩ 6 ".num key, .ptr a, .num xs.length"
+
+private def riseStatement (xs : List Int) (key expected observed : Int) :=
+  refutation? rise "rise" xs key expected observed true (excursion := some .rise)
+
+#guard riseStatement [2147483647] (-1) 2147483647 0 == none
+#guard riseStatement [8,2,6,11] 10 11 5 == none
+#guard witness? rise "rise" ((riseStatement [2,6,11] 10 9 5).getD "") true
+    (excursion := some .rise) == some ([2,6,11],10,9,5)
+#guard witness? rise "rise" ((riseStatement [2,6,11] 10 9 5).getD "") true
+    (excursion := some .drop) == none
+
 private def folded (op : String) : String :=
   s!"def objective (xs : List Int) (key : Int) : Int := xs.foldl {op} key\n" ++
     spec 5 ".ptr a, .num xs.length, .num key" ++ "\nend App\n"

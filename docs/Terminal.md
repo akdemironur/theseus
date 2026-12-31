@@ -24,7 +24,7 @@ the parameters. The pointer and length can appear in either order.
 | Inputs | Interview | What it can select |
 | --- | --- | --- |
 | Array and length | [`theseus spec --infer-slice --json`](QueryContracts.md#infer-a-slice-query) | 46 contracts for positions, values, runs, order checks, counts and [contiguous sums](QueryContracts.md#find-the-best-contiguous-sum) |
-| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 24 contracts for comparisons, searches, folds, transitions, records and [balances](QueryContracts.md#track-the-lowest-or-highest-balance) |
+| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 26 contracts for comparisons, searches, folds, transitions, records, [ordered changes](QueryContracts.md#find-the-largest-rise-or-drop) and [balances](QueryContracts.md#track-the-lowest-or-highest-balance) |
 | Array with a filter involving constants | [`theseus spec --infer-where '[0]' --json`](QueryContracts.md#infer-a-filtered-operation-from-examples) | A predicate and operation from the caller's thresholds |
 
 Use `question` to answer one input at a time. For the first two rows,
@@ -51,7 +51,7 @@ Start in a fresh directory with the SDK on PATH. The requirement is to
 count new highs, excluding ties. Given an initial high of zero, both
 `[0,0,1]` and `[4,1,2,4]` set exactly one record. These two answers in
 [`cases.json`](../examples/terminal/records/cases.json) select `record-high`
-from 24 possibilities. The function name is used to select the C++ body.
+from 26 possibilities. The function name is used to select the C++ body.
 
 ```sh
 sdk=$(dirname "$(dirname "$(command -v theseus)")")

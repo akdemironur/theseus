@@ -44,12 +44,19 @@ Use `sumIntervals` to show a winning or overflowing interval for an example.
 The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 24 contracts. Add `expected` to each
+asks at most two questions across 26 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
 `comparison`, a `previous` reading, a prior `record` and a `seed` for a
 fold all use the same C++ parameter slot. Use `null` on an excluded call only when the
 requirement implies that restriction.
+
+For the largest rise or drop across time, try `--infer-excursion`.
+The previous reading and `[2]` give four answers when the key is −1.
+Returning 3 means `max-rise`, 0 means `max-drop`, −1 means `balance-min`
+and 1 means `balance-max`. In `orderedPairs` the opening key is reading
+zero. Both endpoints are inclusive. Inspect `Audit.orderedPairN` and
+`Audit.optimal` after checking the proof.
 
 For an array query returning int with a const int pointer, length and key,
 choose the contract from intent. The default interview covers `count-equal`,

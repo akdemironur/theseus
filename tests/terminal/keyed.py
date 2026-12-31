@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import balances
+import excursions
 import infer_fold
 import records
 import spec
@@ -16,7 +17,7 @@ import transitions
 
 
 def predict(xs, key):
-    return {**spec.predict(xs, key), **balances.predictions(xs, key),
+    return {**spec.predict(xs, key), **balances.predictions(xs, key), **excursions.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
 
@@ -33,9 +34,9 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[3, -1, 3], key=-1)]
+    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[1, -1, 0, 3], key=-1)]
     names = set(predict([], 0))
-    assert len(names) == 24
+    assert len(names) == 26
 
     def interview(rows, **kwargs):
         if rows:
@@ -45,13 +46,17 @@ def exercise(root, exe):
     def unique(reply, name):
         assert reply["decision"] == "unique" and reply["candidates"] == [name]
         assert reply["arguments"] == ["--contract", name, *examples]
-        role = "previous" if name in transitions.OPS else "seed" if name.startswith(("seeded-", "balance-")) else "comparison"
-        assert reply["keyRole"] == ("record" if name in records.OPS else role)
+        roles = {**dict.fromkeys(spec.predict([], 0), "comparison"),
+                 **dict.fromkeys(balances.predictions([], 0), "seed"),
+                 **dict.fromkeys(transitions.OPS, "previous"),
+                 **dict.fromkeys(excursions.predictions([], 0), "previous"),
+                 **dict.fromkeys(records.OPS, "record")}
+        assert reply["keyRole"] == roles[name]
         assert "batchInputs" not in reply and "question" not in reply
 
     def visit(rows, options):
         reply = interview(rows)
-        assert reply["considered"] == 24 and set(reply["candidates"]) == options
+        assert reply["considered"] == 26 and set(reply["candidates"]) == options
         if len(options) == 1:
             name, = options
             unique(reply, name)
@@ -77,7 +82,7 @@ def exercise(root, exe):
         rows = [dict(row, expected=predict(**row)[name]) for row in batch]
         unique(interview(rows), name)
 
-    for extra in [[infer], ["--infer-slice"], ["--infer-fold"], ["--contract", "count-rises"]]:
+    for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
     excluded = dict(batch[1], expected=None)
@@ -123,7 +128,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 24 keyed contracts identified within two questions. Binary search checked.")
+    print("All 26 keyed contracts identified within two questions. Binary search checked.")
 
 
 if __name__ == "__main__":
