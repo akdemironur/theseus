@@ -64,6 +64,10 @@ macro "scalar_sweep" : tactic =>
     | apply (greater (t := .bool))
     | apply (atMost (t := .bool))
     | apply (atLeast (t := .bool))
+    -- Match the direct arithmetic rules before a failed multiplication
+    -- unifies by unfolding integerOp on compound rolling sums.
+    | (with_reducible apply add)
+    | (with_reducible apply sub)
     | apply mulFits
     | ((first | apply Run.postIncrease | apply Run.addAssign | apply Run.mulAssign)
        case hit => cpp_range_hit
