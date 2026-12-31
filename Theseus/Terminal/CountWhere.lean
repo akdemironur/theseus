@@ -6,18 +6,21 @@ namespace Theseus.Terminal.Query
 open Lean (Json toJson)
 
 inductive Scan where
-  | count | find | sinceLast | lastEnd | longest | anyHit | allHit
+  | count | find | sinceLast | lastEnd | longest | anyHit | allHit | leading | trailing
   deriving BEq, Inhabited
 
 def positionScans : List Scan := [.count, .find, .sinceLast, .lastEnd, .longest]
 def flagScans : List Scan := [.anyHit, .allHit]
-def scans : List Scan := positionScans ++ flagScans
+def runScans : List Scan := [.leading, .trailing, .longest, .count]
+def scans : List Scan := positionScans ++ flagScans ++ [.leading, .trailing]
 
 def Scan.name : Scan → String
   | .count => "count-where"
   | .find => "find-where"
   | .sinceLast => "since-last-where"
   | .lastEnd => "last-end-where"
+  | .leading => "prefix-where"
+  | .trailing => "suffix-where"
   | .longest => "longest-run-where"
   | .anyHit => "any-where"
   | .allHit => "all-where"
@@ -93,6 +96,8 @@ def objective (clauses : List Clause) (scan : Scan := .count) : String :=
   | .find => "xs.findIdx " ++ hit
   | .sinceLast => "xs.reverse.findIdx " ++ hit
   | .lastEnd => "xs.length - xs.reverse.findIdx " ++ hit
+  | .leading => s!"xs.findIdx (fun x => decide (¬ ({pred})))"
+  | .trailing => s!"xs.reverse.findIdx (fun x => decide (¬ ({pred})))"
   | .longest =>
     s!"((List.range (xs.length + 1)).map fun i => (xs.take i).reverse.findIdx (fun x => !(decide ({pred})))).foldl max 0"
 
@@ -125,6 +130,8 @@ def answer (scan : Scan) (clauses : List Clause) (xs : List Int) (key : Int) : N
   | .find => xs.findIdx hit
   | .sinceLast => xs.reverse.findIdx hit
   | .lastEnd => xs.length - xs.reverse.findIdx hit
+  | .leading => xs.findIdx fun x => !(hit x)
+  | .trailing => xs.reverse.findIdx fun x => !(hit x)
   | .longest =>
     ((List.range (xs.length + 1)).map fun i =>
       (xs.take i).reverse.findIdx (fun x => !(hit x))).foldl max 0

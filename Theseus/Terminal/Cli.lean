@@ -29,7 +29,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
     Use the same comparisons with --find-where (first index), --since-last-where (trailing misses)
     or --last-end-where (one past the last match). On a miss they return length, length and zero.
-    Use --longest-run-where for the longest contiguous matching run (zero on a miss).
+    Use --infer-run '[0,42]' for a matching prefix (--prefix-where), suffix (--suffix-where),
+    longest contiguous run anywhere (--longest-run-where) or total (--count-where).
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
@@ -154,6 +155,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-scan" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-scan '[0]' before choosing a scan"
     parse op {o with inference := some (.filters v .scan)} xs
+  | "--infer-run" :: v :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-run '[0]' before choosing a run length"
+    parse op {o with inference := some (.filters v .run)} xs
   | "--infer-index" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-index '[]' before choosing a first or last index"
     parse op {o with inference := some (.filters v .index)} xs
@@ -236,8 +240,10 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--infer-flag","--infer-search","--infer-index","--index-where","--last-index-where","--infer-fold","--infer-sum","--sum-where","--contract"].contains a ||
-    Query.scans.any (·.flag == a)
+  let selectors := ["--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
+    "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum",
+    "--sum-where", "--contract"]
+  let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
       args.contains "--apply" then

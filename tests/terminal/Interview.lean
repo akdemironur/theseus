@@ -121,6 +121,50 @@ theorem flag_zero_or_one (mode : Scan) (member : mode ∈ flagScans)
   · rw [(flag_answers cs xs key).2]
     exact (bit _).imp (congrArg some) (congrArg some)
 
+/-- The first failure determines both the length bound and the exact
+    prefix lengths accepted by this predicate. -/
+private theorem matchingPrefix (xs : List Int) (hit : Int → Bool) :
+    let n := xs.findIdx fun x => !(hit x)
+    n ≤ xs.length ∧ ∀ i, i ≤ n ↔ i ≤ xs.length ∧ ∀ x ∈ xs.take i, hit x := by
+  intro n
+  have bound : n ≤ xs.length := List.findIdx_le_length
+  refine ⟨bound, fun i => ?_⟩
+  have eq := List.findIdx_eq_length (xs := xs.take i) (p := fun x => !(hit x))
+  simp at eq
+  rw [← eq]
+  unfold n at bound ⊢
+  omega
+
+/-- The interview returns the length of the maximal matching prefix.
+    This includes zero for empty input or an immediate miss. -/
+theorem leading_answer (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    let n := CountWhere.answer .leading cs xs key
+    (Operation.filtered .leading cs).answer xs key = some (n : Int) ∧
+      n ≤ xs.length ∧ ∀ i, i ≤ n ↔ i ≤ xs.length ∧ ∀ x ∈ xs.take i, CountWhere.matches cs x key :=
+  ⟨rfl, matchingPrefix xs (fun x => CountWhere.matches cs x key)⟩
+
+/-- A suffix of length i occupies the final i positions in the input.
+    Its maximal length does not depend on earlier runs. -/
+theorem trailing_answer (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    let n := CountWhere.answer .trailing cs xs key
+    (Operation.filtered .trailing cs).answer xs key = some (n : Int) ∧
+      n ≤ xs.length ∧ ∀ i, i ≤ n ↔ i ≤ xs.length ∧
+        ∀ x ∈ xs.drop (xs.length - i), CountWhere.matches cs x key := by
+  refine ⟨rfl, ?_⟩
+  have h := matchingPrefix xs.reverse (fun x => CountWhere.matches cs x key)
+  simp only [List.length_reverse, List.take_reverse, List.mem_reverse] at h
+  exact h
+
+/-- One example distinguishes the three run lengths from the total count. -/
+theorem run_lengths_separate (cs : List CountWhere.Clause) (key x y : Int)
+    (hit : CountWhere.matches cs x key) (miss : CountWhere.matches cs y key = false) :
+    let xs := [y,x,x,y,x]
+    runScans.map (fun mode => (Operation.filtered mode cs).answer xs key) =
+      [some 0, some 1, some 2, some 3] := by
+  unfold CountWhere.matches at hit miss
+  simp [runScans, Operation.answer, CountWhere.answer, CountWhere.count, List.findIdx_cons, hit, miss,
+    show List.range 6 = [0,1,2,3,4,5] by rfl, -List.all_eq_true, -List.all_eq_false]
+
 /-- A missing match has a signed return value and remains in the domain. -/
 theorem indexWhere_answer (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
     (Operation.indexWhere cs).answer xs key =

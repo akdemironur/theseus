@@ -225,13 +225,20 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
         | [x,y] => some ([x,y,x],k)
         | _ => none
     else []
+  -- With x a miss and y a hit, this one input gives four different
+  -- answers for prefix, suffix, longest run and count (0, 1, 2, 3).
+  let stretches := if options.any (fun h => h.mode == .scan .leading || h.mode == .scan .trailing) then
+      pairs.filterMap fun (xs,k) => match xs with
+        | [x,y] => some ([x,y,y,x,y],k)
+        | _ => none
+    else []
   -- Empty input separates any from all and the two miss conventions.
   let hasLast := options.any (·.mode == .index .last)
   let hasIndex := hasLast || options.any (·.mode == .index .first)
   let duplicates := if hasLast then edges.map fun (x,k) => ([x,x],k) else []
   let empty := if hasIndex || options.any (fun h => (flagScans.map FilterMode.scan).contains h.mode)
     then [([], 0)] else []
-  for (xs,key) in empty ++ singles ++ duplicates ++ pairs ++ runs do
+  for (xs,key) in empty ++ singles ++ duplicates ++ pairs ++ runs ++ stretches do
     let results := options.map (·.predict xs key)
     let outputs := (List.range (max 1 xs.length + 1)).map Int.ofNat
     let groups := (if hasIndex then -1 :: outputs else outputs).map fun n => (n,results.count n)
@@ -246,7 +253,7 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
   return result
 
 inductive FilterFamily where
-  | count | scan | flag | search | index
+  | count | scan | flag | search | index | run
   deriving BEq
 
 /-- Inference never authorizes a statement. Return explicit arguments for
@@ -262,6 +269,7 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
     | .count => [.scan .count]
     | .scan => positionScans.map .scan
     | .flag => flagScans.map .scan
+    | .run => runScans.map .scan
     | .search => [.scan .find, .index .first]
     | .index => [.index .first, .index .last]
   let all := modes.flatMap fun scan => filters.map (Hypothesis.mk scan)

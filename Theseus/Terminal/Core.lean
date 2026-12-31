@@ -185,7 +185,7 @@ private def sdkFiles : List String :=
   sample "readings" ["readings.cpp", "cases.json", "Reviewed.lean", "demo.py"] ++
   sample "adjustments" ["adjustments.cpp", "cases.json"] ++
   sample "lookup" ["lookup.cpp", "cases.json"] ++
-  sample "streaks" ["streaks.cpp", "cases.json"] ++
+  sample "streaks" ["streaks.cpp", "cases.json", "singletons.json"] ++
   sample "restock" ("restock.cpp" :: proof) ++
   sample "ring" ("selector.cpp" :: proof) ++
   sample "search" (["search.cpp", "invariant/Model.lean", "invariant/Proof.lean", "invariant/run.py",

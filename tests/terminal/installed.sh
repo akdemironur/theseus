@@ -7,7 +7,7 @@ sdk=$(realpath "${1:?pass the SDK directory}")
 for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean-dependencies,Boost-1.0}.txt \
             examples/terminal/adjustments/{CMakeLists.txt,cases.json,adjustments.cpp} \
             examples/terminal/lookup/{CMakeLists.txt,cases.json,lookup.cpp} \
-            examples/terminal/streaks/{CMakeLists.txt,cases.json,streaks.cpp} \
+            examples/terminal/streaks/{CMakeLists.txt,cases.json,singletons.json,streaks.cpp} \
             skills/theseus-verify/{SKILL.md,agents/openai.yaml} \
             lib/cmake/Theseus/{TheseusConfig,TheseusTests}.cmake \
             lib/lean/Theseus/{KernelEq,Framework/ScalarWitness}.olean \

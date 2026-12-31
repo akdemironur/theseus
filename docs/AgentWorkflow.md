@@ -67,6 +67,17 @@ on every element, including every reversed prefix used by longest-run
 search. Use `int32Aliases` to review a representative when the remaining
 choices use the same scan. Preserve the original spec and lock.
 
+A prefix of matches ends at the first miss. The same relationship
+holds between a suffix and distance from the last miss. In
+[FilterCoverage](../tests/terminal/FilterCoverage.lean),
+`find_leading_no_mismatch_iff` and `since_last_trailing_no_mismatch_iff`
+justify comparing these pairs on joint singleton probes. For example,
+`--prefix-where` with `x ≥ key` and `--find-where` with `x < key`
+agree on every signed input. Changing the latter to `x ≤ key` gives
+a witness at equality. The [run interview](QueryContracts.md#ask-which-run-to-measure)
+uses a five-element question to separate four operations that agree
+on all singletons.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

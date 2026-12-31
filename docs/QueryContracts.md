@@ -965,6 +965,58 @@ a single comparison. For example, `x == key` agrees with
 domain before using `int32Aliases.arguments`. The generated Lean
 objective can also take arbitrary integers outside that range.
 
+## Ask which run to measure
+
+Suppose a reading is valid when it is between zero and the caller's
+limit, inclusive. A log containing only one reading gives the same
+answer whether the caller cares about the start, end, longest stretch
+or total. The [streaks project](../examples/terminal/streaks) contains
+all four implementations. Copy it to a writable directory.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/streaks" ./streaks
+cd streaks
+theseus spec --infer-run '[0]' --examples singletons.json --json
+```
+
+The five calls leave one predicate and four operations from 312
+candidates. The CLI asks about `[-1,0,0,-1,0]` with limit 0. Each
+possible answer picks a different contract.
+
+| Answer | Requirement | Option | C++ function |
+| ---: | --- | --- | --- |
+| 0 | Valid entries before the first failure | `--prefix-where` | `leading` |
+| 1 | Valid entries since the last failure | `--suffix-where` | `trailing` |
+| 2 | Longest uninterrupted valid stretch | `--longest-run-where` | `longest_valid` |
+| 3 | All valid entries | `--count-where` | `total_valid` |
+
+For example, the trailing length tracks how long the sensor has been
+back in range. Append `{"xs":[-1,0,0,-1,0],"key":0,"expected":1}` to the
+JSON array in a copy named `trailing.json`. Rerun the interview, review
+the objective and pass the returned `arguments` to `start`.
+
+```sh
+theseus spec --infer-run '[0]' --examples trailing.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+theseus start --target trailing --function trailing \
+    --suffix-where '[[">=",0],["<=","key"]]' --examples trailing.json
+theseus check --target trailing
+```
+
+The prefix loop checks its bound before reading and stops on the
+first failure. The suffix loop scans forward and resets a counter
+on each failure. The Lean specification searches the reversed list
+for the first failure. When all readings match, both lengths equal
+the entire length, including zero for an empty log.
+
+The repository test `tests/terminal/run_lengths.py` checks all four
+functions and removes the suffix reset. With limit 0 and input
+`[0,-1]`, the changed code returns 1 instead of 0. See
+`run_lengths_separate` in `tests/terminal/Interview.lean` for the
+four-way distinction for any matching and nonmatching pair.
+
 ## Prove the longest stretch of valid readings
 
 How long did a sensor stay within its operating range without an

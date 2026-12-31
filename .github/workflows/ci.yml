@@ -104,6 +104,7 @@ jobs:
           python3 -B tests/terminal/index_where.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/last_index.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/longest_run.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/run_lengths.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/extrema.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/for_loop.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/sum.py "$RUNNER_TEMP/sdk/bin/theseus"

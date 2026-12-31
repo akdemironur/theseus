@@ -13,6 +13,7 @@ NAMES = ("count-where", "find-where", "since-last-where", "last-end-where", "lon
 FLAGS = ("any-where", "all-where")
 SEARCHES = ("find-where", "index-where")
 INDICES = ("index-where", "last-index-where")
+RUNS = ("prefix-where", "suffix-where", "longest-run-where", "count-where")
 OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
        "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 RANGE = '[[">=",0],["<=","key"]]'
@@ -30,6 +31,8 @@ def predict(scan, xs, key):
     end = hits[-1] + 1 if hits else 0
     return {"index-where": hits[0] if hits else -1,
             "last-index-where": hits[-1] if hits else -1,
+            "prefix-where": next((i for i in range(len(xs)) if i not in hits), len(xs)),
+            "suffix-where": next((i for i in range(len(xs)) if len(xs)-1-i not in hits), len(xs)),
             "any-where": int(bool(hits)), "all-where": int(len(hits) == len(xs)),
             "count-where": len(hits), "find-where": hits[0] if hits else len(xs),
             "since-last-where": len(xs) - end, "last-end-where": end,
@@ -54,7 +57,8 @@ def exercise(root, exe):
         if rows:
             cases.write_text(json.dumps([dict(xs=xs, key=k, expected=n) for xs, k, n in rows]))
             args += ["--examples", cases.name]
-        options = candidates(values, {"scan": NAMES, "flag": FLAGS, "search": SEARCHES, "index": INDICES}[family])
+        families = {"scan": NAMES, "flag": FLAGS, "search": SEARCHES, "index": INDICES, "run": RUNS}
+        options = candidates(values, families[family])
         total = len(options)
         for i, (xs, key, expected) in enumerate(rows):
             results = [predict(scan, xs, key) for scan in options]
@@ -88,6 +92,7 @@ def exercise(root, exe):
         cli("--infer-flag", bad, expect="invalid_input")
         cli("--infer-search", bad, expect="invalid_input")
         cli("--infer-index", bad, expect="invalid_input")
+        cli("--infer-run", bad, expect="invalid_input")
     for flag, value in [("--infer-count", "[]"), ("--infer-scan", "[]"), ("--find-where", RANGE)]:
         cli("--infer-scan", "[0]", flag, value, expect="invalid_input")
     for flag in ["--infer-count", "--infer-flag", "--infer-scan", "--any-where", "--all-where"]:
@@ -185,6 +190,25 @@ def exercise(root, exe):
         assert choice["arguments"] == ["--" + mode, RANGE, "--examples", cases.name]
         assert all(predict(scan, row["xs"], row["key"]) == row["expected"]
                    for row in choice["suggestedExamples"])
+
+    # Even a complete description of singletons cannot say which run
+    # is wanted. The five-element probe splits all four remaining modes.
+    for flag in ("--infer-scan", "--infer-run", "--prefix-where", "--suffix-where"):
+        cli("--infer-run", "[0]", flag, RANGE if flag.endswith("where") else "[]", expect="invalid_input")
+    singles = [([x], k, int(0 <= x <= k)) for x, k in [(-1, 1), (0, 0), (1, 0), (1, 1), (0, 1)]]
+    tie = interview([0], singles, family="run")
+    assert len(tie["scans"]) == 4
+    q = tie["question"]
+    assert q["maxRemaining"] == 1 and len(q["xs"]) == 5
+    assert {g["expected"] for g in q["answers"]} == {0, 1, 2, 3}
+    for mode in RUNS:
+        scan = (mode, [(">=", 0), ("<=", "key")])
+        answer = predict(scan, q["xs"], q["key"])
+        choice = interview([0], singles + [(q["xs"], q["key"], answer)], family="run")
+        assert choice["arguments"] == ["--" + mode, RANGE, "--examples", cases.name]
+        assert all(predict(scan, r["xs"], r["key"]) == r["expected"] for r in choice["suggestedExamples"])
+    for impossible in (2, None):
+        interview([0], [([0], 0, impossible)], family="run")
 
     initial = interview([-2**31, -1, 1, 2**31 - 1])
     assert initial["considered"] == 2325 and initial["question"]

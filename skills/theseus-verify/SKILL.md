@@ -45,7 +45,11 @@ passed to `--infer-scan` or `--infer-sum`. Test both −6 and −5.
 `--last-end-where` returns one past the last hit or zero on a miss.
 For a maximum uninterrupted streak use `--longest-run-where`. Check
 two hits separated by a miss. The longest run is 1 and the count is 2.
-The SDK example in `examples/terminal/streaks` exercises this case.
+Use `--infer-run '[0]'` for prefix length, suffix length, longest run
+or total count. For a miss, two hits, a miss and a hit, the respective
+answers are 0, 1, 2 and 3. `--prefix-where` and `--suffix-where` take
+the predicate of a valid entry. Try the four implementations in the
+SDK with `--examples examples/terminal/streaks/singletons.json`.
 
 For integer flags, use `--infer-flag '[5]'` with examples. Ask whether
 empty input should return 0 (`--any-where`) or 1 (`--all-where`).

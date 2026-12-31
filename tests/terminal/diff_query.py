@@ -166,12 +166,33 @@ def exercise(root, exe):
             f"({binder} : Int) : {ty} := " + json.loads(scan)["objective"])
 
     for mode in ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where",
-                 "any-where", "all-where", "index-where", "last-index-where"):
+                 "any-where", "all-where", "index-where", "last-index-where", "prefix-where", "suffix-where"):
         a = filtered(mode, '[["==","key"]]')
         b = filtered(mode, '[[">=","key"],["<=","key"]]')
         c = filtered(mode, '[[">=","key"]]')
         assert compare(a, b, ["objective"])["returnComparison"] == "same_on_shared_int32"
         assert compare(a, c, ["objective"])["returnComparison"] == "different"
+
+    # Any singleton yields the same result for these four operations.
+    runs = {name: filtered(name, '[["==","key"]]') for name in
+            ("prefix-where", "suffix-where", "longest-run-where", "count-where")}
+    for a, b in product(runs, repeat=2):
+        if a != b:
+            change = compare(runs[a], runs[b], ["objective"])
+            assert change["returnComparison"] == "different"
+            assert len(change["returnWitness"]["xs"]) in (2, 3)
+
+    # The first failing index is also the length of the valid prefix.
+    # On a reversed list it gives the length of the valid suffix.
+    for a, b in [("prefix-where", "find-where"), ("suffix-where", "since-last-where")]:
+        valid = filtered(a, '[[">=","key"]]')
+        invalid = filtered(b, '[["<","key"]]')
+        for old, new in [(valid, invalid), (invalid, valid)]:
+            same = compare(old, new, ["objective"])
+            assert same["returnComparison"] == "same_on_shared_int32" and same["returnWitness"] is None
+        off_by_one = filtered(b, '[["<=","key"]]')
+        witness = compare(valid, off_by_one, ["objective"])["returnWitness"]
+        assert witness["xs"] == [witness["key"]] and (witness["before"], witness["after"]) == (1, 0)
 
     # A tautological predicate hides the different miss convention on all nonempty inputs.
     total = '[[">=",-2147483648]]'

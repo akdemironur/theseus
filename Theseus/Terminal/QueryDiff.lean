@@ -38,9 +38,14 @@ private inductive ReturnClass where
   deriving BEq
 
 /-- Named queries reduce to counts on their own domain. For another
-    scan, singleton coverage applies only within that same operation. -/
+    scan, use its corresponding coverage theorem on signed inputs. -/
 private def comparisonClass : Operation → ReturnClass
   | .named _ => .scan .count
+  -- A matching prefix ends at the first miss. A matching suffix is
+  -- the same search on the reversed list. Agreement on all singleton
+  -- probes determines the stopping predicate even across conventions.
+  | .filtered .leading _ => .scan .find
+  | .filtered .trailing _ => .scan .sinceLast
   | .filtered mode _ => .scan mode
   | .extremum kind => .extremum kind
   | .arithmetic kind => .arithmetic kind

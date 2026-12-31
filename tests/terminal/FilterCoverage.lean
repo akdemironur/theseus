@@ -202,6 +202,8 @@ theorem scan_probes_complete (mode : Scan) (a b : List Clause)
   | count => exact counts xs k sx sk
   | find => exact find_congr hit
   | sinceLast => exact find_congr rev
+  | leading => exact find_congr fun x hx => congrArg Bool.not (hit x hx)
+  | trailing => exact find_congr fun x hx => congrArg Bool.not (rev x hx)
   | lastEnd => exact congrArg (xs.length - ·) (find_congr rev)
   | anyHit => exact congrArg Bool.toNat (flags_congr hit).1
   | allHit => exact congrArg Bool.toNat (flags_congr hit).2
@@ -230,6 +232,46 @@ theorem scan_no_mismatch_iff (mode : Scan) (a b : List Clause) :
     have same := h [p.1] p.2 (by simpa using hx) hk
     cases p
     simpa using same
+
+/-- A prefix scan stops at its first miss. Agreement with a first-hit
+    search on singletons therefore requires complementary predicates.
+    The joint probe clauses can be supplied in either order. -/
+theorem find_leading_no_mismatch_iff (a b joint : List Clause)
+    (left : ∀ c ∈ a, c ∈ joint) (right : ∀ c ∈ b, c ∈ joint) :
+    ((probes joint).find? fun (x,k) =>
+      some (answer .find a [x] k) != some (answer .leading b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      answer .find a xs k = answer .leading b xs k := by
+  rw [List.find?_eq_none]
+  constructor
+  · intro h xs k sx sk
+    apply find_congr
+    intro x hx
+    obtain ⟨y,j,mem,key,_,lit⟩ := representative joint x k (sx x hx) sk
+    have eq : answer .find a [y] j = answer .leading b [y] j := by simpa using h (y,j) mem
+    have ha := same_count a (fun c hc => eval_agrees c key (lit c (left c hc)))
+    have hb := same_count b (fun c hc => eval_agrees c key (lit c (right c hc)))
+    simp only [count, List.countP_singleton] at ha hb
+    simp [answer, -List.all_eq_true, -List.all_eq_false] at eq
+    grind only
+  · rintro h ⟨x,k⟩ mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    simpa using h [x] k (by simpa using hx) hk
+
+/-- Reversal preserves singleton probes and turns the distance from the
+    last hit and the length of a matching suffix into the searches above. -/
+theorem since_last_trailing_no_mismatch_iff (a b joint : List Clause)
+    (left : ∀ c ∈ a, c ∈ joint) (right : ∀ c ∈ b, c ∈ joint) :
+    ((probes joint).find? fun (x,k) =>
+      some (answer .sinceLast a [x] k) != some (answer .trailing b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      answer .sinceLast a xs k = answer .trailing b xs k := by
+  refine (find_leading_no_mismatch_iff a b joint left right).trans ?_
+  constructor
+  · intro h xs k sx sk
+    exact h xs.reverse k (fun x hx => sx x (List.mem_reverse.mp hx)) sk
+  · intro h xs k sx sk
+    simpa [answer] using h xs.reverse k (fun x hx => sx x (List.mem_reverse.mp hx)) sk
 
 /-- Replacing the length by -1 on a miss preserves equality of results.
     Both find indices are bounded by the length of the same input. -/
