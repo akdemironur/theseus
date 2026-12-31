@@ -159,15 +159,26 @@ def exercise(root, exe):
     def filtered(name, clauses):
         scan = subprocess.check_output([exe, "spec", "--" + name, clauses, "--json"],
                                        cwd=root, text=True, timeout=20, env=dict(os.environ, PATH=""))
-        return f"-- Theseus {name} {clauses}\n" + named.replace(expr, json.loads(scan)["objective"])
+        ty = "Int" if name == "index-where" else "Nat"
+        binder = "key" if any(rhs == "key" for _, rhs in json.loads(clauses)) else "_"
+        return f"-- Theseus {name} {clauses}\n" + named.replace(
+            "(key : Int) : Nat := " + expr,
+            f"({binder} : Int) : {ty} := " + json.loads(scan)["objective"])
 
     for mode in ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where",
-                 "any-where", "all-where"):
+                 "any-where", "all-where", "index-where"):
         a = filtered(mode, '[["==","key"]]')
         b = filtered(mode, '[[">=","key"],["<=","key"]]')
         c = filtered(mode, '[[">=","key"]]')
         assert compare(a, b, ["objective"])["returnComparison"] == "same_on_shared_int32"
         assert compare(a, c, ["objective"])["returnComparison"] == "different"
+
+    # A tautological predicate hides the different miss convention on all nonempty inputs.
+    total = '[[">=",-2147483648]]'
+    length = filtered("find-where", total)
+    sentinel = filtered("index-where", total)
+    miss = compare(length, sentinel, ["objective"])["returnWitness"]
+    assert miss["xs"] == [] and (miss["before"], miss["after"]) == (0, -1)
 
     # Neither difference has a singleton witness.
     any_hit = filtered("any-where", '[["==","key"]]')

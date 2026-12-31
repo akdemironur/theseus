@@ -129,6 +129,11 @@ def answer (scan : Scan) (clauses : List Clause) (xs : List Int) (key : Int) : N
     ((List.range (xs.length + 1)).map fun i =>
       (xs.take i).reverse.findIdx (fun x => !(hit x))).foldl max 0
 
+/-- The signed search convention reserves −1 for exhaustion. -/
+def indexAnswer (cs : List Clause) (xs : List Int) (key : Int) : Int :=
+  let i := answer .find cs xs key
+  if i < xs.length then (i : Int) else -1
+
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
 /-- Validate skipped inputs too. Each partial sum must fit before proceeding. -/
@@ -208,7 +213,8 @@ def sumProbes (cs : List Clause) : List (List Int × Int) :=
 
 /-- Suggest inputs for independent review. A missing witness describes
     only this search and never certifies that a comparison is redundant. -/
-def review (clauses : List Clause) (scan : Scan := .count) (sumWhere : Bool := false) : Json :=
+def review (clauses : List Clause) (scan : Scan := .count) (sumWhere : Bool := false)
+    (indexWhere : Bool := false) : Json :=
   let pairs := probes clauses
   -- A zero hit leaves a sum unchanged. Prefer a visible contribution.
   let candidates := if sumWhere then pairs.filter (·.1 != 0) ++ pairs.filter (·.1 == 0) else pairs
@@ -229,7 +235,9 @@ def review (clauses : List Clause) (scan : Scan := .count) (sumWhere : Bool := f
       accepted.toList.map (fun (x,k) => ([x,x],k))
   let inputs := if sumWhere then (singles ++ extra).eraseDups else singles ++ extra
   let rows := inputs.map fun (xs,k) =>
-    let expected := if sumWhere then toJson (sumAnswer? clauses xs k) else toJson (answer scan clauses xs k)
+    let expected := if sumWhere then toJson (sumAnswer? clauses xs k)
+      else if indexWhere then toJson (indexAnswer clauses xs k)
+      else toJson (answer scan clauses xs k)
     Json.mkObj [("xs",toJson xs), ("key",toJson k), ("expected",expected)]
   Json.mkObj [("suggestedExamples",toJson rows),
     ("coverage",Json.mkObj [("probed",toJson pairs.length), ("accepted",index accepted),

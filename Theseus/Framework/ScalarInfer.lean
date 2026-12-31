@@ -31,8 +31,8 @@ private def readScan (e : Lean.Expr) : MetaM Scan := do
   let a ← whnf e
   if a.isAppOfArity ``Scan.continues 1 then return .continues (← readVal a.appArg!)
   if a.isAppOfArity ``Scan.breaks 1 then return .breaks (← readVal a.appArg!)
-  let fields ← fields e ``Scan.returns 1
-  return .returns (← readVal fields[0]!)
+  let fields ← fields e ``Scan.returns 2
+  return .returns (← readVal fields[0]!) (← evalBoolExpr fields[1]!)
 
 private def analyze (d : Ident) : CommandElabM (Plan × Option Scan × Bool) := do
   analyzePlanTerm "scalar" "scalar" (← `(inferWithCondition (Definition.fn $d)))
@@ -113,7 +113,10 @@ private def Candidate.sumWhere (c : Candidate) : Bool :=
       let v := q.values.lookup p.result
       v == some (.op "+" acc x) || v == some (.op "+" x acc)
 
-private def Candidate.signed (c : Candidate) : Bool := c.seeded || c.sumWhere
+private def Candidate.signed (c : Candidate) : Bool :=
+  match c.scan with
+  | some (.returns _ signedFallback) => signedFallback
+  | _ => c.seeded || c.sumWhere
 
 /-- A flag starts at zero or one and can only keep its value or
     switch to the other constant. Check the requested prefix law on
@@ -202,7 +205,7 @@ private def annotation (c : Candidate) : Except String String := do
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
     number c "xs" (.var id)
-  if let some (.returns _) := c.scan then
+  if let some (.returns ..) := c.scan then
     return "def inferred (xs : List Int) (key : Int) (w : Nat) : List Int := [" ++
       String.intercalate ", " slots ++ "]"
   return String.intercalate "\n" [
@@ -389,14 +392,14 @@ private def earlyProof (c : Candidate) (cond : Val) : Except String String := do
     "apply implementReturns selected (by rfl) (by decide)",
     "intro c key domain room",
     "unfold allowed at domain",
-    "have bounded : objective c.xs key ≤ c.xs.length ∨ objective c.xs key ≤ 1 := by",
+    "have bounded : Fits (objective c.xs key) := by",
     "  unfold objective",
-    "  first | (left; apply List.findIdx_le_length) | (right; apply flagBound)",
+    "  first | apply bitFits | (apply findFits; omega) | (apply indexFits; omega)",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString c.flow.params.length ++ " := rfl",
     "cpp_scalar_body",
     "repeat first | apply Finishes.block | (apply Finishes.setup (s := .seq _); cpp_scalar_run) | (apply Finishes.setup (s := .skip); cpp_scalar_run)",
     "unfold objective",
-    "first | apply Finishes.find | apply Finishes.any | apply Finishes.all | fail \"early return requires a first-hit or flag objective\"",
+    "first | apply Finishes.find | apply Finishes.index | apply Finishes.any | apply Finishes.all | fail \"early return requires a first-hit or flag objective\"",
     "apply Stops.run (inferred c.xs key)",
     "· rfl",
     "· intro w before",
@@ -421,7 +424,7 @@ private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
   let (test, breaks) ← match c.scan with
-    | some (.returns cond) => return ← earlyProof c cond
+    | some (.returns cond _) => return ← earlyProof c cond
     | some (.breaks cond) => pure (some (← conditionText c cond), true)
     | some (.continues cond) => pure (some (← conditionText c cond), false)
     | none => pure (none, false)

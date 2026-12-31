@@ -45,6 +45,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   match op with
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
+  | .indexWhere cs => return CountWhere.indexAnswer cs xs key
   | .sumWhere cs => CountWhere.sumAnswer? cs xs key
   | .extremum kind =>
     guard ((key :: xs).all fun x => -2147483648 ≤ x && x ≤ 2147483647)
@@ -165,27 +166,44 @@ private def checkExplicit (op : Operation) (samples : List Sample) : IO Unit := 
          ("predictions",.arr #[withOverflow (obj [("name",js op.name),("result",toJson predicted)])
            (overflow? op row)])]
 
+private inductive FilterMode where
+  | scan (mode : Scan)
+  | index
+  deriving BEq
+
 private structure Hypothesis where
-  scan : Scan
+  mode : FilterMode
   clauses : List CountWhere.Clause
 
-private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) :=
-  CountWhere.answer h.scan h.clauses xs key
+private def Hypothesis.operation (h : Hypothesis) : Operation :=
+  match h.mode with
+  | .scan scan => .filtered scan h.clauses
+  | .index => .indexWhere h.clauses
+
+private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) : Int :=
+  match h.mode with
+  | .scan scan => CountWhere.answer scan h.clauses xs key
+  | .index => CountWhere.indexAnswer h.clauses xs key
+
+private def Hypothesis.review (h : Hypothesis) : Json :=
+  match h.mode with
+  | .scan scan => CountWhere.review h.clauses scan
+  | .index => CountWhere.review h.clauses .find (indexWhere := true)
 
 private def Hypothesis.arguments (h : Hypothesis) (file : Option String) : List String :=
-  [h.scan.flag, CountWhere.encode h.clauses] ++ file.toList.flatMap (fun f => ["--examples",f])
+  ["--" ++ h.operation.name, CountWhere.encode h.clauses] ++ file.toList.flatMap (fun f => ["--examples",f])
 
-/-- The scan_no_mismatch_iff theorem in tests/terminal/FilterCoverage.lean
-    covers these exact pairs of predicates within a single operation.
+/-- The scan_no_mismatch_iff and index_no_mismatch_iff theorems in
+    tests/terminal/FilterCoverage.lean cover these exact pairs of predicates within a single operation.
     Do not use this observation to rewrite the author's unbounded Lean spec. -/
 private def aliasReview (left : List Hypothesis) (file : Option String) : Option Json := do
   let first :: rest := left | none
   for h in rest do
-    guard (h.scan == first.scan)
+    guard (h.mode == first.mode)
     let pairs := CountWhere.probes (first.clauses ++ h.clauses)
     guard ((pairs.find? fun (x,k) => some (first.predict [x] k) != some (h.predict [x] k)).isNone)
   -- hypotheses enumerates single comparisons before conjunctions.
-  return obj [("name",js first.scan.name),("filter",js (CountWhere.encode first.clauses)),
+  return obj [("name",js first.operation.name),("filter",js (CountWhere.encode first.clauses)),
     ("arguments",toJson (first.arguments file)),("alternatives",toJson rest.length)]
 
 /-- Compare hypotheses on signed boundary values. Trying both orders of
@@ -200,17 +218,19 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
     let others := ([k, k-1, k+1, x-1, x+1, 0, -2147483648, 2147483647] ++ values).eraseDups
     let ys := others.filter fun y => y != x && -2147483648 ≤ y && y ≤ 2147483647
     ys.flatMap fun y => [([x,y],k), ([y,x],k)]
-  let runs := if options.any (·.scan == .longest) then
+  let runs := if options.any (·.mode == .scan .longest) then
       pairs.filterMap fun (xs,k) => match xs with
         | [x,y] => some ([x,y,x],k)
         | _ => none
     else []
-  -- Empty input separates any from all even if no available value
-  -- distinguishes the predicates. Its universal answer is one.
-  let empty := if options.any (fun h => flagScans.contains h.scan) then [([], 0)] else []
+  -- Empty input separates any from all and the two miss conventions.
+  let hasIndex := options.any (·.mode == .index)
+  let empty := if hasIndex || options.any (fun h => (flagScans.map FilterMode.scan).contains h.mode)
+    then [([], 0)] else []
   for (xs,key) in empty ++ singles ++ pairs ++ runs do
     let results := options.map (·.predict xs key)
-    let groups := (List.range (max 1 xs.length + 1)).map fun n => (n,results.count n)
+    let outputs := (List.range (max 1 xs.length + 1)).map Int.ofNat
+    let groups := (if hasIndex then -1 :: outputs else outputs).map fun n => (n,results.count n)
     let worst := groups.foldl (fun m g => max m g.2) 0
     if worst ≥ best then continue
     let answers := groups.filterMap fun (n,size) =>
@@ -222,7 +242,7 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
   return result
 
 inductive FilterFamily where
-  | count | scan | flag
+  | count | scan | flag | search
   deriving BEq
 
 /-- Inference never authorizes a statement. Return explicit arguments for
@@ -231,18 +251,19 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
   let values ← match CountWhere.literals text with
     | .ok xs => pure xs
     | .error message => reject "invalid_input" message
-  let samples ← readSamples file
+  let samples ← readSamples file (family == .search)
   let filters := CountWhere.hypotheses values
   let joint := family != .count
-  let modes : List Scan := match family with
-    | .count => [.count]
-    | .scan => positionScans
-    | .flag => flagScans
+  let modes : List FilterMode := match family with
+    | .count => [.scan .count]
+    | .scan => positionScans.map .scan
+    | .flag => flagScans.map .scan
+    | .search => [.scan .find, .index]
   let all := modes.flatMap fun scan => filters.map (Hypothesis.mk scan)
   let mut left := all
   for (row,i) in samples.zipIdx do
     let predictRow := fun (h : Hypothesis) => h.predict row.xs row.key
-    let rest := left.filter fun h => some (Int.ofNat (predictRow h)) == row.expected
+    let rest := left.filter fun h => some (predictRow h) == row.expected
     if rest.isEmpty then
       let field := if joint then "possibleResults" else "possibleCounts"
       reject "inconsistent" s!"Example {i} rules out every remaining candidate. Check the examples or widen the family."
@@ -250,7 +271,7 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
     left := rest
   let candidates := if joint then
       ("scans",toJson (left.map fun h =>
-        obj [("name",js h.scan.name), ("filter",js (CountWhere.encode h.clauses))]))
+        obj [("name",js h.operation.name), ("filter",js (CountWhere.encode h.clauses))]))
     else ("filters",toJson (left.map fun h => CountWhere.encode h.clauses))
   let base := status "suggestions" [("examples",toJson samples.length), ("literals",toJson values),
     ("considered",toJson all.length),candidates]
@@ -258,9 +279,9 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
     let encoded := CountWhere.encode chosen.clauses
     let args := chosen.arguments file
     let extra := if joint then [] else [("countWhere",js encoded)]
-    return (base.mergeObj (CountWhere.review chosen.clauses chosen.scan)).mergeObj (obj (extra ++ [
+    return (base.mergeObj chosen.review).mergeObj (obj (extra ++ [
       ("decision",js "unique"),("arguments",toJson args),
-      ("objective",js (CountWhere.objective chosen.clauses chosen.scan)),
+      ("objective",js chosen.operation.objective),
       ("next",js "One candidate remains in the requested family. Review it before using the arguments with start --preview.")]))
   let q := filterQuestion values left joint
   if q.isNull then
@@ -351,6 +372,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
       ("next",js "Review the domain, objective and examples before using start --preview.")]
     match chosen with
     | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
+    | .indexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := true))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
     | .extremum _ | .arithmetic _ =>

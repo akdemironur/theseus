@@ -232,6 +232,36 @@ theorem scan_no_mismatch_iff (mode : Scan) (a b : List Clause) :
     cases p
     simpa using same
 
+/-- Replacing the length by -1 on a miss preserves equality of results.
+    Both find indices are bounded by the length of the same input. -/
+private theorem index_eq_iff_find_eq (a b : List Clause) (xs : List Int) (k : Int) :
+    indexAnswer a xs k = indexAnswer b xs k ↔ answer .find a xs k = answer .find b xs k := by
+  have bound (cs : List Clause) : answer .find cs xs k ≤ xs.length :=
+    List.findIdx_le_length (xs := xs) (p := fun x => CountWhere.matches cs x k)
+  have ha := bound a
+  have hb := bound b
+  simp only [indexAnswer]
+  split <;> split <;> omega
+
+/-- The same finite singleton probes are complete for signed first-match
+    results, including the sentinel for a missing match. -/
+theorem index_no_mismatch_iff (a b : List Clause) :
+    ((probes (a ++ b)).find? fun (x,k) =>
+      some (indexAnswer a [x] k) != some (indexAnswer b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      indexAnswer a xs k = indexAnswer b xs k := by
+  rw [List.find?_eq_none]
+  constructor
+  · intro h xs k sx sk
+    apply (index_eq_iff_find_eq a b xs k).mpr
+    apply scan_probes_complete .find a b _ xs k sx sk
+    rintro ⟨x,j⟩ mem
+    apply (index_eq_iff_find_eq a b [x] j).mp
+    simpa using h (x,j) mem
+  · rintro h ⟨x,k⟩ mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    simpa using h [x] k (by simpa using hx) hk
+
 /-- Singletons alone cannot distinguish existential and universal checks
     with the same filter. The empty probe makes the comparison complete
     even when the two operations are chosen independently. -/

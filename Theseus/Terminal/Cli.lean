@@ -19,6 +19,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
     Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
+    Use --infer-search '[0,42]' for a first match returning length (--find-where) or -1 (--index-where) on a miss.
     Use --infer-flag '[0,42]' to distinguish any from all and infer its filter.
     Use --any-where or --all-where with a comparison filter for an integer 0/1 result.
     Use --infer-sum '[0,42]' to infer a filter for a signed sum from zero.
@@ -152,6 +153,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-scan" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-scan '[0]' before choosing a scan"
     parse op {o with inference := some (.filters v .scan)} xs
+  | "--infer-search" :: v :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-search '[]' before choosing a first-match search"
+    parse op {o with inference := some (.filters v .search)} xs
   | "--infer-flag" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-flag '[0]' before choosing a flag"
     parse op {o with inference := some (.filters v .flag)} xs
@@ -178,7 +182,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with search := {o.search with inputs := .boundaries}} xs
   | a :: xs =>
     let scan := Query.scans.find? (·.flag == a)
-    if scan.isSome || a == "--sum-where" then do
+    if scan.isSome || a == "--sum-where" || a == "--index-where" then do
       unless ["spec","start","generate"].contains op do
         reject "invalid_input" s!"Use {a} with spec, start or generate"
       let v :: rest := xs | reject "invalid_input" s!"Missing comparisons for {a}"
@@ -187,7 +191,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
       | .ok clauses =>
         let contract := match scan with
           | some s => Query.Operation.filtered s clauses
-          | none => .sumWhere clauses
+          | none => if a == "--index-where" then .indexWhere clauses else .sumWhere clauses
         parse op {o with contract := some contract} rest
     else if op == "pack-query" && a == "--out" then do
       let value :: rest := xs | reject "invalid_input" "Use --out NEW_FILE"
@@ -225,7 +229,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--infer-flag","--infer-fold","--infer-sum","--sum-where","--contract"].contains a ||
+  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--infer-flag","--infer-search","--index-where","--infer-fold","--infer-sum","--sum-where","--contract"].contains a ||
     Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&

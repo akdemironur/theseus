@@ -53,7 +53,11 @@ Include a hit and a miss in one input, and a repeated hit in another.
 A count returns 2 on two hits. A flag returns 1. The function may
 return a local flag or exit on the first decisive element.
 For a leading `if (hit) return i;` and fallback `return n;`, use
-`--find-where`. A leading `if (hit) return 1;` and fallback 0 suggest
+`--find-where`. For `return -1;` on exhaustion, use `--index-where`.
+Try `--infer-search '[0]'` with examples to infer both the filter and
+the fallback. Include an empty input, a late hit and a duplicate.
+A miss returning −1 is an admitted call. Keep `null` for excluded inputs.
+A leading `if (hit) return 1;` and fallback 0 suggest
 `--any-where`. For `--all-where`, return 0 on the first miss and 1
 on exhaustion. Review the branch and fallback separately.
 

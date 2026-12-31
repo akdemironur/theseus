@@ -11,6 +11,7 @@ import tempfile
 
 NAMES = ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where")
 FLAGS = ("any-where", "all-where")
+SEARCHES = ("find-where", "index-where")
 OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
        "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 RANGE = '[[">=",0],["<=","key"]]'
@@ -26,7 +27,8 @@ def predict(scan, xs, key):
     hits = [i for i, x in enumerate(xs)
             if all(OPS[op](x, key if rhs == "key" else rhs) for op, rhs in clauses)]
     end = hits[-1] + 1 if hits else 0
-    return {"any-where": int(bool(hits)), "all-where": int(len(hits) == len(xs)),
+    return {"index-where": hits[0] if hits else -1,
+            "any-where": int(bool(hits)), "all-where": int(len(hits) == len(xs)),
             "count-where": len(hits), "find-where": hits[0] if hits else len(xs),
             "since-last-where": len(xs) - end, "last-end-where": end,
             "longest-run-where": max((len(list(g)) for hit, g in groupby(
@@ -45,12 +47,12 @@ def exercise(root, exe):
             args, str(data)[:1500])
         return data
 
-    def interview(values, rows=(), *, flags=False):
-        args = ["--infer-flag" if flags else "--infer-scan", json.dumps(values)]
+    def interview(values, rows=(), *, family="scan"):
+        args = ["--infer-" + family, json.dumps(values)]
         if rows:
             cases.write_text(json.dumps([dict(xs=xs, key=k, expected=n) for xs, k, n in rows]))
             args += ["--examples", cases.name]
-        options = candidates(values, FLAGS if flags else NAMES)
+        options = candidates(values, {"scan": NAMES, "flag": FLAGS, "search": SEARCHES}[family])
         total = len(options)
         for i, (xs, key, expected) in enumerate(rows):
             results = [predict(scan, xs, key) for scan in options]
@@ -82,6 +84,7 @@ def exercise(root, exe):
     for bad in ["[0,0]", "[2147483648]", "[0,1,2,3,4]", '["key"]']:
         cli("--infer-scan", bad, expect="invalid_input")
         cli("--infer-flag", bad, expect="invalid_input")
+        cli("--infer-search", bad, expect="invalid_input")
     for flag, value in [("--infer-count", "[]"), ("--infer-scan", "[]"), ("--find-where", RANGE)]:
         cli("--infer-scan", "[0]", flag, value, expect="invalid_input")
     for flag in ["--infer-count", "--infer-flag", "--infer-scan", "--any-where", "--all-where"]:
@@ -89,18 +92,18 @@ def exercise(root, exe):
 
     # A single empty input divides the candidate set exactly in half, even
     # at the maximum size. A count and a flag diverge on repeated hits.
-    flag_start = interview([-2**31, -1, 1, 2**31 - 1], flags=True)
+    flag_start = interview([-2**31, -1, 1, 2**31 - 1], family="flag")
     assert flag_start["considered"] == 930
     assert flag_start["question"]["xs"] == [] and flag_start["question"]["maxRemaining"] == 465
     for bad in (None, 2):
-        interview([0], [([1, 1], 1, bad)], flags=True)
+        interview([0], [([1, 1], 1, bad)], family="flag")
     thresholds = [([], 0), ([-1], 1), ([0], 1), ([1], 0), ([1], 1), ([0, 0], 1), ([0, -1], 1)]
     for name in FLAGS:
         scan = (name, [(">=", 0), ("<=", "key")])
         rows = [(xs, k, predict(scan, xs, k)) for xs, k in thresholds]
-        pending = interview([0], rows[1:5], flags=True)
+        pending = interview([0], rows[1:5], family="flag")
         assert pending["question"]["xs"] == []
-        result = interview([0], rows, flags=True)
+        result = interview([0], rows, family="flag")
         assert result["scans"] == [dict(name=name, filter=RANGE)]
         assert result["arguments"] == ["--" + name, RANGE, "--examples", cases.name]
         samples = result["suggestedExamples"]
@@ -112,7 +115,7 @@ def exercise(root, exe):
     # step is independently checked against the complete Python candidate set.
     dialogue, sizes = [], []
     for _ in range(7):
-        result = interview([5], dialogue, flags=True)
+        result = interview([5], dialogue, family="flag")
         sizes.append(len(result["scans"]))
         if result["decision"] == "unique":
             break
@@ -121,6 +124,37 @@ def exercise(root, exe):
         dialogue.append((xs, key, int(all(key <= x <= 5 for x in xs))))
     assert sizes == [156, 78, 21, 10, 4, 2, 1]
     assert result["arguments"] == ["--all-where", '[["<=",5],[">=","key"]]', "--examples", cases.name]
+
+    for flag in ("--infer-scan", "--infer-search", "--infer-flag", "--infer-sum", "--index-where"):
+        cli("--infer-search", "[]", flag, RANGE if flag.endswith("where") else "[]", expect="invalid_input")
+    widest = interview([-2**31, -1, 1, 2**31 - 1], family="search")
+    assert widest["considered"] == 930
+    for invalid in (None, -2, 2):
+        interview([0], [([1], 1, invalid)], family="search")
+
+    # Same first-hit condition, different result on exhaustion. For each
+    # API follow the probes using only the intended behavior as the oracle.
+    for mode in SEARCHES:
+        dialogue = []
+        scan = (mode, [(">=", 0), ("<=", "key")])
+        for _ in range(9):
+            result = interview([0], dialogue, family="search")
+            if result["decision"] == "unique":
+                break
+            q = result["question"]
+            xs, key = q["xs"], q["key"]
+            dialogue.append((xs, key, predict(scan, xs, key)))
+        assert result["arguments"] == ["--" + mode, RANGE, "--examples", cases.name]
+        assert all(predict(scan, row["xs"], row["key"]) == row["expected"]
+                   for row in result["suggestedExamples"])
+        assert any(not row["xs"] for row in result["suggestedExamples"])
+
+    # Empty input alone distinguishes the two encodings of a tautology.
+    hits = [([x], 0, 0) for x in (-2**31, 0, 1)]
+    pending = interview([-2**31], hits, family="search")
+    assert pending["question"]["xs"] == []
+    chosen = interview([-2**31], hits + [([], 0, -1)], family="search")
+    assert {r["name"] for r in chosen["scans"]} == {"index-where"}
 
     initial = interview([-2**31, -1, 1, 2**31 - 1])
     assert initial["considered"] == 2325 and initial["question"]

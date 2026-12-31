@@ -123,7 +123,7 @@ private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []
 inductive Scan where
   | continues (test : Val)
   | breaks (test : Val)
-  | returns (test : Val)
+  | returns (test : Val) (signedFallback : Bool)
   deriving Inhabited
 
 def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan × Bool) := do
@@ -155,8 +155,8 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
       pure (guard, some (Scan.breaks (← condition c locals hit)), Stmt.block rest)
     | _, .block (.branch hit (.block [.ret (some value)]) .skip :: rest) => do
       discard (scalar c locals none value)
-      discard (scalar c outer none ret)
-      pure (guard, some (Scan.returns (← condition c locals hit)), Stmt.block rest)
+      let fallback ← scalar c outer none (← threshold ret)
+      pure (guard, some (Scan.returns (← condition c locals hit) (fallback == .lit (-1))), Stmt.block rest)
     | _, _ => pure (guard, none, body)
   let iteration := if isFor then Stmt.seq [work, incr] else work
   let (lo, hi) ← match ← test c locals none bound with
@@ -166,7 +166,7 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
   let .var len := subst locals (.var hi) | throw "upper bound must come from an argument"
   let [arg] := ints.erase len | throw "unknown length argument"
   let result ← match scan with
-    | some (.returns _) => do
+    | some (.returns ..) => do
       -- Track the stopping index. Both actual return expressions stay
       -- in the selected body and must independently prove their answers.
       unless locals == [(lo, .lit 0)] && hi == len do

@@ -82,6 +82,7 @@ inductive Operation where
   | arithmetic (kind : QueryBridge.Arithmetic)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
+  | indexWhere (clauses : List CountWhere.Clause)
 
 def Operation.countWhere := Operation.filtered .count
 
@@ -93,6 +94,7 @@ def Operation.name : Operation → String
   | .arithmetic .product => "seeded-product"
   | .filtered scan _ => scan.name
   | .sumWhere _ => "sum-where"
+  | .indexWhere _ => "index-where"
 
 def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
@@ -105,7 +107,7 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .arithmetic _ | .sumWhere _ => true
+  | .extremum _ | .arithmetic _ | .sumWhere _ | .indexWhere _ => true
   | _ => false
 
 def Operation.arithmetic? : Operation → Option QueryBridge.Arithmetic
@@ -114,6 +116,10 @@ def Operation.arithmetic? : Operation → Option QueryBridge.Arithmetic
 
 def Operation.sumWhere? : Operation → Option (List CountWhere.Clause)
   | .sumWhere cs => some cs
+  | _ => none
+
+def Operation.indexWhere? : Operation → Option (List CountWhere.Clause)
+  | .indexWhere cs => some cs
   | _ => none
 
 def Operation.flag? : Operation → Option QueryBridge.Flag
@@ -126,10 +132,12 @@ def Operation.objective : Operation → String
   | .extremum .maximum => "xs.foldl max key"
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
+  | .indexWhere cs =>
+    s!"let i := {CountWhere.objective cs .find}; if i < xs.length then (i : Int) else -1"
   | .sumWhere cs => s!"xs.foldl {CountWhere.sumStep cs} 0"
 
 def Operation.clauses : Operation → List CountWhere.Clause
-  | .filtered _ cs | .sumWhere cs => cs
+  | .filtered _ cs | .sumWhere cs | .indexWhere cs => cs
   | _ => []
 
 def Operation.orderProbes : Operation → List (List Int × Int)
@@ -143,6 +151,7 @@ def Operation.orderProbes : Operation → List (List Int × Int)
       [([], 0)] ++ repeated ++ mixed
     else mixed
   | .sumWhere cs => CountWhere.sumProbes cs
+  | .indexWhere cs => ([], 0) :: CountWhere.orderProbes .find cs
   | .extremum _ => extremumProbes
   | .arithmetic .sum => sumProbes
   | .arithmetic .product => productProbes
@@ -180,7 +189,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. => ""
+    | .filtered .. | .indexWhere _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
@@ -193,10 +202,10 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ => ("", "key")
-    | .filtered _ clauses | .sumWhere clauses =>
+    | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")
-  let domainKey := if op.signed then "key" else "_"
+  let domainKey := if op.signed && op.indexWhere?.isNone then "key" else "_"
   let result := if op.signed then "Int" else "Nat"
   metadata ++ s!"import Imported
 import Theseus.Behavior
@@ -232,7 +241,7 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed intent.op.flag? ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? ++
     String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 
@@ -259,6 +268,8 @@ private def reconstruct (source : String) : Option (Intent × Nat × List String
     (CountWhere.parse ((marked.toString.splitOn "\n").headD "")).toOption
   let op ← if source.startsWith (marker "sum-where") then
       Operation.sumWhere <$> readFilter "sum-where"
+    else if source.startsWith (marker "index-where") then
+      Operation.indexWhere <$> readFilter "index-where"
     else if let some scan := scans.find? (fun s => source.startsWith (marker s.name)) then
       Operation.filtered scan <$> readFilter scan.name
     else contracts.find? (fun candidate => source.startsWith (header candidate))

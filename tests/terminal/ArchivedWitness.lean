@@ -122,6 +122,31 @@ private def flagRoundTrip (scan : Query.Scan) (xs : List Int) (expected : Int) :
 #guard refutation? (flagSpec .anyHit) "reviewed" [-1,-1] 0 2 1 (flag := some (.anyHit, below)) == none
 #guard refutation? (flagSpec .allHit) "reviewed" [] 2147483648 1 0 (flag := some (.allHit, below)) == none
 
+private def indexSpec :=
+  Query.renderSpec ⟨.indexWhere below, [⟨[], 3, some (-1)⟩]⟩ 4 ".ptr a, .num xs.length, .num key"
+
+#guard (Query.generatedProof? indexSpec).any (·.contains "theorem Audit.empty : ReturnsOn [] 0 (-1)")
+
+private def indexRoundTrip (xs : List Int) (expected wrong : Int) : Bool := Id.run do
+  let some query := Query.reviewed? indexSpec | return false
+  let index := query.op.indexWhere?
+  let some stmt := refutation? indexSpec "reviewed" xs 3 expected 9 query.op.signed (indexWhere := index)
+    | return false
+  let changed := stmt.replace s!"def expectedValue : Int := {expected}"
+    s!"def expectedValue : Int := {wrong}"
+  return query.op.signed && index.isSome &&
+    witness? indexSpec "reviewed" stmt true (indexWhere := index) == some (xs, 3, expected, 9) &&
+    witness? indexSpec "reviewed" changed true (indexWhere := index) == none &&
+    refutation? indexSpec "reviewed" xs 3 wrong 9 true (indexWhere := index) == none
+
+-- Distinguish the signed sentinel from length on a miss and reject a later match.
+#guard indexRoundTrip [] (-1) 0
+#guard indexRoundTrip [4,3] (-1) 2
+#guard indexRoundTrip [-8,4] 0 (-1)
+#guard indexRoundTrip [4,-8,-8] 1 2
+#guard refutation? indexSpec "reviewed" [] 3 (-1) 0 (indexWhere := some below) == none
+#guard refutation? indexSpec "reviewed" [2147483648] 3 (-1) 0 true (indexWhere := some below) == none
+
 #guard (proof false).contains "(n : Nat)"
 #guard proof true == (proof false).replace "(n : Nat)" "(n : Int)"
 #guard (proof true).contains "theorem Audit.empty : ReturnsOn [] 0 0"

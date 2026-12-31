@@ -131,7 +131,9 @@ checks the bounds before reading the element. The stopping index is
 the first matching index for existence and search, or the first failing
 index for a universal check. A miss must advance by one. A hit evaluates
 the result in scope and unwinds the actual continuation. The fallback
-is checked separately on exhaustion. See the [early return test](../../terminal/early_return.py).
+is checked separately on exhaustion. The [early return test](../../terminal/early_return.py)
+covers length and flag results. The [signed index test](../../terminal/index_where.py)
+covers −1 on a miss and verifies a refutation after a fallback edit.
 
 The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and

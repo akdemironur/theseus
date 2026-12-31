@@ -50,8 +50,13 @@ abbrev Flag := Query.Scan × List Query.CountWhere.Clause
 def refutation? (original digest : String) (xs : List Int) (key expected observed : Int)
     (signed : Bool := false) (arithmetic : Option Arithmetic := none)
     (sumWhere : Option (List Query.CountWhere.Clause) := none)
-    (flag : Option Flag := none) : Option String := do
-  if let some (scan, cs) := flag then
+    (flag : Option Flag := none)
+    (indexWhere : Option (List Query.CountWhere.Clause) := none) : Option String := do
+  if let some cs := indexWhere then
+    guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone)
+    guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
+    guard (expected == Query.CountWhere.indexAnswer cs xs key)
+  else if let some (scan, cs) := flag then
     -- Universal quantification returns one even on an empty list.
     guard (!signed && arithmetic.isNone && sumWhere.isNone)
     guard (Query.flagScans.contains scan)
@@ -91,7 +96,8 @@ end App
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
     (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none)
-    (flag : Option Flag := none) : Option (List Int × Int × Int × Int) := do
+    (flag : Option Flag := none) (indexWhere : Option (List Query.CountWhere.Clause) := none) :
+    Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -101,7 +107,8 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag == some statement)
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere ==
+    some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
@@ -130,10 +137,12 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 
 " ++ claim
 
-def proof (signed : Bool := false) (flag : Option Flag := none) : String :=
-  let empty := match flag with
-    | some (scan, cs) => Query.CountWhere.answer scan cs [] 0
-    | none => 0
+def proof (signed : Bool := false) (flag : Option Flag := none)
+    (indexWhere : Option (List Query.CountWhere.Clause) := none) : String :=
+  let empty := match indexWhere, flag with
+    | some cs, _ => s!"({Query.CountWhere.indexAnswer cs [] 0})"
+    | none, some (scan, cs) => toString (Query.CountWhere.answer scan cs [] 0)
+    | none, none => "0"
   s!"
 theorem ready (xs : List Int) (key : Int) :
     callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]

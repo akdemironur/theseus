@@ -99,6 +99,12 @@ contracts return 0 or 1. On an empty list the respective answers are
 0 and 1. An empty `question.xs` is a valid probe. Pass a unique result's
 `arguments` to `start` after review.
 
+[`spec --infer-search '[0]'`](QueryContracts.md#choose-the-result-on-a-miss)
+uses `scans` for first matches with a length fallback (`--find-where`)
+or a −1 fallback (`--index-where`). Results and question groups can
+contain −1. Empty input is admitted by both. A `null` answer excludes
+an input and conflicts with either contract.
+
 Filter interviews can return `int32Aliases` on an ambiguous result
 with no separating question. It contains a proposed `name`, `filter` and
 `arguments`, plus a count of other spellings in `alternatives`.
@@ -118,7 +124,7 @@ combined with `--examples` and checked after a change. Use
 [`coverage` and `suggestedExamples`](QueryContracts.md#review-the-boundaries-before-importing-c)
 to inspect equality and single-comparison failures before import.
 [Unsorted searches](QueryContracts.md#search-unsorted-data) accept
-`--find-where`, `--since-last-where`, `--last-end-where` or
+`--find-where`, `--index-where`, `--since-last-where`, `--last-end-where` or
 [`--longest-run-where`](QueryContracts.md#prove-the-longest-stretch-of-valid-readings) with the same
 grammar and response fields. Their suggested examples include an empty
 list and, when available, mixed pairs and repeated hits. The

@@ -107,22 +107,41 @@ theorem allStop (xs : List Int) (p : Int → Bool) :
     The predicate comes from the specification, independently of the
     branch test selected in the imported function. -/
 def Stops (p : Program) (c : View) (ρ : Env) (n cost : Nat) (code : Code)
-    (pred : Int → Bool) (result : Nat → Nat) : Prop :=
+    (pred : Int → Bool) (result : Nat → Int) : Prop :=
   Finishes p c ρ n cost code (result (c.xs.findIdx pred))
 
 variable {pred : Int → Bool}
 
-theorem Finishes.find (h : Stops p c ρ n cost code pred id) :
+theorem Finishes.find (h : Stops p c ρ n cost code pred Int.ofNat) :
     Finishes p c ρ n cost code (c.xs.findIdx pred) := h
 
+theorem Finishes.index (h : Stops p c ρ n cost code pred
+    (fun j => if j < c.xs.length then (j : Int) else -1)) :
+    Finishes p c ρ n cost code
+      (if c.xs.findIdx pred < c.xs.length then (c.xs.findIdx pred : Int) else -1) := h
+
+theorem findFits (xs : List Int) (p : Int → Bool) (limit : xs.length ≤ 2147483647) :
+    Fits (xs.findIdx p) := by
+  unfold Fits
+  have := List.findIdx_le_length (xs := xs) (p := p)
+  omega
+
+theorem bitFits (b : Bool) : Fits b.toNat := by
+  cases b <;> unfold Fits <;> decide
+
+theorem indexFits (xs : List Int) (p : Int → Bool) (limit : xs.length ≤ 2147483647) :
+    Fits (if xs.findIdx p < xs.length then (xs.findIdx p : Int) else -1) := by
+  unfold Fits
+  split <;> omega
+
 theorem Finishes.any (h : Stops p c ρ n cost code pred
-    (fun j => if j < c.xs.length then 1 else 0)) :
+    (fun j => ((if j < c.xs.length then 1 else 0 : Nat) : Int))) :
     Finishes p c ρ n cost code (c.xs.any pred).toNat := by
   rw [anyStop]
   exact h
 
 theorem Finishes.all (h : Stops p c ρ n cost code (fun x => !(pred x))
-    (fun j => if j < c.xs.length then 0 else 1)) :
+    (fun j => ((if j < c.xs.length then 0 else 1 : Nat) : Int))) :
     Finishes p c ρ n cost code (c.xs.all pred).toNat := by
   rw [allStop]
   exact h
@@ -134,7 +153,7 @@ private def stopBody (hit value : Expr) (rest : List Stmt) : Stmt :=
     On a hit the stack still contains the pending body, increment and
     fallback. On exhaustion it contains just the post-loop continuation. -/
 theorem Stops.run {test hit value : Expr} {rest : List Stmt} {incr : Stmt}
-    {result : Nat → Nat} (locals : Nat → List Int)
+    {result : Nat → Int} (locals : Nat → List Int)
     (initial : ρ = fill (locals 0) ρ)
     (bound : ∀ j, j ≤ c.xs.findIdx pred →
       Reads p c (fill (locals j) ρ) test (boolean (decide (j < c.xs.length))))

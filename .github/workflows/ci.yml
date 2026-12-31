@@ -101,6 +101,7 @@ jobs:
           python3 -B tests/terminal/break_search.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/flags.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/early_return.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/index_where.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/longest_run.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/extrema.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/for_loop.py "$RUNNER_TEMP/sdk/bin/theseus"

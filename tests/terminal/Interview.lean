@@ -121,6 +121,37 @@ theorem flag_zero_or_one (mode : Scan) (member : mode ∈ flagScans)
   · rw [(flag_answers cs xs key).2]
     exact (bit _).imp (congrArg some) (congrArg some)
 
+/-- A missing match has a signed return value and remains in the domain. -/
+theorem indexWhere_answer (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.indexWhere cs).answer xs key =
+      some (let i := xs.findIdx (fun x => CountWhere.matches cs x key)
+            if i < xs.length then (i : Int) else -1) := rfl
+
+theorem indexWhere_miss_iff (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.indexWhere cs).answer xs key = some (-1) ↔
+      ∀ x ∈ xs, CountWhere.matches cs x key = false := by
+  let hit := fun x => CountWhere.matches cs x key
+  have bound := List.findIdx_le_length (xs := xs) (p := hit)
+  refine Iff.trans ?_ (List.findIdx_eq_length (xs := xs) (p := hit))
+  simp only [indexWhere_answer, Option.some.injEq, hit] at bound ⊢
+  split <;> omega
+
+/-- Returning an index requires a hit there and a miss at every earlier position. -/
+theorem indexWhere_hit_iff (cs : List CountWhere.Clause) (xs : List Int) (key : Int)
+    (i : Nat) (inside : i < xs.length) :
+    (Operation.indexWhere cs).answer xs key = some (i : Int) ↔
+      CountWhere.matches cs xs[i] key = true ∧
+        ∀ j (earlier : j < i), CountWhere.matches cs (xs[j]'(Nat.lt_trans earlier inside)) key = false := by
+  refine Iff.trans ?_ (List.findIdx_eq (p := fun x => CountWhere.matches cs x key) inside)
+  simp only [indexWhere_answer, Option.some.injEq]
+  split <;> omega
+
+theorem indexWhere_range (cs : List CountWhere.Clause) (xs : List Int) (key z : Int)
+    (result : (Operation.indexWhere cs).answer xs key = some z) :
+    z = -1 ∨ (0 ≤ z ∧ z < (xs.length : Int)) := by
+  simp only [indexWhere_answer, Option.some.injEq] at result
+  split at result <;> omega
+
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
     xs.countP (· < key) = xs.findIdx (key ≤ ·) := by
   induction xs with

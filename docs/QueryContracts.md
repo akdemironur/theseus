@@ -665,11 +665,12 @@ refutation checks that answer again after the source directory moves.
 Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is
 `-2`. Choose the result the caller needs. Every operation below accepts
 the same [comparison grammar](#count-elements-matching-a-predicate)
-and returns zero for an empty log.
+and uses its no-match result for an empty log.
 
 | Option | Meaning | Result | No match |
 | --- | --- | ---: | ---: |
 | `--find-where` | Zero-based index of the first marker | 1 | length |
+| `--index-where` | First marker index with a signed result | 1 | −1 |
 | `--last-end-where` | Offset at which to resume after the last marker | 4 | 0 |
 | `--since-last-where` | Events since the last marker | 2 | length |
 | `--count-where` | Number of markers | 2 | 0 |
@@ -808,6 +809,54 @@ one. The repository test `tests/terminal/early_return.py` covers both
 Review the generated statement before [locking and replaying](#start-with-an-existing-project).
 The default eight-way interview stays separate. Pass one explicit
 predicate flag to `start` or `generate`, including when using examples.
+
+### Choose the result on a miss
+
+A lookup can return the length (`--find-where`) or −1
+(`--index-where`) on a miss. Both return the first zero-based index on
+a hit. Ask what a caller should receive on an empty array. Even if
+every possible element matches, this call distinguishes the APIs.
+Here −1 is a valid result. An `expected` value of `null` excludes
+the call from the domain and contradicts both contracts.
+
+For example, consider a lookup for the first reading between zero
+and a caller-supplied ceiling, inclusive.
+
+```cpp
+int first_valid(const int *p, int n, int ceiling) {
+    for (int i = 0; i < n; ++i)
+        if (p[i] >= 0 && p[i] <= ceiling) return i;
+    return -1;
+}
+```
+
+Save five answers from the requirement as `lookup.json`.
+
+```json
+[
+  {"xs":[0,-1], "key":0,  "expected":0},
+  {"xs":[1,0],  "key":-1, "expected":-1},
+  {"xs":[0,1],  "key":1,  "expected":0},
+  {"xs":[-1],   "key":0,  "expected":-1},
+  {"xs":[1],    "key":1,  "expected":0}
+]
+```
+
+```sh
+theseus spec --infer-search '[0]' --examples lookup.json --json
+theseus start --target valid --function first_valid \
+    --index-where '[[">=",0],["<=","key"]]' --examples lookup.json
+theseus check --target valid
+```
+
+The interview explores 78 candidate filters under each miss convention.
+The rows leave 42, 11, 4, 2 and finally one candidate within this family.
+Inspect the signed Lean objective before passing the suggested
+`arguments` to `start`. Try a late hit such as `[-2,1,1]` with ceiling
+1 (answer 1) and an empty list (answer −1) as additional checks.
+The proof checks the actual return on both paths for every admitted
+input. See the repository test `tests/terminal/index_where.py` for
+a changed fallback, a replayable witness and a native C++ test.
 
 ## Infer both the operation and the filter
 

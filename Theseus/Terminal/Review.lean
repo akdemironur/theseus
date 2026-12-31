@@ -114,6 +114,7 @@ def replayQuery (rt : Runtime) (path : FilePath) (digest : String)
     else do
       let some (xs, key, expected, observed) := QueryBridge.witness? old.spec digest spec
           old.query.op.signed old.query.op.arithmetic? old.query.op.sumWhere? old.query.op.flag?
+          old.query.op.indexWhere?
         | reject "rejected" "The bundle proves neither this reviewed statement nor its generated refutation"
       let witness := obj [("xs",toJson xs), ("key",toJson key), ("expected",toJson expected),
         ("observed",toJson observed)]
