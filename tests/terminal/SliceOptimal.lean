@@ -116,7 +116,7 @@ private theorem witness (inputs : List (List Int)) (ops : List Operation)
 
 theorem batch_sufficient : sliceInputs.length = 6 ∧
     (∀ xs ∈ sliceInputs, xs.length ≤ 3) ∧ batchSeparates sliceInputs := by
-  refine ⟨rfl, by simp [sliceInputs], ?_⟩
+  refine ⟨rfl, by simp [sliceInputs, sliceUniform], ?_⟩
   unfold batchSeparates
   decide +kernel
 

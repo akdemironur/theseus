@@ -42,15 +42,16 @@ The [translation and model assumptions](Trust.md) still apply.
 
 Start here when the requirement describes an integer result for a
 read-only array and its length. Run `theseus spec --infer-slice --json`
-in any directory. It compares **42 contracts** covering the position of
+in any directory. It compares **46 contracts** covering the position of
 a pair, a count of pairs, an order flag, a longest contiguous run, a
-minimum or maximum value and an extremum index with a tie rule.
+minimum or maximum value, an extremum index with a tie rule and an
+[optimal contiguous sum](#find-the-best-contiguous-sum).
 
 - **Interactive** — answer `question.xs` from the requirement. Append
-  `{"xs":[0,1,2],"expected":2}` if the intended answer to the first
+  `{"xs":[1,2,3],"expected":2}` if the intended answer to the first
   question is 2. Save the array of rows as `cases.json` and repeat
   `theseus spec --infer-slice --examples cases.json --json`. At most
-  four answers select a contract when one of these 42 rules is intended.
+  four answers select a contract when one of these 46 rules is intended.
 - **Batch** — give the six arrays in `batchInputs` to an independent
   reference or a domain expert. Store each input with its `expected`
   result in the same format. Six is the smallest fixed batch when each
@@ -67,8 +68,8 @@ sdk=$(dirname "$(dirname "$(command -v theseus)")")
 cp -R "$sdk/examples/terminal/extrema" my-peak
 cd my-peak
 cat > peak.json <<'JSON'
-[{"xs":[0,0,0],"expected":2}, {"xs":[0,1,2],"expected":2},
- {"xs":[2,1,0],"expected":0}, {"xs":[0,0,1],"expected":2},
+[{"xs":[0,0,0],"expected":2}, {"xs":[1,2,3],"expected":2},
+ {"xs":[-1,-2,-3],"expected":0}, {"xs":[0,0,1],"expected":2},
  {"xs":[0,1,0],"expected":1}, {"xs":[1,0,0],"expected":0},
  {"xs":[],"expected":0}]
 JSON
@@ -1044,6 +1045,55 @@ Take the answer from the caller's requirement. A unique result includes
 The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
+
+## Find the best contiguous sum
+
+A telemetry service records a positive or negative change each minute.
+What is the largest gain over any uninterrupted period? On
+`[-2,3,4,-8]` the answer is 7 from `[3,4]`. The largest single reading is
+4 and the best prefix starting at zero totals 5. On an all-negative day,
+can the service skip the period and report zero?
+
+Answer at most two questions with `theseus spec --infer-subarray --json`.
+Both minimum and maximum policies are available. Use the last two
+columns instead when starting with the broader `--infer-slice` interview.
+
+| Contract | `[-3,-1]` | `[1]` | `[1,2,3]` | `[-1,-2,-3]` |
+| --- | ---: | ---: | ---: | ---: |
+| `subarray-max` | 0 | 1 | 6 | 0 |
+| `subarray-max-nonempty` | −1 | 1 | 6 | −1 |
+| `subarray-min` | −4 | 0 | 0 | −6 |
+| `subarray-min-nonempty` | −4 | 1 | 1 | −6 |
+
+The `-nonempty` contracts require an interval containing at least one
+element. For an empty input give `null` for those contracts and 0 for
+the other two. Review the [four C++ loops](../examples/terminal/subarrays/subarrays.cpp)
+and the [example answers](../examples/terminal/subarrays/cases.json).
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/subarrays" my-gains
+cd my-gains
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus spec --infer-subarray --examples cases.json --json
+theseus start --target gain --function subarray_max --infer-subarray --examples cases.json --preview
+# Review the empty interval policy and arithmetic domain.
+theseus start --target gain --function subarray_max --infer-subarray --examples cases.json
+theseus check --target gain
+```
+
+The loop keeps the best sum ending at the previous position. It discards
+a negative suffix for a maximum, or a positive suffix for a minimum,
+before adding the next reading. Every addition must fit in signed 32 bits.
+With `[-2147483648,2147483647,1]` every ordinary prefix sum fits.
+The maximum scan restarts after the first element, then overflows on the
+last one. The minimum scan is safe on this input.
+
+In the generated proof, `Audit.attained` exhibits a decomposition of the
+array into a prefix, a winning interval and a suffix. `Audit.optimal`
+bounds every eligible interval. For signed inputs `Audit.safe` proves
+an equivalent way to check the scan's range. Every interval sum must be
+at most 2147483647 for a maximum, or at least −2147483648 for a minimum.
 
 ## Track the lowest or highest balance
 

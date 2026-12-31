@@ -142,10 +142,10 @@ None can return zero twice without making two other counters agree. [The end-to-
 also uses a domain exclusion to distinguish binary search from counting.
 
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
-adds the two extremal values and four extremum indices to the neighbor
-queries below. [Lean checks](../tests/terminal/Slice.lean) that every
+adds two extremal values, four extremum indices and four contiguous
+sum policies to the neighbor queries below. [Lean checks](../tests/terminal/Slice.lean) that every
 answer path selects its target within four questions and that six fixed
-inputs distinguish all 42 candidates offline. With at most three entries
+inputs distinguish all 46 candidates offline. With at most three entries
 per input, [six is optimal](../tests/terminal/SliceOptimal.lean).
 To distinguish each of three counts from its flag, both comparisons
 must hit. To distinguish each of three runs from its prefix, only the
@@ -153,6 +153,15 @@ second comparison must hit. One triple can cover only one of these six
 pairs. The [generation test](../tests/terminal/slice.py)
 compares the preview against an explicit choice, repeats generation and
 checks the proof on the C++ implementation.
+
+The distinction between [Kadane's two maximum subarray algorithms](https://www.mdpi.com/1999-4893/16/11/519)
+matters for an all-negative array. The [dedicated interview](QueryContracts.md#find-the-best-contiguous-sum)
+also asks about the symmetric choice for all-positive arrays and minimum sums.
+One example always leaves at least two of the four policies indistinguishable.
+[ScalarSubarray](../Theseus/Framework/ScalarSubarray.lean) proves that the scan
+attains its optimum over all eligible decompositions of the input. The
+[regression test](../tests/terminal/subarrays.py) independently enumerates
+intervals, changes the restart threshold and replays a refutation.
 
 Agents can [choose among all 36 contracts](QueryContracts.md#infer-a-query-about-neighbors)
 without knowing whether the result is a position, count, integer flag or

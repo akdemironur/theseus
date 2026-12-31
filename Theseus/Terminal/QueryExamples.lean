@@ -53,6 +53,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .pairRun op => return CountWhere.pairRun op xs
   | .argExtremum mode => return mode.index xs
   | .unseeded kind => kind.unseeded? xs
+  | .subarray kind nonempty => kind.subarray? nonempty xs
   | .adjacent op right => return CountWhere.adjacent op right xs
   | .order op every => return CountWhere.orderFlag op every xs
   | .indexWhere cs => return CountWhere.indexAnswer cs xs key
@@ -94,12 +95,14 @@ private def question (options : List Kind) : Json := Id.run do
 private def overflow? (op : Operation) (row : Sample) : Option Json := do
   let (kind, initial) ← match op with
     | .arithmetic kind => some (kind, row.key)
-    | .sumWhere _ => some (QueryBridge.Arithmetic.sum, 0)
+    | .sumWhere _ | .subarray .. => some (QueryBridge.Arithmetic.sum, 0)
     | _ => none
   let mut acc := initial
   for (x, i) in row.xs.zipIdx do
     if let .sumWhere cs := op then
       unless CountWhere.matches cs x row.key do continue
+    if let .subarray mode _ := op then
+      acc := if mode == .maximum then max 0 acc else min 0 acc
     let (symbol, value) := match kind with
       | .sum | .balanceMin | .balanceMax => ("+", acc + x)
       | .product => ("*", acc * x)
@@ -116,7 +119,7 @@ private def explainPrediction (op : Operation) (row : Sample) (description : Jso
   | none => op.explainInput row.xs description
 
 private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do
-  if op.arithmetic?.isNone && op.sumWhere?.isNone then return base
+  if op.arithmetic?.isNone && op.sumWhere?.isNone && op.subarray?.isNone then return base
   let records := samples.zipIdx.filterMap fun (row, i) => do
     guard row.expected.isNone
     let problem ← overflow? op row
@@ -230,18 +233,27 @@ def inferOrder (file : Option String) : IO Json :=
 /-- Three uniform triples leave at most two possibilities. Empty input
     separates quantifiers. A failure followed by a hit distinguishes a
     maximal prefix from a run that can start later. -/
-def neighborQuestion (options : List Operation) : List Int :=
-  let uniform := bestProbe options [[0,0,0], [0,1,2], [2,1,0]]
+private def tripleQuestion (inputs : List (List Int)) (options : List Operation) : List Int :=
+  let uniform := bestProbe options inputs
   if (options.map (·.answer uniform 0)).eraseDups.length > 1 then uniform
   else bestProbe options [[], [0,0,1], [0,0,-1], [0,1,1], [1,0,0]]
+
+def neighborQuestion := tripleQuestion [[0,0,0], [0,1,2], [2,1,0]]
 
 def inferNeighbors (file : Option String) : IO Json :=
   inferNamed file "--infer-neighbors" neighborModes (fun left => (neighborQuestion left, 0))
 
+/-- Opposite signs distinguish allowing an empty subarray from requiring
+    one element. Sums of ±6 also separate subarrays from single values,
+    positions, flags, runs and counts on the same triples. -/
+def sliceUniform : List (List Int) := [[0,0,0], [1,2,3], [-1,-2,-3]]
+
+def sliceQuestion := tripleQuestion sliceUniform
+
 /-- An offline oracle can label all six inputs in one batch. The three
     rotations distinguish positions and runs that agree on uniform steps. -/
 def sliceInputs : List (List Int) :=
-  [[0,0,0], [0,1,2], [2,1,0], [0,0,1], [0,1,0], [1,0,0]]
+  sliceUniform ++ [[0,0,1], [0,1,0], [1,0,0]]
 
 /-- Two values below the key followed by three ties separate both
     search bounds and expose how often a running record is tied. -/
@@ -255,17 +267,21 @@ def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))
   if score keyedFirst ≤ score keyedSecond then keyedFirst else keyedSecond
 
+def subarrayInputs : List (List Int) := [[-3,-1], [1]]
+
 inductive NamedInterview where
-  | slice | keyed
+  | slice | keyed | subarray
 
 private def NamedInterview.modes : NamedInterview → List Operation
   | .slice => sliceModes
+  | .subarray => subarrayModes
   | .keyed => keyedModes
 
 private def NamedInterview.describe (kind : NamedInterview) (file : Option String)
     (samples : List Sample) (options : List Operation) : Json := Id.run do
   let (flag, probe, batch) := match kind with
-    | .slice => ("--infer-slice", fun left => (neighborQuestion left, 0), toJson sliceInputs)
+    | .subarray => ("--infer-subarray", fun left => (bestProbe left subarrayInputs, 0), toJson subarrayInputs)
+    | .slice => ("--infer-slice", fun left => (sliceQuestion left, 0), toJson sliceInputs)
     | .keyed => ("--infer-keyed", keyedQuestion, toJson ([keyedFirst, keyedSecond].map fun (xs,key) =>
         obj [("xs",toJson xs), ("key",toJson key)]))
   let report := describeNamed file flag kind.modes probe samples options
@@ -542,7 +558,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ =>
+    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row

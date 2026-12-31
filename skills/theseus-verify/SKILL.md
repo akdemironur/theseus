@@ -28,12 +28,18 @@ Use `theseus doctor --json` for missing dependencies. Pass
 `--compile-commands PATH`, `--tu FILE` and `--entry INDEX` as needed.
 
 For a read-only int array and length, try `theseus spec --infer-slice --json`
-to select among 42 pair, order, run and extremum contracts. Follow
+to select among 46 pair, order, run, extremum and contiguous sum contracts. Follow
 `question.xs` for up to four answers or label `batchInputs` in one pass.
-Use an independent requirement for each `{"xs":[0,1,2],"expected":2}`
+Use an independent requirement for each `{"xs":[1,2,3],"expected":2}`
 row. Keep the rows in a JSON array. Pass `--infer-slice --examples FILE`
 to `start --preview` or `generate`. On `ambiguous_contract`, answer the
 next question. Review the chosen contract even when only one matches.
+
+For a minimum or maximum contiguous sum, `--infer-subarray` on `spec`,
+`start` or `generate` uses up to two inputs. Check whether an empty
+interval may win. On `[-3,-1]` the maximum is 0 if allowed and −1 if a
+nonempty interval is required. Review signed overflow after each restart.
+Read `Audit.attained`, `Audit.optimal` and `Audit.safe` in the generated proof.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
 asks at most two questions across 24 contracts. Add `expected` to each

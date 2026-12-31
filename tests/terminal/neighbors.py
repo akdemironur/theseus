@@ -1,4 +1,4 @@
-"""Select a pair position, count, order flag or longest run from short examples."""
+"""Select a neighboring-pair, extremum or subarray query from short examples."""
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -11,6 +11,7 @@ import order_flags
 import pair_counts
 import pair_runs
 import select_extrema
+import subarrays
 
 
 def exercise(root, exe, flag):
@@ -20,7 +21,9 @@ def exercise(root, exe, flag):
     modes = {name: family.predict for family in families for name in family.OPS}
     if flag == "--infer-slice":
         modes.update(dict.fromkeys(select_extrema.NAMES, select_extrema.predict))
-    assert len(modes) == (42 if flag == "--infer-slice" else 36)
+        modes.update(dict.fromkeys(
+            subarrays.predictions([]), lambda name, xs: subarrays.predictions(xs)[name]))
+    assert len(modes) == (46 if flag == "--infer-slice" else 36)
     resolved = set()
 
     def spec(*args, error=None):
@@ -39,6 +42,8 @@ def exercise(root, exe, flag):
             name, = options
             assert reply["decision"] == "unique"
             assert reply["arguments"] == ["--contract", name, *examples]
+            if name.startswith("subarray-"):
+                assert [row["xs"] for row in rows] == [[1, 2, 3], [-1, -2, -3]]
             resolved.add(name)
             return
         assert len(rows) < 4 and reply["decision"] == "ambiguous" and "arguments" not in reply
@@ -64,7 +69,8 @@ def exercise(root, exe, flag):
             answer = spec(*examples)
             assert answer["decision"] == "unique" and "batchInputs" not in answer
             assert answer["arguments"] == ["--contract", name, *examples]
-    for extra in ["--infer-slice", "--infer-neighbors", "--infer-extremum", "--infer-arg-extremum"]:
+    for extra in ["--infer-slice", "--infer-neighbors", "--infer-subarray",
+                  "--infer-extremum", "--infer-arg-extremum"]:
         spec(extra, error="invalid_input")
     spec("--infer-order", error="invalid_input")
     spec("--infer-adjacent", error="invalid_input")

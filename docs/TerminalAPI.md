@@ -74,13 +74,21 @@ they report `ambiguous_contract` unless a matching `--contract` was supplied.
 remaining candidates and their `predictions`. Both errors exit 1.
 
 [`--infer-slice`](QueryContracts.md#infer-a-slice-query) is available on
-`spec`, `start` and `generate`. It considers 42 keyless contracts using
+`spec`, `start` and `generate`. It considers 46 keyless contracts using
 rows with `xs` and `expected`. An ambiguous response supplies both
 `question` for an adaptive interview and `batchInputs` for offline labels.
 `spec` returns `suggestions` with exit 0. For the same ambiguous input
 the other two commands exit 1 with `ambiguous_contract`. A unique result
 lets generation proceed. Use only one selector per command. The default
 interview without this flag still covers eight keyed contracts.
+
+[`--infer-subarray`](QueryContracts.md#find-the-best-contiguous-sum)
+on the same three commands restricts the interview to `subarray-min`,
+`subarray-max` and their `-nonempty` variants. The two `batchInputs` are
+`[-3,-1]` and `[1]`. An overflow in the running suffix sum excludes the
+input. In `spec`, `exclusions` records the zero-based sample and the
+first overflowing addition. An empty input excluded by the nonempty
+policy has no overflow entry. Its proof includes `Audit.emptyExcluded`.
 
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,

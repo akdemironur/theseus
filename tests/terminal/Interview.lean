@@ -435,7 +435,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 66
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 70
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

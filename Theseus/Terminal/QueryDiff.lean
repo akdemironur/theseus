@@ -41,6 +41,7 @@ private inductive ReturnClass where
   | pairRun
   | argExtremum
   | unseeded
+  | subarray (kind : Extremum) (nonempty : Bool)
   | adjacent
   | order
   deriving BEq
@@ -60,6 +61,7 @@ private def comparisonClass : Operation → ReturnClass
   | .pairRun _ => .pairRun
   | .argExtremum _ => .argExtremum
   | .unseeded _ => .unseeded
+  | .subarray k n => .subarray k n
   | .adjacent .. => .adjacent
   | .order .. => .order
 
@@ -79,25 +81,32 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   if let (.sumWhere a, .sumWhere b) := (before, after) then
     if CountWhere.sameSum a b then return ("same", .null, .null)
   let filtered := before.sumWhere?.isSome || after.sumWhere?.isSome
-  let extra := if filtered then before.orderProbes ++ after.orderProbes else []
+  let subarray := before.subarray?.isSome || after.subarray?.isSome
+  let extra := if filtered || subarray then before.orderProbes ++ after.orderProbes else []
   -- A nonempty extremum ignores the logical key but excludes the empty slice.
-  let nonempty := if before.unseeded?.isSome || after.unseeded?.isSome then
+  let nonempty := if before.requiresNonempty || after.requiresNonempty then
       [([],0),([1],2147483648)] else []
   let probes : List (List Int × Int) :=
     nonempty ++ [([1,0],0), ([],2147483648), ([1],2147483647), ([2],1073741824)] ++ extra
   let lost := probes.find? fun (xs,k) => (before.answer xs k).isSome && (after.answer xs k).isNone
   let gained := probes.find? fun (xs,k) => (before.answer xs k).isNone && (after.answer xs k).isSome
   let report := fun (p : List Int × Int) => observation before after p.1 p.2
+  -- For a shared direction, both variants check the same additions.
+  -- Across unrelated arithmetic families a finite probe set can show
+  -- incomparability, but cannot certify containment on its own.
+  let comparable := match before.subarray?, after.subarray? with
+    | some (a,_), some (b,_) => a == b
+    | _, _ => !subarray && !filtered
   match lost, gained with
   | some x, some y => return ("incomparable", report x, report y)
   | some x, none =>
-    let relation := if !filtered || admitsAllSigned before then "narrower" else "unresolved"
+    let relation := if comparable || admitsAllSigned before then "narrower" else "unresolved"
     return (relation, report x, .null)
   | none, some y =>
-    let relation := if !filtered || admitsAllSigned after then "wider" else "unresolved"
+    let relation := if comparable || admitsAllSigned after then "wider" else "unresolved"
     return (relation, report y, .null)
   | none, none =>
-    let relation := if !filtered || before.domain == after.domain then "same" else "unresolved"
+    let relation := if comparable || before.domain == after.domain then "same" else "unresolved"
     return (relation, .null, .null)
 
 def diffQuery (beforeFile afterFile : FilePath) : IO Json := do

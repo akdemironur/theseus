@@ -63,6 +63,25 @@ private def minimumStatement (xs : List Int) (expected : Int) :=
 #guard witness? withoutSeed "min" ((minimumStatement [4, 7] 4).getD "") true
   (keyed := false) (unseeded := some .minimum) == some ([4, 7], 0, 4, 3)
 
+-- The optimum may be absent from the input. Replay must still recover
+-- it exactly and reject both an unsafe scan and an excluded empty input.
+private def intervalStatement (kind : Query.Extremum) (nonempty : Bool)
+    (xs : List Int) (expected observed : Int) : Bool := Id.run do
+  let source := Query.renderSpec ⟨.subarray kind nonempty, []⟩ 5 ".num xs.length, .ptr a"
+  let mode := some (kind, nonempty)
+  let some stmt := refutation? source "interval" xs 0 expected observed true
+    (keyed := false) (subarray := mode) | return false
+  let read := fun s => witness? source "interval" s true (keyed := false) (subarray := mode)
+  return read stmt == some (xs, 0, expected, observed) &&
+    (read (stmt.replace s!"expectedValue : Int := {expected}" "expectedValue : Int := 0")).isNone
+
+#guard intervalStatement .maximum false [3,4] 7 4
+#guard intervalStatement .minimum true [-3,-4] (-7) (-4)
+#guard !intervalStatement .maximum false [3,4] 3 4
+#guard !intervalStatement .minimum true [] 0 1
+#guard !intervalStatement .maximum false [-2147483648,2147483647,1] 2147483647 0
+#guard !intervalStatement .minimum true [2147483647,-2147483648,-1] (-2147483648) 0
+
 private def folded (op : String) : String :=
   s!"def objective (xs : List Int) (key : Int) : Int := xs.foldl {op} key\n" ++
     spec 5 ".ptr a, .num xs.length, .num key" ++ "\nend App\n"

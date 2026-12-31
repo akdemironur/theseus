@@ -21,6 +21,18 @@ def Extremum.unseeded? (op : Extremum) (xs : List Int) : Option Int := do
   guard (xs.length ≤ 2147483647 && xs.all fun x => -2147483648 ≤ x && x ≤ 2147483647)
   return op.value xs first
 
+/-- Keep the raw sum at each endpoint for the machine-integer check.
+    Only the next iteration may discard an unhelpful suffix. -/
+def Extremum.subarray? (kind : Extremum) (nonempty : Bool) (xs : List Int) : Option Int := do
+  let fits := fun x : Int => -2147483648 ≤ x && x ≤ 2147483647
+  guard (xs.length ≤ 2147483647 && xs.all fits && (!nonempty || !xs.isEmpty))
+  let pick : Int → Int → Int := match kind with
+    | .minimum => min
+    | .maximum => max
+  let sums := xs.scanl (fun acc x => pick 0 acc + x) 0
+  guard (sums.all fits)
+  return sums.tail.foldl pick (if nonempty then xs.headD 0 else 0)
+
 end Theseus.Terminal.Query
 
 namespace Theseus.Terminal.QueryBridge
@@ -89,8 +101,12 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (sumWhere : Option (List Query.CountWhere.Clause) := none)
     (flag : Option Flag := none)
     (indexWhere : Option Index := none) (keyed : Bool := true)
-    (unseeded : Option Query.Extremum := none) : Option String := do
-  if let some kind := unseeded then
+    (unseeded : Option Query.Extremum := none)
+    (subarray : Option (Query.Extremum × Bool) := none) : Option String := do
+  if let some (kind, nonempty) := subarray then
+    guard (signed && unseeded.isNone && arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
+    guard (kind.subarray? nonempty xs == some expected)
+  else if let some kind := unseeded then
     guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
     guard (kind.unseeded? xs == some expected)
   else if let some (kind, cs) := indexWhere then
@@ -139,7 +155,8 @@ end App
 def witness? (original digest statement : String) (signed : Bool := false)
     (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none)
     (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true)
-    (unseeded : Option Query.Extremum := none) : Option (List Int × Int × Int × Int) := do
+    (unseeded : Option Query.Extremum := none)
+    (subarray : Option (Query.Extremum × Bool) := none) : Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -149,7 +166,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed unseeded ==
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed unseeded subarray ==
     some statement)
   return (xs, key, expected, observed)
 

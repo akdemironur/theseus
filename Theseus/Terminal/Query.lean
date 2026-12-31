@@ -186,6 +186,7 @@ inductive Operation where
   | extremum (kind : Extremum)
   | argExtremum (mode : ArgExtremum)
   | unseeded (kind : Extremum)
+  | subarray (kind : Extremum) (nonempty : Bool)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
@@ -207,6 +208,9 @@ def Operation.name : Operation → String
   | .argExtremum mode => mode.name
   | .unseeded .minimum => "min-value"
   | .unseeded .maximum => "max-value"
+  | .subarray kind nonempty =>
+    (if kind == .minimum then "subarray-min" else "subarray-max") ++
+      if nonempty then "-nonempty" else ""
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
   | .arithmetic .balanceMin => "balance-min"
@@ -269,7 +273,11 @@ def pairModes (make : CountWhere.Op → Bool → Operation) : List Operation :=
 def adjacentModes := pairModes Operation.adjacent
 def orderModes := pairModes Operation.order
 def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunModes
-def sliceModes := neighborModes ++ extrema
+def subarrayModes : List Operation :=
+  [.subarray .minimum false, .subarray .maximum false,
+   .subarray .minimum true, .subarray .maximum true]
+
+def sliceModes := neighborModes ++ extrema ++ subarrayModes
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
 def keyedModes := keyedCore ++ recordModes ++ balances
@@ -282,12 +290,20 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .unseeded _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
+  | .extremum _ | .unseeded _ | .subarray .. | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
   | _ => false
 
 def Operation.unseeded? : Operation → Option Extremum
   | .unseeded kind => some kind
   | _ => none
+
+def Operation.subarray? : Operation → Option (Extremum × Bool)
+  | .subarray kind nonempty => some (kind, nonempty)
+  | _ => none
+
+def Operation.requiresNonempty : Operation → Bool
+  | .unseeded _ | .subarray _ true => true
+  | _ => false
 
 def Operation.arithmetic? : Operation → Option QueryBridge.Arithmetic
   | .arithmetic kind => some kind
@@ -307,6 +323,12 @@ def Operation.flag? : Operation → Option QueryBridge.Flag
   | .order op every => some (.order op every)
   | _ => none
 
+private def Extremum.pick (kind : Extremum) : String :=
+  if kind == .maximum then "max" else "min"
+
+private def Extremum.sums (kind : Extremum) : String :=
+  s!"xs.scanl (fun acc x => {kind.pick} 0 acc + x) 0"
+
 def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
@@ -314,6 +336,9 @@ def Operation.objective : Operation → String
   | .argExtremum mode => mode.objective
   | .unseeded .minimum => "xs.foldl min (xs.headD 0)"
   | .unseeded .maximum => "xs.foldl max (xs.headD 0)"
+  | .subarray kind nonempty =>
+    let seed := if nonempty then "(xs.headD 0)" else "0"
+    s!"({kind.sums}).tail.foldl {kind.pick} {seed}"
   | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
   | .arithmetic .balanceMax => "(xs.scanl (· + ·) key).foldl max key"
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
@@ -336,7 +361,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
 /-- A literal-only predicate does not need a scalar argument from C++.
     The shared Lean interface can still quantify over an ignored key. -/
 def Operation.requiresKey : Operation → Bool
-  | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ => false
+  | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. => false
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
     cs.any fun c => c.rhs == .key
   | _ => true
@@ -384,6 +409,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
   | .argExtremum _ =>
     [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0), (argProbe,0),
       ([2147483647,-2147483648,-2147483648,2147483647],0)]
+  | .subarray .. =>
+    [([],0), ([1],0), ([-1],0), ([2,-1,3],0), ([-2,1,-3],0), ([-2,3,4],0), ([2,-3,-4],0),
+     ([2147483647,1,-1],0), ([-2147483648,-1,1],0)]
   | .extremum _ => extremumProbes
   | .arithmetic .sum => sumProbes
   | .arithmetic .balanceMin | .arithmetic .balanceMax =>
@@ -481,12 +509,36 @@ theorem Audit.optimal (xs : List Int) (key : Int) :
   ({lemma} xs key).2
 "
 
+private def subarrayProof (kind : Extremum) (nonempty : Bool) : String :=
+  let base := if kind == .minimum then "subarrayMin" else "subarrayMax"
+  let lemma := base ++ if nonempty then "Nonempty_spec xs h" else "_spec xs"
+  let premise := if nonempty then " (h : 0 < xs.length)" else ""
+  let witness := if nonempty then "mid ≠ [] ∧ " else ""
+  let condition := if nonempty then "mid ≠ [] → " else ""
+  let order := if kind == .minimum then "≥" else "≤"
+  let bound := if kind == .minimum then "-2147483648 ≤ mid.sum" else "mid.sum ≤ 2147483647"
+  s!"
+theorem Audit.attained (xs : List Int) (key : Int){premise} :
+    ∃ pre mid post : List Int, xs = pre ++ mid ++ post ∧ {witness}objective xs key = mid.sum :=
+  ({lemma}).1
+
+theorem Audit.optimal (xs : List Int) (key : Int){premise} :
+    ∀ pre mid post : List Int, xs = pre ++ mid ++ post → {condition}mid.sum {order} objective xs key :=
+  ({lemma}).2
+
+theorem Audit.safe (xs : List Int) (items : ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) :
+    (∀ z ∈ {kind.sums}, -2147483648 ≤ z ∧ z ≤ 2147483647) ↔
+    ∀ pre mid post : List Int, xs = pre ++ mid ++ post → {bound} :=
+  {base}Safe_iff xs items
+"
+
 private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .argExtremum mode := intent.op then return mode.proof
   if let .records mode := intent.op then return mode.proof
   if let .arithmetic .balanceMin := intent.op then return balanceProof true
   if let .arithmetic .balanceMax := intent.op then return balanceProof false
   if let .unseeded kind := intent.op then return kind.proof
+  if let .subarray kind nonempty := intent.op then return subarrayProof kind nonempty
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (interval op row.xs).lemmaText row i)
@@ -534,6 +586,10 @@ def Operation.domain (op : Operation) : String :=
     | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .subarray kind nonempty =>
+        let items := "∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
+        let inputs := if nonempty then "0 < xs.length ∧ " ++ items else items
+        s!" ∧ ({inputs}) ∧ ∀ z ∈ {kind.sums}, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .unseeded _ => " ∧ 0 < xs.length ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
         " ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
@@ -545,11 +601,11 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ | .transition _ | .records _ => ("", "key")
-    | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ => ("", "_")
+    | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if op.requiresKey then "key" else "_")
-  let domainKey := if op.signed && op.indexWhere?.isNone && op.unseeded?.isNone then "key" else "_"
+  let domainKey := if op.signed && op.indexWhere?.isNone && op.unseeded?.isNone && op.subarray?.isNone then "key" else "_"
   let result := if op.signed then "Int" else "Nat"
   metadata ++ s!"import Imported
 import Theseus.Behavior
@@ -591,7 +647,7 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 {bridge}cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.unseeded?.isSome ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty ++
     intent.orderProof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 

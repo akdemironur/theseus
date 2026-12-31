@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(Subarrays LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_library(subarrays STATIC subarrays.cpp)
+target_compile_features(subarrays PRIVATE cxx_std_20)
