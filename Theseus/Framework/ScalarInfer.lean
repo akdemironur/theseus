@@ -2,6 +2,7 @@ import Theseus.Framework.ScalarFlow
 import Theseus.Framework.ScalarLaws
 import Theseus.Framework.ScalarSearch
 import Theseus.Framework.ScalarSuffix
+import Theseus.Framework.ScalarRunLength
 
 /-! Infer read-only loop annotations from an imported definition and an
     extensional result. All data from the analysis are proposals. The
@@ -56,6 +57,7 @@ private structure Candidate where
   coordinates : List String
   fold : Bool
   scan : Bool
+  streak : Option String
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -69,6 +71,15 @@ private def Candidate.suffix (c : Candidate) : Bool :=
     let v := q.values.lookup c.flow.result
     v == some (.lit 0) || v == some (.op "+" (.var c.flow.lo) (.lit 1))
 
+/-- If the result records an incremented local, try eliminating that
+    local too. The step proof checks both updates on every path. -/
+private def streak? (p : Plan) (fields : List String) : Option String := do
+  guard (p.hi == p.len)
+  let [id] := fields.erase p.lo | none
+  let next := some (Val.op "+" (.var id) (.lit 1))
+  guard (p.paths.any fun q => q.values.lookup id == next && q.values.lookup p.result == next)
+  return id
+
 private def propose (input : Plan × Bool) : Except String Candidate := do
   let (p, scan) := input
   let ids := p.locals.map Prod.fst
@@ -77,7 +88,8 @@ private def propose (input : Plan × Bool) : Except String Candidate := do
   if scan && p.result != p.lo then throw "a short-circuit scan must return the lower bound"
   let fold := p.result != p.lo && p.result != p.hi
   let fields := if fold then ids.erase p.result else ids
-  return ⟨p, fields, fold, scan⟩
+  let streak := if fold then streak? p fields else none
+  return ⟨p, fields.filter (fun id => some id != streak), fold, scan, streak⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -87,8 +99,19 @@ private def coord (c : Candidate) (id : String) : Except String String := do
   return "w" ++ String.join (List.replicate i ".2") ++
     (if i+1 == c.coordinates.length then "" else ".1")
 
+/-- The objective on a singleton recovers the requested hit predicate,
+    independently of the condition tested by the implementation. -/
+private def currentRun (xs i : String) : String :=
+  "((" ++ xs ++ ".take " ++ i ++ ").reverse.findIdx (fun x => !(objective [x] key == 1)))"
+
 private def number (c : Candidate) (xs : String) : Val → Except String String
-  | .var id => if id == c.flow.len then pure (xs ++ ".length") else coord c id
+  | .var id => do
+    if id == c.flow.len then return xs ++ ".length"
+    if let some streak := c.streak then
+      let i ← coord c c.flow.lo
+      if id == streak then return currentRun xs i
+      if id == c.flow.result then return "(objective (" ++ xs ++ ".take " ++ i ++ ") key)"
+    coord c id
   | .lit n => if n < 0 then throw "negative induction coordinate" else pure (toString n)
   | .read .. => throw "expected a scalar induction coordinate"
   | .op op x y => do
@@ -130,7 +153,7 @@ private def accesses : Val → List Val
 
 private def value (c : Candidate) : Val → Except String String
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
-  | .var id => if id == c.flow.arg then pure "key" else return "(↑" ++ (← coord c id) ++ " : Int)"
+  | .var id => if id == c.flow.arg then pure "key" else return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
   | x => return "(↑" ++ (← number c "c.xs" x) ++ " : Int)"
 
 private def closeStep (c : Candidate) (q : Path) : Except String (List String) := do
@@ -138,6 +161,15 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
+  if c.streak.isSome then
+    return [step, "unfold objective at *", "try simp only [longestRun_eq] at *",
+      "simp only [longestRun_singleton_beq] at *",
+      "rw [streakStep _ _ inRange, longestRunStep _ _ inRange]",
+      "simp only [decide_eq_true_eq]",
+      "split <;> first", "  | rfl", "  | (exfalso; omega)",
+      "  | (rw [Nat.max_eq_left (by omega)]; rfl)",
+      "  | (rw [Nat.max_eq_right (by omega)]; rfl)",
+      "  | fail \"run length update disagrees with the path\""]
   if c.twoEnds then
     return [step, "simp only [objective, List.count_eq_countP]",
       "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
@@ -200,6 +232,11 @@ private def propagate (c : Candidate) : Except String (List String) := do
         l ++ " + (c.xs.length - " ++ r ++ ") := by",
       "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
       "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.streak.isSome then
+    lines := lines ++ [
+      "have current : " ++ currentRun "c.xs" l ++ " ≤ " ++ l ++ " := sinceLastPrefix _ _ _",
+      "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
+      "  unfold objective", "  apply longestRunPrefix"]
   else if c.fold then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
@@ -224,7 +261,8 @@ private def proof (c : Candidate) : Except String String := do
     "unfold allowed at domain",
     "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
-    if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
+    if c.streak.isSome then "  apply longestRunBound"
+    else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "cpp_scalar_body", "cpp_scalar_run",

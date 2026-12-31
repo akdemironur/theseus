@@ -148,7 +148,7 @@ The following source jobs compare proofs under the same hypotheses.
   different translations and keeps the user label fixed. It checks the
   original header stamp and generates the moved header with declarations.
 * Phase 5 `scalar-infer` selects [six automatic proofs](../../../tests/framework/scalar-auto/README.md).
-  The job checks 23 modules in order, including twelve shared modules,
+  The job checks 24 modules in order, including thirteen shared modules,
   three syntax-only translations, three proof modules, four audit helpers
   and the final audit. Its scoped registration restores the original erase input when
   it exits. The manual contracts, flow controls and exact emitted scripts

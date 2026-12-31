@@ -56,6 +56,9 @@ operational contract on the selected program.
    checks linear scans, including short-circuit guards, and
    [ScalarSuffix](../../../Theseus/Framework/ScalarSuffix.lean) relates
    each prefix to the distance since the last match or its endpoint.
+   [ScalarRunLength](../../../Theseus/Framework/ScalarRunLength.lean)
+   proves that the longest matching suffix across all prefixes gives the
+   length of the longest contiguous run.
    The arithmetic tactic `omega` discharges linear facts
    including bounds on the midpoint and increments. The original
    [execution rules](../../../Theseus/Framework/ScalarRead.lean)
@@ -114,7 +117,7 @@ and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
 bash verify-auto.sh /absolute/path/to/theseus
 ```
 
-[verify-auto.sh](verify-auto.sh) checks [twelve source hashes](inference.sha256),
+[verify-auto.sh](verify-auto.sh) checks [thirteen source hashes](inference.sha256),
 builds the modules once, checks the same object hashes around each consumer
 and compares three translations using the native importer. Lean tracing in
 `Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,
@@ -125,8 +128,8 @@ invariants and proof scripts. [Command hashes](commands.sha256) and
 and objective use, required dependencies and axiom closures before the
 manual proofs are built. [Parity.lean](Parity.lean) then checks both
 original contracts, two framed calls and two empty calls. Its dependency
-checks exclude the earlier solutions. The script checks fourteen named
-kernel acknowledgements for `LoopSyntax`, five scalar inference modules
+checks exclude the earlier solutions. The script checks fifteen named
+kernel acknowledgements for `LoopSyntax`, six scalar inference modules
 and eight example and audit modules. The six base modules and `Program` are inputs
 to those checks.
 

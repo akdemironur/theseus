@@ -191,9 +191,10 @@ class Selection(unittest.TestCase):
         plan = selected["result"]
         case = plan["cases"]["scalar-infer"]
         self.assertEqual(case["root"], "AuditInference")
-        self.assertEqual(len(case["order"]), 23)
-        self.assertEqual(case["order"][9:12], ["Theseus.Framework.ScalarSearch",
+        self.assertEqual(len(case["order"]), 24)
+        self.assertEqual(case["order"][9:13], ["Theseus.Framework.ScalarSearch",
                                                "Theseus.Framework.ScalarSuffix",
+                                               "Theseus.Framework.ScalarRunLength",
                                                "Theseus.Framework.ScalarInfer"])
         self.assertFalse({"Parity", "Check", "CountEqual", "LowerBound"} & case["graph"].keys())
         commands = plan["commands"]["scalar-infer"]
@@ -236,7 +237,7 @@ class Selection(unittest.TestCase):
         for target in ["Program", "Variants", "Distinct", "Automatic", "OtherLoops", "ThreePaths",
                        "Theseus.Framework.LoopSyntax", "Theseus.Framework.ScalarFlow",
                        "Theseus.Framework.ScalarSearch", "Theseus.Framework.ScalarSuffix",
-                       "AuditInference", "native", "order", "prebuilt"]:
+                       "Theseus.Framework.ScalarRunLength", "AuditInference", "native", "order", "prebuilt"]:
             with self.subTest(target=target):
                 with p.register("scalar-infer") as case:
                     if target == "native":
