@@ -16,14 +16,31 @@ private def claim := "def Claim (p : Program) : Prop :=
           (.live k (.num answer :: vs) out) (fun x y => RollbackTrace.observe x y = [])
 "
 
-/-- Replace only the exact generated final predicate. Keep the definitions,
-    examples and parameter order preceding it byte for byte. -/
-def refutation? (original digest : String) : Option String := do
+/-- Keep the original definitions, examples and parameter order. Pin the
+    actual mismatch in the statement so even a different proof must
+    establish this particular input and both results. -/
+def refutation? (original digest : String) (xs : List Int) (key : Int)
+    (expected : Nat) (observed : Int) : Option String := do
   let suffix := claim ++ "\nend App\n"
   let pre ← original.dropSuffix? suffix
   return pre.toString ++ (claim.replace "def Claim (" "def Expected (") ++
-    "\n-- Refutation of reviewed query " ++ digest ++
-    "\ndef Claim (p : Program) := ¬ Expected p\n\nend App\n"
+    s!"
+-- Refutation of reviewed query {digest}
+def input : List Int := {xs}
+def queryKey : Int := {key}
+def expectedValue : Nat := {expected}
+def observedValue : Int := {observed}
+
+def Claim (p : Program) : Prop :=
+  (¬ Expected p) ∧ allowed input queryKey ∧
+  objective input queryKey = expectedValue ∧ observedValue ≠ (expectedValue : Int) ∧
+  ∃ m a stack, callReady m a input queryKey [0, 1, 2] stack [] ∧
+    Reaches p .all
+      (.live [.invoke ⟨.int, .prvalue, \"regression\"⟩ symbol [0, 1, 2]] stack m)
+      (.final (.normal observedValue))
+
+end App
+"
 
 /-- `values` lists the modeled arguments in declaration order. -/
 def spec (slots : Nat) (values : String) : String := s!"

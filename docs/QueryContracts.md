@@ -224,6 +224,44 @@ Check the repaired code with `trust` against the reviewed digest after
 restoring the original source. A different implementation needs its own
 reviewed import and lock.
 
+### Keep the proof with a review
+
+For a reproducible report, add `--out` to the search. Choose a new directory.
+Save the resulting `refutationLock` separately from the bundle. The first
+command takes the original digest. The second takes the **new** digest.
+
+```sh
+theseus counterexample --target bounds --expect-lock DIGEST --out evidence/bounds --json
+theseus trust --target bounds --bundle evidence/bounds --expect-lock REFUTATION_DIGEST --json
+```
+
+Only a verified counterexample produces a directory. Existing directories
+are refused. Inspect the five files together.
+
+* `Imported.lean` and `source.json` describe the changed translation and
+  its build. The original target remains untouched.
+* `Spec.lean` names the original predicate `Expected`. The new `Claim`
+  requires its negation **and** the precise input, key, expected value and
+  unequal normal return reached from a valid call. Check the original
+  digest comment and compare the predicate against the reviewed spec.
+* `contract.lock.json` pins this stronger statement and translation.
+  `Proof.lean` supplies the proof. A replacement proof would still have
+  to establish the same witness.
+
+The second command retranslates the live C++. After a fix, it should
+report `stale` for the old bundle. To check the archived model on its own,
+run the following from the matching installed SDK. Supply an absolute
+bundle path and the saved refutation digest.
+
+```sh
+LEAN_PATH="$PWD/lib/lean" lean --run scripts/Trust.lean /path/to/evidence/bounds REFUTATION_DIGEST
+```
+
+This [independent replay](Trust.md#review-a-statement-and-replay-its-proof)
+checks the archived Lean program, statement and proof. It makes no claim
+about the current source tree. Search counts and edit hints remain
+diagnostics outside the theorem.
+
 ## Agent recovery
 
 - Use an `int` return, one `const int*` and two by-value `int` parameters

@@ -27,7 +27,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
   theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
-  theseus counterexample --target NAME --expect-lock DIGEST
+  theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
   theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
@@ -158,7 +158,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   let p ← match o.bundle with
     | none => p.refresh
     | some dir => do
-      unless ← (FilePath.mk dir).isDir do reject "missing_input" s!"Missing repair bundle {dir}"
+      unless ← (FilePath.mk dir).isDir do reject "missing_input" s!"Missing verification bundle {dir}"
       let dir ← IO.FS.realPath dir
       let p ← ({p with dir} : Project).refresh
       Repair.checkPreview dir
@@ -201,6 +201,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for change in rows r "operatorChanges" do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
     if code == "counterexample" then IO.println s!"Empty-kernel replay passed. Refutation lock {str r "refutationLock"}"
+    if !(str r "directory").isEmpty then IO.println s!"Verified bundle {str r "directory"}"
   let boundary := field r "boundary"
   if !boundary.isNull then
     IO.println s!"Contract {str boundary "profile"}  lock {str r "lock"}"

@@ -57,32 +57,31 @@ set_option maxRecDepth 8000
 
 "
 
-/-- Only integer literals and a list of integer literals come from discovery.
-    Lean checks the trace, domain, call premises and disagreement separately. -/
-def proof (xs : List Int) (key : Int) (expected : Nat) (observed : Int) (fuel : Nat) : String :=
-  preamble ++ s!"def input : List Int := {xs}
-def queryKey : Int := {key}
-
-def entry : State :=
+/-- The step budget affects only the proof. All witness data come from Spec. -/
+def proof (fuel : Nat) : String :=
+  preamble ++ s!"def entry : State :=
   .live [.invoke ⟨.int, .prvalue, \"regression\"⟩ symbol [0, 1, 2]]
     (arguments Witness.base input queryKey).reverse (Witness.caller input)
 
-theorem Audit.expected : objective input queryKey = {expected} := by decide
+theorem Audit.expected : objective input queryKey = expectedValue := by decide
 
-theorem Audit.trace : Reaches program .all entry (.final (.normal ({observed}))) := by
+theorem Audit.trace : Reaches program .all entry (.final (.normal observedValue)) := by
   apply Framework.Playback.witness {fuel}
   decide +kernel
 
 theorem result : Claim program := by
-  intro promised
+  have valid : allowed input queryKey := by unfold allowed; decide
+  have unequal : observedValue ≠ (expectedValue : Int) := by decide
   have ready : callReady (Witness.caller input) Witness.base input queryKey [0, 1, 2]
       (arguments Witness.base input queryKey).reverse [] :=
     ⟨rfl, by decide, Witness.live _, by decide, rfl⟩
+  refine ⟨?_, valid, Audit.expected, unequal, _, _, _, ready, Audit.trace⟩
+  intro promised
   obtain ⟨_, _, _, _, run⟩ := promised.2.2 _ _ _ _ ⟨.int, .prvalue, \"regression\"⟩
-    [] _ _ _ (by unfold allowed; decide) ready
+    [] _ _ _ valid ready
   have mismatch := Regression.agrees Audit.trace run
   rw [Audit.expected] at mismatch
-  exact (by decide : ({observed} : Int) ≠ {expected}) mismatch
+  exact unequal mismatch
 
 end App
 "

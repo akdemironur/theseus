@@ -130,3 +130,9 @@ Reversing the operands and comparison together, editing a separate
 function and dividing by zero all leave the search inconclusive.
 Faults require a different refutation argument from unequal normal
 returns. An empty result cannot establish equivalence.
+
+The [archive test](../tests/terminal/refutation.py) changes `++count` to
+`--count` in a different query. On `[-7]` with key −7, the model returns
+−1 instead of 1. The [exported statement](QueryContracts.md#keep-the-proof-with-a-review)
+binds both numbers and the input. The live check requires the changed
+source. The archived proof can be replayed after restoring the original.

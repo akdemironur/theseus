@@ -10,9 +10,13 @@ structure Options where
   maxLength : Nat := 4
   fuel : Nat := 512
   values : List Int := [0, -1, 1]
+  out : Option FilePath := none
 
 def Options.set (o : Options) (flag value : String) : IO Options := do
   match flag with
+  | "--out" =>
+    if value.isEmpty || value.startsWith "--" then reject "invalid_input" "Use --out NEW_DIRECTORY"
+    return {o with out := some value}
   | "--max-length" =>
     let some n := value.toNat? | reject "invalid_input" "Use --max-length 0..8"
     unless n ≤ 8 do reject "invalid_input" "Use --max-length 0..8"
@@ -33,7 +37,7 @@ def Options.set (o : Options) (flag value : String) : IO Options := do
 private structure Baseline where
   snap : String
   spec : String
-  negative : String
+  digest : String
   source : Json
   translation : String
 
@@ -57,8 +61,6 @@ private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseli
   -- change the promised behavior when the implementation changes.
   unless Query.generatedSpec spec do
     reject "unsupported" "Expected an unmodified generated query spec"
-  let some negative := QueryBridge.refutation? spec digest
-    | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
   let code ← IO.FS.readFile (p.dir/"Imported.lean")
   let source ← read (p.dir/"source.json")
   let translation := str lock "translation"
@@ -76,7 +78,7 @@ private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseli
     unless str review "review" == "statement-only" && field review "statement" == field lock "boundary" &&
         str review "lock" == digest && str review "translation" == translation do
       reject "rejected" "Could not replay the original statement"
-  return {snap, spec, negative, source, translation}
+  return {snap, spec, digest, source, translation}
 
 private def changes (before after : Json) : Array Json := Id.run do
   let mut prior : Std.HashMap (String × String) Json := {}
@@ -109,19 +111,21 @@ private def discover (p : Project) (spec : String) (opts : Options) (timeout : N
   unless r.exitCode == 0 do reject "lean_error" "Query search failed"
   return report
 
-private def certify (p : Project) (old : Baseline) (row : Json) (opts : Options) (timeout : Nat) :
-    IO Json := IO.FS.withTempDir fun dir => do
+private def certify (p : Project) (old : Baseline) (row : Json) (opts : Options) (timeout : Nat)
+    (dir : FilePath) : IO Json := do
   let xs ← IO.ofExcept (row.getObjValAs? (List Int) "xs")
   let key ← IO.ofExcept (row.getObjValAs? Int "key")
   let expected ← IO.ofExcept (row.getObjValAs? Nat "expected")
   let observed ← IO.ofExcept (row.getObjValAs? Int "observed")
   unless xs.length ≤ opts.maxLength && (key :: xs).all opts.values.contains && observed != (expected : Int) do
     reject "rejected" "Invalid candidate from search"
-  let proof := Refutation.proof xs key expected observed opts.fuel
+  let some negative := QueryBridge.refutation? old.spec old.digest xs key expected observed
+    | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
+  let proof := Refutation.proof opts.fuel
   let target := {p with dir}
   save (dir/"Imported.lean") p.code
   write (dir/"source.json") p.decl
-  save (dir/"Spec.lean") old.negative
+  save (dir/"Spec.lean") negative
   save (dir/"Proof.lean") proof
   let derived ← target.check "lock" true timeout
   unless str derived "status" == "locked" && str (field derived "boundary") "profile" == "semantic" do
@@ -142,7 +146,22 @@ private def inconclusive (reason : String) (data : List (String × Json) := []) 
   status "inconclusive" ([("reason",js reason),
     ("message",js s!"{reason}. No verified counterexample. This does not establish correctness.")] ++ data)
 
-private def search (p : Project) (digest : String) (opts : Options) (timeout : Nat) : IO Json := do
+private def requireNew (dir : FilePath) : IO Unit := do
+  if ← dir.pathExists then reject "invalid_input" s!"Choose a new --out directory. {dir} already exists."
+
+/-- Publish only the independently checked files. A partial copy has no lock. -/
+private def publish (src dst : FilePath) : IO String := do
+  requireNew dst
+  IO.FS.createDirAll (dst.parent.getD ".")
+  IO.FS.createDir dst
+  for name in ["Imported.lean","source.json","Spec.lean","Proof.lean","contract.lock.json"] do
+    let data ← IO.FS.readBinFile (src/name)
+    IO.FS.withFile (dst/name) .writeNew fun h => h.write data
+  return (← IO.FS.realPath dst).toString
+
+private def search (p : Project) (digest : String) (opts : Options) (timeout : Nat) : IO Json :=
+    IO.FS.withTempDir fun dir => do
+  if let some dst := opts.out then requireNew dst
   let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + opts.values.length^(i+1)) 0
   if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
   let old ← baseline p digest timeout
@@ -155,7 +174,7 @@ private def search (p : Project) (digest : String) (opts : Options) (timeout : N
     ("maxLength",toJson opts.maxLength), ("fuel",toJson opts.fuel), ("pairs",toJson total)])
   let answer ← try
     let report ← discover live old.spec opts timeout
-    let result ← if str report "reason" == "candidate" then certify live old report opts timeout
+    let result ← if str report "reason" == "candidate" then certify live old report opts timeout dir
       else pure (inconclusive (str report "reason"))
     pure (result.mergeObj (obj [("tested",field report "tested"),("excluded",field report "excluded")]))
   catch e =>
@@ -165,7 +184,11 @@ private def search (p : Project) (digest : String) (opts : Options) (timeout : N
   unless (← p.snapshot) == old.snap && (← read configFile) == p.cfg &&
       (← Database.evidence p.entry) == field live.decl "build" do
     reject "stale" "Project or source changed during counterexample search"
-  return context.mergeObj answer
+  let report := context.mergeObj answer
+  if let some dst := opts.out then
+    if str report "status" == "counterexample" then
+      return report.setObjVal! "directory" (js (← publish dir dst))
+  return report
 
 def run (p : Project) (digest : String) (opts : Options) (timeout : Nat) : IO Json := do
   try search p digest opts timeout
