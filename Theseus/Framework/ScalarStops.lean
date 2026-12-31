@@ -250,12 +250,189 @@ theorem Finishes.adjacentRight {pred : Int × Int → Bool} (h : AdjacentStops p
       (let j := (c.xs.zip c.xs.tail).findIdx pred
        ↑(if j < (c.xs.zip c.xs.tail).length then j + 1 else c.xs.length)) := h
 
-private def stopBody (hit value : Expr) (rest : List Stmt) : Stmt :=
-  .block (.branch hit (.block [.ret (some value)]) .skip :: rest)
+/-- The closing balance of each nonempty prefix, in input order. -/
+def prefixTotals (xs : List Int) := (xs.scanl (· + ·) 0).tail
+
+theorem prefixCount (xs : List Int) : (prefixTotals xs).length = xs.length := by
+  simp [prefixTotals]
+
+theorem prefixStep (xs : List Int) {i : Nat} (h : i < xs.length) :
+    (xs.take (i+1)).foldl (· + ·) 0 = (xs.take i).foldl (· + ·) 0 + xs[i] := by
+  rw [List.take_succ_eq_append_getElem h, List.foldl_append]
+  rfl
+
+theorem prefixRead (xs : List Int) {i : Nat} (h : i < (prefixTotals xs).length) :
+    (prefixTotals xs)[i] = (xs.take (i+1)).foldl (· + ·) 0 := by
+  simp only [prefixTotals, List.getElem_tail, List.getElem_scanl]
+
+/-- A hit still needs a checked addition. No later total is evaluated. -/
+theorem prefixFits (xs : List Int) (hit : Int → Bool)
+    (safe : ∀ z ∈ (prefixTotals xs).take ((prefixTotals xs).findIdx hit + 1), Fits z)
+    {i : Nat} (before : i ≤ (prefixTotals xs).findIdx hit)
+    (h : i < (prefixTotals xs).length) :
+    Fits ((xs.take (i+1)).foldl (· + ·) 0) := by
+  rw [← prefixRead xs h]
+  apply safe
+  have mem : i < ((prefixTotals xs).take ((prefixTotals xs).findIdx hit + 1)).length := by
+    rw [List.length_take]; omega
+  simpa only [List.getElem_take] using List.getElem_mem mem
+
+/-- Making the crossing condition inclusive can only shorten the
+    checked prefix, including when the strict comparison never fires. -/
+theorem prefixSafe_weaken (xs : List Int) (strict broad : Int → Bool)
+    (relax : ∀ x, strict x = true → broad x = true)
+    (safe : ∀ z ∈ xs.take (xs.findIdx strict + 1), Fits z) :
+    ∀ z ∈ xs.take (xs.findIdx broad + 1), Fits z := by
+  have earlier : xs.findIdx broad ≤ xs.findIdx strict := by
+    apply Nat.le_of_not_lt
+    intro late
+    obtain ⟨inside, no⟩ := (List.lt_findIdx_iff _ _ _).mp late
+    have yes := relax _ (List.findIdx_getElem (w := inside))
+    exact Bool.false_ne_true ((no _ (Nat.le_refl _)).symm.trans yes)
+  intro z hz
+  apply safe
+  apply List.mem_of_mem_take (i := xs.findIdx broad + 1)
+  rwa [List.take_take, Nat.min_eq_left (Nat.succ_le_succ earlier)]
+
+theorem Finishes.prefixIndex (hit : Int → Bool)
+    (h : StopsOn p c ρ n cost code (prefixTotals c.xs) hit
+      (fun j => if j < (prefixTotals c.xs).length then (j : Int) else -1)) :
+    Finishes p c ρ n cost code
+      (let sums := prefixTotals c.xs
+       let j := sums.findIdx hit
+       if j < sums.length then (j : Int) else -1) := h
+
+theorem prefixFirst (xs : List Int) (hit : Int → Bool) :
+    let sums := prefixTotals xs
+    let i := sums.findIdx hit
+    (∀ j, j < i → hit ((xs.take (j+1)).foldl (· + ·) 0) = false) ∧
+    (i < xs.length → hit ((xs.take (i+1)).foldl (· + ·) 0) = true) := by
+  intro sums i
+  constructor
+  · intro j h
+    obtain ⟨inside,no⟩ := (List.lt_findIdx_iff sums hit j).mp h
+    rw [← prefixRead xs inside]
+    exact no j (Nat.le_refl _)
+  · intro h
+    have inside : i < (prefixTotals xs).length := by rw [prefixCount]; exact h
+    rw [← prefixRead xs inside]
+    exact List.findIdx_getElem (w := inside)
+
+private def stopBody (hit value : Expr) (rest : List Stmt) (setup : List Stmt := []) : Stmt :=
+  .block (setup ++ .branch hit (.block [.ret (some value)]) .skip :: rest)
 
 /-- Before the first hit the remaining distance strictly decreases.
+    The leading statements execute only at indices through the hit.
     On a hit the stack still contains the pending body, increment and
     fallback. On exhaustion it contains just the post-loop continuation. -/
+theorem Stops.withSetup {α : Type} {items : List α} {pred : α → Bool}
+    {test hit value : Expr} {setup rest : List Stmt} {incr : Stmt}
+    {result : Nat → Int} (locals updated : Nat → List Int)
+    (initial : ρ = fill (locals 0) ρ)
+    (bound : ∀ j, j ≤ items.findIdx pred →
+      Reads p c (fill (locals j) ρ) test (boolean (decide (j < items.length))))
+    (update : ∀ j, j ≤ items.findIdx pred → j < items.length →
+      Run p c ([] :: fill (locals j) ρ) n setup fun inner t => inner = [] :: fill (updated j) ρ ∧ t = n)
+    (check : ∀ j, j ≤ items.findIdx pred → ∀ h : j < items.length,
+      Reads p c ([] :: fill (updated j) ρ) hit (boolean (decide (pred items[j] = true))))
+    (stop : ∀ j, j < items.length →
+      Finishes p c ([] :: fill (updated j) ρ) n n
+        (.exec (.block [.ret (some value)]) :: (rest.map Instr.exec ++
+          .leave :: .again test (stopBody hit value rest setup) incr :: code)) (result j))
+    (advance : ∀ j, j < items.findIdx pred →
+      Run p c ([] :: fill (updated j) ρ) n rest fun inner slots =>
+        ∃ ds outer, inner = ds :: outer ∧
+          Run p c outer slots [incr] fun ρ' t => ρ' = fill (locals (j+1)) ρ ∧ t = n)
+    (exhausted : Finishes p c (fill (locals items.length) ρ) n n code (result items.length)) :
+    StopsOn p c ρ n n
+      (.exec (.loop test (.block (setup ++ .branch hit (.block [.ret (some value)]) .skip :: rest))
+        incr true) :: code) items pred result := by
+  intro cur k vs name nt f
+  let tail := code ++ .endCall name .int :: barrier nt k
+  let step := stopBody hit value rest setup
+  let after := rest.map Instr.exec ++ .leave :: .again test step incr :: tail
+  have go (r j : Nat) (cur : Memory) (rank : j + r = items.findIdx pred)
+      (frame : StateAt c cur n (fill (locals j) ρ)) :
+      ∃ out, StateAt c out n [] ∧
+        To p (.live (loopTest test step incr ++ tail) vs cur)
+          (.live k (.num (result (items.findIdx pred)) :: vs) out) := by
+    induction r using Nat.strongRecOn generalizing j cur with
+    | ind r ih =>
+      have before : j ≤ items.findIdx pred := by omega
+      have limit := List.findIdx_le_length (xs := items) (p := pred)
+      have guardRead := (bound j before).eval frame
+      by_cases inside : j < items.length
+      · rw [decide_eq_true inside] at guardRead
+        let branch := Stmt.branch hit (.block [.ret (some value)]) .skip
+        obtain ⟨prepared,_,slots,⟨rfl,room⟩,changed,run⟩ :=
+          update j before inside _ (.exec branch :: after) vs frame.enter
+        subst slots
+        suffices path : ∃ out, StateAt c out n [] ∧
+            To p (.live (.exec (if pred items[j] = true then
+              Stmt.block [.ret (some value)] else .skip) :: after) vs prepared)
+              (.live k (.num (result (items.findIdx pred)) :: vs) out) by
+          obtain ⟨_,g,path⟩ := path
+          refine ⟨_,g,(guardRead _ _).trans ((To.choose (b := true) rfl).trans ?_)⟩
+          refine Arguments.block.trans ?_
+          simp only [List.map_append, List.map_cons, List.append_assoc, List.cons_append]
+          exact run.trans ((branchTo ((check j before inside).eval changed)).trans path)
+        have same := firstAt pred items j inside before
+        by_cases found : pred items[j] = true
+        · have done : items.findIdx pred = j := by
+            have : ¬j < items.findIdx pred := by simp [← same, found]
+            omega
+          rw [ite_eq_left found, done]
+          obtain ⟨_,g,path⟩ := stop j inside _ k vs name nt changed
+          simp only [List.cons_append, List.append_assoc] at path
+          exact ⟨_,g,path⟩
+        · rw [ite_eq_right found]
+          have lt := same.mp (Bool.eq_false_iff.mpr found)
+          obtain ⟨mid,_,_,⟨_,_,rfl,increment⟩,g,path⟩ :=
+            advance j lt _ (.leave :: .again test step incr :: tail) vs changed
+          obtain ⟨next,_,_,⟨rfl,rfl⟩,advanced,incPath⟩ :=
+            increment mid.leave (loopTest test step incr ++ tail) vs g.leave
+          obtain ⟨_,g',resume⟩ := ih (r-1) (by omega) (j+1) next (by omega) advanced
+          refine ⟨_,g',(Exec.skip _ _).trans (path.trans ((To.leave g.noDtor).trans ?_))⟩
+          refine To.step (u := .live (.exec incr :: (loopTest test step incr ++ tail)) vs mid.leave)
+            rfl rfl ?_
+          exact incPath.trans resume
+      · rw [decide_eq_false inside] at guardRead
+        have endAt : j = items.length := by omega
+        have done : items.findIdx pred = items.length := by omega
+        rw [endAt] at frame
+        rw [done]
+        obtain ⟨_,g,path⟩ := exhausted _ k vs name nt frame
+        exact ⟨_,g,(guardRead _ _).trans ((To.choose (b := false) rfl).trans path)⟩
+  rw [initial] at f
+  obtain ⟨_,g,path⟩ := go _ 0 cur (Nat.zero_add _) f
+  exact ⟨_,g,To.step rfl rfl path⟩
+
+/-- Infer a single update before the test directly from the body. -/
+theorem Stops.after {α : Type} {items : List α} {pred : α → Bool}
+    {test hit value : Expr} {setup : Stmt} {rest : List Stmt} {incr : Stmt}
+    {result : Nat → Int} (locals updated : Nat → List Int)
+    (initial : ρ = fill (locals 0) ρ)
+    (bound : ∀ j, j ≤ items.findIdx pred →
+      Reads p c (fill (locals j) ρ) test (boolean (decide (j < items.length))))
+    (update : ∀ j, j ≤ items.findIdx pred → j < items.length →
+      Run p c ([] :: fill (locals j) ρ) n [setup] fun inner t => inner = [] :: fill (updated j) ρ ∧ t = n)
+    (check : ∀ j, j ≤ items.findIdx pred → ∀ h : j < items.length,
+      Reads p c ([] :: fill (updated j) ρ) hit (boolean (decide (pred items[j] = true))))
+    (stop : ∀ j, j < items.length →
+      Finishes p c ([] :: fill (updated j) ρ) n n
+        (.exec (.block [.ret (some value)]) :: (rest.map Instr.exec ++
+          .leave :: .again test (stopBody hit value rest [setup]) incr :: code)) (result j))
+    (advance : ∀ j, j < items.findIdx pred →
+      Run p c ([] :: fill (updated j) ρ) n rest fun inner slots =>
+        ∃ ds outer, inner = ds :: outer ∧
+          Run p c outer slots [incr] fun ρ' t => ρ' = fill (locals (j+1)) ρ ∧ t = n)
+    (exhausted : Finishes p c (fill (locals items.length) ρ) n n code (result items.length)) :
+    StopsOn p c ρ n n
+      (.exec (.loop test (.block (setup :: .branch hit (.block [.ret (some value)]) .skip :: rest))
+        incr true) :: code) items pred result :=
+  Stops.withSetup (setup := [setup]) locals updated initial bound update check stop advance exhausted
+
+/-- Without a leading update the test sees the original loop locals. -/
 theorem Stops.run {α : Type} {items : List α} {pred : α → Bool}
     {test hit value : Expr} {rest : List Stmt} {incr : Stmt}
     {result : Nat → Int} (locals : Nat → List Int)
@@ -275,62 +452,9 @@ theorem Stops.run {α : Type} {items : List α} {pred : α → Bool}
     (exhausted : Finishes p c (fill (locals items.length) ρ) n n code (result items.length)) :
     StopsOn p c ρ n n
       (.exec (.loop test (.block (.branch hit (.block [.ret (some value)]) .skip :: rest))
-        incr true) :: code) items pred result := by
-  intro cur k vs name nt f
-  let tail := code ++ .endCall name .int :: barrier nt k
-  let step := stopBody hit value rest
-  let after := rest.map Instr.exec ++ .leave :: .again test step incr :: tail
-  have go (r j : Nat) (cur : Memory) (rank : j + r = items.findIdx pred)
-      (frame : StateAt c cur n (fill (locals j) ρ)) :
-      ∃ out, StateAt c out n [] ∧
-        To p (.live (loopTest test step incr ++ tail) vs cur)
-          (.live k (.num (result (items.findIdx pred)) :: vs) out) := by
-    induction r using Nat.strongRecOn generalizing j cur with
-    | ind r ih =>
-      have before : j ≤ items.findIdx pred := by omega
-      have limit := List.findIdx_le_length (xs := items) (p := pred)
-      have guardRead := (bound j before).eval frame
-      by_cases inside : j < items.length
-      · rw [decide_eq_true inside] at guardRead
-        suffices path : ∃ out, StateAt c out n [] ∧
-            To p (.live (.exec (if pred items[j] = true then
-              Stmt.block [.ret (some value)] else .skip) :: after) vs cur.enter)
-              (.live k (.num (result (items.findIdx pred)) :: vs) out) by
-          obtain ⟨_,g,path⟩ := path
-          refine ⟨_,g,(guardRead _ _).trans ((To.choose (b := true) rfl).trans ?_)⟩
-          refine To.step (u := .live (.exec (.branch hit (.block [.ret (some value)]) .skip)
-            :: after) vs cur.enter) rfl rfl ?_
-          exact (branchTo ((check j before inside).eval frame.enter)).trans path
-        have same := firstAt pred items j inside before
-        by_cases found : pred items[j] = true
-        · have done : items.findIdx pred = j := by
-            have : ¬j < items.findIdx pred := by simp [← same, found]
-            omega
-          rw [ite_eq_left found, done]
-          obtain ⟨_,g,path⟩ := stop j inside _ k vs name nt frame.enter
-          simp only [List.cons_append, List.append_assoc] at path
-          exact ⟨_,g,path⟩
-        · rw [ite_eq_right found]
-          have lt := same.mp (Bool.eq_false_iff.mpr found)
-          obtain ⟨mid,_,_,⟨_,_,rfl,update⟩,g,path⟩ :=
-            advance j lt _ (.leave :: .again test step incr :: tail) vs frame.enter
-          obtain ⟨next,_,_,⟨rfl,rfl⟩,advanced,incPath⟩ :=
-            update mid.leave (loopTest test step incr ++ tail) vs g.leave
-          obtain ⟨_,g',resume⟩ := ih (r-1) (by omega) (j+1) next (by omega) advanced
-          refine ⟨_,g',(Exec.skip _ _).trans (path.trans ((To.leave g.noDtor).trans ?_))⟩
-          refine To.step (u := .live (.exec incr :: (loopTest test step incr ++ tail)) vs mid.leave)
-            rfl rfl ?_
-          exact incPath.trans resume
-      · rw [decide_eq_false inside] at guardRead
-        have endAt : j = items.length := by omega
-        have done : items.findIdx pred = items.length := by omega
-        rw [endAt] at frame
-        rw [done]
-        obtain ⟨_,g,path⟩ := exhausted _ k vs name nt frame
-        exact ⟨_,g,(guardRead _ _).trans ((To.choose (b := false) rfl).trans path)⟩
-  rw [initial] at f
-  obtain ⟨_,g,path⟩ := go _ 0 cur (Nat.zero_add _) f
-  exact ⟨_,g,To.step rfl rfl path⟩
+        incr true) :: code) items pred result :=
+  Stops.withSetup (setup := []) locals locals initial bound
+    (fun _ _ _ => Run.done ⟨rfl,rfl⟩) check stop advance exhausted
 
 /-- C++ walks the right endpoint, one ahead of the logical pair
     index. In particular exhaustion on an empty view leaves the cursor
