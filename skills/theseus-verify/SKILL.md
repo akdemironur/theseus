@@ -19,6 +19,13 @@ Use trusted inputs. Building projects and elaborating Lean can execute code.
   requirements independently of the implementation. Keep any uncertainty
   about endpoints, sorting or empty inputs explicit.
 
+For a new array task, `theseus catalog --json` lists the named contracts
+without opening a project. Read each candidate's `domain`, `objective`
+and `profile`. Pass its `arguments` to `spec` or `start --preview`. To
+infer the selector independently, use its `interview` flag and examples
+from the requirement. The supplied `suggestedExamples` illustrate the
+candidate's own predictions.
+
 ## Make the first statement reviewable
 
 Use the application's actual Clang 22 compilation database. For a fresh

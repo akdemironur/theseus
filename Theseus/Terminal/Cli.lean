@@ -5,17 +5,19 @@ import Theseus.Terminal.Repair
 import Theseus.Terminal.QueryDiff
 import Theseus.Terminal.Counterexample
 import Theseus.Terminal.TransformSearch
+import Theseus.Terminal.ContractCatalog
 
 namespace Theseus.Terminal
 open Lean System
 
-def commands := ["doctor","install","spec","diff-query","start","init","inspect","generate","check","goals","explain",
+def commands := ["doctor","install","catalog","spec","diff-query","start","init","inspect","generate","check","goals","explain",
   "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","match-query",
   "replay-query","refute-transform","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
+  theseus catalog [--json]   list named queries and transforms with their interview examples
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]             narrow query contracts before import
     Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 38 contracts.
@@ -317,6 +319,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
     else reject "invalid_input" s!"Unexpected argument {a}. Run theseus help."
 
 private def options (op : String) (args : List String) : IO Options := do
+  if op == "catalog" && !args.isEmpty then reject "invalid_input" "Use catalog [--json]"
   if op == "diff-query" then
     let usage := "Use diff-query --before FILE --after FILE"
     let (a,b) ← match args with
@@ -362,6 +365,7 @@ private def Options.intent (o : Options) : IO Selection := do
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
+  if op == "catalog" then return ContractCatalog.catalog.get
   if op == "diff-query" then
     let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
     return ← Query.diffQuery a b
@@ -490,6 +494,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   IO.println <| String.intercalate "  " <|
     ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
+  if op == "catalog" then return ← ContractCatalog.display r
   if Repair.commands.contains op then Repair.display r
   if code == "query_changed" then
     IO.println s!"  {(str (field r "before") "name")} → {(str (field r "after") "name")}  domain {str r "domain"}"

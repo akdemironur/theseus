@@ -36,6 +36,7 @@ in one pass. The default `theseus spec --json` still offers
 
 | Command | What it does |
 | --- | --- |
+| `theseus catalog --json` | [List all named contracts](TerminalAPI.md#discover-named-contracts) with example inputs, proof profiles and the arguments for `spec` or `start`. |
 | `theseus init` | Initialize a Theseus verification workspace (`verification/`) in the project. |
 | `theseus inspect --function … --target NAME` | Locate a C++ declaration (or template instantiation) via Clang 22 and record its build settings. |
 | `theseus generate` | Emit `Imported.lean` (the C++ model), plus starter `Spec.lean` and `Proof.lean` files. |

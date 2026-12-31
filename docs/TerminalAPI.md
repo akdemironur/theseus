@@ -4,6 +4,30 @@ Use [the quickstart](Terminal.md) to install and start a project. All project
 commands run at its root. Run `theseus --help` to discover both command
 families. The existing interpreter and `theseus import` keep their own syntax.
 
+## Discover named contracts
+
+Run `theseus catalog --json` in any directory. It returns `suggestions`,
+a `count` and a `contracts` array. The list covers 38 keyed queries, 46
+queries without a key and 19 in-place transforms. Filters parameterized
+by user-supplied constants are separate. No compilation database is needed.
+
+Each entry includes `name`, `family`, `profile`, `requiresKey`, an optional
+`keyRole`, `domain` and `objective`. Append the two `arguments` to `spec`,
+`start` or `generate` to select it directly. To try selection by example,
+pass `interview` and the `suggestedExamples` array to `spec`.
+
+```sh
+theseus catalog --json | jq -e '.contracts[] | select(.name == "rotate-left") | .suggestedExamples' > turn.json
+theseus spec --infer-transform --examples turn.json --json
+```
+
+The [round-trip test](../tests/terminal/catalog.py) checks that each batch
+uniquely selects its own contract. These examples illustrate the contract.
+Review the domain and outputs against the independent requirement before
+accepting them. A query's null answer excludes that input. A void
+transform's null answer indicates a normal return with the buffer in
+`after`. Only verification checks a concrete implementation.
+
 ## Commands and decisions
 
 For a machine response, add `--json` to a project command. `--detail` also

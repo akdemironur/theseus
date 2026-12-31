@@ -100,15 +100,18 @@ private def Interview.ask (a : Interview) : List (String × Json) :=
   [("decision",js "ambiguous"), ("question",question a.choices),
    ("next",js "Supply the full resulting array and return value. Each partition shows one legal ordering.")] ++ a.fields
 
+def suggestedExamples (kind : Transform) : List Json :=
+  let inputs := if kind == .mapped .rectify then [probe,kind.searchValues] else [probe]
+  inputs.map fun xs => (kind.representative xs probeKey).json
+
 def suggest (kind : Option Transform) (file : Option String) : IO Json := do
   let a ← matchSamples kind file
   let [chosen] := a.choices | return status "suggestions" a.ask
-  let inputs := if chosen == .mapped .rectify then [probe,chosen.searchValues] else [probe]
   let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
   return status "suggestions" (a.fields ++ [
     ("name",js chosen.name), ("decision",js (if kind.isSome then "explicit" else "unique")),
     ("domain",js chosen.domain), ("objective",js chosen.description), ("arguments",toJson args),
-    ("suggestedExamples",toJson (inputs.map fun xs => (chosen.representative xs probeKey).json)),
+    ("suggestedExamples",toJson chosen.suggestedExamples),
     ("next",js s!"Review --transform {chosen.name} with start --preview and the same examples.")])
 
 def resolve (kind : Option Transform) (file : Option String) : IO Selection := do
