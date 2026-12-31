@@ -37,7 +37,10 @@ to find supported definitions without registering a target. Check
 `entry`, `signature` and `roles`. Run the row's `argv` as an argument
 vector, answer from independent requirements and append its
 `previewArguments` to `theseus start --target NAME --examples FILE --json`.
-Here `supported` means the planner found a layout. Verification is separate.
+Here `supported` means the planner found a layout. Add `--check` to a preview
+to try the generated proof before registration. Require `check.status` to be
+`checked` for a successful trial. Remove both `--preview` and `--check` to
+register after review. Lock and verify separately.
 For unsupported rows, read `reason` and `message` before trying a manual spec.
 
 ## Make the first statement reviewable

@@ -93,6 +93,24 @@ Compatibility covers translation and loop layout. It says nothing about
 whether a function implements a particular contract. Recheck the selected
 build and review the generated statement before locking.
 
+### Check a preview before registration
+
+Pass `--check` with `start --preview` for a fresh Lean check of the imported
+code and the displayed spec and proof. The checker uses temporary files
+without creating a target or reading or writing the project's proof cache.
+For example, in the [crossing project](../examples/terminal/crossing)
+after configuring CMake, try
+
+```sh
+theseus start --target exact --function prefix_eq --contract prefix-eq --preview --check --json
+```
+
+On success the top-level status is `preview` and `check.status` is `checked`.
+On failure inspect the top-level status, `module` and `diagnostics` just as
+for `check`. The temporary project cannot be resumed. No lock or independent
+kernel replay is issued. To register after review, remove both `--preview`
+and `--check`, keeping the build pin, selector and examples.
+
 ## Commands and decisions
 
 For a machine response, add `--json` to a project command. `--detail` also

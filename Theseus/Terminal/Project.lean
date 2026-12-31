@@ -332,11 +332,24 @@ def forQuery (rt : Runtime) (work : FilePath) (old : Query.Archive) (query : Str
   write p.configPath selected
   return {p with cfg := selected}
 
+/-- Run the normal checker against the exact preview contents. The project
+    config and all sources live under a private temporary directory. -/
+private def trial (p : Project) (template : Query.Template) (check : Project → IO Json) : IO Json :=
+  IO.FS.withTempDir fun work => do
+    let tmp := {p with cfg := p.selectedConfig, dir := work/"target", configPath := work/"project.json"}
+    IO.FS.createDir tmp.dir
+    write tmp.configPath tmp.cfg
+    discard <| tmp.materialize template false
+    let report ← check tmp
+    -- Goal identifiers and snapshots cannot be reused outside this trial.
+    return without report ["snapshot","goals","proposals"]
+
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
     (contract : Selection) (preview : Bool) (archive : Option Query.Archive := none)
-    (expectedBuild : Option String := none) : IO Json := do
+    (expectedBuild : Option String := none)
+    (checkPreview : Option (Project → IO Json) := none) : IO Json := do
   checkTarget name
   let dir := (← IO.currentDir)/"verification"/name
   let before ← newTargetConfig name dir
@@ -352,8 +365,13 @@ def start (rt : Runtime) (name query : String) (path unit : Option String) (inde
     | some old => obj [("reviewedLock",js old.digest),("originalTranslation",js old.translation),
       ("originalSelection",old.selection),("review",js "statement-only")]
   if preview then
-    return (p.summary.mergeObj provenance).mergeObj (status "preview" [("spec",js template.spec),("proof",js template.proof),
+    let answer := (p.summary.mergeObj provenance).mergeObj (status "preview" [
+      ("spec",js template.spec),("proof",js template.proof),
       ("contract",template.report),("choices",toJson template.review)])
+    let some check := checkPreview | return answer
+    let report ← p.trial template check
+    if str report "status" != "checked" then return answer.mergeObj report
+    return answer.setObjVal! "check" report
   withConfigLock do
     -- Merge independent registrations made while translating this definition.
     let cfg ← configure (← newTargetConfig name dir) entry name

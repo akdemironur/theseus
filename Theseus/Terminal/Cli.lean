@@ -55,6 +55,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --infer-run '[0,42]' for a matching prefix (--prefix-where), suffix (--suffix-where),
     longest contiguous run anywhere (--longest-run-where) or total (--count-where).
   theseus start --target NEW --function SIGNATURE [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE] [--preview]
+    Add --preview --check to try the generated Lean proof without registering a target.
     Accepts --compile-commands, --tu and --entry as for init. Replay catalog selections with --expect-build DIGEST.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
   theseus pack-query --target NAME --expect-lock DIGEST --out NEW_FILE
@@ -130,6 +131,7 @@ structure Options where
   fromQuery : Option FilePath := none
   packFile : Option FilePath := none
   preview : Bool := false
+  checkPreview : Bool := false
   apply : Bool := false
   fresh : Bool := false
   detail : Bool := false
@@ -187,6 +189,8 @@ private def parse (op : String) (o : Options) : List String → IO Options
     if ["init","start","spec","catalog","check-query","match-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
   | "--function" :: v :: xs =>
     if ["inspect","start","spec","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
+  | "--check" :: xs =>
+    if op == "start" then parse op {o with checkPreview := true} xs else reject "invalid_input" guide
   | "--preview" :: xs =>
     if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
   | "--infer-transform" :: xs => do
@@ -354,7 +358,7 @@ private def options (op : String) (args : List String) : IO Options := do
     if [a,b].any (fun path => path.isEmpty || path.startsWith "--") then reject "invalid_input" usage
     return {args := [a,b]}
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock","--expect-build",
-      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
+      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--check","--examples",
       "--max-length","--values","--fuel","--from-examples","--from-boundaries",
       "--proof","--proofs","--from-query","--infer-count","--expect-bundle-lock"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
@@ -380,6 +384,7 @@ private def options (op : String) (args : List String) : IO Options := do
     (["check-change","check-query"].contains op && !args.contains "--max-length"))
   let initial : Options := if auto then {search := {inputs := .automatic}} else {}
   let o ← parse op initial args
+  if o.checkPreview && !o.preview then reject "invalid_input" "Use start --preview --check"
   if op == "spec" && (o.expectedBuild.isSome || o.index.isSome || o.unit.isSome || o.file.isSome || o.query.isSome) then
     let mutableSpec := if let some .transform := o.inference then true else o.transform.isSome
     unless mutableSpec && o.query.isSome do
@@ -462,7 +467,8 @@ def dispatch (op : String) (o : Options) : IO Json := do
           reject "invalid_input" "A reviewed query already includes the contract and examples"
         pure (some (← Query.review rt folder digest o.timeout))
       | _, _ => reject "invalid_input" "Use --from-query FILE_OR_DIR and --expect-lock DIGEST together"
-    return ← Project.start rt target query o.file o.unit o.index (← o.intent) o.preview archive o.expectedBuild
+    let check := if o.checkPreview then some (fun (p : Project) => p.check "check" true o.timeout) else none
+    return ← Project.start rt target query o.file o.unit o.index (← o.intent) o.preview archive o.expectedBuild check
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
@@ -575,6 +581,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if code == "preview" then
     IO.println (str r "spec")
     IO.println (str r "proof")
+    if str (field r "check") "status" == "checked" then
+      IO.println "Lean checked the preview. No target was registered."
   if op == "spec" && !(str r "objective").isEmpty then IO.println (str r "objective")
   let keyRole := if op == "spec" then str r "keyRole" else str (field r "contract") "keyRole"
   match keyRole with
