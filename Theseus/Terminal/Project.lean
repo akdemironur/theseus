@@ -133,7 +133,9 @@ def inspect (p : Project) (query : Option String) : IO Json := do
   return ((status "selected" [("next",js s!"theseus generate --target {p.target}")]).mergeObj
     s.summary).mergeObj s.decl
 
-private def reselect (p : Project) : IO (Project × Func) := do
+/-- Re-translate the pinned declaration without comparing or changing the
+    old import. A regression analysis intentionally examines a new body. -/
+def reselect (p : Project) : IO (Project × Func) := do
   let sel := field (field p.cfg "targets") p.target
   if sel.isNull then reject "missing_input" "Run theseus inspect --function SIGNATURE --target NAME"
   let (p, fn) ← p.translate (str sel "signature")
@@ -260,6 +262,10 @@ private def withoutNotes (s : String) :=
   String.join <| (s.splitOn "\n").map fun l =>
     String.ofList (((l.splitOn "--").headD "").toList.filter (!·.isWhitespace))
 
+/-- Bind the translator and checkers independently of paths and proof libraries. -/
+def semanticTools (p : Project) : IO String := do
+  sha (toJson (← (← p.rt.checkers).mapM objectHash)).compress
+
 def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
   let path := p.dir/"contract.lock.json"
   let spec ← IO.FS.readFile (p.dir/"Spec.lean")
@@ -277,11 +283,7 @@ def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
   unless str boundary "format" == "theseus.trust/v1" &&
       ["semantic","library"].contains (str boundary "profile") do
     reject "rejected" "Missing statement boundary"
-  -- The semantic boundary already pins the model. Bind the translator and
-  -- checkers by content, independently of paths and proof-only libraries.
-  let tools ← if str boundary "profile" == "semantic" then
-      sha (toJson (← (← p.rt.checkers).mapM objectHash)).compress
-    else pure b.tools
+  let tools ← if str boundary "profile" == "semantic" then p.semanticTools else pure b.tools
   let item := obj [("schema",js schema),("selection",selection p.decl),("build",field p.decl "build"),
     ("translation",js p.revision),("spec",js spec),("statement",statement),("tasks",tasks),
     ("boundary",boundary),("elaboratedProgram",js (← objectHash (b.work/"Imported.olean"))),

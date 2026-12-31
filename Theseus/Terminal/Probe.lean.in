@@ -1,0 +1,46 @@
+import Spec
+import Theseus.Framework.ScalarWitness
+import Theseus.Run
+import Lean.Data.Json
+
+/-! This program only proposes a candidate. Run against a freshly compiled
+    translation and the reviewed spec, without importing the author's proof. -/
+open Lean (Json toJson)
+open Theseus Framework.Buffer.Scalar
+
+private def admitted (xs : List Int) (key : Int) : Bool :=
+  @decide (App.allowed xs key) (by unfold App.allowed; infer_instance)
+
+private def initialQuery (xs : List Int) (key : Int) : State :=
+  .live [.invoke ⟨.int, .prvalue, "regression"⟩ App.symbol [0, 1, 2]]
+    (App.arguments Witness.base xs key).reverse (Witness.caller xs)
+
+private def search (limit fuel : Nat) (values : List Int) : Json := Id.run do
+  let mut tested := 0
+  let mut excluded := 0
+  let mut lists : List (List Int) := [[]]
+  for length in [:limit+1] do
+    for xs in lists do
+      for key in values do
+        unless admitted xs key do
+          excluded := excluded + 1
+          continue
+        let expected := App.objective xs key
+        tested := tested + 1
+        let details := [("tested", toJson tested), ("excluded", toJson excluded),
+          ("xs", toJson xs), ("key", toJson key), ("expected", toJson expected)]
+        match Theseus.run App.program fuel (initialQuery xs key) with
+        | some (.normal n) =>
+          if n != (expected : Int) then
+            return Json.mkObj (("reason", .str "candidate") :: ("observed", toJson n) :: details)
+        | some (.fault _) => return Json.mkObj (("reason", .str "fault") :: details)
+        | some (.terminated _) => return Json.mkObj (("reason", .str "terminated") :: details)
+        | none => return Json.mkObj (("reason", .str "fuel_exhausted") :: details)
+    if length < limit then lists := lists.flatMap fun xs => values.map (· :: xs)
+  return Json.mkObj [("reason", .str "no_mismatch"), ("tested", toJson tested),
+    ("excluded", toJson excluded)]
+
+def main (argv : List String) : IO Unit := do
+  let [limit, fuel, values] := argv | throw (IO.userError "missing search bounds")
+  let xs ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List Int)
+  IO.println (search limit.toNat! fuel.toNat! xs).compress

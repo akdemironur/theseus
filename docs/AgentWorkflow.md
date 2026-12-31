@@ -33,6 +33,10 @@ own translation unit. Check the model assumptions before replaying the proof.
    and the [semantic boundary and empty-kernel replay](Trust.md).
    Record coverage gaps and external translation assumptions with the
    theorem. A library-profile proof has a different boundary.
+6. For a changed query, run [counterexample](QueryContracts.md#find-a-counterexample-after-a-source-edit)
+   with the original reviewed digest before refreshing the import. Save
+   the witness, both digests and the source revision. A verified refutation
+   blocks the change. An inconclusive search still requires a proof.
 
 ## Import a Mapnik specialization
 
@@ -104,3 +108,25 @@ replays the refutation, restores the original source, checks the old
 lock byte for byte and replays the positive theorem against its digest.
 The fixture supplies the counterexample. A proof timeout or open goal
 alone would leave the question unresolved.
+
+## Automatic counterexample discovery
+
+The [installed CLI test](../tests/terminal/counterexample.py) reorders
+the parameters to key, pointer, length. It locks the lower-bound contract
+once, then varies the implementation in place. Each invocation checks
+that all original target files and the project configuration survive
+byte for byte. The search evaluates the imported C++ in the Lean model.
+The kernel checks the result independently of the search procedure.
+
+| Change | List and key | Expected | Observed |
+| --- | --- | --- | --- |
+| Replace `<` with `<=` | `[0]`, 0 | 0 | 1 |
+| Replace `<` with `>` using alphabet `[-3,4]` | `[-3]`, 4 | 1 | 0 |
+| Return `lo + 1` | `[]`, 0 | 0 | 1 |
+
+These three examples are shortest by list length. The empty input
+never enters the search loop, so neither comparison change affects it.
+Reversing the operands and comparison together, editing a separate
+function and dividing by zero all leave the search inconclusive.
+Faults require a different refutation argument from unequal normal
+returns. An empty result cannot establish equivalence.

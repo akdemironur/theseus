@@ -163,6 +163,67 @@ These are model invocations after argument evaluation. The witness
 establishes that the theorem applies on a concrete caller. It gives no
 reachability guarantee for the call sites in a larger application.
 
+## Find a counterexample after a source edit
+
+Use the reviewed `bounds` lock above. In a disposable checkout, replace
+`data[mid] < key` with `data[mid] <= key` in `lower_bound`. Keep the original
+target files in place. **Run this before `generate --apply`**.
+
+```sh
+theseus counterexample --target bounds --expect-lock DIGEST --json
+```
+
+The first three calls have empty input. The next call demonstrates the
+error. Here is a projection of the response.
+
+```json
+{
+  "status": "counterexample",
+  "tested": 4,
+  "excluded": 0,
+  "witness": {"xs": [0], "key": 0, "expected": 0, "observed": 1},
+  "trust": {"replay": "empty-kernel"}
+}
+```
+
+Theseus checks the reviewed statement and original import, then translates
+the current declaration with the pinned build settings. It uses the original
+argument order, domain and objective, including any checked examples. The
+changed function may have a different loop shape. No native C++ is run.
+Use the same SDK and an unmodified generated query spec. A custom Lean
+definition could depend on the imported program and change meaning with it.
+
+The default search enumerates 363 list/key pairs in increasing list length.
+It applies `allowed` first, counting skipped inputs in `excluded`. For a
+sorted query, a full pass tests 105 inputs and excludes 258. Customize
+the search with `--values '[-3,4]'` (both elements and keys), `--max-length 3`
+and `--fuel 512` (model steps per call). The defaults are `[0,-1,1]`,
+length 0 through 4 and 512 steps. Use 1–16 distinct signed 32-bit values,
+a maximum length of 0–8, at most 10,000 pairs and 1–2,048 steps.
+
+* **`counterexample` (exit 0)** means the changed translation violates
+  the query. A separate Lean proof constructs a valid call, checks the
+  expected value and execution trace, then derives a contradiction with
+  the universal return obligation. Independent kernel replay must succeed.
+  The original `lock` identifies the reviewed requirement. The new
+  `refutationLock` binds the refutation on the changed `translation`.
+  `operatorChanges` compares matching syntax paths and can help locate a
+  change. The proof makes no causal or minimality claim about the edit.
+* **`inconclusive` (exit 2)** means no refutation was verified.
+  `no_mismatch` covers only this finite search. The first fault, termination
+  without a normal return or exhausted step budget stops the search.
+  Tool timeouts and failed candidate proofs also leave the question open.
+  Never use this status to approve a change.
+* **`stale` (exit 1)** means the lock, inputs, build or tools have drifted.
+  Restore the reviewed files and check the selected translation unit.
+  An unsupported contract or an invalid request also exits 1.
+
+The search finds a shortest failing list within its alphabet when it
+can evaluate all earlier calls. Only the concrete mismatch is proved.
+Check the repaired code with `trust` against the reviewed digest after
+restoring the original source. A different implementation needs its own
+reviewed import and lock.
+
 ## Agent recovery
 
 - Use an `int` return, one `const int*` and two by-value `int` parameters

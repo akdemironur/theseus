@@ -3,12 +3,13 @@ import Theseus.Terminal.Session
 import Theseus.Terminal.Playback
 import Theseus.Terminal.Repair
 import Theseus.Terminal.QueryExamples
+import Theseus.Terminal.Counterexample
 
 namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"] ++
+  "suggest","lock","verify","replay","trust","counterexample","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
@@ -26,6 +27,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
   theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
+  theseus counterexample --target NAME --expect-lock DIGEST
+    Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
   theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
     Search limits: --arity 0..7 --depth N --nodes N. Default input: verification/TARGET/repair.json
@@ -55,6 +58,7 @@ structure Options where
   expectedLock : Option String := none
   bundle : Option String := none
   repair : Repair.Options := {}
+  search : Counterexample.Options := {}
   args : List String := []
 
 private def parse (op : String) (o : Options) : List String → IO Options
@@ -65,9 +69,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
       reject "invalid_input" "Use verify, replay or trust --bundle DIRECTORY"
     parse op {o with bundle := some v} xs
   | "--expect-lock" :: v :: xs => do
-    unless ["trust","verify","replay"].contains op && v.length == 64 &&
+    unless ["trust","verify","replay","counterexample"].contains op && v.length == 64 &&
         v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
-      reject "invalid_input" "Use trust, verify or replay --expect-lock SHA256"
+      reject "invalid_input" "Use trust, verify, replay or counterexample --expect-lock SHA256"
     parse op {o with expectedLock := some v} xs
   | "--detail" :: xs => parse op {o with detail := true} xs
   | "--timeout" :: v :: xs => do
@@ -100,7 +104,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--fresh" :: xs => parse op {o with fresh := true} xs
   | "--changed" :: xs => parse op o xs
   | a :: xs =>
-    if Repair.commands.contains op then do
+    if op == "counterexample" then do
+      let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
+      parse op {o with search := ← o.search.set a value} rest
+    else if Repair.commands.contains op then do
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
       parse op {o with repair := ← o.repair.set a value} rest
     else if op == "lock" && ["--revision","--update-source"].contains a && o.lock == "lock" then
@@ -111,7 +118,8 @@ private def parse (op : String) (o : Options) : List String → IO Options
 
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
-      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples"] do
+      "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
+      "--max-length","--values","--fuel"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
@@ -141,6 +149,9 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
   let p ← load rt o.target
+  if op == "counterexample" then
+    let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
+    return ← Counterexample.run p digest o.search o.timeout
   if op == "inspect" then return ← p.inspect o.query
   if op == "generate" then return ← p.generate o.apply (← Query.resolve o.contract o.examples)
   if op == "cancel" then return ← Session.cancel p
@@ -174,9 +185,9 @@ def dispatch (op : String) (o : Options) : IO Json := do
 
 def exitCode (code : String) : UInt32 :=
   if ["ready","installed","initialized","selected","candidates","preview","generated","locked",
-      "verified","checked","context","suggestions","graph","exported","compared","conditional",
+      "verified","counterexample","checked","context","suggestions","graph","exported","compared","conditional",
       "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information"].contains code
-    then 0 else if code == "open" then 2 else 1
+    then 0 else if ["open","inconclusive"].contains code then 2 else 1
 
 def envelope (answer : Json) := answer.setObjVal! "schema" (js schema)
 
@@ -186,6 +197,10 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
   if Repair.commands.contains op then Repair.display r
+  if op == "counterexample" then
+    for change in rows r "operatorChanges" do
+      IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
+    if code == "counterexample" then IO.println s!"Empty-kernel replay passed. Refutation lock {str r "refutationLock"}"
   let boundary := field r "boundary"
   if !boundary.isNull then
     IO.println s!"Contract {str boundary "profile"}  lock {str r "lock"}"
