@@ -652,8 +652,9 @@ remains available separately.
 For an existence check, initialize the flag to 0, assign 1 on a match
 and use `--any-where`. The planner proves the flag describes each
 consumed prefix. Both contracts return an `int` equal to 0 or 1. Use a
-single loop and a final return of the flag. A direct `return` from the
-body or a C++ `bool` return type is outside this rule.
+single loop and a final return of the flag, or [return as soon as the
+answer is known](#return-directly-from-the-loop). A C++ `bool` return
+type is outside these rules.
 
 The repository test `tests/terminal/flags.py` changes the initializer
 of `ok` to 0. The empty input now returns 0 instead of 1. The archived
@@ -763,7 +764,46 @@ the hit exits both blocks and skips the increment. Every miss advances
 toward the first hit or the end of the array. With a `while` loop, put the
 increment after the conditional break. The rule covers a leading
 `if` with a single `break` and no `else`. It does not cover a break after
-an update, a nested break or an early `return`.
+an update or a nested break.
+
+### Return directly from the loop
+
+Use the same contracts when the loop immediately returns the answer
+and the function has a fallback for exhaustion.
+
+```cpp
+int find_key(const int *p, int n, int key) {
+    for (int i = 0; i < n; ++i)
+        if (p[i] == key) return i;
+    return n;
+}
+
+int all_in_band(const int *p, int n, int key) {
+    for (int i = 0; i < n; ++i)
+        if (p[i] < key || p[i] > 5) return 0;
+    return 1;
+}
+```
+
+```sh
+theseus start --target first --function find_key --find-where '[["==","key"]]'
+theseus check --target first
+theseus start --target valid --function all_in_band --all-where '[[">=","key"],["<=",5]]'
+theseus check --target valid
+```
+
+For `--any-where`, return 1 on a hit and 0 after the loop. The proof
+evaluates the return expression while the cursor is in scope. It checks
+that the pending increment and fallback are skipped on a hit, that the
+remaining scopes close, and that exhaustion reaches the fallback even
+on empty input. The four private slots are the three parameters and
+the cursor. The accumulator version of a flag uses five slots, so
+review the slot budget when changing between implementations.
+
+Use one zero-based cursor, the length as the upper bound and a leading
+`if` with a single return and no `else`. The miss path must advance by
+one. The repository test `tests/terminal/early_return.py` covers both
+`for` and `while`, an incorrect fallback and a skipped element.
 
 Review the generated statement before [locking and replaying](#start-with-an-existing-project).
 The default eight-way interview stays separate. Pass one explicit
@@ -1620,7 +1660,8 @@ The locked examples let `check-change --from-examples` prove a return of
 
 - Use an `int` return, one `const int*` and two by-value `int` parameters
   in any order. The planner targets a strict variable comparison in
-  a single `while` or `for` loop, integer locals and a final returned local.
+  a single `while` or `for` loop, integer locals and a final returned local
+  or a [leading conditional return](#return-directly-from-the-loop).
   For `unsupported`, inspect the reason and use plain `generate` for a
   manual proof when the shape is outside this fragment.
 - A new target gets an editable pair. An identical `generate --contract`

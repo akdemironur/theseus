@@ -103,7 +103,8 @@ temporary retirement and the trusted translation boundary.
 
 This procedure currently targets one pointer to integers and two by-value
 integer parameters in any order, integer locals, one `while` or `for` loop
-and a final return of a local. The guard compares two bounds strictly. A linear
+and a final return of a local or an early return with a fallback.
+The guard compares two bounds strictly. A linear
 scan can follow that comparison with `&&` and a test of the current
 element. Both this test and branch conditions can use `!`, `&&` and
 `||` on comparisons whose reads are safe at the current index. The machine
@@ -123,6 +124,14 @@ on a hit and runs the rest of the body and the increment on a miss.
 The [break regression](../../terminal/break_search.py) covers both loop forms
 and an inverted exit condition. The rule requires a single break in the
 first branch and no `else`.
+
+[ScalarStops](../../../Theseus/Framework/ScalarStops.lean) handles a leading
+conditional return in a scan with one zero-based cursor. `Stops.run`
+checks the bounds before reading the element. The stopping index is
+the first matching index for existence and search, or the first failing
+index for a universal check. A miss must advance by one. A hit evaluates
+the result in scope and unwinds the actual continuation. The fallback
+is checked separately on exhaustion. See the [early return test](../../terminal/early_return.py).
 
 The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
@@ -152,7 +161,7 @@ and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
 bash verify-auto.sh /absolute/path/to/theseus
 ```
 
-[verify-auto.sh](verify-auto.sh) checks [fifteen source hashes](inference.sha256),
+[verify-auto.sh](verify-auto.sh) checks [sixteen source hashes](inference.sha256),
 builds the modules once, checks the same object hashes around each consumer
 and compares three translations using the native importer. Lean tracing in
 `Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,
@@ -163,8 +172,8 @@ invariants and proof scripts. [Command hashes](commands.sha256) and
 and objective use, required dependencies and axiom closures before the
 manual proofs are built. [Parity.lean](Parity.lean) then checks both
 original contracts, two framed calls and two empty calls. Its dependency
-checks exclude the earlier solutions. The script checks seventeen named
-kernel acknowledgements for `LoopSyntax`, eight scalar inference modules
+checks exclude the earlier solutions. The script checks eighteen named
+kernel acknowledgements for `LoopSyntax`, nine scalar inference modules
 and eight example and audit modules. The six base modules and `Program` are inputs
 to those checks.
 

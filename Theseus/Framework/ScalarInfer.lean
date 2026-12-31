@@ -1,6 +1,7 @@
 import Theseus.Framework.ScalarFlow
 import Theseus.Framework.ScalarLaws
 import Theseus.Framework.ScalarSearch
+import Theseus.Framework.ScalarStops
 import Theseus.Framework.ScalarSuffix
 import Theseus.Framework.ScalarRunLength
 import Theseus.Framework.ScalarExtrema
@@ -27,8 +28,11 @@ private def readPlan (e : Lean.Expr) : MetaM Plan := do
     ← evalNatExpr a[9]!⟩
 
 private def readScan (e : Lean.Expr) : MetaM Scan := do
-  let a ← fields e ``Scan.mk 2
-  return ⟨← readVal a[0]!, ← evalBoolExpr a[1]!⟩
+  let a ← whnf e
+  if a.isAppOfArity ``Scan.continues 1 then return .continues (← readVal a.appArg!)
+  if a.isAppOfArity ``Scan.breaks 1 then return .breaks (← readVal a.appArg!)
+  let fields ← fields e ``Scan.returns 1
+  return .returns (← readVal fields[0]!)
 
 private def analyze (d : Ident) : CommandElabM (Plan × Option Scan × Bool) := do
   analyzePlanTerm "scalar" "scalar" (← `(inferWithCondition (Definition.fn $d)))
@@ -198,6 +202,9 @@ private def annotation (c : Candidate) : Except String String := do
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
     number c "xs" (.var id)
+  if let some (.returns _) := c.scan then
+    return "def inferred (xs : List Int) (key : Int) (w : Nat) : List Int := [" ++
+      String.intercalate ", " slots ++ "]"
   return String.intercalate "\n" [
     "def inferred (xs : List Int) (key : Int) : Loop (" ++ ty ++ ") where",
     "  valid w := " ++ valid,
@@ -367,12 +374,58 @@ private def propagate (c : Candidate) : Except String (List String) := do
       else "  first | apply countPrefix | apply countPPrefix"]
   return lines ++ (← discharge c 128 p.paths)
 
+macro "scalar_return" : tactic =>
+  `(tactic| (
+    repeat first | apply Finishes.block | apply Finishes.leave
+    apply Finishes.ret
+    case read => scalar_sweep
+    case same => first | rfl | omega | (split <;> omega) | fail "return value disagrees with the scan"
+    case clean =>
+      repeat first | apply Cleanup.params | apply Cleanup.scope | apply Cleanup.pending | apply Cleanup.again))
+
+private def earlyProof (c : Candidate) (cond : Val) : Except String String := do
+  let test ← conditionText c cond
+  let actions := [
+    "apply implementReturns selected (by rfl) (by decide)",
+    "intro c key domain room",
+    "unfold allowed at domain",
+    "have bounded : objective c.xs key ≤ c.xs.length ∨ objective c.xs key ≤ 1 := by",
+    "  unfold objective",
+    "  first | (left; apply List.findIdx_le_length) | (right; apply flagBound)",
+    "have arity : (layout c.base c.xs.length key).length = " ++ toString c.flow.params.length ++ " := rfl",
+    "cpp_scalar_body",
+    "repeat first | apply Finishes.block | (apply Finishes.setup (s := .seq _); cpp_scalar_run) | (apply Finishes.setup (s := .skip); cpp_scalar_run)",
+    "unfold objective",
+    "first | apply Finishes.find | apply Finishes.any | apply Finishes.all | fail \"early return requires a first-hit or flag objective\"",
+    "apply Stops.run (inferred c.xs key)",
+    "· rfl",
+    "· intro w before",
+    "  scalar_sweep",
+    "· intro w before inside",
+    "  have hit := List.getElem?_eq_getElem inside",
+    "  simp only [Bool.not_eq_true', decide_eq_true_eq, decide_eq_false_iff_not]",
+    "  apply Reads.rephrase (P := " ++ test ++ ")",
+    "  · scalar_arith \"return test must agree with the stopping condition\"",
+    "  · scalar_sweep",
+    "· intro w inside",
+    "  scalar_return",
+    "· intro w progress",
+    "  have inside : w < c.xs.length := Nat.lt_of_lt_of_le progress List.findIdx_le_length",
+    "  scalar_sweep",
+    "  first | exact ⟨rfl, rfl⟩ | fail \"a miss must advance the cursor by one\"",
+    "· scalar_return"]
+  return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
+    "theorem correct : spec := by"] ++ indent actions)
+
 private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
-  let breaks := c.scan.any (·.breaks)
+  let (test, breaks) ← match c.scan with
+    | some (.returns cond) => return ← earlyProof c cond
+    | some (.breaks cond) => pure (some (← conditionText c cond), true)
+    | some (.continues cond) => pure (some (← conditionText c cond), false)
+    | none => pure (none, false)
   let loop := if breaks then "cpp_scalar_break " else if c.isFor then "cpp_scalar_for " else "cpp_scalar_loop "
-  let test ← c.scan.mapM fun s => conditionText c s.condition
   let mut exit := ["intro w valid done"]
   if c.twoEnds then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = " ++ (← coord c p.hi) ++ " := by omega",

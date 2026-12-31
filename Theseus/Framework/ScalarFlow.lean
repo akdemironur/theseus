@@ -118,11 +118,12 @@ private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []
     store := store ++ [(d.id,value)]
   return store
 
-/-- A guard continues on a miss. A leading break stops on a hit.
-    In either case, the read requires a separate bounds proof. -/
-structure Scan where
-  condition : Val
-  breaks : Bool
+/-- A guard continues on a miss. A leading break or return stops
+    on a hit. In all cases the read requires a separate bounds proof. -/
+inductive Scan where
+  | continues (test : Val)
+  | breaks (test : Val)
+  | returns (test : Val)
   deriving Inhabited
 
 def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan × Bool) := do
@@ -143,16 +144,19 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
       pure (← sequence 128 [pre], guard, body, incr, true)
     | _ => throw "expected one while or for loop"
   let outer ← initializeLocals c before.dropLast
-  let .var result ← scalar c outer none ret | throw "expected a return variable"
   let locals ← initializeLocals c setup outer
   -- Analyze only the work after a miss. The proof still executes the
   -- original branch and unwinds both blocks on a hit.
   let (bound, scan, work) ← match guard, body with
     | .binary i "&&" left right, _ => do
       shape i .bool .prvalue
-      pure (left, some (Scan.mk (← condition c locals right) false), body)
+      pure (left, some (Scan.continues (← condition c locals right)), body)
     | _, .block (.branch hit (.block [.brk]) .skip :: rest) => do
-      pure (guard, some (Scan.mk (← condition c locals hit) true), Stmt.block rest)
+      pure (guard, some (Scan.breaks (← condition c locals hit)), Stmt.block rest)
+    | _, .block (.branch hit (.block [.ret (some value)]) .skip :: rest) => do
+      discard (scalar c locals none value)
+      discard (scalar c outer none ret)
+      pure (guard, some (Scan.returns (← condition c locals hit)), Stmt.block rest)
     | _, _ => pure (guard, none, body)
   let iteration := if isFor then Stmt.seq [work, incr] else work
   let (lo, hi) ← match ← test c locals none bound with
@@ -161,6 +165,16 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
     | _ => throw "expected a strict comparison of two variables"
   let .var len := subst locals (.var hi) | throw "upper bound must come from an argument"
   let [arg] := ints.erase len | throw "unknown length argument"
+  let result ← match scan with
+    | some (.returns _) => do
+      -- Track the stopping index. Both actual return expressions stay
+      -- in the selected body and must independently prove their answers.
+      unless locals == [(lo, .lit 0)] && hi == len do
+        throw "early return requires one cursor starting at zero and a length bound"
+      pure lo
+    | _ => do
+      let .var id ← scalar c outer none ret | throw "expected a return variable"
+      pure id
   let values := locals.map fun (id,_) => (id, Val.var id)
   let write := fun (p : Path) e => do return {p with values := ← update c p.values e}
   let paths ← step write (fork c) 128 iteration ⟨[],values,[]⟩

@@ -50,8 +50,12 @@ The SDK example in `examples/terminal/streaks` exercises this case.
 For integer flags, use `--infer-flag '[5]'` with examples. Ask whether
 empty input should return 0 (`--any-where`) or 1 (`--all-where`).
 Include a hit and a miss in one input, and a repeated hit in another.
-A count returns 2 on two hits. A flag returns 1. Check that the function
-returns the local flag after the loop.
+A count returns 2 on two hits. A flag returns 1. The function may
+return a local flag or exit on the first decisive element.
+For a leading `if (hit) return i;` and fallback `return n;`, use
+`--find-where`. A leading `if (hit) return 1;` and fallback 0 suggest
+`--any-where`. For `--all-where`, return 0 on the first miss and 1
+on exhaustion. Review the branch and fallback separately.
 
 If the caller supplies a signed initial value, try
 `theseus spec --infer-fold --examples cases.json --json`. For `[-2]`
