@@ -318,6 +318,44 @@ theorem prefixFirst (xs : List Int) (hit : Int → Bool) :
     rw [← prefixRead xs inside]
     exact List.findIdx_getElem (w := inside)
 
+/-- The answer and executed totals use the same stopping index. -/
+def prefixAnswer (xs : List Int) (hit : Int → Bool) : Int :=
+  let sums := prefixTotals xs
+  let i := sums.findIdx hit
+  if i < sums.length then (i : Int) else -1
+
+def checkedTotals (xs : List Int) (hit : Int → Bool) : List Int :=
+  let sums := prefixTotals xs
+  sums.take (sums.findIdx hit + 1)
+
+theorem prefixAnswer_spec (xs : List Int) (hit : Int → Bool) :
+    (prefixAnswer xs hit = -1 ∧ ∀ j < xs.length, hit ((xs.take (j+1)).foldl (· + ·) 0) = false) ∨
+    ∃ i < xs.length, prefixAnswer xs hit = i ∧ hit ((xs.take (i+1)).foldl (· + ·) 0) = true ∧
+      ∀ j < i, hit ((xs.take (j+1)).foldl (· + ·) 0) = false := by
+  obtain ⟨prior,found⟩ := prefixFirst xs hit
+  unfold prefixAnswer
+  simp only [prefixCount]
+  split
+  · next h => exact .inr ⟨_, h, rfl, found h, prior⟩
+  · next h => exact .inl ⟨rfl, fun j hj => prior j (by omega)⟩
+
+/-- Extending an input after a hit changes neither the result nor the
+    sequence of sums that need a signed arithmetic check. -/
+theorem prefixExtend (xs ys : List Int) (hit : Int → Bool) (found : prefixAnswer xs hit ≠ -1) :
+    prefixAnswer (xs ++ ys) hit = prefixAnswer xs hit ∧
+    checkedTotals (xs ++ ys) hit = checkedTotals xs hit := by
+  have before : (prefixTotals xs).findIdx hit < (prefixTotals xs).length := by
+    simp only [prefixAnswer] at found
+    split at found <;> first | assumption | contradiction
+  have sums : prefixTotals (xs ++ ys) =
+      prefixTotals xs ++ (ys.scanl (· + ·) (xs.foldl (· + ·) 0)).tail := by
+    rw [prefixTotals, List.scanl_append, List.tail_append_of_ne_nil List.scanl_ne_nil]
+    rfl
+  simp only [prefixAnswer, checkedTotals, sums, List.findIdx_append, ite_eq_left before,
+    List.length_append, List.take_append_of_le_length before]
+  rw [ite_eq_left (by omega)]
+  exact ⟨rfl, trivial⟩
+
 private def stopBody (hit value : Expr) (rest : List Stmt) (setup : List Stmt := []) : Stmt :=
   .block (setup ++ .branch hit (.block [.ret (some value)]) .skip :: rest)
 
