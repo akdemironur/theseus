@@ -515,7 +515,7 @@ def inference_roles(name, case):
         engine = {**rules, entry: [call], **analysis, arrays: ["Std"], vc: [arrays, "Lean"],
                   laws: [call], infer: [entry, flow, vc, laws]}
     else:
-        engine = {**analysis, **rules, laws: [call], search: [read], stops: [search, call], suffix: [laws],
+        engine = {**analysis, **rules, laws: [call], search: [read], stops: [search, laws, call], suffix: [laws],
                   run_length: [suffix], extrema: [laws], for_loop: [read, "Theseus.Logic.Compound"],
                   infer: [flow, laws, search, stops, suffix, run_length, extrema, for_loop]}
     for mod, deps in engine.items():
