@@ -179,7 +179,7 @@
       ],
       [
         "tests/framework/mutable/verify.sh",
-        "modules=(Theseus.Framework.Mutable"
+        "Theseus.Framework.Mutable{Call,Flow,Laws,VC,Infer,Bridge}"
       ],
       [
         "verification/deterministic/scalar-cost/mutable.py",
@@ -274,7 +274,7 @@
         "private def piecesAt"
       ],
       [
-        "Theseus/Framework/ScalarInfer.lean",
+        "Theseus/Framework/LoopSyntax.lean",
         "private def valueHeight"
       ],
       [
@@ -326,31 +326,31 @@
         "def application("
       ],
       [
-        "tests/framework/discovery/regions/RegionDiscover.lean",
+        "Theseus/Framework/RegionDiscover.lean",
         "elab \"cpp_discover_regions "
       ],
       [
-        "tests/framework/discovery/regions/RegionZones.lean",
+        "Theseus/Framework/RegionZones.lean",
         "def zones ("
       ],
       [
-        "tests/framework/discovery/regions/RegionOrigins.lean",
+        "Theseus/Framework/RegionOrigins.lean",
         "def origins ("
       ],
       [
-        "tests/framework/discovery/regions/RegionTransfer.lean",
+        "Theseus/Framework/RegionTransfer.lean",
         "def propagate ("
       ],
       [
-        "tests/framework/discovery/regions/RegionProject.lean",
+        "Theseus/Framework/RegionProject.lean",
         "def project ("
       ],
       [
-        "tests/framework/discovery/regions/RegionSlices.lean",
+        "Theseus/Framework/RegionSlices.lean",
         "def slices ("
       ],
       [
-        "tests/framework/discovery/regions/RegionNormalize.lean",
+        "Theseus/Framework/RegionNormalize.lean",
         "scoped macro_rules"
       ],
       [
@@ -631,14 +631,14 @@
       ],
       [
         "Theseus/Framework/DiscoverObserve.lean",
-        "def replayOrder ("
+        "def replayOrder {α : Type}"
       ],
       [
-        "Theseus/Framework/Discover.lean",
-        "replayOrder combos conditions"
+        "Theseus/Framework/DiscoverObserve.lean",
+        "replayOrder combos (facts (← s.implications q.domain p))"
       ],
       [
-        "tests/framework/discovery/regions/RegionDiscover.lean",
+        "Theseus/Framework/RegionDiscover.lean",
         "replayOrder [isolated, choices]"
       ],
       [
@@ -686,7 +686,7 @@
         "def ofScalars ("
       ],
       [
-        "Theseus/Framework/DiscoverRender.lean",
+        "Theseus/Framework/DiscoverSpace.lean",
         "def selectKey ("
       ],
       [
@@ -1962,7 +1962,7 @@
         "def test_terms("
       ],
       [
-        "Theseus/Framework/Automatic/Inside.lean",
+        "Theseus/Framework/Automatic/Composition.lean",
         "theorem Run.innerExpression"
       ],
       [
@@ -2312,7 +2312,7 @@
         "def extractReduction "
       ],
       [
-        "Theseus/Framework/DiscoverObserve.lean",
+        "Theseus/Framework/DiscoverOps.lean",
         "macro \"discovery_cells\""
       ],
       [

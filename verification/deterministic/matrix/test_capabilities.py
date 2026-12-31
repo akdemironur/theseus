@@ -39,6 +39,9 @@ class Catalog(unittest.TestCase):
 
     def test_published_table(self):
         lines = (HERE / "capabilities.md").read_text().splitlines()
+        anchors = sum(len(row["anchors"]) for row in self.data["rows"])
+        files = len(self.data["files"])
+        self.assertIn(f"The fingerprint binds {anchors} locations across {files} distinct files including", lines)
         start = lines.index("|---|---|---|---|") + 1
         expected = []
         for row in self.data["rows"]:

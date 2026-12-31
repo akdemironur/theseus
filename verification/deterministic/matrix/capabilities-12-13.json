@@ -159,7 +159,11 @@
       ],
       [
         "verification/deterministic/development/open_stack.py",
-        "def row_reader("
+        "def expected_rows("
+      ],
+      [
+        "verification/deterministic/development/open_stack.py",
+        "def compile_output(tag, lines, folder=None):"
       ],
       [
         "verification/deterministic/development/test_open_stack.py",
