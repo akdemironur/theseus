@@ -142,7 +142,7 @@ The catalog leaves project files unchanged.
 For [in-place C++ loops](docs/Terminal.md#verify-an-in-place-transformation),
 run `theseus spec --infer-transform --json` before opening a project.
 Choose the input for the function signature. One before-and-after
-example then distinguishes the intended operation among 28 contracts.
+example then distinguishes the intended operation among 34 contracts.
 For example, `[1,3,4]` with limit `2` becoming `[2,3,4]` selects
 `clamp-min`. The proof also covers preservation of every reading at or
 above the limit. After review,

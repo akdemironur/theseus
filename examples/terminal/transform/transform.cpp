@@ -261,6 +261,54 @@ void reflect(int* data, int n) {
     }
 }
 
+void pair_min(int* data, int n) {
+    for (int i = 0; i < n - 1; ++i) {
+        if (data[i + 1] < data[i]) data[i] = data[i + 1];
+    }
+}
+
+void pair_max(int* data, int n) {
+    for (int i = 1; i < n; ++i) {
+        if (data[i] > data[i - 1]) data[i - 1] = data[i];
+    }
+}
+
+void mark_rise(int* data, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (i + 1 < n) {
+            if (data[i] < data[i + 1]) data[i] = 1;
+            else data[i] = 0;
+        } else data[i] = 0;
+    }
+}
+
+void mark_fall(int* data, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (i + 1 < n) {
+            if (data[i] > data[i + 1]) data[i] = 1;
+            else data[i] = 0;
+        } else data[i] = 0;
+    }
+}
+
+void mark_change(int* data, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (i + 1 < n) {
+            if (data[i] != data[i + 1]) data[i] = 1;
+            else data[i] = 0;
+        } else data[i] = 0;
+    }
+}
+
+void mark_equal(int* data, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (i + 1 < n) {
+            if (data[i] == data[i + 1]) data[i] = 1;
+            else data[i] = 0;
+        } else data[i] = 0;
+    }
+}
+
 void index_prefix(int limit, int* data, int length) {
     int cursor = 0;
     while (cursor < length) {

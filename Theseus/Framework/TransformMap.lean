@@ -7,6 +7,7 @@ namespace Theseus.Framework.Buffer.Mutable
 
 inductive MapOp where
   | delay | rotateLeft | rectify | numberRows | reflect
+  | pairMin | pairMax | markRise | markFall | markChange | markEqual
   deriving BEq
 
 namespace MapOp
@@ -18,6 +19,18 @@ private def value (op : MapOp) (xs : List Int) (j : Nat) : Int :=
   | .rectify => max 0 (cell xs j)
   | .numberRows => (j : Int) + 1
   | .reflect => if j + j < xs.length then cell xs j else cell xs (xs.length - 1 - j)
+  | .pairMin =>
+    if j + 1 < xs.length then min (cell xs j) (cell xs (j + 1)) else cell xs j
+  | .pairMax =>
+    if j + 1 < xs.length then max (cell xs j) (cell xs (j + 1)) else cell xs j
+  | .markRise =>
+    if j + 1 < xs.length then if cell xs j < cell xs (j + 1) then 1 else 0 else 0
+  | .markFall =>
+    if j + 1 < xs.length then if cell xs (j + 1) < cell xs j then 1 else 0 else 0
+  | .markChange =>
+    if j + 1 < xs.length then if cell xs j ≠ cell xs (j + 1) then 1 else 0 else 0
+  | .markEqual =>
+    if j + 1 < xs.length then if cell xs j = cell xs (j + 1) then 1 else 0 else 0
 
 /-- Read each source cell in the original slice. Delay repeats the first
     element since subtraction on natural indices saturates at zero. -/
@@ -36,6 +49,24 @@ private def rule (op : MapOp) (xs : List Int) (j : Nat) (x : Int) : Prop :=
   | .numberRows => x = (j : Int) + 1
   | .reflect => (j + j < xs.length → x = cell xs j) ∧
       (xs.length ≤ j + j → x = cell xs (xs.length - 1 - j))
+  | .pairMin =>
+    (j + 1 < xs.length → x = min (cell xs j) (cell xs (j + 1))) ∧
+      (j + 1 = xs.length → x = cell xs j)
+  | .pairMax =>
+    (j + 1 < xs.length → x = max (cell xs j) (cell xs (j + 1))) ∧
+      (j + 1 = xs.length → x = cell xs j)
+  | .markRise =>
+    (j + 1 < xs.length → ((cell xs j < cell xs (j + 1) → x = 1) ∧ (cell xs (j + 1) ≤ cell xs j → x = 0))) ∧
+      (j + 1 = xs.length → x = 0)
+  | .markFall =>
+    (j + 1 < xs.length → ((cell xs (j + 1) < cell xs j → x = 1) ∧ (cell xs j ≤ cell xs (j + 1) → x = 0))) ∧
+      (j + 1 = xs.length → x = 0)
+  | .markChange =>
+    (j + 1 < xs.length → ((cell xs j ≠ cell xs (j + 1) → x = 1) ∧ (cell xs j = cell xs (j + 1) → x = 0))) ∧
+      (j + 1 = xs.length → x = 0)
+  | .markEqual =>
+    (j + 1 < xs.length → ((cell xs j = cell xs (j + 1) → x = 1) ∧ (cell xs j ≠ cell xs (j + 1) → x = 0))) ∧
+      (j + 1 = xs.length → x = 0)
 
 def post (op : MapOp) (xs ys : List Int) : Prop := Each ys (op.rule xs)
 

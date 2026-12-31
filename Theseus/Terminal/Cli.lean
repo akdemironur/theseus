@@ -68,6 +68,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
   theseus generate --transform NAME            verify an allocated mutable slice
     Void operations include reverse, sort-012, delay, rotate-left, rectify, number-rows and reflect.
+    Adjacent pairs support pair-min, pair-max, mark-rise, mark-fall, mark-change and mark-equal.
     Void calls with key include zero-prefix, zero-suffix, index-prefix, index-suffix, fill, zero-key,
     classify, clamp-min and clamp-max.
     Filters include remove-key, keep-key, keep-lt, keep-le, keep-gt and keep-ge.

@@ -20,7 +20,7 @@ def exercise(root, exe):
     catalog = cli("catalog")
     contracts = catalog["contracts"]
     names = {entry["name"] for entry in contracts}
-    assert catalog["count"] == len(contracts) == len(names) == 112
+    assert catalog["count"] == len(contracts) == len(names) == 118
     human = subprocess.check_output([exe, "catalog"], cwd=root, text=True, timeout=60)
     assert names <= set(re.findall(r"[a-z0-9-]+", human))
     for args in [["--target", "ignored"], ["--timeout", "5"], ["--examples", "missing.json"],
@@ -28,7 +28,7 @@ def exercise(root, exe):
         cli("catalog", *args, expect="invalid_input", code=1)
 
     # Ask each interview directly to catch missing or misclassified selectors.
-    for flag, count in [("--infer-keyed", 38), ("--infer-slice", 46), ("--infer-transform", 28)]:
+    for flag, count in [("--infer-keyed", 38), ("--infer-slice", 46), ("--infer-transform", 34)]:
         offered = {entry["name"] for entry in contracts if entry["interview"] == flag}
         assert len(offered) == count and offered == set(cli("spec", flag)["candidates"]), flag
     assert not list(root.iterdir())

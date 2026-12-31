@@ -8,7 +8,7 @@ families. The existing interpreter and `theseus import` keep their own syntax.
 
 Run `theseus catalog --json` in any directory. It returns `suggestions`,
 a `count` and a `contracts` array. The list covers 38 keyed queries, 46
-queries without a key and 28 in-place transforms. Filters parameterized
+queries without a key and 34 in-place transforms. Filters parameterized
 by user-supplied constants are separate. No compilation database is needed.
 
 Each entry includes `name`, `family`, `profile`, `requiresKey`, an optional
@@ -206,7 +206,7 @@ These statements do not support `trust`, `check-change` or query archives.
 
 ### Mutable counterexamples
 
-Run `refute-transform` against any of the 28 generated, locked mutable
+Run `refute-transform` against any of the 34 generated, locked mutable
 contracts. Use the original or changed body with the same build settings,
 tool installation, argument roles and private slot count. Custom statements
 and proof tasks are unsupported.

@@ -55,6 +55,9 @@ def boundarySamples (kind : Transform) : List Sample :=
   let hi : Int := 2147483647
   let cases : List (List Int × Int) := match kind with
     | .sort012 => [[],[0],[1],[2],[2,1],[2,0,2,1]].map (·,0)
+    | .mapped .pairMin | .mapped .pairMax | .mapped .markRise | .mapped .markFall
+    | .mapped .markChange | .mapped .markEqual =>
+      [[],[0],[-1],[7,7],[lo,hi],[hi,lo],[1,0,1],[hi,-1,0,lo],[3,2,1],[1,2,3]].map (·,0)
     | .reverse | .mapped _ => [[],[0],[-1],[lo,hi],[1,0,1],[hi,-1,0,lo]].map (·,0)
     | .update .zeroPrefix | .update .indexPrefix | .update .zeroSuffix | .update .indexSuffix =>
       [([],0),([7],0),([7],1)] ++ [-1,0,1,2,3,4,lo,hi].map ([7,8,9],·)
@@ -160,6 +163,8 @@ private def Interview.ask (a : Interview) : List (String × Json) :=
 def suggestedExamples (kind : Transform) : List Json :=
   let inputs := match kind with
     | .mapped .rectify => [probe,kind.searchValues]
+    | .mapped .markRise | .mapped .markFall | .mapped .markChange | .mapped .markEqual =>
+      [probe,[7,7]]
     | .update .zeroKey => [updateProbe,[updateKey,1,updateKey]]
     | _ => [kind.questionCells]
   inputs.map fun xs => (kind.representative xs kind.questionKey).json

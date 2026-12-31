@@ -145,7 +145,10 @@ theorem void_disjoint (ys : List Int) :
   have colors : probe.all (fun x => 0 ≤ x && x ≤ 2) = true := by decide
   have distinct : [probe.reverse, [0,1,1,2], MapOp.delay.output probe,
       MapOp.rotateLeft.output probe, MapOp.rectify.output probe,
-      MapOp.numberRows.output probe, MapOp.reflect.output probe].Nodup := by decide
+      MapOp.numberRows.output probe, MapOp.reflect.output probe,
+      MapOp.pairMin.output probe, MapOp.pairMax.output probe,
+      MapOp.markRise.output probe, MapOp.markFall.output probe,
+      MapOp.markChange.output probe, MapOp.markEqual.output probe].Nodup := by decide
   simpa only [Transform.all, List.map, Transform.accepts, sorted, colors, Bool.true_and,
     List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
     BEq.comm (α := List Int)] using List.nodup_iff_count.mp distinct ys
@@ -294,6 +297,8 @@ theorem all_have_answers :
       keyed [0,0,2,1] 1, keyed [1,0,1,1] 3, keyed [2,0,2,1] 1, keyed [1,2,1,1] 3,
       keyed [1,1,0,2] 2, keyed [0,2,1,1] 2, void [1,1,0,2], void [0,2,1,1],
       void [1,0,2,1], void [1,2,3,4], void [1,0,0,1],
+      void [0,0,1,1], void [1,2,2,1], void [0,1,0,0], void [1,0,1,0],
+      void [1,1,1,0], void [0,0,0,0],
       write [0,0,4], write [1,3,0], write [0,1,4], write [1,3,2],
       write [2,2,2], write [1,3,4], write [0,1,1], write [2,3,4], write [1,2,2]]
     (Transform.all.zipWith Transform.accepts examples).count true = Transform.all.length := by

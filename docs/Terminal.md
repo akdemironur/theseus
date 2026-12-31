@@ -88,7 +88,7 @@ cell at and after the new end.
 Before opening a project, run `theseus spec --infer-transform --json`.
 Choose the entry in `question.inputs` matching the C++ signature, then
 supply the complete final buffer in `after`. Read the answer from the
-requirement. One example selects among 28 contracts.
+requirement. One example selects among 34 contracts.
 
 | Call | Input `xs` | `key` | `expected` |
 | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ and move `0` to the front. The stable filter leaves the rest untouched,
 giving `[0,0,2,1]`. The partition has to preserve both copies of `1`.
 One legal output is `[0,1,2,1]`.
 
-Try the [28 functions](../examples/terminal/transform/transform.cpp)
+Try the [34 functions](../examples/terminal/transform/transform.cpp)
 from a fresh directory with the SDK on PATH.
 
 ```sh
@@ -158,6 +158,8 @@ does not require the C++ code to produce that exact order.
 | `rectify` | `void(int*, int)` | Replace negatives with zero and preserve nonnegative readings. |
 | `number-rows` | `void(int*, int)` | Assign consecutive IDs starting at one. |
 | `reflect` | `void(int*, int)` | Mirror the left half onto the right. Keep the middle cell for odd lengths. `[4,7,9]` becomes `[4,7,4]`. |
+| `pair-min`, `pair-max` | `void(int*, int)` | Take the smaller or larger of each original pair of neighbors at the left position. Preserve the last value. |
+| `mark-rise`, `mark-fall`, `mark-change`, `mark-equal` | `void(int*, int)` | Write 1 at the left position for a strict rise, strict fall, change or tie, respectively. Write 0 for other pairs and at the last position. |
 | `zero-prefix`, `zero-suffix` | `void` result, one `int*` and two `int`s | Zero indices `j < key` or `j ≥ key`, respectively. Preserve all other cells. |
 | `index-prefix`, `index-suffix` | Same as zeroing | Write the original zero-based index to the selected cells. Preserve all other cells. |
 | `zero-key` | Same as zeroing | Zero each original match and preserve every nonmatch. |
@@ -202,6 +204,26 @@ and pass the reviewed digest to
 `theseus verify --target compact --expect-lock DIGEST`.
 The `library` profile replays the project modules with `leanchecker`.
 The semantic `trust` command and query archives require a different profile.
+
+### Check changes between consecutive readings
+
+Suppose a device marks where readings increase. `[1,0,2,1]` should become
+`[0,1,0,0]`. This identifies `mark-rise`, but leaves equality untested.
+The second example checks a tie. Use the project above to prove the rule
+for arbitrary lengths, including an empty buffer.
+
+```sh
+printf '%s\n' '[{"xs":[1,0,2,1],"after":[0,1,0,0],"expected":null},{"xs":[7,7],"after":[0,0],"expected":null}]' > rises.json
+theseus start --target rises --function mark_rise --infer-transform --examples rises.json
+theseus check --target rises
+```
+
+`pair-min` on `[3,2,1]` gives `[2,1,1]`. Traversing the same assignments
+backwards reads updated neighbors and produces `[1,1,1]`. The
+[regression test](../tests/terminal/refute_void.py) gets a counterexample at
+index 0 and compiles the resulting C++ check. For a strict rise changed to
+a non-strict one, `refute-transform --from-boundaries` exercises the tie
+even if the reviewer only recorded the first example.
 
 ### Run a locked target in CTest
 

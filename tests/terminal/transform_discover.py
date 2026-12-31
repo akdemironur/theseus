@@ -52,7 +52,7 @@ def exercise(root, exe):
     catalog = cli("catalog")["contracts"]
     answers = {}
     for fn, probe, count, roles, slots in [
-            ("mirror_samples", plain, 7, ["data", "length"], 5),
+            ("mirror_samples", plain, 13, ["data", "length"], 5),
             ("drop_code", boundary, 12, ["data", "length", "key"], 5),
             ("clamp_min", update, 9, ["data", "length", "key"], 4),
             ("index_prefix", update, 9, ["key", "data", "length"], 4),

@@ -30,13 +30,22 @@ connect the executable buffer checks to the per-cell obligations used
 by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)
 also checks alternate orderings, empty buffers and rejected suffix edits.
 
-For a void call without a scalar the same input gives seven distinct final arrays.
+For a void call without a scalar the same input gives thirteen distinct final arrays.
 The [pointwise rules](../Theseus/Framework/TransformMap.lean) connect
-five loop postconditions to executable array updates. For example, a
+eleven loop postconditions to executable array updates. For example, a
 rotation reads the next original cell everywhere except at the last
 position, which receives the original first cell. The generated claim
 uses one update for all lengths including zero. The
-[regression](../tests/terminal/refute_void.py) changes only that wraparound.
+[rotation regression](../tests/terminal/refute_void.py) changes only that wraparound.
+
+The C++ draft describes [adjacent views](https://eel.is/c++draft/range.adjacent.overview)
+as overlapping groups of references. For an in-place rewrite, the requirement
+has to specify when the values of those references are read. Our
+[pair operations](Terminal.md#check-changes-between-consecutive-readings)
+use both original values. Walk forward so a store at index `i` leaves
+the inputs to pair `i+1` available. The two extrema preserve the final cell.
+The four flags write zero there. Check a tie in addition to the shared
+interview input to exercise equality.
 
 For a void call with a scalar, ask instead about `[1,3,4]` with key 2.
 For example, a floor gives `[2,3,4]`, a cap gives `[1,2,2]`, and stamping

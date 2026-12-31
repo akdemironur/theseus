@@ -67,6 +67,8 @@ def all : List Transform :=
    .keyed .compact .lt, .keyed .compact .le, .keyed .compact .gt, .keyed .compact .ge,
    .keyed .partition .eq, .keyed .partition .ne,
    .mapped .delay, .mapped .rotateLeft, .mapped .rectify, .mapped .numberRows, .mapped .reflect,
+   .mapped .pairMin, .mapped .pairMax, .mapped .markRise, .mapped .markFall,
+   .mapped .markChange, .mapped .markEqual,
    .update .zeroPrefix, .update .zeroSuffix, .update .indexPrefix, .update .indexSuffix,
    .update .fill, .update .zeroKey, .update .classify, .update .clampMin, .update .clampMax]
 
@@ -90,6 +92,12 @@ def name : Transform → String
   | .mapped .rectify => "rectify"
   | .mapped .numberRows => "number-rows"
   | .mapped .reflect => "reflect"
+  | .mapped .pairMin => "pair-min"
+  | .mapped .pairMax => "pair-max"
+  | .mapped .markRise => "mark-rise"
+  | .mapped .markFall => "mark-fall"
+  | .mapped .markChange => "mark-change"
+  | .mapped .markEqual => "mark-equal"
   | .update .zeroPrefix => "zero-prefix"
   | .update .zeroSuffix => "zero-suffix"
   | .update .indexPrefix => "index-prefix"
@@ -107,6 +115,12 @@ def mapId : Mutable.MapOp → String
   | .rectify => ".rectify"
   | .numberRows => ".numberRows"
   | .reflect => ".reflect"
+  | .pairMin => ".pairMin"
+  | .pairMax => ".pairMax"
+  | .markRise => ".markRise"
+  | .markFall => ".markFall"
+  | .markChange => ".markChange"
+  | .markEqual => ".markEqual"
 
 def updateId : Mutable.UpdateOp → String
   | .zeroPrefix => ".zeroPrefix"
@@ -227,6 +241,12 @@ def description : Transform → String
   | .mapped .rectify => "Replace negative elements with zero and preserve all other values."
   | .mapped .numberRows => "Write consecutive row numbers from 1 through the slice length."
   | .mapped .reflect => "Copy the first half onto the reversed second half. Preserve the middle cell."
+  | .mapped .pairMin => "Keep the smaller of each neighboring pair in its left cell. Preserve the last value."
+  | .mapped .pairMax => "Keep the larger of each neighboring pair in its left cell. Preserve the last value."
+  | .mapped .markRise => "Mark strict increases with 1 at the left index, otherwise 0. End with 0 for nonempty input."
+  | .mapped .markFall => "Mark strict decreases with 1 at the left index, otherwise 0. End with 0 for nonempty input."
+  | .mapped .markChange => "Mark different neighbors with 1 at the left index, otherwise 0. End with 0 for nonempty input."
+  | .mapped .markEqual => "Mark equal neighbors with 1 at the left index, otherwise 0. End with 0 for nonempty input."
   | .reverse => "Reverse the entire slice in place and return void."
   | .sort012 => "Sort a slice of zeros, ones and twos in ascending order, preserving multiplicities. Return void."
   | .keyed mode op =>
@@ -262,6 +282,18 @@ private def post : Transform → String
       | .numberRows => "x = (j : Int) + 1"
       | .reflect =>
         "(j + j < xs.length → x = cell xs j) ∧ (xs.length ≤ j + j → x = cell xs (xs.length - 1 - j))"
+      | .pairMin =>
+        "(j + 1 < xs.length → x = min (cell xs j) (cell xs (j + 1))) ∧ (j + 1 = xs.length → x = cell xs j)"
+      | .pairMax =>
+        "(j + 1 < xs.length → x = max (cell xs j) (cell xs (j + 1))) ∧ (j + 1 = xs.length → x = cell xs j)"
+      | .markRise =>
+        "(j + 1 < xs.length → ((cell xs j < cell xs (j + 1) → x = 1) ∧ (cell xs (j + 1) ≤ cell xs j → x = 0))) ∧ (j + 1 = xs.length → x = 0)"
+      | .markFall =>
+        "(j + 1 < xs.length → ((cell xs (j + 1) < cell xs j → x = 1) ∧ (cell xs j ≤ cell xs (j + 1) → x = 0))) ∧ (j + 1 = xs.length → x = 0)"
+      | .markChange =>
+        "(j + 1 < xs.length → ((cell xs j ≠ cell xs (j + 1) → x = 1) ∧ (cell xs j = cell xs (j + 1) → x = 0))) ∧ (j + 1 = xs.length → x = 0)"
+      | .markEqual =>
+        "(j + 1 < xs.length → ((cell xs j = cell xs (j + 1) → x = 1) ∧ (cell xs j ≠ cell xs (j + 1) → x = 0))) ∧ (j + 1 = xs.length → x = 0)"
     s!"v = .unit ∧ Each a (fun j x => {condition})"
   | .reverse => "v = .unit ∧ a = xs.reverse"
   | .sort012 => "v = .unit ∧ a.Perm xs ∧ a.Pairwise (· ≤ ·)"

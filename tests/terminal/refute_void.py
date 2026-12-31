@@ -34,7 +34,7 @@ def exercise(root, exe):
     }]))
 
     def exercise_edit(target, function, transform, examples, values, tested, excluded, old, new,
-                      *, from_examples=False):
+                      *, search="bounded"):
         source.write_text(baseline)
         cases = [dict(xs=xs, after=ys, expected=None) for xs, ys in examples]
         (root / "cases.json").write_text(json.dumps(cases))
@@ -42,10 +42,12 @@ def exercise(root, exe):
             "--examples", "cases.json", expect="generated")
         digest = cli("lock", "--target", target, expect="locked")["lock"]
         request = ["refute-transform", "--target", target, "--expect-lock", digest]
-        if from_examples:
+        if search == "examples":
             # The source of the inputs is the reviewed spec.
             (root / "cases.json").write_text("not the reviewed samples")
             request.append("--from-examples")
+        elif search == "boundaries":
+            request.append("--from-boundaries")
         else:
             request.extend(["--max-length", "2"])
             if values is not None:
@@ -62,7 +64,11 @@ def exercise(root, exe):
             # Nonnegative inputs never reach the changed branch.
             missed = cli(*request, "--values", "[0,1,2]", expect="inconclusive", code=2)
             assert missed["reason"] == "no_mismatch" and missed["values"] == [0, 1, 2]
+        if search == "boundaries":
+            missed = cli(*request[:-1], "--from-examples", expect="inconclusive", code=2)
+            assert missed["reason"] == "no_mismatch" and missed["tested"] == len(examples)
         result = cli(*request, expect="counterexample")
+        assert result["search"] == search and "Proof" in result["replayed"]
         if transform == "rectify":
             assert result["values"] == [-1, 0, 1] and result["tested"] == 2
         assert result["roles"] == ["data", "length"] and result["transform"] == transform
@@ -71,9 +77,12 @@ def exercise(root, exe):
         alias = f"\nconstexpr auto lower_bound = {function};\n"
         check_regression(compiler, result["regression_cpp"], baseline + alias, edited + alias)
         row = result["witness"]
-        if from_examples:
-            assert result["search"] == "examples" and result["origin"] == {"sample": 1}
+        if search == "examples":
+            assert result["origin"] == {"sample": 1}
             assert result["tested"] == result["pairs"] == 2
+        elif search == "boundaries":
+            assert result["origin"] == {"boundary": 3}
+            assert result["tested"] == 4 and result["pairs"] == tested
         assert row["kind"] == "cell" and "key" not in row
         return row
 
@@ -104,9 +113,25 @@ def exercise(root, exe):
     # value instead only fails when the two ends differ.
     turn = exercise_edit("turn", "rotate_left", "rotate-left",
                          [([], []), ([4, -2, 1], [-2, 1, 4])], None, 2, 0,
-                         "line[dst] = first;", "line[dst] = line[dst];", from_examples=True)
+                         "line[dst] = first;", "line[dst] = line[dst];", search="examples")
     assert turn["xs"] == [4, -2, 1]
     assert (turn["index"], turn["expected"], turn["observed"]) == (2, [4], 1)
+
+    # Right-to-left traversal consumes the updated neighbor, propagating
+    # the last 1 all the way to cell 0 instead of comparing 3 with 2.
+    pair = exercise_edit("pair", "pair_min", "pair-min",
+                         [([], []), ([3, 2, 1], [2, 1, 1])], None, 2, 0,
+                         "for (int i = 0; i < n - 1; ++i)",
+                         "for (int i = n - 2; i >= 0; --i)", search="examples")
+    assert pair == dict(xs=[3, 2, 1], kind="cell", index=0, expected=[2], observed=1)
+
+    # The reviewed example has no ties. A boundary input distinguishes
+    # a strict rise from a nondecreasing pair.
+    rise = exercise_edit("rise", "mark_rise", "mark-rise",
+                         [([1, 0, 2, 1], [0, 1, 0, 0])], None, 10, 0,
+                         "if (data[i] < data[i + 1]) data[i] = 1;",
+                         "if (data[i] <= data[i + 1]) data[i] = 1;", search="boundaries")
+    assert rise == dict(xs=[7, 7], kind="cell", index=0, expected=[0], observed=1)
 
 
 if __name__ == "__main__":

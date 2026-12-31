@@ -68,7 +68,7 @@ def exercise(root, exe):
                  expect="candidates")
     assert result["entry"]["index"] == 1 and Path(result["entry"]["database"]) == alternate
     supported = {
-        "apply(int *, int)": ("reverse", ["data", "length"], 5, 7),
+        "apply(int *, int)": ("reverse", ["data", "length"], 5, 13),
         "apply(int *, int, int)": ("remove-key", ["data", "length", "key"], 5, 12),
         "apply(int, int *, int)": ("index-prefix", ["key", "data", "length"], 4, 9),
         "apply(const int *, int, int)": ("count-equal", ["data", "length", "key"], 5, 38),

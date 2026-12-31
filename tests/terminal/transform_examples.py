@@ -30,6 +30,12 @@ FUNCTIONS = {
     "rectify": "rectify",
     "number-rows": "number_rows",
     "reflect": "reflect",
+    "pair-min": "pair_min",
+    "pair-max": "pair_max",
+    "mark-rise": "mark_rise",
+    "mark-fall": "mark_fall",
+    "mark-change": "mark_change",
+    "mark-equal": "mark_equal",
     "zero-prefix": "zero_prefix",
     "zero-suffix": "zero_suffix",
     "index-prefix": "index_prefix",
@@ -94,6 +100,8 @@ def exercise(root, exe):
         "rectify": [row([-1, 0, 1], [0, 0, 1])],
         "zero-key": [row([2, 1, 2], [0, 1, 0], key=2)],
     }
+    for name in ("mark-rise", "mark-fall", "mark-change", "mark-equal"):
+        extra[name] = [row([7, 7], [int(name == "mark-equal"), 0])]
     probes = {}
     for answer in question["answers"]:
         name, = answer["contracts"]
@@ -109,7 +117,7 @@ def exercise(root, exe):
             assert explicit["keyRole"] == match["keyRole"] == "limit"
         expected = [answer["example"], *extra.get(name, [])]
         assert explicit["suggestedExamples"] == match["suggestedExamples"] == expected
-    assert len(question["answers"]) == len(probes) == 28 and probes.keys() == FUNCTIONS.keys()
+    assert len(question["answers"]) == len(probes) == 34 and probes.keys() == FUNCTIONS.keys()
     for name, sample in updates(update_xs, 2).items():
         assert probes[name] == sample, name
     assert probes["sort-012"] == row(xs, sorted(xs))
@@ -119,6 +127,12 @@ def exercise(root, exe):
     assert probes["rectify"] == row(xs, xs)
     assert probes["number-rows"] == row(xs, [1, 2, 3, 4])
     assert probes["reflect"] == row(xs, [1, 0, 0, 1])
+    assert probes["pair-min"] == row(xs, [0, 0, 1, 1])
+    assert probes["pair-max"] == row(xs, [1, 2, 2, 1])
+    assert probes["mark-rise"] == row(xs, [0, 1, 0, 0])
+    assert probes["mark-fall"] == row(xs, [1, 0, 1, 0])
+    assert probes["mark-change"] == row(xs, [1, 1, 1, 0])
+    assert probes["mark-equal"] == row(xs, [0, 0, 0, 0])
     for op in (operator.lt, operator.le, operator.gt, operator.ge, operator.eq, operator.ne):
         selected = [x for x in xs if op(x, 1)]
         rest = [x for x in xs if not op(x, 1)]
@@ -136,9 +150,9 @@ def exercise(root, exe):
                     match = cli("spec", *infer, *examples)
                     assert match["decision"] == "unique" and match["candidates"] == [split], sample
 
-    for sample, left, probe in [(row([], []), 7, plain), (row([], [], 0), 12, boundary),
-                                (row([], [], key=0), 9, update), (row([1], [1]), 7, plain),
-                                (row([-1], [-1]), 4, plain), (row([0, 1], [0, 1], 1), 4, boundary)]:
+    for sample, left, probe in [(row([], []), 13, plain), (row([], [], 0), 12, boundary),
+                                (row([], [], key=0), 9, update), (row([1], [1]), 9, plain),
+                                (row([-1], [-1]), 6, plain), (row([0, 1], [0, 1], 1), 4, boundary)]:
         save([sample])
         result = cli("spec", *infer, *examples)
         assert result["decision"] == "ambiguous" and len(result["candidates"]) == left, result
@@ -186,6 +200,12 @@ def exercise(root, exe):
             ("reverse", row([0, 1], [0, 1]), "contents"),
             ("delay", row([1, 2, 3], [1, 1, 1]), "contents"),
             ("rotate-left", row([1, 2, 3], [2, 3, 3]), "contents"),
+            ("pair-min", row([3, 2, 1], [1, 1, 1]), "contents"),
+            ("pair-max", row([1, 2, 3], [3, 3, 3]), "contents"),
+            ("mark-rise", row([7, 7], [1, 0]), "contents"),
+            ("mark-fall", row([7, 7], [1, 0]), "contents"),
+            ("mark-change", row([7], [1]), "contents"),
+            ("mark-equal", row([7], [1]), "contents"),
             ("rectify", row([-2, 1], [2, 1]), "contents"),
             ("number-rows", row([5, 5], [0, 1]), "contents"),
             ("reflect", row([1, 2, 3], [1, 1, 1]), "contents"),
@@ -257,6 +277,12 @@ def exercise(root, exe):
         "rectify": row([lo, -1, 0, hi, hi], [0, 0, 0, hi, hi]),
         "number-rows": row([lo, hi, hi, 0], [1, 2, 3, 4]),
         "reflect": row([lo, hi, 7, 0, 0], [lo, hi, 7, hi, lo]),
+        "pair-min": row([hi, 0, lo, lo], [0, lo, lo, lo]),
+        "pair-max": row([lo, 0, hi, hi], [0, hi, hi, hi]),
+        "mark-rise": row([lo, hi, hi, 0], [1, 0, 0, 0]),
+        "mark-fall": row([lo, hi, hi, 0], [0, 0, 1, 0]),
+        "mark-change": row([lo, hi, hi, 0], [1, 0, 1, 0]),
+        "mark-equal": row([lo, hi, hi, 0], [0, 1, 0, 0]),
         "zero-prefix": row([lo, 1, hi], [lo, 1, hi], key=-1),
         "zero-suffix": row([lo, 1, hi], [0, 0, 0], key=lo),
         "index-prefix": row([lo, 1, hi], [0, 1, 2], key=hi),
@@ -286,7 +312,7 @@ def exercise(root, exe):
             if name == "sort-012":
                 rows.append(row([2], [2]))
             else:
-                single = {"number-rows": 1, "rectify": 0}.get(name, lo)
+                single = 0 if name.startswith("mark-") else {"number-rows": 1, "rectify": 0}.get(name, lo)
                 rows.append(row([lo], [single]))
         save(rows)
         target = ["--target", name]
