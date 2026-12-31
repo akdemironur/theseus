@@ -84,12 +84,31 @@ def exercise(root, exe):
     assert layout["before"]["roles"] == ["data", "length", "key"]
     assert layout["after"]["roles"] == ["data", "key", "length"]
 
-    def threshold(op, symbol):
-        return bare.replace('[">=",0]', f'["{op}",42]').replace("≥ (0 : Int)", f"{symbol} (42 : Int)")
+    def threshold(op, symbol, value=42):
+        return bare.replace('[">=",0]', f'["{op}",{value}]').replace(
+            "≥ (0 : Int)", f"{symbol} ({value} : Int)")
 
     edge = compare(threshold(">=", "≥"), threshold(">", ">"), ["objective"])
     w = edge["returnWitness"]
     assert w["xs"] == [42] and w["key"] >= 42 and (w["before"], w["after"]) == (1, 0)
+    adjacent = compare(threshold(">", ">", 41), threshold(">=", "≥"), ["objective"])
+    assert adjacent["returnWitness"] is None
+
+    # The only key below MIN+1 is MIN, and the only key above MAX-1 is MAX.
+    # An out-of-range probe would make the other filter appear satisfiable.
+    def exact(value, op):
+        return threshold("==", "=", value).replace('["<=","key"]', f'["{op}","key"]').replace(
+            "x ≤ key", f"x {op} key")
+
+    for bound, step, op, test in [(-2**31, 1, ">", operator.gt), (2**31 - 1, -1, "<", operator.lt)]:
+        for left, right in [(bound + step, bound), (bound, bound + step)]:
+            result = compare(exact(left, op), exact(right, op), ["objective"])
+            w = result["returnWitness"]
+            x, = w["xs"]
+            assert x == bound + step and w["key"] == bound
+            expected = [int(x == limit and test(x, w["key"])) for limit in (left, right)]
+            assert [w["before"], w["after"]] == expected
+
     strict = bare.replace('["<=","key"]', '["<","key"]').replace("x ≤ key", "x < key")
     dropped = compare(reviewed, strict, ["examples", "objective"])
     assert dropped["exampleConflicts"] == [

@@ -114,8 +114,18 @@ input. Changing a count threshold from `>= 42` to `> 42` can change
 the count on `[42]` while keeping the domain identical.
 
 `scope: "spec-only"` is a review aid. Return probes use singletons at
-and around literal and key boundaries. A missing witness proves no
-equivalence. Neither outcome checks C++ code, a lock or a Lean proof.
+and around literal and key boundaries. Neither outcome checks C++ code,
+a lock or a Lean proof.
+
+There is a separate Lean coverage theorem for **two** `count-where`
+filters. In the repository, `tests/terminal/FilterCoverage.lean` proves
+`no_mismatch_iff`. For those two count predictors, the combined probe
+list has no differing return exactly when they agree for every list of
+signed 32-bit values and every signed 32-bit key. This includes empty
+lists, duplicates and both integer endpoints. The theorem does not
+cover arbitrary Lean predicates, mixed query families or integers
+outside that range. Even when the counts agree, the caller's memory
+requirements, argument order or recorded examples can differ.
 
 ## Reuse a reviewed query in another project
 

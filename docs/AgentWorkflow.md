@@ -37,6 +37,18 @@ bounds. This result concerns the eight named prediction functions.
 It leaves custom filters, memory layout, translation and C++ execution
 as separate questions.
 
+For two custom count filters, [the coverage theorem](../tests/terminal/FilterCoverage.lean)
+uses the actual `CountWhere.probes` and `CountWhere.count`. It rounds
+each reading to a nearby tested value while preserving its order
+relative to every literal from **both** predicates. It chooses an
+equal or adjacent key on the correct side, with room at the signed
+endpoints. Every comparison keeps its truth value, so the result
+extends from singletons to lists. Recheck with
+
+```sh
+lake env lean -DwarningAsError=true tests/terminal/FilterCoverage.lean
+```
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

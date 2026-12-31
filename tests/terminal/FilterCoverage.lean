@@ -1,0 +1,170 @@
+import Theseus.Terminal.CountWhere
+
+/-! Coverage of the actual singleton probes used by diff-query.
+The statement below concerns two count predictors on signed 32-bit
+inputs. It does not assume any C++ implementation satisfies either. -/
+namespace Theseus.Terminal.Query.CountWhere.Coverage
+
+def Signed (x : Int) : Prop := -2147483648 ≤ x ∧ x ≤ 2147483647
+
+private def SameOrder (x n y m : Int) : Prop :=
+  (x < n ↔ y < m) ∧ (n < x ↔ m < y)
+
+-- These expressions are checked by definitional equality against probes
+-- and count below. No assumption about the implementation is introduced.
+private def anchors (cs : List Clause) : List Int :=
+  let near := cs.flatMap fun c => match c.rhs with
+    | .key => []
+    | .literal n => [n, n-1, n+1]
+  [0, -1, 1] ++ near ++ [-2147483648, 2147483647]
+
+private theorem probe_mem {cs : List Clause} {y k : Int}
+    (hy : y ∈ anchors cs) (sy : Signed y) (sk : Signed k)
+    (near : k = y ∨ k = y - 1 ∨ k = y + 1) : (y,k) ∈ probes cs := by
+  unfold probes
+  refine List.mem_flatMap.mpr ⟨y, List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨hy, ?_⟩), ?_⟩
+  · change (decide (-2147483648 ≤ y) && decide (y ≤ 2147483647)) = true
+    simpa [Signed] using sy
+  · refine List.mem_map.mpr ⟨k, List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨?_, ?_⟩), rfl⟩
+    · simp only [List.mem_cons, List.not_mem_nil, or_false]
+      exact Or.inr near
+    · change (decide (-2147483648 ≤ k) && decide (k ≤ 2147483647)) = true
+      simpa [Signed] using sk
+
+private theorem nearby {cs : List Clause} {c : Clause} {n t : Int}
+    (hc : c ∈ cs) (rhs : c.rhs = .literal n)
+    (ht : t = n ∨ t = n-1 ∨ t = n+1) : t ∈ anchors cs := by
+  unfold anchors
+  refine List.mem_append.mpr (.inl (List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨c,hc,?_⟩))))
+  simpa [rhs] using ht
+
+-- Choose an anchor on the side of x that leaves room for a neighboring
+-- key. Rounding down preserves strictness at n because n+1 is an anchor.
+-- Rounding up uses n-1 symmetrically.
+private theorem representative (cs : List Clause) (x k : Int) (sx : Signed x) (sk : Signed k) :
+    ∃ y j, (y,j) ∈ probes cs ∧ SameOrder x k y j ∧
+      ∀ c ∈ cs, ∀ n, c.rhs = .literal n → SameOrder x n y n := by
+  unfold Signed at sx sk
+  by_cases side : k < x
+  · let xs := (anchors cs).filter (fun t => decide (x ≤ t))
+    have hi : (2147483647 : Int) ∈ xs := List.mem_filter.mpr ⟨by simp [anchors], by simpa using sx.2⟩
+    let y := xs.min (List.ne_nil_of_mem hi)
+    have hy : y ∈ xs := List.min_mem _
+    obtain ⟨mem, upper⟩ := List.mem_filter.mp hy
+    have xy : x ≤ y := of_decide_eq_true upper
+    have bound : y ≤ 2147483647 := List.min_le_of_mem hi
+    refine ⟨y, y-1, probe_mem mem ?_ ?_ (Or.inr (Or.inl rfl)), ?_, ?_⟩
+    · unfold Signed; omega
+    · unfold Signed; omega
+    · unfold SameOrder; omega
+    intro c hc n rhs
+    have least (t : Int) (atAnchor : t = n ∨ t = n-1 ∨ t = n+1) (ge : x ≤ t) : y ≤ t :=
+      List.min_le_of_mem (l := xs) (List.mem_filter.mpr ⟨nearby hc rhs atAnchor, decide_eq_true ge⟩)
+    have a := least n (by omega)
+    have b := least (n-1) (by omega)
+    unfold SameOrder
+    omega
+  · let xs := (anchors cs).filter (fun t => decide (t ≤ x))
+    have lo : (-2147483648 : Int) ∈ xs := List.mem_filter.mpr ⟨by simp [anchors], by simpa using sx.1⟩
+    let y := xs.max (List.ne_nil_of_mem lo)
+    have hy : y ∈ xs := List.max_mem _
+    obtain ⟨mem, lower⟩ := List.mem_filter.mp hy
+    have yx : y ≤ x := of_decide_eq_true lower
+    have bound : -2147483648 ≤ y := List.le_max_of_mem lo
+    let j := if k = x then y else y+1
+    refine ⟨y, j, probe_mem mem ?_ ?_ ?_, ?_, ?_⟩
+    · unfold Signed; omega
+    · unfold Signed j; split <;> omega
+    · unfold j; split <;> omega
+    · unfold SameOrder j; split <;> omega
+    intro c hc n rhs
+    have greatest (t : Int) (atAnchor : t = n ∨ t = n-1 ∨ t = n+1) (le : t ≤ x) : t ≤ y :=
+      List.le_max_of_mem (l := xs) (List.mem_filter.mpr ⟨nearby hc rhs atAnchor, decide_eq_true le⟩)
+    have a := greatest n (by omega)
+    have b := greatest (n+1) (by omega)
+    unfold SameOrder
+    omega
+
+private def eval (c : Clause) (x key : Int) : Bool :=
+  let y := match c.rhs with | .key => key | .literal n => n
+  match c.op with
+  | .eq => x == y
+  | .ne => x != y
+  | .lt => x < y
+  | .le => x ≤ y
+  | .gt => x > y
+  | .ge => x ≥ y
+
+private theorem count_eq (cs : List Clause) (xs : List Int) (k : Int) :
+    count cs xs k = xs.countP (fun x => cs.all (fun c => eval c x k)) := rfl
+
+private theorem eval_agrees (c : Clause) {x k y j : Int}
+    (key : SameOrder x k y j) (lit : ∀ n, c.rhs = .literal n → SameOrder x n y n) :
+    eval c x k = eval c y j := by
+  rcases c with ⟨op, rhs⟩
+  cases rhs with
+  | key =>
+    unfold SameOrder at key
+    cases op <;> apply Bool.eq_iff_iff.mpr <;> simp [eval] <;> omega
+  | literal n =>
+    have h := lit n rfl
+    unfold SameOrder at h
+    cases op <;> apply Bool.eq_iff_iff.mpr <;> simp [eval] <;> omega
+
+private theorem same_count (cs : List Clause) {x k y j : Int}
+    (h : ∀ c ∈ cs, eval c x k = eval c y j) : count cs [x] k = count cs [y] j := by
+  have same : (cs.all fun c => eval c x k) = (cs.all fun c => eval c y j) := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [List.all_eq_true]
+    exact ⟨fun hx c hc => (h c hc) ▸ hx c hc, fun hy c hc => (h c hc).symm ▸ hy c hc⟩
+  simp only [count_eq, List.countP_singleton, same]
+
+/-- Pairwise agreement on the generated probes implies equal counts on
+    every signed input, even for arbitrary list lengths and duplicates. -/
+theorem probes_complete (a b : List Clause)
+    (agree : ∀ p ∈ probes (a ++ b), count a [p.1] p.2 = count b [p.1] p.2)
+    (xs : List Int) (k : Int) (sx : ∀ x ∈ xs, Signed x) (sk : Signed k) :
+    count a xs k = count b xs k := by
+  rw [count_eq, count_eq]
+  apply List.countP_congr
+  intro x hx
+  obtain ⟨y,j,mem,key,lit⟩ := representative (a ++ b) x k (sx x hx) sk
+  have same : count a [x] k = count b [x] k := by
+    calc
+      count a [x] k = count a [y] j := same_count a fun c hc =>
+        eval_agrees c key (lit c (List.mem_append_left b hc))
+      _ = count b [y] j := agree (y,j) mem
+      _ = count b [x] k := (same_count b fun c hc =>
+        eval_agrees c key (lit c (List.mem_append_right a hc))).symm
+  simp only [count_eq, List.countP_singleton] at same
+  grind only
+
+private theorem probe_signed {cs : List Clause} {p : Int × Int} (hp : p ∈ probes cs) :
+    Signed p.1 ∧ Signed p.2 := by
+  unfold probes at hp
+  obtain ⟨x,hx,h⟩ := List.mem_flatMap.mp hp
+  obtain ⟨k,hk,rfl⟩ := List.mem_map.mp h
+  have a := (List.mem_filter.mp (List.mem_eraseDups.mp hx)).2
+  have b := (List.mem_filter.mp (List.mem_eraseDups.mp hk)).2
+  change (decide (-2147483648 ≤ x) && decide (x ≤ 2147483647)) = true at a
+  change (decide (-2147483648 ≤ k) && decide (k ≤ 2147483647)) = true at b
+  simpa [Signed] using And.intro a b
+
+/-- Exact coverage of the singleton search for two custom count filters.
+    The user-facing return comparison wraps the two counts in Option.some. -/
+theorem no_mismatch_iff (a b : List Clause) :
+    ((probes (a ++ b)).find? fun (x,k) => some (count a [x] k) != some (count b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k → count a xs k = count b xs k := by
+  rw [List.find?_eq_none]
+  constructor
+  · intro h
+    apply probes_complete
+    rintro ⟨x,k⟩ mem
+    simpa using h (x,k) mem
+  · intro h p mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    have same := h [p.1] p.2 (by simpa using hx) hk
+    cases p
+    simpa using same
+
+end Theseus.Terminal.Query.CountWhere.Coverage
