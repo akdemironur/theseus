@@ -1,6 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(Extrema LANGUAGES CXX)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-add_library(extrema STATIC extrema.cpp)
-target_compile_features(extrema PRIVATE cxx_std_20)

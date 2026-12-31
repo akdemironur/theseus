@@ -1,6 +1,0 @@
-[
-  {"xs": [0,1,0,1], "expected": 0},
-  {"xs": [], "expected": 0},
-  {"xs": [8], "expected": 0},
-  {"xs": [7,-3,8,-3], "expected": 1}
-]

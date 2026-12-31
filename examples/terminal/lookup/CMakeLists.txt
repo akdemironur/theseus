@@ -1,6 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(Lookup LANGUAGES CXX)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-add_library(lookup STATIC lookup.cpp)
-target_compile_features(lookup PRIVATE cxx_std_20)

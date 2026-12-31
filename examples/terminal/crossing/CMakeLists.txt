@@ -1,6 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(Crossing LANGUAGES CXX)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-add_library(crossing STATIC crossing.cpp)
-target_compile_features(crossing PRIVATE cxx_std_20)

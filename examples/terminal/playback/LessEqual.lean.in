@@ -1,3 +1,0 @@
-def Claim (p : Program) := observed p 7 7 1 ∧ ¬ Query p first
-
-end App
