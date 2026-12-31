@@ -134,8 +134,8 @@ The installed SDK also supports [CTest](docs/QueryContracts.md#run-from-ctest).
 After `find_package(Theseus CONFIG REQUIRED)`, register a test with
 `theseus_check_change(search LOCK "${REVIEWED_LOCK}")`.
 
-To [find a starting point in a C++ file](docs/TerminalAPI.md#find-a-starting-point-in-a-c-file),
-run `theseus catalog --tu src/readings.cpp --json` in an existing build.
+Run `theseus catalog --project --json` to [rank candidate loops across a build](docs/TerminalAPI.md#rank-candidates-across-a-project).
+For one file use `theseus catalog --tu src/readings.cpp --json`.
 Each supported loop gets an interview command and preview arguments.
 The catalog leaves project files unchanged.
 

@@ -46,20 +46,21 @@ private def candidate (entry : Json) (build : String) (decl : Json) (translateBo
     return skip "signature" "No named array contract for this signature."
   try
     let fn ← translateBody
-    let (roles,slots,flag,names) ← if readOnly then do
+    let (roles,slots,paths,flag,names) ← if readOnly then do
       let (plan,roles) ← Query.discoverLayout fn
       let ops := if plan.arg.isEmpty then Query.sliceModes else Query.keyedModes
       let flag := if plan.arg.isEmpty then "--infer-slice" else "--infer-keyed"
-      pure (roles,plan.slots,flag,ops.map (·.name))
+      pure (roles,plan.slots,plan.paths.length,flag,ops.map (·.name))
     else do
       let (plan,roles) ← Transform.discoverLayout fn
-      pure (roles,plan.slots,"--infer-transform",mutableKinds.map (·.name))
+      pure (roles,plan.slots,plan.paths.length,"--infer-transform",mutableKinds.map (·.name))
     let selection := Project.selectionArguments entry decl build
     let spec := if readOnly then [] else selection
     return decl.mergeObj (obj [("supported",toJson true),
       ("family",js (if readOnly then "query" else "transform")),
       ("profile",js (if readOnly then "semantic" else "library")),
-      ("roles",toJson roles), ("slots",toJson slots), ("contracts",toJson names),
+      ("roles",toJson roles), ("slots",toJson slots), ("symbolicPaths",toJson paths),
+      ("contracts",toJson names),
       ("interview",js flag), ("argv",toJson (["theseus","spec",flag,"--json"] ++ spec)),
       ("previewArguments",toJson (["--preview",flag] ++ selection))])
   catch e =>
@@ -67,18 +68,105 @@ private def candidate (entry : Json) (build : String) (decl : Json) (translateBo
     unless ["unsupported","ambiguous","missing_input","invalid_input"].contains (str err "status") do throw e
     return skip "layout" (str err "message")
 
-def forUnit (path : Option String) (unit : String) (index : Option Nat) : IO Json := do
-  let entry ← Database.selectEntry path (some unit) index none
-  let before ← Database.evidence entry
+private def inspectUnit (entry : Json) (evidence : IO Json) : IO Json := do
+  let before ← evidence
   let build ← sha before.compress
   let items ← Frontend.Project.mapDefinitions entry (candidate entry build)
-  unless (← Database.evidence entry) == before do reject "stale" "Build changed during catalog discovery"
+  unless (← evidence) == before do reject "stale" "Build changed during catalog discovery"
   let count := (items.filter fun item => field item "supported" == toJson true).size
   return status "candidates" [("entry",entry), ("build",js build), ("candidates",.arr items),
     ("count",toJson items.size), ("compatible",toJson count),
     ("message",js s!"{count} of {items.size} definitions have a supported layout. No proof has been checked.")]
 
+def forUnit (path : Option String) (unit : String) (index : Option Nat) : IO Json := do
+  let entry ← Database.selectEntry path (some unit) index none
+  inspectUnit entry (Database.evidence entry)
+
+private def scanUnit (choice : Json) (prepare : IO (Json × IO Json)) :
+    IO (Json × Array Json) := do
+  let label := obj [("index",field choice "index"), ("file",field choice "file")]
+  try
+    let (entry,evidence) ← prepare
+    let result ← inspectUnit entry evidence
+    let (tasks,skipped) := (rows result "candidates").partition fun row =>
+      field row "supported" == toJson true
+    let unit := (without result ["candidates","entry","message"]).mergeObj label
+    return (unit.setObjVal! "skipped" (.arr skipped),tasks)
+  catch e =>
+    let err := diagnostic e
+    if str err "status" == "stale" then throw e
+    return (label.mergeObj (obj [("status",field err "status"), ("message",field err "message")]),#[])
+
+private structure Priority where
+  paths : Nat
+  slots : Nat
+  file : String
+  line : Nat
+  column : Nat
+  signature : String
+  index : Nat
+  deriving Ord
+
+private def priority (row : Json) : Priority :=
+  ⟨num row "symbolicPaths",num row "slots",str row "file",num row "line",
+    num row "column",str row "signature",num row "entryIndex"⟩
+
+private def occupiedTargets : IO (Std.HashSet String) := do
+  let mut names : Std.HashSet String := {}
+  if ← configFile.pathExists then
+    let cfg ← read configFile
+    for key in ["targets","targetEntries"] do
+      for (name,_) in pairs (field cfg key) do names := names.insert name
+  let dir : System.FilePath := "verification"
+  if ← dir.isDir then
+    for item in ← dir.readDir do names := names.insert item.fileName
+  return names
+
+private def taskName (occupied : Std.HashSet String) (item : Json) (index ordinal : Nat) : String := Id.run do
+  let stem := (str item "qualified").toList.take 48 |>.map fun c => if c.isAlphanum then c else '_'
+  let base := s!"proof_{String.ofList stem}_{index}_{ordinal}"
+  if !occupied.contains base then return base
+  for n in [:occupied.size] do
+    let name := s!"{base}_v{n+2}"
+    if !occupied.contains name then return name
+  return base
+
+/-- Preserve duplicate and header definitions under every compile command.
+    Rank by planner costs. Neither the ranking nor a layout is proof evidence. -/
+def forProject (path : Option String) : IO Json := do
+  let (db,results) ← Database.mapEntries path scanUnit
+  let occupied ← occupiedTargets
+  let mut count := 0
+  let mut failed := 0
+  let mut tasks := #[]
+  for (unit,items) in results do
+    if str unit "status" != "candidates" then failed := failed + 1
+    count := count + num unit "count"
+    let index := num unit "index"
+    for item in items, ordinal in [:items.size] do
+      let target := taskName occupied item index ordinal
+      tasks := tasks.push <| item.mergeObj (obj [
+        ("entryIndex",toJson index), ("build",field unit "build"), ("target",js target)])
+  let keyed := tasks.map fun task => (priority task,task)
+  let sorted := keyed.qsort (fun a b => compare a.1 b.1 == .lt)
+  let ranked := sorted.mapIdx fun i (_,task) => task.setObjVal! "rank" (toJson (i + 1))
+  return status "candidates" [
+    ("scope",js "project"), ("database",js db.toString),
+    ("complete",toJson (failed == 0)), ("failed",toJson failed),
+    ("count",toJson count), ("compatible",toJson ranked.size),
+    ("ordering",toJson ["symbolicPaths","slots","file","line","column","signature","entryIndex"]),
+    ("units",.arr (results.map Prod.fst)), ("tasks",.arr ranked),
+    ("message",js s!"{ranked.size} of {count} definitions have a supported layout. {failed} of {results.size} build entries failed. No proof has been checked.")]
+
 def display (answer : Json) : IO Unit := do
+  if str answer "scope" == "project" then
+    for unit in rows answer "units" do
+      if str unit "status" != "candidates" then
+        IO.println s!"  entry {num unit "index"}  {str unit "file"}  {str unit "status"}  {str unit "message"}"
+    for task in rows answer "tasks" do
+      IO.println s!"  {num task "rank"}. {str task "signature"}  entry {num task "entryIndex"}  {num task "symbolicPaths"} paths  {num task "slots"} slots  {str task "interview"}"
+    IO.println "Use catalog --project --json for target names and pinned preview arguments."
+    return
   if str answer "status" == "candidates" then
     for item in rows answer "candidates" do
       let label := if field item "supported" == toJson true then

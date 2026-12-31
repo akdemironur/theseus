@@ -154,6 +154,7 @@ def exercise(root, exe):
     entries = json.loads((root / database).read_text())
     assert len(entries) == len(fixtures)
     totals = {"query": 0, "transform": 0}
+    definitions = {}
     for rel in fixtures:
         found = cli("catalog", "--compile-commands", database, "--tu", rel, "--json",
                     expect="candidates")
@@ -165,6 +166,16 @@ def exercise(root, exe):
             assert row["supported"] and row["family"] == family, (rel, row)
             assert row["contracts"] and set(row["contracts"]) <= contracts.keys()
             totals[family] += 1
+            definitions[entry["index"], row["signature"]] = (found["build"], row)
+    cli("catalog", "--project", "--json", expect="ambiguous", code=1)
+    project = cli("catalog", "--compile-commands", database, "--project", "--json", expect="candidates")
+    assert len(project["units"]) == 17 and project["complete"] and project["failed"] == 0
+    assert project["count"] == project["compatible"] == len(project["tasks"]) == len(definitions)
+    for rank, task in enumerate(project["tasks"], 1):
+        assert task["rank"] == rank
+        build, row = definitions.pop((task["entryIndex"], task["signature"]))
+        assert task["build"] == build and all(task[k] == v for k, v in row.items())
+    assert not definitions
     assert totals == {"query": 51, "transform": 34}, totals
     print(len(entries), "C++ files catalogued", totals)
 

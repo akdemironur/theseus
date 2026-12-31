@@ -26,7 +26,13 @@ infer the selector independently, use its `interview` flag and examples
 from the requirement. The supplied `suggestedExamples` illustrate the
 candidate's own predictions.
 
-When the project is available, use `theseus catalog --tu FILE --json`
+For a codebase without a chosen function, run `theseus catalog --project --json`.
+Inspect `complete`, errors in `units` and ranked `tasks`. Check each selected
+`entryIndex` against the intended build, including macro variants. Use the
+suggested `target` per task. Preserve `--expect-build` through preview and
+registration. If stale, rescan and review the new build.
+
+For a specific file, use `theseus catalog --tu FILE --json`
 to find supported definitions without registering a target. Check
 `entry`, `signature` and `roles`. Run the row's `argv` as an argument
 vector, answer from independent requirements and append its

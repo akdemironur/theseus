@@ -5,10 +5,13 @@ own translation unit. Check the model assumptions before replaying the proof.
 
 ## Choose an entry point in an existing build
 
-Run `theseus catalog --tu src/readings.cpp --compile-commands build/compile_commands.json --json`.
+Start with `theseus catalog --project --compile-commands build/compile_commands.json --json`.
+Check `complete` and inspect failed entries in `units`. Select a task by
+signature and build, using `rank` for a first pass. To narrow discovery to
+one file, replace `--project` with `--tu src/readings.cpp`.
 The [CMake regression](../tests/terminal/catalog_source.py) compiles 17 SDK
-translation units in one object library, then checks the selected entry
-for each file. It finds 51 read-only and 34 mutable layouts without
+translation units in one object library, then checks the project results
+against a separate scan of each file. It finds 51 read-only and 34 mutable layouts without
 writing a target. That measures discovery. To check a specific claim,
 review the input domain and effects with the owner, use `previewArguments`
 and verify the locked implementation.

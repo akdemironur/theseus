@@ -28,6 +28,35 @@ accepting them. A query's null answer excludes that input. A void
 transform's null answer indicates a normal return with the buffer in
 `after`. Only verification checks a concrete implementation.
 
+### Rank candidates across a project
+
+Run `theseus catalog --project --compile-commands build/compile_commands.json --json`
+at the project root. Omit the path if exactly one default database exists.
+The scan writes no targets and returns `status: "candidates"` with
+`scope: "project"`.
+
+- Check `complete` first. A partial scan still exits successfully. Each
+  failed entry has an index, file, status and message in `units`.
+  `failed` counts these entries. An unreadable or structurally invalid
+  database fails the command.
+- Each successful unit lists its `build` digest, `count` of definitions,
+  `compatible` count and `skipped` definitions with reasons. Project totals
+  sum the successful entries. A declaration can have several tasks when
+  compiled under different flags or included by several units.
+- `tasks` contains one row per supported layout. `entryIndex` points into
+  `units`. The planner's loop path count (`symbolicPaths`) and private slot
+  count (`slots`) determine the order, then source location, signature and
+  build index break ties. Rank starts at one. Early exits can have separate
+  obligations, so rank does not predict proof success.
+- Run the selected row's `argv` and supply answers from the requirement.
+  Use its suggested `target` and append `previewArguments` to
+  `theseus start --target NAME --examples FILE --json`. Review the statement,
+  then remove only `--preview` to register it and run `theseus check --target NAME`.
+  The name is a suggestion, with no reservation until registration.
+
+The [multi-configuration regression](../tests/terminal/catalog_project.py)
+takes a header definition through this workflow, including a Lean check.
+
 ### Find a starting point in a C++ file
 
 In a project with a compilation database, run
