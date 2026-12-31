@@ -27,6 +27,17 @@ the project's flags, defines and include paths. Run from the project root.
 Use `theseus doctor --json` for missing dependencies. Pass
 `--compile-commands PATH`, `--tu FILE` and `--entry INDEX` as needed.
 
+For a writable int array, [preview an in-place contract](../../docs/Terminal.md#verify-an-in-place-transformation)
+with `start --transform NAME`. Choose `reverse` for a complete reversal,
+`remove-key` for a stable prefix of nonmatches with the original suffix,
+or `partition-lt` for a permutation split at the first value at least
+the key. Either side may be empty. Check the argument roles, allocated
+range even at length zero, slot budget and permitted writes. Omit query
+examples and archives. Review the statement, lock and run
+`verify --expect-lock DIGEST` for the library profile. If the requirement
+calls for semantic `trust`, report that the generated proof has a different
+boundary.
+
 For a read-only int array and length, try `theseus spec --infer-slice --json`
 to select among 46 pair, order, run, extremum and contiguous sum contracts. Follow
 `question.xs` for up to four answers or label `batchInputs` in one pass.

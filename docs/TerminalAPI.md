@@ -64,6 +64,19 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
 | `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
 
+For [mutable slices](Terminal.md#verify-an-in-place-transformation), pass
+`--transform reverse`, `--transform remove-key` or `--transform partition-lt`
+to `start` or `generate`. Both `preview` and `generated` report
+`contract.family = "transform"`, `profile = "library"`, `name`, `roles`,
+`parameters`, `slots`, `domain` and a human-readable `objective` in the
+`contract` object. Check the exact predicate in the preview's `spec`.
+Use one selector. Combining a transformation with a query selector,
+`--examples`, `--from-query` or `--apply` returns `invalid_input`. Unsupported
+signatures and loop layouts return `unsupported` before registration.
+A differing author file returns `conflict`. Require `verified` from
+`verify --expect-lock DIGEST` and check `boundary.profile = "library"`.
+These statements do not support `trust`, `check-change` or query archives.
+
 `spec` accepts zero or one `--examples FILE`. The automatic interview
 returns `decision: unique` or `ambiguous`. For ambiguity, `question.answers` maps
 each possible `expected` to its remaining `contracts`. The largest group

@@ -17,6 +17,8 @@ Work at the root of a project that exports `compile_commands.json`.
 For a new target, `theseus start --target NAME --tu FILE --function SIGNATURE`
 combines the first three operations below. Add `--preview --json` to
 inspect the selection and both proposed author files without writing them.
+For a writable array, [select a transformation](#verify-an-in-place-transformation)
+to specify both the result and the final contents.
 For a read-only array query, an agent can start from the caller's
 requirements before it reads the implementation. Pick the row matching
 the parameters. The pointer and length can appear in either order.
@@ -72,6 +74,58 @@ The examples guide selection. The proof covers every input allowed by
 the [model and contract](Trust.md). For independent replay, review and
 [lock the statement](QueryContracts.md#start-with-an-existing-project)
 before running `theseus trust --target highs --expect-lock DIGEST`.
+
+## Verify an in-place transformation
+
+A sensor pipeline drops an error code before handing a shorter buffer to
+the next stage. With input `[5,0,7,0]` and error code `0`, the caller
+expects a return of `2` and a buffer of `[5,7,7,0]`. Only the first two
+cells count as data. This implementation also preserves every original
+cell at and after the new end.
+
+Try the [three functions](../examples/terminal/transform/transform.cpp)
+from a fresh directory with the SDK on PATH.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/transform" my-buffer
+cd my-buffer
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target compact --function drop_code --transform remove-key --preview
+# Review the filter, the returned length and the unchanged suffix.
+theseus start --target compact --function drop_code --transform remove-key
+theseus check --target compact
+theseus start --target reverse --function mirror_samples --transform reverse
+theseus start --target split --function split_below --transform partition-lt --preview --json
+```
+
+| Selector | C++ signature | Promise to the caller |
+| --- | --- | --- |
+| `reverse` | `void(int*, int)` | The second argument is the length. The entire slice is reversed. |
+| `remove-key` | `int` result, one `int*` and two `int`s | Return the number kept. The prefix consists of all nonmatches in input order. The suffix equals the original suffix at the same indices. |
+| `partition-lt` | Same parameter types as removal | Return the split index. Preserve every value with its multiplicity. All values before the split are below the key. Every other value is at least the key. Order within each side is unrestricted. |
+
+For keyed transforms the preview reports argument roles in declaration
+order. Here `split_below` takes the key first. Review the inferred length
+and the number of private slots. The planner expects a single supported
+`while` loop with initialized integer locals and a final return for keyed
+functions. A generated file still needs a proof check.
+
+The claim needs an allocated slice even for zero elements, a length up
+to `2147483647` and space for the private slots. It returns ownership of
+the same slice. The function can write throughout it. A promise about the
+final suffix permits intermediate writes there. Review
+`verification/compact/Spec.lean`, run `theseus lock --target compact --json`
+and pass the reviewed digest to
+`theseus verify --target compact --expect-lock DIGEST`.
+The `library` profile replays the project modules with `leanchecker`.
+The semantic `trust` command and query archives require a different profile.
+
+To check a regression, change `!= code` to `== code` in `drop_code`.
+Review the diff from `theseus check --target compact`, accept only the
+translation with `theseus generate --target compact --apply` and run
+`theseus check --target compact --fresh`. The old statement now leaves
+an open goal. An open goal alone does not establish a counterexample.
 
 ## Quickstart
 

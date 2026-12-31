@@ -12,6 +12,7 @@ own translation unit. Check the model assumptions before replaying the proof.
 | Generate both author files for eight query contracts. Review parameter roles explicitly. | [All eight operations, reordered parameters and a deliberately wrong objective](../tests/terminal/query.py) |
 | Ask for an input on which the contracts disagree, including domain membership. Turn the answers into checked Lean statements. | [Question lower bound and separating pair](../tests/terminal/Interview.lean), [decision tree and changed-spec control](../tests/terminal/spec.py) |
 | Require caller memory and an argument stack for every admitted query in the locked claim. | [Caller construction](../Theseus/Framework/ScalarWitness.lean), [zero-space rejection and call observations](../tests/terminal/spec.py) |
+| [Generate a mutable contract](Terminal.md#verify-an-in-place-transformation) with `--transform`. The SDK supplies the loop invariant and ranking search. | [Preview, verify three functions and reject an inverted filter](../tests/terminal/transform.py) |
 
 ## Review changes before retrying a proof
 
