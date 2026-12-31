@@ -11,7 +11,7 @@ signature and build, using `rank` for a first pass. To narrow discovery to
 one file, replace `--project` with `--tu src/readings.cpp`.
 The [CMake regression](../tests/terminal/catalog_source.py) compiles 17 SDK
 translation units in one object library, then checks the project results
-against a separate scan of each file. It finds 51 read-only and 34 mutable layouts without
+against a separate scan of each file. It finds 53 read-only and 34 mutable layouts without
 writing a target. That measures discovery. To check a specific claim,
 review the input domain and effects with the owner, use `previewArguments`
 and verify the locked implementation.
@@ -250,7 +250,7 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 38 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
+distinguish all 40 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
 records, balance extrema and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
 pair each reading with the best starting point available so far.
 The [test](../tests/terminal/excursions.py) independently enumerates all
@@ -265,7 +265,10 @@ also uses a domain exclusion to distinguish binary search from counting.
 
 [First crossings](QueryContracts.md#stop-at-the-first-threshold-crossing)
 combine [partial sums](https://eel.is/c++draft/partial.sum) with
-[first-match search](https://eel.is/c++draft/alg.nonmodifying). Computing
+[first-match search](https://eel.is/c++draft/alg.nonmodifying). Use
+`prefix-eq` to find a return to the starting balance with key zero.
+For `prefix-ne`, an initial run of zeros delays the first departure.
+Computing
 all sums eagerly could overflow after an early hit. The
 [stopping rule](../Theseus/Framework/ScalarStops.lean) proves an update
 before the comparison on each visited iteration. `Audit.appendCall`

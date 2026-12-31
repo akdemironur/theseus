@@ -94,34 +94,53 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record, an initial balance or a window width.
-`theseus spec --infer-keyed --json` distinguishes **38 contracts with
-two questions**. The first input is unsorted, so both binary searches
-exclude it. At width 2 its four sums alternate between −1 and 4.
-Starting at 2 there are three rises, one new high and an eleven-unit
-climb. The second input is sorted with two initial ties. Its negative
-key excludes all window queries.
+`theseus spec --infer-keyed --json` distinguishes **40 contracts with
+two questions**. Find the pair of required answers in the table.
+The first input is unsorted, so both binary searches exclude it.
+At width 2 its four sums alternate between −1 and 7. Starting at 2,
+there are three rises, one new high and a climb of 19 from −10 to 9.
+The second input is sorted. Its running total stays at the key for
+three readings, then rises above it. Its negative key excludes all
+window queries.
 
-| Intended result | `[-6,5,-1,0,4]`, key 2 | `[-2,-2,-1,-1]`, key −2 | Contract | `keyRole` |
+| Intended result | `[-10,9,-2,1,6]`, key 2 | `[-2,0,0,1]`, key −2 | Contract | `keyRole` |
 | --- | ---: | ---: | --- | --- |
-| Count values greater than the key | 2 | 2 | `count-gt` | `comparison` |
-| Count values below the key | 3 | 0 | `count-lt` | `comparison` |
+| Count values equal to the key | 0 | 1 | `count-equal` | `comparison` |
+| Count values different from the key | 5 | 3 | `count-ne` | `comparison` |
+| Count values < key | 3 | 0 | `count-lt` | `comparison` |
+| Count values ≤ key | 3 | 1 | `count-le` | `comparison` |
+| Count values > key | 2 | 3 | `count-gt` | `comparison` |
+| Count values ≥ key | 2 | 4 | `count-ge` | `comparison` |
 | First index with value ≥ key on sorted data | `null` | 0 | `lower-bound` | `comparison` |
-| Count rises since the previous reading | 3 | 1 | `count-rises` | `previous` |
-| Largest rise over any ordered pair | 11 | 1 | `max-rise` | `previous` |
-| Largest drop over any ordered pair | 8 | 0 | `max-drop` | `previous` |
-| Total distance from the target | 18 | 2 | `sum-abs-deviation` | `comparison` |
-| Total motion from the previous reading | 30 | 1 | `total-variation` | `previous` |
+| First index with value > key on sorted data | `null` | 1 | `upper-bound` | `comparison` |
+| Count rises since the previous reading | 3 | 2 | `count-rises` | `previous` |
+| Count falls | 2 | 0 | `count-falls` | `previous` |
+| Count repeats | 0 | 2 | `count-repeats` | `previous` |
+| Count changes | 5 | 2 | `count-changes` | `previous` |
+| Count rises and repeats | 3 | 4 | `count-nondecreasing` | `previous` |
+| Count falls and repeats | 2 | 2 | `count-nonincreasing` | `previous` |
+| Largest rise over any ordered pair | 19 | 3 | `max-rise` | `previous` |
+| Largest drop over any ordered pair | 12 | 0 | `max-drop` | `previous` |
+| Total distance from the target | 28 | 7 | `sum-abs-deviation` | `comparison` |
+| Total motion from the previous reading | 50 | 3 | `total-variation` | `previous` |
 | First index with running sum ≥ key | 4 | 0 | `prefix-ge` | `comparison` |
-| First index with running sum > key | −1 | −1 | `prefix-gt` | `comparison` |
+| First index with running sum > key | 4 | 3 | `prefix-gt` | `comparison` |
 | First index with running sum ≤ key | 0 | 0 | `prefix-le` | `comparison` |
-| First index with running sum < key | 0 | 1 | `prefix-lt` | `comparison` |
-| Count new highs above the prior record | 1 | 1 | `record-high` | `record` |
+| First index with running sum < key | 0 | −1 | `prefix-lt` | `comparison` |
+| First index with running sum = key | −1 | 0 | `prefix-eq` | `comparison` |
+| First index with running sum ≠ key | 0 | 3 | `prefix-ne` | `comparison` |
+| Count new highs above the prior record | 1 | 2 | `record-high` | `record` |
+| Count new lows below the prior record | 1 | 0 | `record-low` | `record` |
 | Count new highs and ties | 1 | 4 | `record-high-or-tie` | `record` |
-| Add the readings to an initial balance | 4 | −8 | `seeded-sum` | `seed` |
-| Lowest balance reached | −4 | −8 | `balance-min` | `seed` |
-| Highest balance reached | 4 | −2 | `balance-max` | `seed` |
+| Count new lows and ties | 1 | 1 | `record-low-or-tie` | `record` |
+| Minimum including the seed | −10 | −2 | `seeded-min` | `seed` |
+| Maximum including the seed | 9 | 1 | `seeded-max` | `seed` |
+| Add the readings to an initial balance | 6 | −3 | `seeded-sum` | `seed` |
+| Multiply the seed by every reading | 2160 | 0 | `seeded-product` | `seed` |
+| Lowest balance reached | −8 | −4 | `balance-min` | `seed` |
+| Highest balance reached | 6 | −2 | `balance-max` | `seed` |
 | Lowest full window sum | −1 | `null` | `window-min` | `width` |
-| Highest full window sum | 4 | `null` | `window-max` | `width` |
+| Highest full window sum | 7 | `null` | `window-max` | `width` |
 | First start with lowest sum | 0 | `null` | `window-argmin-first` | `width` |
 | Last start with lowest sum | 2 | `null` | `window-argmin-last` | `width` |
 | First start with highest sum | 1 | `null` | `window-argmax-first` | `width` |
@@ -136,8 +155,8 @@ sdk=$(dirname "$(dirname "$(command -v theseus)")")
 cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
-[{"xs":[-6,5,-1,0,4],"key":2,"expected":3},
- {"xs":[-2,-2,-1,-1],"key":-2,"expected":1}]
+[{"xs":[-10,9,-2,1,6],"key":2,"expected":3},
+ {"xs":[-2,0,0,1],"key":-2,"expected":2}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
@@ -152,7 +171,10 @@ contains both `{xs,key}` objects. Fill in `expected` from an independent
 requirement. A `null` answer excludes a call. Check the reason carefully,
 since a nonpositive width, unsorted search input or arithmetic overflow
 can exclude calls. Keep each answer with its original input and key
-when reusing examples across releases. The default eight-contract interview is unchanged.
+when reusing examples across releases. The previous 38-contract batch
+leaves two pairs ambiguous in the expanded interview. Answer the next
+question to separate `prefix-ge` from `prefix-eq` or `prefix-lt` from
+`prefix-ne`. The default eight-contract interview is unchanged.
 
 ## Infer a filtered operation from examples
 
@@ -1070,15 +1092,23 @@ balance to 7 or higher. On `[4,-3,6,-4,5]` the first three totals are
 instead return index 4. Both contracts return −1 if the scan ends
 without a hit. The initial zero is never tested.
 
-Ask `theseus spec --infer-crossing --json`. Two single readings with
-threshold zero distinguish the four stopping rules.
+For an exact balance, overshooting the target can change the answer.
+With a target of 7 and entries `[9,-2]`, `prefix-ge` returns 0 and
+`prefix-eq` returns 1. To detect the first departure from a target, use
+`prefix-ne`. On `[7,0,-2,2]` it returns 2 even though the final total is 7.
 
-| Test after each addition | Answer on `[0]` | Answer on `[1]` | Contract |
+Ask `theseus spec --infer-crossing --json`. The two inputs approach
+zero from opposite sides. With a key of zero, the pair of answers
+identifies one of six stopping rules.
+
+| Test after each addition | Answer on `[-1,1]` | Answer on `[1,-1]` | Contract |
 | --- | ---: | ---: | --- |
-| Total ≥ key | 0 | 0 | `prefix-ge` |
+| Total ≥ key | 1 | 0 | `prefix-ge` |
 | Total > key | −1 | 0 | `prefix-gt` |
-| Total ≤ key | 0 | −1 | `prefix-le` |
-| Total < key | −1 | −1 | `prefix-lt` |
+| Total ≤ key | 0 | 1 | `prefix-le` |
+| Total < key | 0 | −1 | `prefix-lt` |
+| Total = key | 1 | 1 | `prefix-eq` |
+| Total ≠ key | 0 | 0 | `prefix-ne` |
 
 ```sh
 sdk=$(dirname "$(dirname "$(command -v theseus)")")
@@ -1090,10 +1120,26 @@ theseus start --target reached --function prefix_ge --infer-keyed --examples cas
 theseus check --target reached
 ```
 
-The [example](../examples/terminal/crossing/crossing.cpp) adds the
+In the same project, prove that a later entry can bring the balance
+back to the exact target. The first two rows select `prefix-eq` within
+`--infer-crossing`. The last row tests the overshoot.
+
+```sh
+cat > exact.json <<'JSON'
+[{"xs":[-1,1],"key":0,"expected":1},
+ {"xs":[1,-1],"key":0,"expected":1},
+ {"xs":[9,-2],"key":7,"expected":1}]
+JSON
+theseus spec --infer-crossing --examples exact.json --json
+theseus start --target exact --function prefix_eq --infer-crossing --examples exact.json
+theseus check --target exact
+```
+
+Each [C++ function](../examples/terminal/crossing/crossing.cpp) adds the
 current element to a signed total, then returns the current index on
-a hit. The proof covers both the hit and every earlier comparison.
-The generated `Audit.first` also explains a miss.
+a hit. The generated `Audit.first` covers the hit, every earlier
+comparison and the case where no total matches. Here is the loop
+from `prefix_ge`.
 
 ```cpp
 int sum = 0;
@@ -1110,10 +1156,14 @@ An addition must fit even if its result would trigger the return.
 Only the values up to and including the hit are added. At threshold
 2147483647, compare these rows from [the examples](../examples/terminal/crossing/cases.json).
 
-| Input | `prefix-ge` | `prefix-gt` |
-| --- | --- | --- |
-| `[2147483647,1]` | 0 | `null` |
-| `[2147483646,2]` | `null` | `null` |
+| Input | `prefix-ge` | `prefix-gt` | `prefix-eq` | `prefix-ne` |
+| --- | --- | --- | --- | --- |
+| `[2147483647,1]` | 0 | `null` | 0 | `null` |
+| `[2147483646,2]` | `null` | `null` | `null` | 0 |
+
+The two rows show why `diff-query` reports `incomparable` when
+switching between `prefix-eq` and `prefix-ne`. On each row only one
+comparison stops before the overflowing addition.
 
 Changing `>=` to `>` loses an admitted call. `diff-query` reports
 `narrower` and shows a domain witness as well as a changed return

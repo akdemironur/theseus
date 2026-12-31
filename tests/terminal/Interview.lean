@@ -506,7 +506,7 @@ theorem crossing_answer_iff (mode : QueryBridge.Crossing) (xs : List Int) (key z
 theorem crossing_one_insufficient (xs : List Int) (key : Int) :
     ¬(crossings.map (·.answer xs key)).Nodup := by
   let f := fun mode => (Operation.crossing mode).answer xs key
-  change ¬[f .ge, f .gt, f .le, f .lt].Nodup
+  change ¬[f .ge, f .gt, f .le, f .lt, f .eq, f .ne].Nodup
   suffices collision : f .ge = f .gt ∨ f .ge = f .le ∨ f .le = f .lt by
     rcases collision with h | h | h <;> simp [h]
   unfold f
@@ -525,26 +525,41 @@ theorem crossing_one_insufficient (xs : List Int) (key : Int) :
 
 theorem crossing_batch :
     let answers := crossings.map fun op => crossingInputs.map fun p => op.answer p.1 p.2
-    crossingInputs.map (·.1.length) = [1,1] ∧ answers.Nodup ∧
-      answers = [[some 0, some 0], [some (-1), some 0],
-        [some 0, some (-1)], [some (-1), some (-1)]] := by
+    crossingInputs.map (·.1.length) = [2,2] ∧ answers.Nodup ∧
+      answers = [[some 1, some 0], [some (-1), some 0],
+        [some 0, some 1], [some 0, some (-1)], [some 1, some 1], [some 0, some 0]] := by
   decide +kernel
 
 theorem crossing_stops_before_overflow :
-    crossings.map (·.answer [2147483647,1] 2147483647) = [some 0, none, some 0, none] ∧
-    crossings.map (·.answer [-2147483648,-1] (-2147483648)) = [some 0, none, some 0, none] := by
+    let tied : List (Option Int) := [some 0, none, some 0, none, some 0, none]
+    crossings.map (·.answer [2147483647,1] 2147483647) = tied ∧
+    crossings.map (·.answer [-2147483648,-1] (-2147483648)) = tied ∧
+    crossings.map (·.answer [2147483647,1] 0) = [some 0, some 0, none, none, none, some 0] ∧
+    crossings.map (·.answer [-2147483648,-1] 0) = [none, none, some 0, some 0, none, some 0] := by
   decide +kernel
 
 /-- The unsorted probe has alternating tied windows. The sorted probe
     separates the search bounds while excluding every window query.
-    Both probes are unchanged from the 34-contract interview. -/
+    Its repeated prefix distinguishes the first departure from a tie. -/
 theorem keyed_batch :
     let answers := fun op : Operation =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)
-    keyedModes.length = 38 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
+    keyedModes.length = 40 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
     (keyedModes.map answers).Nodup ∧
       crossings.map answers =
-        [(some 4, some 0), (some (-1), some (-1)), (some 0, some 0), (some 0, some 1)] := by
+        [(some 4, some 0), (some 4, some 3), (some 0, some 0), (some 0, some (-1)),
+         (some (-1), some 0), (some 0, some 3)] := by
+  decide +kernel
+
+/-- On the previous batch, exact equality mimics the inclusive upper
+    crossing, and departure from equality mimics a strict drop. -/
+theorem previous_crossing_batch :
+    let answers := fun op : Operation =>
+      (op.answer [-6,5,-1,0,4] 2, op.answer [-2,-2,-1,-1] (-2))
+    ((keyedModes.take 38).map answers).Nodup ∧
+      crossings.map answers =
+        [(some 4, some 0), (some (-1), some (-1)), (some 0, some 0), (some 0, some 1),
+         (some 4, some 0), (some 0, some 1)] := by
   decide +kernel
 
 -- Neither earlier batch distinguishes strict from inclusive crossings.
@@ -559,7 +574,8 @@ theorem previous_keyed_batch :
       (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [1,-1,0,3] (-1))
     previous.length = 26 ∧
       (legacyCrossings ++ ((none, none) :: (previous ++ distances).map answers)).Nodup ∧
-      crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ∧
+      crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ++
+        [(some (-1), some (-1)), (some 0, some 0)] ∧
       windows.map answers = List.replicate 6 (none, none) := by
   decide +kernel
 
@@ -572,7 +588,8 @@ theorem previous_window_batch :
     previous.length = 28 ∧
       (legacyCrossings ++
         ((none, some 1) :: (none, some 2) :: (previous ++ distances).map answers)).Nodup ∧
-      crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ∧
+      crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ++
+        [(some (-1), some (-1)), (some 0, some 0)] ∧
       (windows.drop 2).map answers =
         [(none, some 1), (none, some 1), (none, some 2), (none, some 2)] := by
   decide +kernel
@@ -613,7 +630,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 84
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 86
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

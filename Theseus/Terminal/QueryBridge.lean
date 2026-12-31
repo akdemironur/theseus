@@ -173,7 +173,7 @@ def Excursion.answer? (kind : Excursion) (xs : List Int) (key : Int) : Option In
   return gaps.foldl max 0
 
 inductive Crossing where
-  | ge | gt | le | lt
+  | ge | gt | le | lt | eq | ne
   deriving BEq
 
 def Crossing.hit (op : Crossing) (key total : Int) : Bool :=
@@ -182,6 +182,8 @@ def Crossing.hit (op : Crossing) (key total : Int) : Bool :=
   | .gt => total > key
   | .le => total ≤ key
   | .lt => total < key
+  | .eq => decide (total = key)
+  | .ne => decide (total ≠ key)
 
 /-- Only the additions through the first hit execute. Compute with
     mathematical integers first, then check that exact prefix. -/

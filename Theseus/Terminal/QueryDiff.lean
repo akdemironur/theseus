@@ -79,6 +79,15 @@ private def admitsAllSigned : Operation → Bool
   | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => true
   | _ => false
 
+/-- A comparison depends only on whether the total is below, at or
+    above the key. A broader hit test can only shorten the checked prefix. -/
+private def crossingImplies (a b : QueryBridge.Crossing) : Bool :=
+  [-1, 0, 1].all fun z => !a.hit 0 z || b.hit 0 z
+
+private theorem crossingImplies_sound (a b : QueryBridge.Crossing) (key total : Int) :
+    crossingImplies a b → a.hit key total → b.hit key total := by
+  cases a <;> cases b <;> simp +decide [QueryBridge.Crossing.hit] <;> omega
+
 /-- An inversion separates sorted and unsorted domains. A key just
     outside the int32 range separates bounded and unbounded modeled
     arguments. The final two probes overflow only the sum and only
@@ -106,11 +115,10 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   -- For a shared direction, both variants check the same additions.
   -- Across unrelated arithmetic families a finite probe set can show
   -- incomparability, but cannot certify containment on its own.
-  -- prefixSafe_weaken makes an inclusive stop at least as safe as
-  -- its strict counterpart. Opposite directions need separate witnesses.
+  -- prefixSafe_weaken applies whenever one hit predicate implies the other.
   let comparable := match before, after with
     | .subarray a _, .subarray b _ => a == b
-    | .crossing a, .crossing b => (a == .ge || a == .gt) == (b == .ge || b == .gt)
+    | .crossing a, .crossing b => crossingImplies a b || crossingImplies b a
     | _, _ => !subarray && !excursion && !window && !filtered && !distance && !crossing
   match lost, gained with
   | some x, some y => return ("incomparable", report x, report y)

@@ -71,7 +71,7 @@ def exercise(root, exe):
         "apply(int *, int)": ("reverse", ["data", "length"], 5, 13),
         "apply(int *, int, int)": ("remove-key", ["data", "length", "key"], 5, 12),
         "apply(int, int *, int)": ("index-prefix", ["key", "data", "length"], 4, 9),
-        "apply(const int *, int, int)": ("count-equal", ["data", "length", "key"], 5, 38),
+        "apply(const int *, int, int)": ("count-equal", ["data", "length", "key"], 5, 40),
         "apply(int, const int *)": ("adjacent-equal", ["length", "data"], 3, 46),
     }
     unsupported = {
@@ -176,7 +176,7 @@ def exercise(root, exe):
         build, row = definitions.pop((task["entryIndex"], task["signature"]))
         assert task["build"] == build and all(task[k] == v for k, v in row.items())
     assert not definitions
-    assert totals == {"query": 51, "transform": 34}, totals
+    assert totals == {"query": 53, "transform": 34}, totals
     print(len(entries), "C++ files catalogued", totals)
 
 

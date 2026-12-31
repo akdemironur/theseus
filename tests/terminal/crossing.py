@@ -1,6 +1,6 @@
 """Infer first prefix crossings and check overflow only through the first hit."""
 from collections import defaultdict
-from itertools import accumulate, product
+from itertools import accumulate, permutations, product
 import json
 import operator
 import os
@@ -15,7 +15,8 @@ from overflow import HI, LO
 
 
 OPS = {"prefix-ge": operator.ge, "prefix-gt": operator.gt,
-       "prefix-le": operator.le, "prefix-lt": operator.lt}
+       "prefix-le": operator.le, "prefix-lt": operator.lt,
+       "prefix-eq": operator.eq, "prefix-ne": operator.ne}
 
 
 def predictions(xs, key):
@@ -59,14 +60,14 @@ def exercise(root, exe):
     cases = root / "cases.json"
     examples = ["--examples", cases.name]
     infer = "--infer-crossing"
-    batch = [dict(xs=[0], key=0), dict(xs=[1], key=0)]
+    batch = [dict(xs=[-1, 1], key=0), dict(xs=[1, -1], key=0)]
     choices = {}
 
     def visit(options, rows):
         if rows:
             cases.write_text(json.dumps(rows))
         data = cli("spec", infer, *(examples if rows else []))
-        assert data["considered"] == 4 and set(data["candidates"]) == options
+        assert data["considered"] == len(OPS) and set(data["candidates"]) == options
         if len(options) == 1:
             name, = options
             assert data["decision"] == "unique" and data["keyRole"] == "comparison"
@@ -93,6 +94,13 @@ def exercise(root, exe):
 
     visit(set(OPS), [])
     assert choices.keys() == OPS.keys()
+    # Existing answers to the old singletons become ambiguous when the
+    # new predicates agree with the original ones on ties and rises.
+    for old, new in (("prefix-le", "prefix-eq"), ("prefix-gt", "prefix-ne")):
+        rows = [dict(xs=[x], key=0, expected=predictions([x], 0)[old]) for x in (0, 1)]
+        cases.write_text(json.dumps(rows))
+        pending = cli("spec", infer, *examples)
+        assert set(pending["candidates"]) == {old, new} and pending["question"]["maxRemaining"] == 1
     for extra in [[infer], ["--infer-keyed"], ["--infer-distance"], ["--contract", "prefix-ge"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     # A hit skips arithmetic on the suffix but the full input still has an int ABI.
@@ -117,7 +125,8 @@ def exercise(root, exe):
     inputs = [([0, 1, -1], 0), ([0], 0), ([1], 0), ([4, -3, 6, -4, 5], 7),
               ([], 0), ([-3, 1, 2], 1), ([HI, 1], HI), ([HI - 1, 2], HI),
               ([LO, -1, 1], 0), ([LO, -1], LO), ([LO + 1, -2], LO),
-              ([HI, 1, -1], 0), ([3, -1, -5, 10], -3), ([1, HI - 1, 1], HI)]
+              ([HI, 1, -1], 0), ([3, -1, -5, 10], -3), ([1, HI - 1, 1], HI),
+              ([8, -5, 4, -4], 3), ([3, 0, 0, -2, 2], 3), ([HI, 0, 1, -1], HI)]
     for name in OPS:
         choice = choices[name]
         rows = [dict(xs=xs, key=k, expected=predictions(xs, k)[name]) for xs, k in inputs]
@@ -129,7 +138,7 @@ def exercise(root, exe):
         assert cli("spec", *choice["arguments"])["objective"] == choice["objective"]
         faults = {i: f for i, (xs, k) in enumerate(inputs) if (f := overflow(name, xs, k))}
         assert faults.keys() == {i for i, row in enumerate(rows) if row["expected"] is None}
-        for i in [1, 4, 6, 7, 8, 9, 10, 11, 13]:
+        for i in [1, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16]:
             wrong = -1 if i in faults else None
             if i == 1:
                 wrong = -1 if rows[i]["expected"] == 0 else 0
@@ -165,16 +174,27 @@ def exercise(root, exe):
             assert (f"theorem Audit.call{i} " in proof) == (row["expected"] is not None)
         cli("check", *target, expect="checked")
 
-    for before, after in [("prefix_ge", "prefix_gt"), ("prefix_le", "prefix_lt")]:
-        delta = cli("diff-query", "--before", f"verification/{before}/Spec.lean",
-                    "--after", f"verification/{after}/Spec.lean", expect="query_changed", code=1)
-        assert delta["domain"] == "narrower" and delta["returnComparison"] == "different"
-        for field in ["domainWitness", "returnWitness"]:
+    # A predicate that stops on more signs admits more inputs because
+    # arithmetic after the first hit is never checked. Check both
+    # witnesses whenever neither set of stopping signs contains the other.
+    stops = {name: {x for x in [-1, 0, 1] if op(x, 0)} for name, op in OPS.items()}
+    for before, after in permutations(OPS, 2):
+        delta = cli("diff-query", "--before", f"verification/{before.replace('-', '_')}/Spec.lean",
+                    "--after", f"verification/{after.replace('-', '_')}/Spec.lean",
+                    expect="query_changed", code=1)
+        domain = ("narrower" if stops[before] > stops[after] else
+                  "wider" if stops[before] < stops[after] else "incomparable")
+        assert delta["domain"] == domain and delta["returnComparison"] == "different", (before, after, delta)
+        assert (delta["reverseDomainWitness"] is not None) == (domain == "incomparable")
+        excluded = {"domainWitness": "before" if domain == "wider" else "after", "returnWitness": None}
+        if domain == "incomparable":
+            excluded["reverseDomainWitness"] = "before"
+        for field, missing in excluded.items():
             w = delta[field]
             predicted = predictions(w["xs"], w["key"])
-            assert predicted[before.replace("_", "-")] == w["before"] is not None
-            assert predicted[after.replace("_", "-")] == w["after"] != w["before"]
-            assert (w["after"] is None) == (field == "domainWitness")
+            assert predicted[before] == w["before"] != w["after"] == predicted[after]
+            assert (w["before"] is None) == (missing == "before")
+            assert (w["after"] is None) == (missing == "after")
 
     cli("start", "--target", "wrong", "--function", "prefix_ge",
         "--contract", "prefix-gt", expect="generated")

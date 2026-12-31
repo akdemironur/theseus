@@ -204,6 +204,8 @@ def Operation.name : Operation → String
   | .crossing .gt => "prefix-gt"
   | .crossing .le => "prefix-le"
   | .crossing .lt => "prefix-lt"
+  | .crossing .eq => "prefix-eq"
+  | .crossing .ne => "prefix-ne"
   | .window .minimum => "window-min"
   | .window .maximum => "window-max"
   | .window (.index mode) => "window-" ++ mode.name
@@ -239,9 +241,12 @@ def excursions : List Operation := [.excursion .rise, .excursion .drop]
 
 def distances : List Operation := [.distance .deviation, .distance .variation]
 
-def crossings : List Operation := [.crossing .ge, .crossing .gt, .crossing .le, .crossing .lt]
+def crossings : List Operation :=
+  [.crossing .ge, .crossing .gt, .crossing .le, .crossing .lt, .crossing .eq, .crossing .ne]
 
-def crossingInputs : List (List Int × Int) := [([0],0), ([1],0)]
+/-- Approach zero from each side. The two sums give a first hit
+    at index zero, at index one, or no hit for each comparison. -/
+def crossingInputs : List (List Int × Int) := [([-1,1],0), ([1,-1],0)]
 
 def distanceProbe : List Int × Int := ([-2,0], 1)
 
@@ -371,6 +376,8 @@ private def crossingPredicate (mode : QueryBridge.Crossing) : String :=
     | .gt => ">"
     | .le => "≤"
     | .lt => "<"
+    | .eq => "="
+    | .ne => "≠"
   s!"(fun total => decide (total {op} key))"
 
 private def crossingIndex (mode : QueryBridge.Crossing) : String :=

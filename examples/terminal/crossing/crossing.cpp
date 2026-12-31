@@ -37,3 +37,27 @@ int prefix_lt(const int *p, int n, int key) {
     }
     return -1;
 }
+
+// Overshooting the target is not a hit. A later debit can bring the sum back.
+int prefix_eq(int key, const int *p, int n) {
+    int i = 0;
+    int sum = 0;
+    while (i < n) {
+        sum += p[i];
+        if (sum == key) return i;
+        ++i;
+    }
+    return -1;
+}
+
+// Report the first departure, even if the final total equals the target.
+int prefix_ne(int key, const int *p, int n) {
+    int i = 0;
+    int sum = 0;
+    while (i < n) {
+        sum += p[i];
+        if (sum != key) return i;
+        ++i;
+    }
+    return -1;
+}

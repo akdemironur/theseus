@@ -7,7 +7,7 @@ families. The existing interpreter and `theseus import` keep their own syntax.
 ## Discover named contracts
 
 Run `theseus catalog --json` in any directory. It returns `suggestions`,
-a `count` and a `contracts` array. The list covers 38 keyed queries, 46
+a `count` and a `contracts` array. The list covers 40 keyed queries, 46
 queries without a key and 34 in-place transforms. Filters parameterized
 by user-supplied constants are separate. No compilation database is needed.
 
@@ -355,7 +355,7 @@ passes. The refutation itself certifies the expected and observed values.
 on `spec`, `start` and `generate` covers the eight default contracts,
 four signed folds, six transition counts, four record counts, two
 running balance extrema, two ordered differences, two full window sums
-and four window start policies, plus two absolute distance sums and four
+and four window start policies, plus two absolute distance sums and six
 first crossings of a running sum.
 Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
@@ -366,8 +366,8 @@ for an earlier high or low, and `width` for a window size.
 The `roles` array still identifies the parameter as `key`.
 
 [`--infer-crossing`](QueryContracts.md#stop-at-the-first-threshold-crossing)
-offers `prefix-ge`, `prefix-gt`, `prefix-le` and `prefix-lt` with
-`keyRole` of `comparison`. The two `batchInputs` are `[0]` and `[1]`,
+offers `prefix-ge`, `prefix-gt`, `prefix-le`, `prefix-lt`, `prefix-eq` and
+`prefix-ne` with `keyRole` of `comparison`. The two `batchInputs` are `[-1,1]` and `[1,-1]`,
 each with key zero. The answer is a zero-based inclusive endpoint or
 −1 on a miss. Use `null` if an addition overflows before or at the
 first match. Later additions cannot cause an exclusion.

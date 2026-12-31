@@ -187,6 +187,18 @@ private def reachStmt := (refutation? reaches "reach" [0] 0 0 (-1) true (crossin
 #guard refutation? reaches "reach" [2147483646,2] 2147483647 1 (-1) true (crossing := some .ge) == none
 #guard (proof true (crossing := some .ge)).contains "theorem Audit.empty : ReturnsOn [] 0 (-1)"
 
+-- A return from an overshoot and departure after a tie use different
+-- first-hit conditions. The archived predicate must survive replay.
+private def exactSum := Query.renderSpec ⟨.crossing .eq, []⟩ 5 ".num key, .ptr a, .num xs.length"
+private def depart := Query.renderSpec ⟨.crossing .ne, []⟩ 5 ".num key, .ptr a, .num xs.length"
+private def exactStmt := (refutation? exactSum "hit" [8,-5] 3 1 0 true (crossing := some .eq)).getD ""
+private def departStmt := (refutation? depart "hit" [3,0,1] 3 2 0 true (crossing := some .ne)).getD ""
+#guard witness? exactSum "hit" exactStmt true (crossing := some .eq) == some ([8,-5],3,1,0)
+#guard witness? depart "hit" departStmt true (crossing := some .ne) == some ([3,0,1],3,2,0)
+#guard witness? exactSum "hit" exactStmt true (crossing := some .ne) == none
+#guard witness? depart "hit" departStmt true (crossing := some .eq) == none
+#guard refutation? depart "hit" [2147483647,1] 2147483647 1 0 true (crossing := some .ne) == none
+
 private def motion := Query.renderSpec ⟨.distance .variation, []⟩ 6 ".ptr a, .num xs.length, .num key"
 private def motionStmt :=
   (refutation? motion "motion" [-2,0] 1 5 4 true (distance := some .variation)).getD ""

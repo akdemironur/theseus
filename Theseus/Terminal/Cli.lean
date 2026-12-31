@@ -22,7 +22,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus catalog --tu FILE [--compile-commands PATH] [--entry INDEX]   find eligible array loops
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]             narrow query contracts before import
-    Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 38 contracts.
+    Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 40 contracts.
     Use --infer-crossing for the first index where a running sum reaches or passes a threshold.
     Use --infer-distance for total absolute deviation from a fixed target or total motion since a previous reading.
     Use --infer-window for the minimum or maximum full-window sum or its first or last start.

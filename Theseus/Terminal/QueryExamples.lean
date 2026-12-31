@@ -280,13 +280,13 @@ def sliceQuestion := tripleQuestion sliceUniform
 def sliceInputs : List (List Int) :=
   sliceUniform ++ [[0,0,1], [0,1,0], [1,0,0]]
 
-/-- Four alternating sums (-1, 4, -1, 4) separate every window answer.
-    This input also distinguishes a new record from a local rise. -/
-def keyedFirst : List Int × Int := ([-6,5,-1,0,4], 2)
+/-- Four alternating sums (-1, 7, -1, 7) separate every window answer.
+    The running total crosses the threshold without ever equaling it. -/
+def keyedFirst : List Int × Int := ([-10,9,-2,1,6], 2)
 
-/-- Two initial ties on sorted data separate the search bounds and
-    distinguish inclusive comparisons. The negative width excludes windows. -/
-def keyedSecond : List Int × Int := ([-2,-2,-1,-1], -2)
+/-- Sorted data separates the search bounds. The running total stays
+    at the key for three steps, then departs. The negative width excludes windows. -/
+def keyedSecond : List Int × Int := ([-2,0,0,1], -2)
 
 def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))

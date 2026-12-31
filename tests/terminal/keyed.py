@@ -40,12 +40,12 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-6, 5, -1, 0, 4], key=2), dict(xs=[-2, -2, -1, -1], key=-2)]
+    batch = [dict(xs=[-10, 9, -2, 1, 6], key=2), dict(xs=[-2, 0, 0, 1], key=-2)]
     names = set(predict([], 0))
     crossings = set(crossing.predictions([], 0))
     indices = set(window_indices.predictions([], 0))
     widths = indices | windows.predictions([], 0).keys()
-    assert len(names) == 38 and len(crossings) == 4 and len(widths) == 6 and len(indices) == 4
+    assert len(names) == 40 and len(crossings) == 6 and len(widths) == 6 and len(indices) == 4
 
     def interview(rows, **kwargs):
         if rows:
@@ -90,19 +90,20 @@ def exercise(root, exe):
             visit([*rows, dict(xs=xs, key=key, expected=expected)], group)
 
     visit([], names)
-    # The 34-contract batch works unchanged. Older two-row files still
-    # select all their original contracts, plus the distance queries.
+    # Older two-row files still select all the original non-crossing
+    # contracts. Two of the 38-contract answers now require a follow-up.
     first = dict(xs=[-2, -2, -1, -1, -1], key=-1)
     batch26 = [first, dict(xs=[1, -1, 0, 3], key=-1)]
     batch28 = [first, dict(xs=[4, 2, 3, 6], key=2)]
+    batch38 = [dict(xs=[-6, 5, -1, 0, 4], key=2), dict(xs=[-2, -2, -1, -1], key=-2)]
+    collisions = {"prefix-ge", "prefix-eq", "prefix-lt", "prefix-ne"}
     for probes, choices in [(batch, names), (batch26, names - widths - crossings),
-                            (batch28, names - indices - crossings)]:
+                            (batch28, names - indices - crossings), (batch38, names - collisions)]:
         for name in sorted(choices):
             rows = [dict(row, expected=predict(**row)[name]) for row in probes]
             unique(interview(rows), name)
 
-    # One more answer resolves both the window tie policies and the
-    # strict versus inclusive crossings that the older probes miss.
+    # One more answer resolves each ambiguity in the older probes.
     def resolve(probes, answers, choices, next_input):
         rows = [dict(row, expected=v) for row, v in zip(probes, answers)]
         pending = interview(rows)
@@ -116,13 +117,15 @@ def exercise(root, exe):
     resolve(batch28, (None, 1), {"window-argmin-first", "window-argmin-last"}, batch[0])
     resolve(batch28, (None, 2), {"window-argmax-first", "window-argmax-last"}, batch[0])
     for old in (batch26, batch28):
-        resolve(old, (-1, 0), {"prefix-ge", "prefix-gt"}, batch[0])
+        resolve(old, (-1, 0), {"prefix-ge", "prefix-gt"}, batch[1])
         resolve(old, (0, -1), {"prefix-le", "prefix-lt"}, batch[1])
+    resolve(batch38, (4, 0), {"prefix-ge", "prefix-eq"}, batch[0])
+    resolve(batch38, (0, 1), {"prefix-lt", "prefix-ne"}, batch[1])
 
-    # At equality, only the strict policies read the overflowing suffix.
+    # At equality, only predicates that reject a tie read the overflowing suffix.
     for name in crossings:
         rows = [dict(row, expected=predict(**row)[name]) for row in batch]
-        expected = None if name in {"prefix-gt", "prefix-lt"} else 0
+        expected = None if name in {"prefix-gt", "prefix-lt", "prefix-ne"} else 0
         rows += [dict(xs=[key, step], key=key, expected=expected)
                  for key, step in [(infer_fold.HI, 1), (infer_fold.LO, -1)]]
         unique(interview(rows), name)
@@ -144,8 +147,8 @@ def exercise(root, exe):
     excluded = dict(batch[0], expected=None)
     bounds = interview([excluded])
     assert set(bounds["candidates"]) == {"lower-bound", "upper-bound"}
-    conflict = interview([excluded, dict(batch[1], expected=1)], expect="inconsistent", code=1)
-    assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {0, 2}
+    conflict = interview([excluded, dict(batch[1], expected=2)], expect="inconsistent", code=1)
+    assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {0, 1}
 
     # A prefix overflow excludes every balance query as well as the final sum.
     for name, key, x, op in [("seeded-sum", infer_fold.HI, 1, "+"),
@@ -184,7 +187,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 38 keyed contracts identified within two questions. Saved examples and binary search checked.")
+    print("All 40 keyed contracts identified within two questions. Saved examples and binary search checked.")
 
 
 if __name__ == "__main__":
