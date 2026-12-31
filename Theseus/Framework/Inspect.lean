@@ -1,4 +1,5 @@
 import Theseus.Framework.Obligations
+import Theseus.Framework.DirectCall
 import Theseus.Framework.Occurrence
 import Lean.LabelAttribute
 import Theseus.Interface.Evidence
@@ -28,50 +29,30 @@ private def details (ty : Lean.Expr) : MetaM Json := do
   let fields (role : String) (args : List (String × Lean.Expr)) : MetaM Json := do
     let rows ← args.mapM fun (key,e) => do pure (key,toJson (← expanded e))
     return Json.mkObj (("role",toJson role) :: rows)
-  -- Observe the optional owner ledger only when present. Importing its
-  -- implementation here would expose the library to unrelated open proofs.
-  let t := ty.consumeMData
-  if t.isAppOf `Theseus.Induction.Valid then
-    if let #[_,_,p,j] := t.getAppArgs then
-      return ← fields "invariant" [("problem",p),("candidate",j)]
-  if t.isAppOf `Theseus.Framework.Automatic.Right then
-    if let #[_,_,p,xs,n,stop,_,b,v,ys,d] := t.getAppArgs then
-      return ← fields "short circuit" [("program",p),("before",xs),("after",ys),("slots",n),
-        ("stop",stop),("choice",b),("value",v),("charge",d)]
-  if t.isAppOf `Theseus.Framework.Automatic.Expression then
-    if let #[_,_,p,xs,n,_,v,ys,d] := t.getAppArgs then
-      return ← fields "expression" [("program",p),("before",xs),("after",ys),("slots",n),
-        ("value",v),("charge",d)]
-  match_expr t with
-  | Logic.RefSpec p name x y z =>
-    fields "reference contract" [("program",p),("requested",← mkAppM ``Logic.refName #[name]),
-      ("input",x),("restored",y),("result",z)]
-  | Logic.Source.Body p id x _ y z =>
-    fields "reference body" [("program",p),("binding",id),("input",x),("restored",y),("result",z)]
+  match_expr ty.consumeMData with
+  | Buffer.Scalar.Run p input env cost _ q =>
+    fields "read-only commands" [("program",p),("input",input),("bindings",env),
+      ("slots",cost),("continuation",q)]
+  | Buffer.Direct.Runs p input env cost xs _ q =>
+    fields "mutable commands" [("program",p),("input",input),("bindings",env),
+      ("slots",cost),("slice",xs),("continuation",q)]
   | Buffer.Contract p key domain cost update =>
     fields "range contract" [("program",p),("requested",key),("domain",domain),
       ("charge",cost),("update",update)]
   | Buffer.Runs p input env cost xs _ q =>
     fields "range commands" [("program",p),("input",input),("bindings",env),
       ("slots",cost),("slice",xs),("continuation",q)]
-  | Activation.Cleaning p _ _ pending queue _ own held q =>
-    fields "cleanup" [("program",p),("exit",pending),("queue",queue),("owned",own),
-      ("private",held),("continuation",q)]
   | Logic.Indexed.Rule _ p _ _ own _ _ post =>
     fields "indexed rule" [("program",p),("owned",own),("exits",post)]
-  | Statement γ p s m own post =>
-    fields "indexed statement" [("program",p),("ghost",γ),("statement",s),
-      ("entry",m),("owned",own),("exits",post)]
   | Logic.Indexed.Expression γ p e m own post =>
     fields "indexed expression" [("program",p),("ghost",γ),("expression",e),
       ("entry",m),("owned",own),("exits",post)]
-  | Take own need frame => fields "extraction" [("owned",own),("required",need),("frame",frame)]
   | Iris.BI.BIBase.Entails _ _ own need => fields "entailment" [("owned",own),("required",need)]
   | _ => fields "premise" []
 
 private def selected (proof : Lean.Expr) (fallback : Json) : MetaM Json := do
   let some key := proof.getAppFn.constName? | return fallback
-  unless [``Definition.refSpec,``Definition.write,``Buffer.implement].contains key do return fallback
+  unless [``Buffer.Scalar.implement,``Buffer.Direct.call,``Buffer.implement].contains key do return fallback
   for arg in proof.getAppArgs do
     let_expr Definition p := ← inferType arg | continue
     let fn ← mkAppM ``Definition.fn #[arg]
@@ -126,8 +107,6 @@ def describe (n : Node) : MetaM Json := n.goal.withContext do
   let c ← source (context (← n.goal.getTag)) ty
   let c ← withTransparency .all do
     match_expr ty.consumeMData with
-    | Statement _ _ stmt _ own _ =>
-      span stmt {c with kind := "statement", resources := (← ppExpr own).pretty}
     | Logic.Indexed.Expression _ _ expr _ own _ =>
       span expr {c with kind := "expression", resources := (← ppExpr own).pretty}
     | _ => pure c

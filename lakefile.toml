@@ -1,7 +1,6 @@
 name = "theseus"
 version = "0.1.0"
-# Build the CLI and the installable proof surface. The complete research
-# corpus, including all translated clients and witnesses, is the Theseus target.
+# Optional studies have their own pinned Lake project in research/.
 defaultTargets = ["theseus", "Theseus.SDK"]
 
 [[lean_lib]]

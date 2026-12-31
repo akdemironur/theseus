@@ -1,44 +1,10 @@
 import Theseus.Framework.DirectCall
 import Theseus.Framework.Counterexample
-import Theseus.Logic.SegmentSound
-import Theseus.Interface.Catalog
-import Theseus.Interface.Cuts
-import Theseus.Interface.View
-import Theseus.Interface.Learn
-import Theseus.Interface.Cursor
-import Theseus.Interface.Queries
-import Theseus.Repairability.Emit
-import Theseus.Repairability.Inhabited
-import Theseus.Logic.Arguments
-import Theseus.ArgumentEvents
-import Theseus.Logic.ManyRules
-import Theseus.Framework
-import Theseus.Framework.IntegralShift
 import Theseus.Framework.Inspect
-import Theseus.Framework.VCMode
-import Theseus.Framework.ScalarInfer
-import Theseus.Framework.ScalarWitness
-import Theseus.Framework.MutableInfer
-import Theseus.Framework.InvokePlan
-import Theseus.Framework.Discover
-import Theseus.Framework.RegionDiscover
-import Theseus.Framework.TransformBoundary
-import Theseus.Framework.CountObservation
-import Theseus.Framework.TransformVoid
-import Theseus.Framework.TransformMap
-import Theseus.Framework.PairCoverage
-import Theseus.Framework.TransformUpdate
-import Theseus.Framework.DiscoverFailure
-import Theseus.Framework.UnaryCall
-import Theseus.Framework.Playback
-import Theseus.Library.Execution
-import Theseus.Library.Ring.Observers
-import Theseus.Library.Direct
 import Theseus.Framework.FieldSteps
+import Theseus.Framework.UnaryCall
 import Theseus.Library.Unique.Asset
-import Theseus.Library.Unique.Target
-import Theseus.Library.Dynamic.Rules
-import Theseus.Logic
-import Theseus.Logic.Normal
+import Theseus.Logic.SegmentSound
 
-/-! Public roots shipped by the SDK. The model builds independently via Theseus.Behavior. -/
+/-! Proof support for ordinary semantic claims. The execution model
+and independent statement checker do not depend on this module. -/

@@ -171,54 +171,27 @@ def Runtime.toolId (rt : Runtime) (strong : Bool) : IO String := do
 private def sdkFiles : List String :=
   let sample (dir : String) (files : List String) :=
     ("CMakeLists.txt" :: files).map fun f => s!"examples/terminal/{dir}/{f}"
-  let proof := ["Proof.lean", "Spec.lean"]
+  let pilot (dir : String) (extras : List String) :=
+    let spec := if ["lower_bound", "release"].contains dir then "Spec.lean" else "Spec.lean.in"
+    (spec :: "Proof.lean" :: "Counterexample.lean" :: extras).map fun f => s!"examples/pilots/{dir}/{f}"
   ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/Trust.lean",
+    "scripts/spec.py", "Theseus/Framework/ArrayView.lean", "examples/pilots/run.py",
     "skills/theseus-verify/SKILL.md", "skills/theseus-verify/agents/openai.yaml",
-    "lib/cmake/Theseus/TheseusConfig.cmake", "lib/cmake/Theseus/TheseusTests.cmake",
-    "examples/interface/decoder.cpp", "tests/repairability/bound.py",
-    "tests/repairability/memory/buffers.cpp"] ++
+    "lib/cmake/Theseus/TheseusConfig.cmake", "examples/library/unique_int.hpp"] ++
   (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map
     fun name => s!"licenses/{name}.txt") ++
-  (["Terminal", "TerminalAPI", "TerminalProof", "TerminalTroubleshooting", "CompilationDatabase",
-    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback", "Repairability", "Trust", "QueryContracts"].map
+  (["Terminal", "TerminalAPI", "TerminalProof", "CompilationDatabase", "Selection", "Tasks", "Trust"].map
     fun name => s!"docs/{name}.md") ++
-  sample "audit" ("flag.cpp" :: proof) ++
-  sample "calendar" (proof ++ ["selector.cpp", "Provider.lean", "check.sh", "caller/Client.lean",
-    "caller/Proof.lean", "caller/Spec.lean", "mutant/Proof.lean"]) ++
-  sample "configuration" (proof ++ ["config.in", "policy.hpp", "selected value.cpp"]) ++
-  sample "lifetime" ("release.cpp" :: proof) ++
-  sample "playback" ["Constant.lean", "Constant.lean.in", "Correct.lean.in", "Evidence.lean",
-    "Intent.lean.in", "LessEqual.lean", "LessEqual.lean.in", "Search.lean", "Strong.lean",
-    "check.sh", "search.cpp"] ++
-  sample "readings" ["readings.cpp", "cases.json", "Reviewed.lean", "demo.py"] ++
-  sample "adjustments" ["adjustments.cpp", "cases.json"] ++
-  sample "lookup" ["lookup.cpp", "cases.json", "intent.json"] ++
-  sample "adjacent" ["adjacent.cpp", "cases.json"] ++
-  sample "balances" ["balances.cpp", "cases.json"] ++
-  sample "subarrays" ["subarrays.cpp", "cases.json"] ++
-  sample "transform" ["transform.cpp", "cases.json"] ++
-  sample "crossing" ["crossing.cpp", "cases.json"] ++
-  sample "distance" ["distance.cpp", "cases.json"] ++
-  sample "windows" ["windows.cpp", "cases.json", "indices.cpp", "indices.json", "first.cpp"] ++
-  sample "excursions" ["excursions.cpp", "cases.json"] ++
-  sample "records" ["records.cpp", "cases.json"] ++
-  sample "extrema" ["extrema.cpp", "cases.json"] ++
-  sample "transitions" ["transitions.cpp", "cases.json"] ++
-  sample "streaks" ["streaks.cpp", "cases.json", "singletons.json"] ++
-  sample "restock" ("restock.cpp" :: proof) ++
-  sample "ring" ("selector.cpp" :: proof) ++
-  sample "search" (["search.cpp", "invariant/Model.lean", "invariant/Proof.lean", "invariant/run.py",
-    "discovery/Proof.lean", "discovery/Summary.lean", "discovery/run.py",
-    "discovery/ends/search.cpp", "discovery/ends/Spec.lean", "discovery/ends/Model.lean",
-    "discovery/ends/Proof.lean",
-    "discovery/binary/Proof.lean", "discovery/binary/Model.lean"] ++
-    ["automatic", "manual", "count"].flatMap
-    fun dir => proof.map fun f => s!"{dir}/{f}") ++
+  sample "configuration" ["config.in", "policy.hpp", "selected value.cpp", "Spec.lean", "Proof.lean"] ++
+  sample "search" ["search.cpp"] ++
   sample "selection" ["client.cpp", "library files/values.hpp"] ++
-  sample "tasks/flag" (proof ++ ["flag.cpp", "tasks.json", "TaskBlue.lean", "TaskExchange.lean",
-    "TaskRed.lean", "TaskWhite.lean"]) ++
-  sample "tasks/stamp" (proof ++ ["main.cpp", "stamp.hpp", "tasks.json", "TaskClient.lean",
-    "TaskProvider.lean", "TaskRepresentation.lean", "TaskStore.lean"])
+  sample "tasks/flag" ["flag.cpp"] ++
+  pilot "lower_bound" [] ++
+  pilot "release" ["CMakeLists.txt","release.cpp","Witness.lean","Ownership.lean","Reset.lean"] ++
+  pilot "reverse" ["CMakeLists.txt","reverse.cpp"] ++
+  pilot "dutch_flag" ["tasks.json","TaskExchange.lean","TaskPreserve.lean"] ++
+  pilot "buffers" ["CMakeLists.txt","copy.cpp"] ++
+  pilot "overlap" ["CMakeLists.txt","move_range.cpp"]
 
 private def Runtime.packageFiles (rt : Runtime) (modelLaws : Bool) : IO (Array (FilePath × FilePath)) := do
   let (_, output) ← rt.probe true modelLaws

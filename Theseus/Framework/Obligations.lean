@@ -1,5 +1,4 @@
-import Theseus.Framework.Conditions
-import Theseus.Framework.ActivationMode
+import Theseus.Framework.Direct
 
 /-! Residual proof obligations. Metadata is local to the Lean goal so
 backtracking, nested tactics and replay do not share a mutable registry.
@@ -87,24 +86,22 @@ def source (c : Context) (goal : Lean.Expr) : MetaM Context := withTransparency 
       headSite ss {c with resources := s!"slice {← short input} {← short xs}, slots {← short n}"}
   | Buffer.Read _ input _ xs e _ =>
       span e {c with resources := s!"slice {← short input} {← short xs}"}
-  | Activation.Body _ _ _ ss _ own held _ =>
-      headSite ss {c with resources := s!"{← short own}, private {← short held}"}
-  | Activation.Cleaning _ _ _ _ queue _ own _ _ =>
-      return {c with resources := s!"{← short own}, pending {← short queue}"}
+  | Buffer.Direct.Runs _ input _ n xs ss _ =>
+      headSite ss {c with resources := s!"slice {← short input} {← short xs}, slots {← short n}"}
+  | Buffer.Scalar.Run _ input _ n ss _ =>
+      headSite ss {c with resources := s!"view {← short input}, slots {← short n}"}
+  | Buffer.Scalar.Reads _ input _ e _ =>
+      span e {c with resources := s!"view {← short input}"}
   | Logic.Indexed.Rule _ _ _ _ own _ _ _ =>
       return {c with resources := ← short own}
   | Iris.BI.BIBase.Entails _ _ own _ =>
       return {c with resources := ← short own}
-  | Logic.Source.Body _ _ _ ss _ _ => headSite ss c
-  | WriteBody _ _ _ ss _ _ => headSite ss c
-  | WriteReturn _ _ _ ss _ _ => headSite ss c
   | _ => return c
 
 private def required (c : Context) (ty : Lean.Expr) : String :=
-  if ty.isAppOf ``Activation.Cleaning then "cpp_scope_cleanup or matching destructor contract"
-  else if ty.isAppOf ``Activation.Body then "cpp_scope_step or matching call contract"
-  else if ty.isAppOf ``Buffer.Runs then "cpp_vc_step, cpp_vc_if or checked loop annotation"
-  else if ty.isAppOf ``Preserves then "cpp_vc_next with a witness"
+  if ty.isAppOf ``Buffer.Direct.Runs then "direct_sweep, Direct.Runs.branch or direct_loop"
+  else if ty.isAppOf ``Buffer.Scalar.Run then "cpp_scalar_run, cpp_scalar_if or cpp_scalar_loop"
+  else if ty.isAppOf ``Buffer.Runs then "cpp_range_command or checked loop annotation"
   else if c.rule.isEmpty then "proof"
   else c.rule
 
