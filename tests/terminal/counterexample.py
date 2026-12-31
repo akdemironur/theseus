@@ -12,6 +12,30 @@ import tempfile
 SEARCH = Path(__file__).resolve().parents[2] / "examples/terminal/search/search.cpp"
 
 
+def check_regression(compiler, snippet, baseline, edited):
+    # Only execute the generated predicate with these two trusted fixture bodies.
+    # Explicit exit codes keep the test active in release builds.
+    with tempfile.TemporaryDirectory() as tmp:
+        driver = Path(tmp) / "regression.cpp"
+        binary = Path(tmp) / "regression"
+        driver.write_text(f"""namespace baseline {{
+{baseline}
+}}
+namespace edited {{
+{edited}
+}}
+{snippet}
+int main() {{
+    if (!theseus_regression(baseline::lower_bound)) return 1;
+    if (theseus_regression(edited::lower_bound)) return 2;
+    return 0;
+}}
+""")
+        subprocess.run([compiler, "-std=c++20", "-pedantic-errors", "-DNDEBUG",
+                        driver, "-o", binary], check=True, timeout=30)
+        subprocess.run([binary], check=True, timeout=10)
+
+
 def exercise(root, exe):
     def cli(*args, expect, code=0):
         run = subprocess.run([exe, *args, "--json"], cwd=root, capture_output=True,
@@ -55,6 +79,7 @@ def exercise(root, exe):
             assert path.read_bytes() == original, path
         if expect == "inconclusive":
             assert not data.get("witness") and not data.get("trust")
+            assert "regression_cpp" not in data
         return data
 
     def change(old, new):
@@ -70,6 +95,7 @@ def exercise(root, exe):
         xs, key = row["xs"], row["key"]
         assert len(xs) == length and xs == sorted(xs)
         assert row["expected"] == bisect_left(xs, key) != row["observed"]
+        check_regression(compiler, data["regression_cpp"], baseline, source.read_text())
         return data
 
     comparison = "data[mid] < key"

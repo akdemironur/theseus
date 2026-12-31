@@ -63,6 +63,7 @@ def exercise(root, exe):
     source.write_text(original.replace("data[mid] < key", "data[mid] <= key"))
     check("stale", 1, digest="0" * 64)
     verified = check("verified", 0)
+    assert "regression_cpp" not in verified
     assert (root / "verified/Spec.lean").read_bytes() == before[folder / "Spec.lean"]
     assert (root / "verified/Proof.lean").read_bytes() == script
 
@@ -74,6 +75,7 @@ def exercise(root, exe):
     assert refuted["lock"] != verified["lock"]
     assert refuted["origin"]["xs"] == [-7, 3, -7]
     assert refuted["witness"] == dict(xs=[-7], key=-7, expected=1, observed=0)
+    assert "query(xs, 1, -7) == 1" in refuted["regression_cpp"]
 
 
 if __name__ == "__main__":

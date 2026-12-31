@@ -369,6 +369,32 @@ Both `counterexample` and `check-change` accept `--from-examples`, `--fuel`
 and `--out` together. Omit `--values` and `--max-length` in this mode.
 With `check-change`, the positive proof still covers the whole domain.
 
+### Add the failing case to a C++ suite
+
+A verified mismatch from either command includes `regression_cpp` in
+the JSON. It defines a small predicate taking a function pointer. For
+the strictness error on `[0]`, the generated code is
+
+```cpp
+inline bool theseus_regression(int (*query)(const int*, int, int)) {
+    const int xs[] = {0};
+    return query(xs, 1, 0) == 0;
+}
+```
+
+Place the predicate in the test translation unit and pass the selected
+function, for example `if (!theseus_regression(lower_bound)) return 1;`.
+It compares against the **expected** result. The same test should fail
+on the changed code and pass after a correct repair. The generator
+respects the reviewed parameter order. Empty input uses a one-element
+backing array with length zero. Rename the predicate when keeping several
+cases in one file.
+
+Theseus does not run the snippet. The [model boundary](Trust.md) still
+applies. Review the native invocation and its preconditions before
+running it. The C++ snippet and the JSON search diagnostics are outside
+the proof bundle.
+
 ### Keep the proof with a review
 
 For a reproducible report, add `--out` to the search. Choose a new directory.

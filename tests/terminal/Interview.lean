@@ -65,6 +65,10 @@ private def sampled : String :=
   !proof.contains "Audit.call2"
 #guard (generatedProof? (sampled.replace "xs.findIdx" "program.funcs.length + xs.findIdx")).isNone
 
+#guard (reviewed? sampled).any fun q =>
+  (q.regression [] (-2147483648) 0).contains "query(-2147483648, xs, 0) == 0" &&
+  (q.regression [-1, 5, 5] 5 1).contains "query(5, xs, 3) == 1"
+
 -- A custom count must round trip through the typed input, including the
 -- numeric endpoints. Metadata alone cannot authorize a changed objective.
 private def readings : List CountWhere.Clause := [⟨.ge, .literal 0⟩, ⟨.le, .key⟩]

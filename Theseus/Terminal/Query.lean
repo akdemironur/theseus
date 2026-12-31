@@ -180,14 +180,32 @@ private def reconstruct (source : String) : Option (Intent × Nat × List String
 def generatedSpec (source : String) : Bool :=
   (reconstruct source).isSome
 
+structure Reviewed where
+  proof : String
+  samples : List Sample
+  arguments : List String
+
 /-- Recover the positive proof from the reviewed specification alone. A changed
     body must satisfy the original argument order, examples and slot budget. -/
-def reviewed? (source : String) : Option (String × List Sample) := do
+def reviewed? (source : String) : Option Reviewed := do
   let (intent, slots, values) ← reconstruct source
-  return (renderProof intent slots values, intent.samples)
+  return ⟨renderProof intent slots values, intent.samples, values⟩
 
 def generatedProof? (source : String) : Option String :=
-  (reviewed? source).map Prod.fst
+  (reviewed? source).map (·.proof)
+
+/-- A test predicate for the application's own test runner. Only fixed C++
+    tokens and integer literals are emitted. Supply the function at the call
+    site so no symbol spelling, linkage or header location has to be guessed. -/
+def Reviewed.regression (query : Reviewed) (xs : List Int) (key : Int) (expected : Nat) : String :=
+  let types := query.arguments.map fun arg => if arg == ".ptr a" then "const int*" else "int"
+  let actuals := query.arguments.map fun arg =>
+    if arg == ".ptr a" then "xs" else if arg == ".num xs.length" then toString xs.length else toString key
+  -- As in Witness.caller, the empty slice has a valid base and length zero.
+  let data := if xs.isEmpty then "0" else String.intercalate ", " (xs.map toString)
+  "inline bool theseus_regression(int (*query)(" ++ String.intercalate ", " types ++ ")) {\n" ++
+  "    const int xs[] = {" ++ data ++ "};\n" ++
+  "    return query(" ++ String.intercalate ", " actuals ++ ") == " ++ toString expected ++ ";\n}\n"
 
 def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let kind := intent.op

@@ -166,3 +166,12 @@ Filter comparisons are provided by the author. Only typed operators,
 the key and integer literals enter the generated Lean. The regression
 checker reads the normalized comparisons and regenerates the complete
 spec, including the objective and sample theorems, before accepting it.
+
+## Reuse the counterexample in C++
+
+The [CLI regression test](../tests/terminal/counterexample.py) compiles
+the [generated predicate](QueryContracts.md#add-the-failing-case-to-a-c-suite)
+against both trusted fixture bodies. It passes on the baseline and
+fails on each of the three edits, including the empty slice. The native
+test uses explicit return codes under `-DNDEBUG`. Neither the search
+nor the kernel proof depends on a native execution.
