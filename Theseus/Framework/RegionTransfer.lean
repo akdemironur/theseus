@@ -1,5 +1,5 @@
-import RegionZones
-import RegionOrigins
+import Theseus.Framework.RegionZones
+import Theseus.Framework.RegionOrigins
 
 /-! Learn universal facts about a single unknown element by propagation
     on a finite graph. Vertices are ordered intervals. An edge says the

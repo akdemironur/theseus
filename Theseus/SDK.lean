@@ -19,6 +19,8 @@ import Theseus.Framework.ScalarWitness
 import Theseus.Framework.MutableInfer
 import Theseus.Framework.InvokePlan
 import Theseus.Framework.Discover
+import Theseus.Framework.RegionDiscover
+import Theseus.Framework.MutableBridge
 import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.UnaryCall
 import Theseus.Framework.Playback

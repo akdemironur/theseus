@@ -30,7 +30,7 @@ theorem Run.discover {α β : Type} {test : Expr} {step : Stmt} [WellFoundedRela
         To p (.live (loopTest test step .skip ++ tail) vs cur) (.live k vs out) := by
     induction s using (InvImage.wf ann.rank WellFoundedRelation.wf).induction generalizing cur with
     | h s ih =>
-      have check := guard s valid _ _ frame
+      have check := (guard s valid).eval frame
       letI := ann.dec s
       by_cases active : ann.active s
       · obtain ⟨mid,_,_,⟨u,v,smaller,rfl,rfl⟩,g,path⟩ :=

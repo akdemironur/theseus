@@ -38,8 +38,8 @@ run_meta do
   let env ← getEnv
   let apps := [`Threshold,`CutReturn,`RegionCut]
   checkScope env (apps ++ [`Program,`ShiftProgram,`DiscoveryAudit,`StrongLoop,`StrongCall,
-    `StrongSteps,`StrongRender,`StrongDiscover,`RegionOrigins,`RegionZones,`RegionTransfer,
-    `RegionProject,`RegionSlices,`RegionNormalize,`RegionDiscover])
+    `StrongSteps,`StrongRender,`StrongDiscover,`Theseus.Framework.RegionOrigins,`Theseus.Framework.RegionZones,`Theseus.Framework.RegionTransfer,
+    `Theseus.Framework.RegionProject,`Theseus.Framework.RegionSlices,`Theseus.Framework.RegionNormalize,`Theseus.Framework.RegionDiscover])
   for m in env.header.moduleNames do
     if [`Theseus.Framework.ScalarInfer,`Theseus.Framework.ScalarFlow].contains m then
       throwError "unexpected template engine {m}"

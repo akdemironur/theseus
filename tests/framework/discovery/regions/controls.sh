@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# From a built checkout, with RegionDiscover, FlagProgram and FrameProgram on LEAN_PATH.
+# From a built checkout, with Theseus.Framework.RegionDiscover, FlagProgram and FrameProgram on LEAN_PATH.
 # Only translate the changed C++ sources. Never run the mutants.
 set -euo pipefail
 cli=$1 out=$2 src=$3

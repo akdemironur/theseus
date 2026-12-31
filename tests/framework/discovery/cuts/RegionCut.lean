@@ -1,4 +1,4 @@
-import RegionDiscover
+import Theseus.Framework.RegionDiscover
 import Program
 
 open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic

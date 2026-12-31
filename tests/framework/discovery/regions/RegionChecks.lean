@@ -1,4 +1,4 @@
-import RegionDiscover
+import Theseus.Framework.RegionDiscover
 import Lean
 
 /-! Small controls for symbolic origins, the descending fixed point,

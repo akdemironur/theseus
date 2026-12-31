@@ -1,7 +1,7 @@
-import RegionProject
-import RegionTransfer
-import RegionSlices
-import RegionNormalize
+import Theseus.Framework.RegionProject
+import Theseus.Framework.RegionTransfer
+import Theseus.Framework.RegionSlices
+import Theseus.Framework.RegionNormalize
 
 /-! Contract-only inference with single-cell propagation. Reuse the
     existing affine solver, mutable renderer, call rule and proof tactics. -/
@@ -12,14 +12,7 @@ open Lean Meta Elab Command
     user input are never spliced as strings into the tactic script. -/
 private def emit (s : String) : CommandElabM Unit := do
   trace[Theseus.discovery.emit] "{s}"
-  match Parser.runParserCategory (← getEnv) `command s with
-  | .ok cmd => elabCommand (Mutable.Flow.atSource (SourceInfo.fromRef (← getRef)) cmd)
-  | .error msg => throwError "loop proof construction failed: {msg}\n{s}"
-
-private def requirePlan {α : Type} (r : Except String α) : CommandElabM α := do
-  match r with
-  | .ok v => return v
-  | .error msg => throwError "discovery stopped: {msg}"
+  LoopSyntax.emitCommand "loop" s
 
 private def points (tag : String) (exprs : Array Lean.Expr) : CommandElabM (List String) := do
   let mut ids := []
@@ -36,11 +29,11 @@ private def points (tag : String) (exprs : Array Lean.Expr) : CommandElabM (List
 private def replay (s : Space) (p : Proposal) (fields : List String)
     (plans : List (List String)) : CommandElabM Unit := do
   if plans.isEmpty then throwError "no interval candidate survived"
-  let script ← requirePlan (s.proof fields)
+  let script ← LoopSyntax.requirePlan "discovery" (s.proof fields)
   for (extra,i) in plans.zipIdx do
     trace[Theseus.discovery.search] "region replay {i+1}/{plans.length} {extra}"
     let attempt := withScope (fun sc => {sc with opts := Elab.async.set sc.opts false}) do
-      emit (← requirePlan (s.render p extra))
+      emit (← LoopSyntax.requirePlan "discovery" (s.render p extra))
       emit ("open scoped Theseus.Framework.Buffer.Discovery.Region.Normalize in\n" ++ script)
     if i+1 == plans.length then
       attempt
@@ -59,19 +52,7 @@ private def replay (s : Space) (p : Proposal) (fields : List String)
 
 elab "cpp_discover_regions " prog:ident key:str " requires " pre:term:arg
     " modifies " frame:term:arg " ensures " post:term:arg : command => do
-  let selected := mkIdent `selected
-  let layout := mkIdent `layout
-  let allowed := mkIdent `allowed
-  let writes := mkIdent `writes
-  let result := mkIdent `result
-  let spec := mkIdent `spec
-  elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
-  let p ← Mutable.Flow.analyzePlan "region discovery" selected
-  let args := p.params.map fun id =>
-    if id == p.ptr then ".ptr a" else if id == p.len then ".int n" else ".int x"
-  elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
-  elabCommand (← `(def $writes : List Int → Int → Nat → Prop := $frame))
-  elabCommand (← `(def $result : Mutable.Post := $post))
+  let p ← Mutable.Flow.inputs "region discovery" prog key pre frame post
   let ns ← getCurrNamespace
   let post := ns ++ `result
   let pr ← liftTermElabM do project post
@@ -89,17 +70,13 @@ elab "cpp_discover_regions " prog:ident key:str " requires " pre:term:arg
     | .error notes => do
       trace[Theseus.discovery.search] "{String.intercalate "\n" notes.toList}"
       throwError "region discovery failed: {notes.back!}"
-  emit ("def layout : Scalar.Layout Int := Scalar.layoutOf selected fun a n x => [" ++
-    String.intercalate ", " args ++ "]")
-  let n := Syntax.mkNumLit (toString p.slots)
-  elabCommand (← `(abbrev $spec := Mutable.Contract $prog $key $layout $allowed $n
-    (fun xs k a v => Mutable.outside $writes xs k a ∧ $result xs k a v)))
-  let graph ← requirePlan (learn s domain proposal)
+  Mutable.Flow.contract emit p prog key
+  let graph ← LoopSyntax.requirePlan "discovery" (learn s domain proposal)
   trace[Theseus.discovery.search] "{String.intercalate "\n" graph.log.toList}"
   let base := if pr.perm then ["s.1.Perm xs"] else []
-  let regions ← requirePlan (s.proposeRegions domain proposal pts)
-  let equations ← requirePlan (slices s domain proposal parts)
-  let guarded ← requirePlan (witnesses s domain proposal atRet)
+  let regions ← LoopSyntax.requirePlan "discovery" (s.proposeRegions domain proposal pts)
+  let equations ← LoopSyntax.requirePlan "discovery" (slices s domain proposal parts)
+  let guarded ← LoopSyntax.requirePlan "discovery" (witnesses s domain proposal atRet)
   let fixed := regions.flatMap fun r => equations.map fun q => base ++ r ++ q
   let mut choices := []
   for facts in fixed do
@@ -110,7 +87,7 @@ elab "cpp_discover_regions " prog:ident key:str " requires " pre:term:arg
   if p.ret.isSome then
     let projected ← points "reduction" (← liftTermElabM do extractReduction post (some s))
     if let some f := projected.head? then
-      let terms ← requirePlan (s.observations domain proposal (some f))
+      let terms ← LoopSyntax.requirePlan "discovery" (s.observations domain proposal (some f))
       fields := fields ++ projected
       isolated := choices.flatMap fun rest => terms.map (· :: rest)
   replay s proposal fields (replayOrder [isolated, choices])

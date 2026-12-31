@@ -86,8 +86,8 @@ set_option maxHeartbeats 30000000 in
 run_meta do
   let env ← getEnv
   let modules := [`DiscoveryAudit, `EmptyReview, `RegionEmpty, `RegionNullable,
-    `RegionDiscover, `RegionTransfer, `RegionProject, `RegionNormalize, `RegionOrigins,
-    `RegionSlices, `RegionZones]
+    `Theseus.Framework.RegionDiscover, `Theseus.Framework.RegionTransfer, `Theseus.Framework.RegionProject, `Theseus.Framework.RegionNormalize, `Theseus.Framework.RegionOrigins,
+    `Theseus.Framework.RegionSlices, `Theseus.Framework.RegionZones]
   let apps := claims.map Provider.provider
   let sources := (claims.map Provider.source).eraseDups
   checkScope env (modules ++ apps ++ sources)
@@ -97,7 +97,7 @@ run_meta do
   for r in claims do
     let some idx := env.header.moduleNames.idxOf? r.provider | throwError "missing {r.provider}"
     let m := env.header.moduleData[idx]!
-    unless (m.imports.map (·.module)).toList.filter (· != `Init) == [`RegionDiscover,r.source] do
+    unless (m.imports.map (·.module)).toList.filter (· != `Init) == [`Theseus.Framework.RegionDiscover,r.source] do
       throwError "unexpected imports for {r.ns}"
     for c in m.constants do
       if let some v := c.value? (allowOpaque := true) then

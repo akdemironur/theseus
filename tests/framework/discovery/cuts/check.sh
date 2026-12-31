@@ -22,6 +22,7 @@ build() {
   if grep -Eq 'error:|warning:|PANIC|sorryAx' "$out/$mod.log"; then return 1; fi
 }
 inputs
+lake build Theseus.Framework.RegionDiscover
 cp "$here/shift.cpp" "$out"
 (cd "$out"
  "$cli" import shift.cpp ShiftProgram.lean --name Shift.program --write
@@ -35,10 +36,9 @@ for mod in KernelDeps AuditModules AuditParts PackageScope; do build . "tests/fr
 build "$src" DiscoveryAudit
 build "$here" CutBinding
 strong=(StrongCall StrongLoop StrongSteps StrongRender StrongDiscover)
-region=(RegionOrigins RegionZones RegionTransfer RegionProject RegionSlices RegionNormalize RegionDiscover)
+region=(Theseus.Framework.Region{Origins,Zones,Transfer,Project,Slices,Normalize,Discover})
 for mod in "${strong[@]}"; do build "$src/strong" "$mod"; done
-for mod in "${region[@]}"; do build "$src/regions" "$mod"; done
-sha256sum "$out"/*.olean "$out"/tests/framework/*.olean > "$out/support.sha256"
+sha256sum .lake/build/lib/lean/Theseus/Framework/Region{Origins,Zones,Transfer,Project,Slices,Normalize,Discover}.olean "$out"/*.olean "$out"/tests/framework/*.olean > "$out/support.sha256"
 for mod in Threshold CutReturn RegionCut; do
   sha256sum -c --quiet "$out/support.sha256"
   build "$here" "$mod" -Dtrace.Theseus.discovery.search=true -Dtrace.Theseus.discovery.emit=true

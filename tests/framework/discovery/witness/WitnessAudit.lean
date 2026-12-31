@@ -38,8 +38,8 @@ set_option maxHeartbeats 24000000 in
 run_meta do
   let env ← getEnv
   let clients := [`WeightResult, `FillResult, `Development, `TransferProgram, `WitnessNull]
-  checkScope env (clients ++ [`DiscoveryAudit, `EmptyReview, `RegionDiscover, `RegionTransfer,
-    `RegionProject, `RegionNormalize, `RegionOrigins, `RegionSlices, `RegionZones])
+  checkScope env (clients ++ [`DiscoveryAudit, `EmptyReview, `Theseus.Framework.RegionDiscover, `Theseus.Framework.RegionTransfer,
+    `Theseus.Framework.RegionProject, `Theseus.Framework.RegionNormalize, `Theseus.Framework.RegionOrigins, `Theseus.Framework.RegionSlices, `Theseus.Framework.RegionZones])
   let exclude := [`Theseus.Framework.Buffer.Discovery.Region, `Theseus.Framework.Buffer.Mutable.Flow,
     ``Discovery.withResultWitness, ``Discovery.extractReduction, ``Discovery.readQuery,
     ``Discovery.suggest, ``Runs.annotate, ``Runs.loop, ``Scalar.implement]
@@ -47,7 +47,7 @@ run_meta do
   for r in requests do
     let some i := env.header.moduleNames.idxOf? r.provider | throwError "missing provider"
     let info := env.header.moduleData[i]!
-    let engine := if r.writes == 0 then `Theseus.Framework.Discover else `RegionDiscover
+    let engine := if r.writes == 0 then `Theseus.Framework.Discover else `Theseus.Framework.RegionDiscover
     unless (info.imports.map (·.module)).toList.filter (· != `Init) == [engine, r.source] do
       throwError "unexpected imports for {r.ns}"
     for d in info.constants do

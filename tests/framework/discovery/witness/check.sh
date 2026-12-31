@@ -24,6 +24,7 @@ build() {
   modules+=("${mod//\//.}")
 }
 inputs
+lake build Theseus.Framework.RegionDiscover
 (cd "$src" && "$cli" import development.cpp Development.lean --name Examples.program)
 (cd "$src/../mutable" && "$cli" import transfer.cpp TransferProgram.lean --name Demo.Transfer.program)
 build "$src" Development
@@ -33,10 +34,8 @@ for mod in DiscoveryAudit EmptyReview Projection; do build "$src" "$mod"; done
 build "$src/cuts" CutBinding
 build "$here" WitnessBinding
 grep -Fx 'checked witness scope and both equation orientations' "$out/WitnessBinding.log"
-for mod in RegionOrigins RegionZones RegionTransfer RegionProject RegionSlices RegionNormalize RegionDiscover; do
-  build "$src/regions" "$mod"
-done
-sha256sum "$out"/*.olean "$out"/tests/framework/*.olean > "$out/support.sha256"
+modules+=(Theseus.Framework.Region{Origins,Zones,Transfer,Project,Slices,Normalize,Discover})
+sha256sum .lake/build/lib/lean/Theseus/Framework/Region{Origins,Zones,Transfer,Project,Slices,Normalize,Discover}.olean "$out"/*.olean "$out"/tests/framework/*.olean > "$out/support.sha256"
 for mod in WeightResult FillResult; do
   sha256sum -c --quiet "$out/support.sha256"
   build "$here" "$mod" -Dtrace.Theseus.discovery.search=true -Dtrace.Theseus.discovery.emit=true

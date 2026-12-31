@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Development add-on for a checkout with the ordinary base library and CLI built.
+# SDK region proofs for a checkout with the ordinary base library and CLI built.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 cd "$src/../../../.."
@@ -21,6 +21,7 @@ shared=(RangeFrame RangeRules ScalarBind RangeCall RangeLocals RangeReads RangeM
         DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 shared+=(EmptyCall EmptyMode)
 core=(RegionOrigins RegionZones RegionTransfer RegionProject RegionSlices RegionNormalize RegionDiscover)
+shared+=("${core[@]}")
 providers=(RegionFlag RegionReverse RegionPartition RegionRemove RegionFill RegionFrame RegionVariation)
 mixed=(ConjunctRead ConjunctList ConjunctWrite)
 for item in "$lib"/Theseus/*; do
@@ -63,10 +64,9 @@ for c in g++ clang++-22; do
 done
 build "$src/.." DiscoveryAudit
 build "$src/.." EmptyReview
-for mod in "${core[@]}"; do build "$src" "$mod"; done
 {
     for mod in "${shared[@]}"; do sha256sum "$out/Theseus/Framework/$mod.olean"; done
-    for mod in "${core[@]}" FlagProgram TransferProgram FrameProgram Variation Program; do sha256sum "$out/$mod.olean"; done
+    for mod in FlagProgram TransferProgram FrameProgram Variation Program; do sha256sum "$out/$mod.olean"; done
 } > "$out/engine.oleans"
 for mod in "${providers[@]}" "${mixed[@]}"; do
     sha256sum --quiet -c "$out/engine.oleans"
@@ -81,7 +81,7 @@ done
 grep -Fx '    ⊢ [] ≠ []' "$out/ConjunctList.log"
 bash "$src/conjuncts.sh" "$out/conjuncts" | tee "$out/conjunct-rejections"
 bash "$src/controls.sh" "$cli" "$out/controls" "$src" | tee "$out/rejections"
-names=(Variation "${core[@]}" "${providers[@]}" RegionNullable RegionEmpty RegionChecks RegionAudit)
+names=(Variation "${core[@]/#/Theseus.Framework.}" "${providers[@]}" RegionNullable RegionEmpty RegionChecks RegionAudit)
 names+=(Program "${mixed[@]}" ConjunctAudit)
 leanchecker -v "${names[@]}" | tee "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"
