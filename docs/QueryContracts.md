@@ -175,6 +175,55 @@ On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
 
+## Infer a count filter from requirements
+
+Suppose the requirement is to count valid sensor readings up to the
+caller's limit. The examples are known, but the comparisons are still
+open to interpretation. Save these five cases as `sensor.json`.
+
+```json
+[
+  {"xs":[-1],"key":1,"expected":0},
+  {"xs":[0],"key":0,"expected":1},
+  {"xs":[0],"key":-1,"expected":0},
+  {"xs":[1],"key":1,"expected":1},
+  {"xs":[0],"key":1,"expected":1}
+]
+```
+
+```sh
+theseus spec --infer-count '[0]' --examples sensor.json --json
+```
+
+The author supplies the possible integer thresholds. The key is always
+available. Here the six operators and two possible right-hand operands
+give 12 comparisons. There are 78 filters with one comparison or two
+distinct comparisons joined by AND. These examples leave just
+`[[">=",0],["<=","key"]]`. Review the meaning of both endpoints.
+The search reads no C++ and never assigns a contract automatically.
+
+* **`unique`** means only one filter in the specified family fits. Review
+  `objective`, `suggestedExamples` and `coverage`. To use it, append the
+  returned `arguments` array to `theseus start --target readings --function
+  accepted --preview --json`. This produces the same draft as supplying
+  the comparisons and examples explicitly.
+* **`ambiguous`** lists the surviving `filters`. Answer `question` from the
+  requirement, add the case to the examples and repeat. The checker tries
+  singleton inputs at the [comparison boundaries](#review-the-boundaries-before-importing-c)
+  and minimizes the largest remaining group. A null question means none
+  of those inputs separates the alternatives. Different expressions can
+  agree, such as equality and the conjunction of both inclusive bounds.
+* **`inconsistent`** identifies the first zero-based row that eliminates
+  all survivors. Compare `expected` to `possibleCounts` before widening
+  the family. All of these filters accept every input. A domain exclusion
+  (`expected: null`) rules them all out.
+
+Use zero to four distinct signed 32-bit literals, giving at most 465
+filters. Use `[]` to compare only against the key. Omit `--examples` to
+start with a question. To specify up to four comparisons directly, use
+the explicit option below. Only a checked theorem can establish the
+result for the implementation.
+
 ## Count elements matching a predicate
 
 Suppose a sensor reports negative error codes. Count every valid reading

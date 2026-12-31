@@ -71,6 +71,13 @@ they report `ambiguous_contract` unless a matching `--contract` was supplied.
 `inconsistent` identifies the first zero-based `index` eliminating the
 remaining candidates and their `predictions`. Both errors exit 1.
 
+[`spec --infer-count '[0]'`](QueryContracts.md#infer-a-count-filter-from-requirements)
+uses a separate family of single comparisons and pairs joined by AND.
+`considered` counts initial candidates, `filters` lists surviving JSON
+strings, and `question.answers[].remaining` counts each answer's group.
+For a unique result, review `countWhere` before passing `arguments` to
+`start`. No import or theorem is produced by inference.
+
 With [`--count-where`](QueryContracts.md#count-elements-matching-a-predicate),
 `spec` checks an explicit conjunction and returns `decision: explicit`
 and the Lean `objective`. Pass the same comparisons to `start` or

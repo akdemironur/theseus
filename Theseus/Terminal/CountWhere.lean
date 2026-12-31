@@ -80,6 +80,25 @@ def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
 
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
+/-- A small, explicit vocabulary. The implementation cannot supply
+    constants or choose the desired predicate. -/
+def literals (text : String) : Except String (List Int) := do
+  let .ok xs := Json.parse text >>= Lean.fromJson? (α := List Int)
+    | throw "Use --infer-count with a JSON array of integer literals"
+  unless xs.length ≤ 4 && xs.Nodup && xs.all inRange do
+    throw "Supply at most four distinct signed 32-bit integer literals"
+  return xs
+
+/-- One or two comparisons, never repeating a clause or permuting a pair.
+    Keep syntactically different filters separate even if they agree on the
+    sampled inputs. Five operands give at most 30 + 435 possibilities. -/
+def hypotheses (values : List Int) : List (List Clause) :=
+  let operands := values.map Operand.literal ++ [.key]
+  let ops : List Op := [.eq, .ne, .lt, .le, .gt, .ge]
+  let terms := operands.flatMap fun rhs => ops.map fun op => Clause.mk op rhs
+  terms.map (fun c => [c]) ++ terms.zipIdx.flatMap fun (a,i) =>
+    (terms.drop (i+1)).map fun b => [a,b]
+
 /-- Small values first. Include both sides of literal and key boundaries
     without crossing the signed 32-bit endpoints. -/
 def probes (clauses : List Clause) : List (Int × Int) :=

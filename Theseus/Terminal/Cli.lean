@@ -15,6 +15,7 @@ def commands := ["doctor","install","spec","start","init","inspect","generate","
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus spec [--examples FILE]             narrow query contracts before import
+    Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
@@ -57,6 +58,7 @@ structure Options where
   query : Option String := none
   contract : Option Query.Operation := none
   examples : Option String := none
+  inferCount : Option String := none
   fromQuery : Option FilePath := none
   packFile : Option FilePath := none
   preview : Bool := false
@@ -108,6 +110,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --contract NAME"
     parse op {o with contract := some (.named (← Query.parse v))} xs
+  | "--infer-count" :: v :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-count '[0]' before choosing --count-where"
+    parse op {o with inferCount := some v} xs
   | "--count-where" :: v :: xs => do
     unless ["spec","start","generate"].contains op do
       reject "invalid_input" "Use --count-where with spec, start or generate"
@@ -155,13 +160,15 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where","--proof","--from-query"] do
+      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where","--proof","--from-query","--infer-count"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   let lists := ["--from-examples","--from-boundaries"].filter args.contains
   if lists.length > 1 || (!lists.isEmpty && (args.contains "--max-length" || args.contains "--values")) then
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
+  if args.contains "--infer-count" && args.contains "--count-where" then
+    reject "invalid_input" "Choose inference or an explicit filter"
   if args.contains "--count-where" && args.contains "--contract" then
     reject "invalid_input" "Choose --count-where or --contract"
   if (args.contains "--contract" || args.contains "--examples" || args.contains "--count-where") &&
@@ -175,7 +182,9 @@ private def options (op : String) (args : List String) : IO Options := do
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
-  if op == "spec" then return ← Query.suggest o.examples o.contract
+  if op == "spec" then
+    if let some values := o.inferCount then return ← Query.inferCount values o.examples
+    return ← Query.suggest o.examples o.contract
   let rt ← runtime
   if op == "doctor" then
     return (← rt.doctor).mergeObj (obj [("commands",toJson commands),("session",toJson
@@ -288,6 +297,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     IO.println (str r "spec")
     IO.println (str r "proof")
   if op == "spec" && !(str r "objective").isEmpty then IO.println (str r "objective")
+  if op == "spec" && !(field r "filters").isNull then
+    IO.println s!"{(rows r "filters").size} of {num r "considered"} count filters remain."
+    if !(str r "countWhere").isEmpty then IO.println s!"--count-where '{str r "countWhere"}'"
   if op == "spec" && str r "decision" == "explicit" then
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
       IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"
@@ -302,7 +314,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for answer in rows question "answers" do
       let outcome := field answer "expected"
       let label := if outcome.isNull then "outside domain" else outcome.compress
-      IO.println s!"  {label}  {(field answer "contracts").compress}"
+      if (field answer "remaining").isNull then
+        IO.println s!"  {label}  {(field answer "contracts").compress}"
+      else IO.println s!"  {label}  {num answer "remaining"} remaining"
   if code == "inconsistent" then IO.println (field r "predictions").compress
   if ["inspect","init","start"].contains op then
     let e := field r "entry"

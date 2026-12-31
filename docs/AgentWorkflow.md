@@ -196,9 +196,13 @@ The explicit filter retains the same caller construction and frame.
 The proof uses the existing count invariant with no edits to the script.
 Review the generated conjunction, especially its boundary values.
 
-The automatic interview still distinguishes exactly eight named contracts.
-Filter comparisons are provided by the author. Only typed operators,
-the key and integer literals enter the generated Lean. The regression
+The default interview distinguishes exactly eight named contracts.
+For a count with an unknown predicate, [supply the allowed thresholds](QueryContracts.md#infer-a-count-filter-from-requirements).
+The [inference test](../tests/terminal/infer_count.py) starts with 78
+filters over zero and the key. Five examples isolate the inclusive range.
+It passes the resulting arguments to the generator and checks the full
+theorem on the C++ loop. Only typed operators, the key and integer
+literals enter the generated Lean. The regression
 checker reads the normalized comparisons and regenerates the complete
 spec, including the objective and sample theorems, before accepting it.
 

@@ -84,6 +84,53 @@ private def checkFilter (clauses : List CountWhere.Clause) (samples : List Sampl
         [("index",toJson i), ("expected",toJson row.expected),
          ("predictions",.arr #[obj [("name",js "count-where"),("result",toJson predicted)]])]
 
+private def filterQuestion (values : List Int) (options : List (List CountWhere.Clause)) : Json := Id.run do
+  let size := options.length
+  let mut best := size
+  let mut result := Json.null
+  let edges := CountWhere.probes (values.map fun x => ⟨.eq, .literal x⟩)
+  for (x,key) in edges do
+    let yes := options.countP fun cs => CountWhere.count cs [x] key == 1
+    let no := size - yes
+    let worst := max no yes
+    if worst ≥ best then continue
+    let answers := [obj [("expected",toJson 0),("remaining",toJson no)],
+                    obj [("expected",toJson 1),("remaining",toJson yes)]]
+    result := obj [("xs",toJson [x]),("key",toJson key),("answers",toJson answers),
+                   ("maxRemaining",toJson worst)]
+    best := worst
+  return result
+
+/-- Infer a candidate within an author-selected family. Only the explicit
+    --count-where path can subsequently turn it into a statement. -/
+def inferCount (text : String) (file : Option String) : IO Json := do
+  let values ← match CountWhere.literals text with
+    | .ok xs => pure xs
+    | .error message => reject "invalid_input" message
+  let samples ← readSamples file
+  let all := CountWhere.hypotheses values
+  let mut left := all
+  for (row,i) in samples.zipIdx do
+    let predictRow := fun cs => CountWhere.count cs row.xs row.key
+    let rest := left.filter fun cs => some (predictRow cs) == row.expected
+    if rest.isEmpty then
+      reject "inconsistent" s!"Example {i} rules out the remaining count filters. Check the examples or widen the family."
+        [("index",toJson i),("expected",toJson row.expected),("possibleCounts",toJson (left.map predictRow).eraseDups)]
+    left := rest
+  let base := status "suggestions" [("examples",toJson samples.length), ("literals",toJson values),
+    ("considered",toJson all.length),("filters",toJson (left.map CountWhere.encode))]
+  if let [chosen] := left then
+    let encoded := CountWhere.encode chosen
+    let args := ["--count-where",encoded] ++ file.toList.flatMap (fun f => ["--examples",f])
+    return (base.mergeObj (CountWhere.review chosen)).mergeObj (obj [
+      ("decision",js "unique"),("countWhere",js encoded),("arguments",toJson args),
+      ("objective",js (CountWhere.objective chosen)),
+      ("next",js "One filter remains in the requested family. Review it before using the arguments with start --preview.")])
+  let q := filterQuestion values left
+  let next := if q.isNull then "No separating probe found. Review the remaining filters explicitly."
+    else "Answer from the requirement and rerun with the updated examples."
+  return base.mergeObj (obj [("decision",js "ambiguous"),("question",q),("next",js next)])
+
 def suggest (file : Option String) (op : Option Operation := none) : IO Json := do
   let samples ← readSamples file
   if let some (.countWhere clauses) := op then
