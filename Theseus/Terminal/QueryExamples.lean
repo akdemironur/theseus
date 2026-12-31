@@ -261,6 +261,76 @@ def inferFilters (text : String) (file : Option String) (joint : Bool) : IO Json
     else "Answer from the requirement and rerun with the updated examples."
   return base.mergeObj (obj [("decision",js "ambiguous"),("question",q),("next",js next)])
 
+/-- One signed total can separate several conditions at once. Try all
+    singleton boundaries first, then small mixed lists. Prefer a smaller
+    worst-case group, then a shorter list. A null answer is an exclusion. -/
+private def sumQuestion (values : List Int) (filters : List (List CountWhere.Clause)) :
+    Json := Id.run do
+  let edges := CountWhere.probes (values.map fun x => ⟨.eq, .literal x⟩)
+  let singles := edges.map fun (x,k) => ([x],k)
+  let groups := (edges.map Prod.snd).eraseDups.flatMap fun k =>
+    let near := ([k, k-1, k+1] ++ values.flatMap fun v => [v, v-1, v+1]).eraseDups
+    let xs := near.filter fun x => x != 0 && -2147483648 ≤ x && x ≤ 2147483647
+    -- Distinct powers of two with alternating signs give different
+    -- sums for all subsets, including the empty one.
+    let coded := [-1,2,-4,8,-16,32]
+    [(xs,k), (coded,k), (coded.map (-·),k)]
+  let mut best := filters.length
+  let mut size := 0
+  let mut result := Json.null
+  for (xs,k) in singles ++ groups do
+    if xs.isEmpty then continue
+    let totals := filters.map fun cs => CountWhere.sumAnswer? cs xs k
+    let counts := totals.eraseDups.map fun value => (value, totals.count value)
+    let worst := counts.foldl (fun m g => max m g.2) 0
+    if worst > best || (worst == best && xs.length ≥ size) then continue
+    let answers := counts.map fun (value,n) =>
+      obj [("expected",toJson value), ("remaining",toJson n)]
+    result := obj [("xs",toJson xs), ("key",toJson k), ("answers",toJson answers),
+      ("maxRemaining",toJson worst)]
+    best := worst
+    size := xs.length
+    if best == 1 && size == 1 then break
+  return result
+
+def inferSum (text : String) (file : Option String) : IO Json := do
+  let values ← match CountWhere.literals text with
+    | .ok xs => pure xs
+    | .error message => reject "invalid_input" message
+  let samples ← readSamples file true
+  let all := CountWhere.hypotheses values
+  let mut left := all
+  for (row,i) in samples.zipIdx do
+    let predictRow := fun cs => CountWhere.sumAnswer? cs row.xs row.key
+    let rest := left.filter fun cs => predictRow cs == row.expected
+    if rest.isEmpty then
+      reject "inconsistent" s!"Example {i} rules out every sum filter. Check the domain, key and literals."
+        [("index",toJson i), ("expected",toJson row.expected),
+         ("possibleResults",toJson (left.map predictRow).eraseDups)]
+    left := rest
+  let base := status "suggestions" [("examples",toJson samples.length), ("literals",toJson values),
+    ("family",js "sum-where"), ("considered",toJson all.length),
+    ("filters",toJson (left.map CountWhere.encode))]
+  let first :: rest := left | reject "inconsistent" "No sum filters remain"
+  let encoded := CountWhere.encode first
+  let args := ["--sum-where",encoded] ++ file.toList.flatMap (fun f => ["--examples",f])
+  if rest.isEmpty then
+    let op := Operation.sumWhere first
+    let selected := withExclusions op samples base
+    return (selected.mergeObj (CountWhere.review first (sumWhere := true))).mergeObj (obj [
+      ("decision",js "unique"), ("arguments",toJson args), ("sumWhere",js encoded),
+      ("domain",js op.domain), ("objective",js op.objective),
+      ("next",js "Review the inferred sum and its exclusions before using the arguments with start --preview.")])
+  let q := sumQuestion values left
+  if q.isNull && rest.all (CountWhere.sameSum first) then
+    let alias := obj [("name",js "sum-where"), ("filter",js encoded),
+      ("arguments",toJson args), ("alternatives",toJson rest.length)]
+    return base.mergeObj (obj [("decision",js "ambiguous"), ("question",Json.null),
+      ("int32Aliases",alias),
+      ("next",js "All remaining sums agree at every prefix on signed inputs. Review the proposed filter.")])
+  return base.mergeObj (obj [("decision",js "ambiguous"), ("question",q),
+    ("next",js "Answer from the requirement and rerun --infer-sum with the updated examples.")])
+
 def suggest (file : Option String) (op : Option Operation := none) : IO Json := do
   let samples ← readSamples file (op.any (·.signed))
   if let some chosen := op then

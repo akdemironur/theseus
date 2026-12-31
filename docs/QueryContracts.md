@@ -540,6 +540,36 @@ different contributions, a domain comparison may be `unresolved`.
 A witness in only one direction can disprove equality without
 establishing inclusion in the other direction.
 
+### Infer the comparison from signed totals
+
+Run `theseus spec --infer-sum '[5]' --json` before choosing any
+implementation. This gives 78 filters with one or two comparisons
+against 5 or the key. Each question groups candidates by their signed
+total or by exclusion. Inputs with several distinct values can separate
+more filters than a single value. The terminal tries to minimize the
+largest group among its probes, breaking ties in favor of shorter inputs.
+
+Suppose the caller requires changes between the key and 5 inclusive.
+Here are the two questions asked in the regression.
+
+| Input | Key | Required total | Candidates remaining |
+| --- | ---: | ---: | ---: |
+| `[-1,-2,5,4,6]` | −1 | 8 | 2 |
+| `[-1]` | 0 | 0 | 1 |
+
+Save each answer as an example and run the same command again with
+`--examples FILE`. The second answer selects
+`--sum-where '[["<=",5],[">=","key"]]'`. The `arguments` field
+includes the file path for use with `start --preview`. The examples
+select a candidate within the vocabulary. They become checked facts
+when the generated spec and proof are verified.
+
+The literal list can have up to four distinct signed integers, giving
+up to 465 filters including comparisons against the key. Signed negative
+answers and `null` are both meaningful. A `null` question with
+`int32Aliases` means the remaining spellings produce the same sequence
+of totals on all signed inputs. Review the proposed filter before use.
+
 ## Search unsorted data
 
 Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is

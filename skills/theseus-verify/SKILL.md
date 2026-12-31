@@ -54,6 +54,12 @@ Confirm that the seed and all elements fit signed 32-bit integers. Test
 negative answers and a case where the winner precedes a smaller value
 for maximum or a larger value for minimum.
 
+For the signed total of only matching inputs, use `--sum-where`.
+The initial value is zero. The key is an operand of the filter.
+Try `spec --infer-sum '[5]' --examples cases.json --json` to infer a
+filter from signed totals. Matching zero and skipping zero can give
+identical totals. Review any `int32Aliases` before choosing a spelling.
+
 For an ordered sum starting at `key`, use `--contract seeded-sum`.
 Check every partial sum. With seed 2147483647, `[1,-1]` must have
 `expected: null` and `[-1,1]` must return 2147483647. If the caller

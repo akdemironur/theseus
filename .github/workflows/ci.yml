@@ -94,6 +94,7 @@ jobs:
           python3 -B tests/terminal/infer_count.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/infer_scan.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/infer_fold.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/infer_sum.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/overflow.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/search.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/longest_run.py "$RUNNER_TEMP/sdk/bin/theseus"

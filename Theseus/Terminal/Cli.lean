@@ -19,6 +19,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
     Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
+    Use --infer-sum '[0,42]' to infer a filter for a signed sum from zero.
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --sum-where '[[\">=\",\"key\"]]' to sum matching inputs from zero with checked int32 prefixes.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
@@ -65,6 +66,7 @@ Use --target NAME to override the active target. Use --json for protocol respons
 Read docs/Terminal.md for examples, the trust boundary and failure codes."
 
 inductive Inference where
+  | sumFilter (literals : String)
   | filters (literals : String) (joint : Bool)
   | fold
 
@@ -139,6 +141,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-fold" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-fold before choosing a signed fold"
     parse op {o with inference := some .fold} xs
+  | "--infer-sum" :: v :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-sum '[0]' before choosing --sum-where"
+    parse op {o with inference := some (.sumFilter v)} xs
   | "--infer-count" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-count '[0]' before choosing --count-where"
     parse op {o with inference := some (.filters v false)} xs
@@ -215,7 +220,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--infer-fold","--sum-where","--contract"].contains a ||
+  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--infer-fold","--infer-sum","--sum-where","--contract"].contains a ||
     Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
@@ -236,6 +241,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     match o.inference with
     | some (.filters values joint) => return ← Query.inferFilters values o.examples joint
     | some .fold => return ← Query.inferFold o.examples
+    | some (.sumFilter values) => return ← Query.inferSum values o.examples
     | none => return ← Query.suggest o.examples o.contract
   let rt ← runtime
   if op == "doctor" then
@@ -373,7 +379,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     IO.println (str r "proof")
   if op == "spec" && !(str r "objective").isEmpty then IO.println (str r "objective")
   if op == "spec" && !(field r "filters").isNull then
-    IO.println s!"{(rows r "filters").size} of {num r "considered"} count filters remain."
+    let name := if str r "family" == "sum-where" then "sum" else "count"
+    IO.println s!"{(rows r "filters").size} of {num r "considered"} {name} filters remain."
+    if !(str r "sumWhere").isEmpty then IO.println s!"--sum-where '{str r "sumWhere"}'"
     if !(str r "countWhere").isEmpty then IO.println s!"--count-where '{str r "countWhere"}'"
   if op == "spec" && !(field r "scans").isNull then
     IO.println s!"{(rows r "scans").size} of {num r "considered"} scans remain."
