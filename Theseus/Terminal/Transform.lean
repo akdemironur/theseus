@@ -7,8 +7,13 @@ import Theseus.Terminal.Query
 namespace Theseus.Terminal
 open Lean Framework.Buffer
 
+/-- The same predicate may select a stable prefix or split a permutation. -/
+inductive TransformMode where
+  | compact | partition
+  deriving BEq
+
 inductive Transform where
-  | reverse | sort012 | keyed (op : Query.CountWhere.Op)
+  | reverse | sort012 | keyed (mode : TransformMode) (op : Query.CountWhere.Op)
   deriving BEq
 
 /-- The optional pair is the scalar argument and the returned boundary.
@@ -25,21 +30,32 @@ inductive Selection where
 
 namespace Transform
 
-def probe : List Int := [0,1,2]
+/-- Each comparison picks a different set. Every compaction changes
+    multiplicities, separating it from the partition with the same test. -/
+def probe : List Int := [1,0,2,1]
 def probeKey : Int := 1
 
 def all : List Transform :=
-  [.reverse, .sort012, .keyed .ne, .keyed .eq, .keyed .lt, .keyed .le, .keyed .gt, .keyed .ge]
+  [.reverse, .sort012, .keyed .compact .ne, .keyed .compact .eq,
+   .keyed .partition .lt, .keyed .partition .le, .keyed .partition .gt, .keyed .partition .ge,
+   .keyed .compact .lt, .keyed .compact .le, .keyed .compact .gt, .keyed .compact .ge,
+   .keyed .partition .eq, .keyed .partition .ne]
 
 def name : Transform → String
   | .reverse => "reverse"
   | .sort012 => "sort-012"
-  | .keyed .ne => "remove-key"
-  | .keyed .eq => "keep-key"
-  | .keyed .lt => "partition-lt"
-  | .keyed .le => "partition-le"
-  | .keyed .gt => "partition-gt"
-  | .keyed .ge => "partition-ge"
+  | .keyed .compact .ne => "remove-key"
+  | .keyed .compact .eq => "keep-key"
+  | .keyed .partition .lt => "partition-lt"
+  | .keyed .partition .le => "partition-le"
+  | .keyed .partition .gt => "partition-gt"
+  | .keyed .partition .ge => "partition-ge"
+  | .keyed .compact .lt => "keep-lt"
+  | .keyed .compact .le => "keep-le"
+  | .keyed .compact .gt => "keep-gt"
+  | .keyed .compact .ge => "keep-ge"
+  | .keyed .partition .eq => "partition-eq"
+  | .keyed .partition .ne => "partition-ne"
 
 def parse (s : String) : IO Transform := do
   let some kind := all.find? (·.name == s)
@@ -47,7 +63,7 @@ def parse (s : String) : IO Transform := do
   return kind
 
 def isKeyed : Transform → Bool
-  | .keyed _ => true
+  | .keyed _ _ => true
   | _ => false
 
 def selects : Query.CountWhere.Op → Int → Int → Bool
@@ -58,7 +74,7 @@ def selects : Query.CountWhere.Op → Int → Int → Bool
   | .gt, k, x => decide (k < x)
   | .ge, k, x => decide (k ≤ x)
 
-def compacts (op : Query.CountWhere.Op) : Bool := op == .ne || op == .eq
+def compacts (mode : TransformMode) : Bool := mode == .compact
 
 /-- A partition can have many valid outputs. Test the relation directly. -/
 def accepts (kind : Transform) (sample : Sample) : Bool :=
@@ -66,8 +82,8 @@ def accepts (kind : Transform) (sample : Sample) : Bool :=
   | .reverse, none => sample.after == sample.xs.reverse
   | .sort012, none => sample.xs.all (fun x => 0 ≤ x && x ≤ 2) &&
       sample.after == sample.xs.mergeSort (fun x y => decide (x ≤ y))
-  | .keyed op, some (k,n) =>
-    let check := if compacts op then Mutable.matchesCompact else Mutable.matchesSplit
+  | .keyed mode op, some (k,n) =>
+    let check := if compacts mode then Mutable.matchesCompact else Mutable.matchesSplit
     check (selects op k) sample.xs sample.after n
   | _, _ => false
 
@@ -88,11 +104,19 @@ private def opposite : Query.CountWhere.Op → Query.CountWhere.Op
   | .gt => .le
   | .ge => .lt
 
+/-- Normalize the predicate on the right side of a partition in both
+    example proofs and negative witnesses. -/
+def splitRules (op : Query.CountWhere.Op) : String :=
+  let complement := match op with
+    | .eq | .ne => "ne_eq, Decidable.not_not"
+    | _ => "Int.not_lt, Int.not_le"
+  "Each, decide_eq_true_eq, decide_eq_false_iff_not, " ++ complement
+
 def description : Transform → String
   | .reverse => "Reverse the entire slice in place and return void."
   | .sort012 => "Sort a slice of zeros, ones and twos in ascending order, preserving multiplicities. Return void."
-  | .keyed op =>
-    if compacts op then
+  | .keyed mode op =>
+    if compacts mode then
       s!"Keep elements satisfying {comparison op} in input order. Return their count and preserve the original cells beyond the prefix."
     else
       s!"Return the split. Preserve the multiset, with {comparison op} before the split and {comparison (opposite op)} after it. No stability guarantee."
@@ -100,7 +124,7 @@ def description : Transform → String
 private def post : Transform → String
   | .reverse => "v = .unit ∧ a = xs.reverse"
   | .sort012 => "v = .unit ∧ a.Perm xs ∧ a.Pairwise (· ≤ ·)"
-  | .keyed op => if compacts op then
+  | .keyed mode op => if compacts mode then
       s!"∃ w : Nat, v = .num w ∧ w ≤ xs.length ∧
     a.take w = xs.filter (fun x => decide ({comparison op})) ∧
     Each a (fun j x => w ≤ j → x = cell xs j)"
@@ -128,13 +152,13 @@ private def sampleText (kind : Transform) (s : Sample) (i : Nat) : String :=
     start ++ s!" ∧ {ys} = arranged {xs} := by
   refine ⟨by simp [allowed, Mutable.Elements], ?_⟩
   exact arranged_unique (by decide) (by decide)"
-  | .keyed op, some (k,n) =>
+  | .keyed mode op, some (k,n) =>
     let p := comparison op s!"({k} : Int)"
     let goal := start ++ s!" ({k}) ∧
     ({ys} : List Int).length = ({xs} : List Int).length ∧
     objective {xs} ({k}) {ys} (.num {n}) := by"
     let args := s!"(fun x => decide ({p})) {xs} {ys} {n} = true by decide"
-    if compacts op then
+    if compacts mode then
       goal ++ s!"
   have h := compact_iff.mp (show matchesCompact {args})
   exact ⟨by unfold allowed; decide, h.1, {n}, rfl, h.2⟩"
@@ -142,7 +166,7 @@ private def sampleText (kind : Transform) (s : Sample) (i : Nat) : String :=
       goal ++ s!"
   have h := split_iff.mp (show matchesSplit {args})
   refine ⟨by unfold allowed; decide, h.1, {n}, rfl, h.2.1, h.2.2.1, ?_⟩
-  simpa only [Each, decide_eq_true_eq, decide_eq_false_iff_not, Int.not_lt, Int.not_le] using h.2.2.2"
+  simpa only [{splitRules op}] using h.2.2.2"
   | _, _ => ""
 
 /-- Render a query-independent mutable statement. -/
@@ -187,7 +211,7 @@ private def proof (kind : Transform) (symbol : String) : String :=
   let conclude := match kind with
     | .reverse => "Mutable.Contract.determined Inferred.correct (fun _ _ => rfl)"
     | .sort012 => "Mutable.Contract.ordered Inferred.correct (fun _ _ => rfl)"
-    | .keyed _ => "Inferred.correct"
+    | .keyed _ _ => "Inferred.correct"
   s!"import Spec
 import Theseus.Framework.RegionDiscover
 import Theseus.Framework.MutableBridge

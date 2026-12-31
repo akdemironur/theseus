@@ -32,12 +32,13 @@ commands. An explicit, pinned target stays live when a sibling is added.
 
 For a writable int array, [preview an in-place contract](../../docs/Terminal.md#verify-an-in-place-transformation)
 using `start --transform NAME`. Choose `reverse`, `sort-012` (only zeros,
-ones and twos), `remove-key` or `keep-key` (stable with the original suffix),
-or `partition-lt`, `partition-le`, `partition-gt` or `partition-ge` (unordered
-within each side). For selection from examples, run
+ones and twos), a stable filter or an unordered partition. Filters
+`remove-key`, `keep-key`, `keep-lt`, `keep-le`, `keep-gt` and `keep-ge`
+preserve the original suffix. For partitions use `partition-` followed by
+`lt`, `le`, `gt`, `ge`, `eq` or `ne`. For selection from examples, run
 `theseus spec --infer-transform --json`. Answer from the requirement with
 the full buffer before and after the call. Use a JSON array of rows like
-`{"xs":[0,1,2],"key":1,"after":[0,2,2],"expected":2}`. Omit the key and
+`{"xs":[1,0,2,1],"key":1,"after":[0,2,2,1],"expected":2}`. Omit the key and
 use `"expected":null` for void. Pass `--infer-transform --examples FILE`
 to `spec`, then `start --preview` or `generate`. Check the argument roles,
 allocated range even at length zero, slot budget and permitted writes.
@@ -46,7 +47,7 @@ Review the statement, lock and run
 calls for semantic `trust`, report that the generated proof has a different
 boundary.
 
-For any of the eight transformations, before refreshing a changed import run
+For any of the fourteen transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
 On `counterexample`, inspect `witness.kind` and save `regression_cpp`. A
 `multiplicity` witness counts `value` in the partition after one call.

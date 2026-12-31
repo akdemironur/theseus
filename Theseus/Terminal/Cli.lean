@@ -63,7 +63,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --infer-transform or --transform NAME with spec, start or generate and the same examples.
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
   theseus generate --transform NAME            verify an allocated mutable slice
-    Choose reverse, sort-012, remove-key, keep-key, partition-lt, partition-le, partition-gt or partition-ge.
+    Choose reverse, sort-012, remove-key, keep-key, keep-lt, keep-le, keep-gt, keep-ge,
+    partition-lt, partition-le, partition-gt, partition-ge, partition-eq or partition-ne.
     Use lock and verify for these in-place library contracts. Query replay and trust are unavailable.
   theseus generate [--apply]                   create or refresh Imported.lean
   theseus generate [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]  write a query spec and proof for review
@@ -346,7 +347,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
   let auto := ["check-change","check-query"].contains op && !args.contains "--max-length" && !args.contains "--values"
   let initial : Options := if auto then {search := {inputs := .automatic}}
-    else if op == "refute-transform" then {search := {values := Transform.probe}} else {}
+    else if op == "refute-transform" then {search := {values := [0,1,2]}} else {}
   parse op initial args
 
 private def Options.intent (o : Options) : IO Selection := do

@@ -52,7 +52,8 @@ def exercise(root, exe):
         report = cli(*request, *args, expect="counterexample")
         assert report["boundary"]["profile"] == "library" and "trust" not in report
         assert len(report["refutationLock"]) == 64 and report["refutationLock"] != request[-1]
-        function = {"compact": "drop_code", "split": "split_below"}[report["target"]]
+        function = {"compact": "drop_code", "split": "split_below",
+                    "limit": "keep_below", "distinct": "split_unequal"}[report["target"]]
         alias = f"\nconstexpr auto lower_bound = {function};\n"
         check_regression(compiler, report["regression_cpp"], baseline + alias, source.read_text() + alias)
         return report
@@ -129,6 +130,28 @@ def exercise(root, exe):
     row = refute(split, "--values", "[0,1]", "--max-length", "2")["witness"]
     assert (row["xs"], row["key"], row["kind"]) == ([1, 0], 1, "cell")
     assert (row["index"], row["expected"], row["observed"]) == (1, [1], 0)
+
+    # The same predicate can now compact. Include the pivot in error and
+    # keep the search alphabet separate from the repeated interview cells.
+    source.write_text(baseline)
+    limit = lock("limit", "keep_below", "--transform", "keep-lt")
+    change("values[read] < pivot", "values[read] <= pivot")
+    found = refute(limit, "--max-length", "1")
+    assert found["values"] == [0, 1, 2] and found["pairs"] == 12
+    assert found["witness"] == {"xs": [0], "key": 0, "kind": "boundary",
+                                "expected": 0, "observed": 1}
+
+    # A non-equality test can also partition. Check a sample-bearing lock
+    # and the generated complementary equality proof for a bad split.
+    source.write_text(baseline)
+    (root / "cases.json").write_text(json.dumps([
+        {"xs": [1, 0, 2, 1], "key": 1, "after": [2, 0, 1, 1], "expected": 2}]))
+    distinct = lock("distinct", "split_unequal", "--infer-transform", "--examples", "cases.json")
+    change("values[scan] != pivot", "values[scan] == pivot")
+    found = refute(distinct, *singleton)
+    assert found["transform"] == "partition-ne"
+    assert found["witness"] == {"xs": [-2], "key": -2, "kind": "boundary",
+                                "expected": 0, "observed": 1}
 
 
 if __name__ == "__main__":

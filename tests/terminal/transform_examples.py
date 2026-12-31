@@ -1,5 +1,7 @@
 """Exercise the full mutable interview without a compiler, then verify its Lean examples."""
+from itertools import permutations
 import json
+import operator
 import os
 from pathlib import Path
 import shutil
@@ -17,6 +19,12 @@ FUNCTIONS = {
     "partition-le": "split_at_most",
     "partition-gt": "split_above",
     "partition-ge": "split_at_least",
+    "keep-lt": "keep_below",
+    "keep-le": "keep_at_most",
+    "keep-gt": "keep_above",
+    "keep-ge": "keep_at_least",
+    "partition-eq": "split_equal",
+    "partition-ne": "split_unequal",
 }
 
 
@@ -45,7 +53,8 @@ def exercise(root, exe):
     infer = ["--infer-transform"]
     examples = ["--examples", cases.name]
     question = cli("spec", *infer)["question"]
-    assert (question["xs"], question["maxRemaining"]) == ([0, 1, 2], 1) and "key" not in question
+    xs = [1, 0, 2, 1]
+    assert (question["xs"], question["maxRemaining"]) == (xs, 1) and "key" not in question
     probes = {}
     for answer in question["answers"]:
         name, = answer["contracts"]
@@ -57,14 +66,28 @@ def exercise(root, exe):
         explicit = cli("spec", *match["arguments"])
         assert explicit["decision"] == "explicit" and explicit["name"] == name
         assert explicit["suggestedExamples"] == [answer["example"]]
-    assert len(question["answers"]) == len(probes) == 8 and probes.keys() == FUNCTIONS.keys()
-    assert probes["remove-key"] == row([0, 1, 2], [0, 2, 2], 2)
-    assert probes["keep-key"] == row([0, 1, 2], [1, 1, 2], 1)
-    assert probes["sort-012"] == row([0, 1, 2], [0, 1, 2])
-    assert probes["reverse"] == row([0, 1, 2], [2, 1, 0])
+    assert len(question["answers"]) == len(probes) == 14 and probes.keys() == FUNCTIONS.keys()
+    assert probes["sort-012"] == row(xs, sorted(xs))
+    assert probes["reverse"] == row(xs, xs[::-1])
+    for op in (operator.lt, operator.le, operator.gt, operator.ge, operator.eq, operator.ne):
+        selected = [x for x in xs if op(x, 1)]
+        rest = [x for x in xs if not op(x, 1)]
+        n = len(selected)
+        keep = {"ne": "remove-key", "eq": "keep-key"}.get(op.__name__, "keep-" + op.__name__)
+        split = "partition-" + op.__name__
+        assert probes[keep] == row(xs, selected + xs[n:], n)
+        assert probes[split] == row(xs, selected + rest, n)
+        # Every legal ordering must identify the split on its own.
+        for left in sorted(set(permutations(selected))):
+            for right in sorted(set(permutations(rest))):
+                sample = row(xs, list(left + right), n)
+                if sample != probes[split]:
+                    save([sample])
+                    match = cli("spec", *infer, *examples)
+                    assert match["decision"] == "unique" and match["candidates"] == [split], sample
 
-    for sample, left in [(row([], []), 2), (row([], [], 0), 6),
-                         (row([0, 1], [0, 1], 1), 2)]:
+    for sample, left in [(row([], []), 2), (row([], [], 0), 12),
+                         (row([0, 1], [0, 1], 1), 4)]:
         save([sample])
         result = cli("spec", *infer, *examples)
         assert result["decision"] == "ambiguous" and len(result["candidates"]) == left, result
@@ -92,6 +115,12 @@ def exercise(root, exe):
             ("remove-key", row([2, 1, 0], [0, 2, 0], 2), "stable_prefix"),
             ("remove-key", row([2, 1, 0], [2, 0, 1], 2), "unchanged_suffix"),
             ("keep-key", row([2, 1, 0], [1, 1, 0], 0), "boundary"),
+            ("keep-lt", row([1, 0, -1], [-1, 0, -1], 2), "stable_prefix"),
+            ("keep-le", row([1, 0, 2], [1, 0, 0], 2), "unchanged_suffix"),
+            ("keep-gt", row([2, 1, 0], [2, 1, 0], 2), "boundary"),
+            ("keep-ge", row([2, 1, 0], [1, 2, 0], 2), "stable_prefix"),
+            ("partition-eq", row([2, 1, 0], [1, 2, 2], 1), "multiplicity"),
+            ("partition-ne", row([2, 1, 0], [2, 1, 0], 2), "partition_side"),
             ("partition-gt", row([0, 1, 2], [2, 0, 0], 1), "multiplicity"),
             ("partition-le", row([0, 1, 2], [0, 2, 1], 2), "partition_side")]:
         save([probes[name], bad])
@@ -115,6 +144,12 @@ def exercise(root, exe):
         "partition-le": row([0, 1, 2], [1, 0, 2], 2),
         "partition-gt": row([0, 1, 2], [2, 1, 0], 1),
         "partition-ge": row([0, 1, 2], [2, 1, 0], 2),
+        "keep-lt": row([hi, 0, lo], [0, lo, lo], 2, hi),
+        "keep-le": row([hi, 0, lo], [0, lo, lo], 2, 0),
+        "keep-gt": row([lo, 0, hi], [0, hi, hi], 2, lo),
+        "keep-ge": row([lo, 0, hi], [0, hi, hi], 2, 0),
+        "partition-eq": row([0, 1, 2], [1, 2, 0], 1),
+        "partition-ne": row([0, 1, 2], [2, 0, 1], 2),
     }
     sdk = exe.parents[1]
     if sdk.name == "build" and sdk.parent.name == ".lake":

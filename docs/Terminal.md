@@ -79,21 +79,26 @@ before running `theseus trust --target highs --expect-lock DIGEST`.
 ## Verify an in-place transformation
 
 A sensor pipeline drops an error code before handing a shorter buffer to
-the next stage. With input `[5,0,7,0]` and error code `0`, the caller
-expects a return of `2` and a buffer of `[5,7,7,0]`. Only the first two
+the next stage. With input `[5,0,-7,0]` and error code `0`, the caller
+expects a return of `2` and a buffer of `[5,-7,-7,0]`. Only the first two
 cells count as data. This implementation also preserves every original
 cell at and after the new end.
 
 Before opening a project, run `theseus spec --infer-transform --json`.
-It asks about `[0,1,2]`. Supply the complete final buffer in `after`.
+It asks about `[1,0,2,1]`. Supply the complete final buffer in `after`.
 Use `"expected":null` with no key for a void return. Otherwise include
 `"key":1` and the returned boundary in `expected`. Each answer includes an
 example you can copy if it matches your requirement. For a partition,
-you can choose a different legal ordering. The six keyed policies are
-distinguishable by this one example. No shorter input can distinguish
-all six for every permitted outcome.
+you can choose a different legal ordering. This single question distinguishes
+all fourteen contracts. [Four cells are necessary](../tests/terminal/TransformProbe.lean)
+to distinguish all twelve keyed contracts for every legal output.
 
-Try the [eight functions](../examples/terminal/transform/transform.cpp)
+For example, both `keep-lt` and `partition-lt` return `1` on this input
+and move `0` to the front. The stable filter leaves the rest untouched,
+giving `[0,0,2,1]`. The partition has to preserve both copies of `1`.
+One legal output is `[0,1,2,1]`.
+
+Try the [fourteen functions](../examples/terminal/transform/transform.cpp)
 from a fresh directory with the SDK on PATH.
 
 ```sh
@@ -110,6 +115,8 @@ theseus start --target reverse --function mirror_samples --transform reverse
 theseus start --target colors --function sort_codes --transform sort-012
 theseus check --target colors
 theseus start --target split --function split_below --transform partition-lt --preview --json
+theseus start --target filter --function keep_below --transform keep-lt
+theseus check --target filter
 ```
 
 The [examples](../examples/terminal/transform/cases.json) select `remove-key`.
@@ -123,7 +130,8 @@ does not require the C++ code to produce that exact order.
 | `reverse` | `void(int*, int)` | The second argument is the length. The entire slice is reversed. |
 | `sort-012` | `void(int*, int)` | Sort zeros, ones and twos in ascending order with all multiplicities intact. Other inputs are outside the domain. |
 | `remove-key`, `keep-key` | `int` result, one `int*` and two `int`s | Keep all nonmatches or all matches, respectively, in input order. Return their count. Cells from that boundary onward have their original values. |
-| `partition-lt`, `partition-le`, `partition-gt`, `partition-ge` | Same parameter types as removal | Return the split index. Exactly the values satisfying `<`, `≤`, `>` or `≥` the key go before the split. Preserve every value with its multiplicity. Order within each side is unrestricted. |
+| `keep-lt`, `keep-le`, `keep-gt`, `keep-ge` | Same parameter types as removal | Keep values satisfying `<`, `≤`, `>` or `≥` the key in input order. Return their count and preserve the original suffix. |
+| `partition-lt`, `partition-le`, `partition-gt`, `partition-ge`, `partition-eq`, `partition-ne` | Same parameter types as removal | Return the split index. Exactly the values satisfying `<`, `≤`, `>`, `≥`, `=` or `≠` the key go before the split. Preserve every value with its multiplicity. Order within each side is unrestricted. |
 
 For keyed transforms the preview reports argument roles in declaration
 order. Here `split_below` takes the key first. Review the inferred length

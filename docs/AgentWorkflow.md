@@ -19,10 +19,12 @@ own translation unit. Check the model assumptions before replaying the proof.
 
 The [mutable interview](../Theseus/Terminal/TransformInterview.lean)
 asks for the final contents as well as the return value. A single
-`[0,1,2]` input with key `1` distinguishes six keyed contracts even
+`[1,0,2,1]` input with key `1` distinguishes twelve keyed contracts even
 when a partition can return several orderings. The
 [Lean proof](../tests/terminal/TransformProbe.lean) covers every possible
-answer and proves three cells are necessary for those six. The
+answer and proves four cells are necessary. Prefix membership identifies
+the comparison. Each stable filter changes multiplicities on this input,
+while all partitions preserve them. The
 [example equivalences](../Theseus/Framework/TransformExamples.lean)
 connect the executable buffer checks to the per-cell obligations used
 by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)

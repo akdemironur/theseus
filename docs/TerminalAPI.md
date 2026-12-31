@@ -84,7 +84,10 @@ Omitting `key` requires an explicit null for the void return. Supplying
 a signed 32-bit key requires an integer boundary from zero through the
 buffer length. In both cases the row must describe an admitted input.
 `spec` returns `decision` of `explicit`, `unique` or `ambiguous`.
-For the last case, each `question.answers[].example` is a complete valid
+When ambiguous, answer on `question.xs` (currently `[1,0,2,1]`) with
+key `1` for a keyed call. A previously unique file may now admit both
+a threshold filter and `remove-key`. Add a discriminating example or
+supply an explicit selector. Each `question.answers[].example` is a complete valid
 row for the named candidate. Partition answers illustrate one permitted
 ordering. For `inconsistent`, inspect the first failing `index` and
 `predictions[].reason` for the remaining candidates. Reasons cover
@@ -105,7 +108,7 @@ These statements do not support `trust`, `check-change` or query archives.
 
 ### Mutable counterexamples
 
-Run `refute-transform` against any of the eight generated, locked mutable
+Run `refute-transform` against any of the fourteen generated, locked mutable
 contracts. Use the original or changed body with the same build settings,
 tool installation, argument roles and private slot count. Custom statements
 and proof tasks are unsupported.

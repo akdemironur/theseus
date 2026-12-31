@@ -92,7 +92,7 @@ def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List I
   guard (xs.length ≤ limit && xs.all values.contains && (!kind.isKeyed || values.contains k))
   guard (kind != .sort012 || xs.all (fun x => 0 ≤ x && x ≤ 2))
   let obs := match kind with
-    | .keyed op => Mutable.Observations.keyed xs (selects op k) (compacts op)
+    | .keyed mode op => Mutable.Observations.keyed xs (selects op k) (compacts mode)
     | .reverse => Mutable.Observations.unkeyed xs false
     | .sort012 => Mutable.Observations.unkeyed xs true
   let prediction : Prediction ← match str row "kind" with
@@ -105,8 +105,7 @@ def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List I
       guard (j < xs.length && !(obs.values j).contains z)
       pure (.cell j (obs.values j))
     | "multiplicity" => do
-      let .keyed op := kind | none
-      guard (!compacts op)
+      let .keyed .partition _ := kind | none
       let x ← (row.getObjValAs? Int "value").toOption
       let n := xs.count x
       guard (xs.contains x && 0 ≤ z && z ≤ xs.length && z != (n : Int))
@@ -116,11 +115,11 @@ def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List I
   guard (w.json kind == row)
   return w
 
-private def Witness.keyedProof (w : Witness) (op : Query.CountWhere.Op) : String :=
+private def Witness.keyedProof (w : Witness) (mode : TransformMode) (op : Query.CountWhere.Op) : String :=
   let beginProof := "  rintro ys v ⟨n, eq, bound, "
   let p := s!"(fun x : Int => decide ({comparison op s!"({w.key} : Int)"}))"
-  let norm := "by simpa only [Each, decide_eq_true_eq, decide_eq_false_iff_not, Int.not_lt, Int.not_le] using parts"
-  if compacts op then
+  let norm := s!"by simpa only [{splitRules op}] using parts"
+  if compacts mode then
     beginProof ++ "kept, tail⟩ len\n  have count := compact_boundary len bound kept\n" ++
       if let .boundary _ := w.prediction then "  rw [count] at eq\n  exact eq"
       else "  have out := compact_output len bound kept tail\n  rw [count] at out\n  rw [out]\n  decide"
@@ -183,7 +182,7 @@ end App
   let plan := "((Flow.discover selected.fn).toOption.getD default)"
   let additional := if extra.isEmpty then "" else "  · decide\n"
   let predict := match kind with
-    | .keyed op => w.keyedProof op
+    | .keyed mode op => w.keyedProof mode op
     | .reverse => "  rintro ys v ⟨_, rfl⟩ _\n  decide"
     | .sort012 =>
       let sorted := (toJson ((representative kind w.xs 0).after)).compress

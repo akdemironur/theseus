@@ -31,12 +31,16 @@ private def partitionRows (kind : Transform) (n : Nat) (first : List Int) (wrong
     !seen kind (cell.setObjVal! "index" (toJson xs.length)) &&
     first.all fun x => !seen kind (cell.setObjVal! "observed" (toJson x))
 
-#guard partitionRows (.keyed .lt) 3 [low, -1] 0
-#guard partitionRows (.keyed .le) 4 [low, -1, 0] 1
-#guard partitionRows (.keyed .gt) 1 [1] 0
-#guard partitionRows (.keyed .ge) 2 [0, 1] (-1)
+#guard partitionRows (.keyed .partition .lt) 3 [low, -1] 0
+#guard partitionRows (.keyed .partition .le) 4 [low, -1, 0] 1
+#guard partitionRows (.keyed .partition .gt) 1 [1] 0
+#guard partitionRows (.keyed .partition .ge) 2 [0, 1] (-1)
 
-private def rejected (j : Json) : Bool := (Witness.read? j (.keyed .lt) xs.length domain).isNone
+#guard partitionRows (.keyed .partition .eq) 1 [0] (-1)
+#guard partitionRows (.keyed .partition .ne) 4 [low, -1, 1] 0
+#guard !seen (.keyed .compact .lt) lost && !seen (.keyed .compact .ge) lost
+
+private def rejected (j : Json) : Bool := (Witness.read? j (.keyed .partition .lt) xs.length domain).isNone
 
 -- Counts are bounded by the buffer size. The value must occur in this input,
 -- even if the search alphabet also includes other legal integers.
@@ -47,7 +51,7 @@ private def rejected (j : Json) : Bool := (Witness.read? j (.keyed .lt) xs.lengt
 #guard rejected ((row "multiplicity" 1 (toJson 0)).setObjVal! "value" (toJson 2))
 #guard rejected (lost.setObjVal! "key" (toJson 3))
 #guard rejected (lost.setObjVal! "xs" (toJson [low, low, 3]))
-#guard (Witness.read? lost (.keyed .lt) 4 domain).isNone
+#guard (Witness.read? lost (.keyed .partition .lt) 4 domain).isNone
 
 -- A mixed shape, missing field or inapplicable projection must be rejected.
 #guard rejected (lost.setObjVal! "index" (toJson 0))
@@ -55,7 +59,7 @@ private def rejected (j : Json) : Bool := (Witness.read? j (.keyed .lt) xs.lengt
 #guard rejected (lost.setObjVal! "kind" (js "unknown"))
 #guard ["key", "xs", "kind", "observed", "expected", "value"].all fun k =>
   rejected (without lost [k])
-#guard !seen (.keyed .eq) lost && !seen (.keyed .ne) lost
+#guard !seen (.keyed .compact .eq) lost && !seen (.keyed .compact .ne) lost
 #guard !seen .reverse (without lost ["key"])
 #guard !seen .sort012 ((without lost ["key"]).setObjVal! "xs" (toJson [0, 1, 0])
   |>.setObjVal! "value" (toJson 0))

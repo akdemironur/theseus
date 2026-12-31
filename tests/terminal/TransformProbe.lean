@@ -7,8 +7,8 @@ open Framework.Buffer.Mutable Transform
 
 /-- The prefix recovers a predicate at every input value. For a
     partition, a matching element cannot occur in the suffix. -/
-theorem signature_eq (op : Query.CountWhere.Op) (xs ys : List Int) (key : Int) (n : Nat)
-    (h : (Transform.keyed op).accepts ⟨xs, ys, some (key,n)⟩ = true) :
+theorem signature_eq (mode : TransformMode) (op : Query.CountWhere.Op) (xs ys : List Int) (key : Int) (n : Nat)
+    (h : (Transform.keyed mode op).accepts ⟨xs, ys, some (key,n)⟩ = true) :
     xs.map (selects op key) = xs.map (ys.take n).contains := by
   simp only [accepts] at h
   split at h
@@ -27,66 +27,136 @@ theorem signature_eq (op : Query.CountWhere.Op) (xs ys : List Int) (key : Int) (
     rw [← List.take_append_drop n ys, List.mem_append] at mem
     exact mem.resolve_right fun hd => by simpa [px] using List.all_eq_true.mp right x hd
 
-private def ops : List Query.CountWhere.Op := [.ne, .eq, .lt, .le, .gt, .ge]
+private abbrev Choice := TransformMode × Query.CountWhere.Op
+
+private def choices : List Choice :=
+  [(.compact,.ne), (.compact,.eq), (.partition,.lt), (.partition,.le),
+   (.partition,.gt), (.partition,.ge), (.compact,.lt), (.compact,.le),
+   (.compact,.gt), (.compact,.ge), (.partition,.eq), (.partition,.ne)]
+
+private def signature (c : Choice) : List Bool × Bool :=
+  (probe.map (selects c.2 probeKey), !compacts c.1)
+
+/-- On this input, every compaction changes multiplicity. A permutation
+    therefore distinguishes the two policies for the same predicate. -/
+private theorem policy_eq (mode : TransformMode) (op : Query.CountWhere.Op)
+    (ys : List Int) (n : Nat)
+    (h : (keyed mode op).accepts ⟨probe, ys, some (probeKey,n)⟩ = true) :
+    (!compacts mode) = decide (ys.Perm probe) := by
+  cases mode with
+  | partition =>
+    change matchesSplit (selects op probeKey) probe ys n = true at h
+    rw [matchesSplit, decide_eq_true_eq] at h
+    rw [decide_eq_true h.2.2.1]
+    rfl
+  | compact =>
+    change matchesCompact (selects op probeKey) probe ys n = true at h
+    rw [matchesCompact, decide_eq_true_eq] at h
+    obtain ⟨len,bound,kept,tail⟩ := h
+    have count := congrArg List.length kept
+    rw [List.length_take, len, Nat.min_eq_left bound] at count
+    have out : ys = probe.filter (selects op probeKey) ++ probe.drop n := by
+      rw [← kept, ← tail, List.take_append_drop]
+    rw [out, count]
+    cases op <;> decide
 
 private theorem keyedCount (xs ys : List Int) (key : Int) (n : Nat) :
     (Transform.all.map (·.accepts ⟨xs, ys, some (key,n)⟩)).count true =
-      ops.countP (fun op => (keyed op).accepts ⟨xs, ys, some (key,n)⟩) := by
+      choices.countP (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩) := by
   change (false :: false ::
-    ops.map (fun op => (keyed op).accepts ⟨xs, ys, some (key,n)⟩)).count true = _
+    choices.map (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩)).count true = _
   simp [List.count_eq_countP, Function.comp_def]
 
 /-- Every keyed answer to the CLI probe selects at most one contract. -/
 theorem keyed_disjoint (ys : List Int) (n : Nat) :
     (Transform.all.map (·.accepts ⟨probe, ys, some (probeKey,n)⟩)).count true ≤ 1 := by
   rw [keyedCount]
-  have distinct : (ops.map (fun op => probe.map (selects op probeKey))).Nodup := by decide
-  apply Nat.le_trans _ (List.nodup_iff_count.mp distinct (probe.map (ys.take n).contains))
+  have distinct : (choices.map signature).Nodup := by decide
+  apply Nat.le_trans _ (List.nodup_iff_count.mp distinct
+    (probe.map (ys.take n).contains, decide (ys.Perm probe)))
   rw [List.count_eq_countP, List.countP_map]
   apply List.countP_mono_left
-  intro op _ h
-  exact beq_iff_eq.mpr (signature_eq op _ _ _ _ h)
+  intro c _ h
+  exact beq_iff_eq.mpr (Prod.ext (signature_eq c.1 c.2 _ _ _ _ h) (policy_eq c.1 c.2 _ _ h))
 
-/-- No shorter input can separate all six predicates. In each ordering
-    case the unchanged array and one of its boundaries is ambiguous. -/
+/-- If the selected elements already form a prefix, leaving the input
+    unchanged satisfies both the compact and partition contracts. -/
+private theorem overlap (xs : List Int) (key : Int) (op : Query.CountWhere.Op) (n : Nat)
+    (bound : n ≤ xs.length)
+    (left : (xs.take n).all (selects op key) = true)
+    (right : (xs.drop n).all (!selects op key ·) = true)
+    (unique : (Transform.all.map (·.accepts ⟨xs,xs,some (key,n)⟩)).count true ≤ 1) : False := by
+  have eq : xs.filter (selects op key) = xs.take n := by
+    have tail : (xs.drop n).filter (selects op key) = [] := by
+      simpa [List.filter_eq_nil_iff, List.all_eq_true] using right
+    conv => lhs; rw [← List.take_append_drop n xs]
+    rw [List.filter_append, tail, List.append_nil, List.filter_eq_self.mpr (List.all_eq_true.mp left)]
+  have kept : (keyed .compact op).accepts ⟨xs,xs,some (key,n)⟩ = true := by
+    change matchesCompact _ _ _ _ = true
+    rw [matchesCompact, decide_eq_true_eq]
+    exact ⟨rfl,bound,eq.symm,rfl⟩
+  have split : (keyed .partition op).accepts ⟨xs,xs,some (key,n)⟩ = true := by
+    change matchesSplit _ _ _ _ = true
+    rw [matchesSplit, decide_eq_true_eq]
+    exact ⟨rfl,bound,List.Perm.refl _,left,right⟩
+  cases op <;>
+    simp only [Transform.all, List.map, kept, split, List.count_cons, beq_self_eq_true, ite_true] at unique <;>
+    omega
+
+/-- A tail of length at most two must omit a comparison class. -/
+private theorem missing (xs : List Int) (key : Int) (short : xs.length < 3) :
+    ∃ op, xs.all (!selects op key ·) = true := by
+  match xs with
+  | [] => exact ⟨.lt,rfl⟩
+  | [x] =>
+    by_cases h : x < key
+    · exact ⟨.gt, by simp [selects]; omega⟩
+    · exact ⟨.lt, by simp [selects,h]⟩
+  | [x,y] =>
+    by_cases l : x < key ∨ y < key
+    · by_cases g : key < x ∨ key < y
+      · exact ⟨.eq, by simp [selects]; omega⟩
+      · exact ⟨.gt, by simp [selects]; omega⟩
+    · exact ⟨.lt, by simp [selects]; omega⟩
+  | _ :: _ :: _ :: _ => simp at short; omega
+
+/-- On a shorter input, one predicate selects only the first element or
+    nothing. Either way both policies accept the unchanged buffer. -/
 theorem keyed_minimal (xs : List Int) (key : Int)
     (separatesAll : ∀ ys n,
       (Transform.all.map (·.accepts ⟨xs, ys, some (key,n)⟩)).count true ≤ 1) :
-    3 ≤ xs.length := by
-  match xs with
-  | [] => have := separatesAll [] 0; contradiction
-  | [x] =>
-    have h := separatesAll [x] 0
-    rcases Int.lt_trichotomy x key with hx | hx | hx
-    all_goals simp +decide (disch := omega) [List.filter_cons, ite_eq_left, ite_eq_right,
-      Transform.all, accepts, compacts, selects, matchesCompact, matchesSplit, List.count_cons] at h
-  | [x,y] =>
-    have h0 := separatesAll [x,y] 0
-    have h1 := separatesAll [x,y] 1
-    rcases Int.lt_trichotomy x key with hx | hx | hx <;>
-      rcases Int.lt_trichotomy y key with hy | hy | hy
-    all_goals simp +decide (disch := omega) [List.filter_cons, ite_eq_left, ite_eq_right,
-      Transform.all, accepts, compacts, selects, matchesCompact, matchesSplit, List.count_cons] at h0 h1
-  | _ :: _ :: _ :: _ => simp
+    4 ≤ xs.length := by
+  apply Nat.le_of_not_gt
+  intro short
+  cases xs with
+  | nil => exact overlap [] key .lt 0 (by decide) rfl rfl (separatesAll [] 0)
+  | cons x tail =>
+    obtain ⟨op,h⟩ := missing tail key (by simp at short; omega)
+    cases hx : selects op key x with
+    | true => exact overlap (x :: tail) key op 1 (by simp) (by simpa using hx) h (separatesAll _ 1)
+    | false => exact overlap (x :: tail) key op 0 (by simp) rfl (by simp [hx,h]) (separatesAll _ 0)
 
-private theorem sorted : probe.mergeSort (fun x y => decide (x ≤ y)) = probe :=
-  List.mergeSort_of_pairwise (by decide)
+private theorem sorted : probe.mergeSort (fun x y => decide (x ≤ y)) = [0,1,1,2] := by
+  simp [probe, List.mergeSort]
 
 theorem void_disjoint (ys : List Int) :
     (Transform.all.map (·.accepts ⟨probe, ys, none⟩)).count true ≤ 1 := by
-  by_cases h : ys = [2,1,0]
+  by_cases h : ys = [1,2,0,1]
   · subst ys
     simp only [Transform.all, List.map, Transform.accepts, sorted]
     decide
-  · simp [Transform.all, Transform.accepts, probe, h, List.count_cons]
+  · simp only [Transform.all, List.map, Transform.accepts, sorted]
+    simp [probe, h, List.count_cons]
     split <;> decide
 
 /-- Every selector accepts at least one concrete response to the probe. -/
 theorem all_have_answers :
     let void := fun ys => (⟨probe, ys, none⟩ : Transform.Sample)
     let keyed := fun ys n => (⟨probe, ys, some (probeKey,n)⟩ : Transform.Sample)
-    let examples := [void [2,1,0], void [0,1,2], keyed [0,2,2] 2, keyed [1,1,2] 1,
-      keyed [0,1,2] 1, keyed [0,1,2] 2, keyed [2,1,0] 1, keyed [2,1,0] 2]
+    let examples := [void [1,2,0,1], void [0,1,1,2], keyed [0,2,2,1] 2, keyed [1,1,2,1] 2,
+      keyed [0,1,2,1] 1, keyed [1,0,1,2] 3, keyed [2,1,0,1] 1, keyed [1,2,1,0] 3,
+      keyed [0,0,2,1] 1, keyed [1,0,1,1] 3, keyed [2,0,2,1] 1, keyed [1,2,1,1] 3,
+      keyed [1,1,0,2] 2, keyed [0,2,1,1] 2]
     (Transform.all.zipWith Transform.accepts examples).count true = Transform.all.length := by
   simp only [Transform.all, List.zipWith, Transform.accepts, sorted]
   decide

@@ -14,8 +14,10 @@ private def discover (p : Project) (kind : Transform) (opts : Counterexample.Opt
   let (b,ok) ← b.compile "Imported" p.code
   unless ok do reject "lean_error" "Failed to compile Imported" [("diagnostics",field b.messages "Imported")]
   -- The scalar in the model is ignored by the two-argument layout.
-  let op := match kind with | .keyed op => op | _ => Query.CountWhere.Op.eq
-  let probe := (probeSource.replace "@COMPARISON@" (comparison op)).replace "@COMPACT@" (toString (compacts op))
+  let (op,compact) := match kind with
+    | .keyed mode op => (op, compacts mode)
+    | _ => (Query.CountWhere.Op.eq, false)
+  let probe := (probeSource.replace "@COMPARISON@" (comparison op)).replace "@COMPACT@" (toString compact)
   let probe := (probe.replace "@KEYED@" (toString kind.isKeyed)).replace "@SORT@" (toString (kind == .sort012))
   save (work/"TransformProbe.lean") probe
   let r ← b.run b.rt.lean.toString #["--run","TransformProbe.lean",toString opts.maxLength,

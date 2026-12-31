@@ -37,10 +37,10 @@ def representative (kind : Transform) (xs : List Int) (k : Int) : Sample :=
   match kind with
   | .reverse => ⟨xs,xs.reverse,none⟩
   | .sort012 => ⟨xs,xs.mergeSort (fun x y => decide (x ≤ y)),none⟩
-  | .keyed op =>
+  | .keyed mode op =>
     let p := selects op k
     let left := xs.filter p
-    let right := if compacts op then xs.drop left.length else xs.filter (!p ·)
+    let right := if compacts mode then xs.drop left.length else xs.filter (!p ·)
     ⟨xs,left ++ right,some (k,left.length)⟩
 
 private def question (choices : List Transform) : Json :=
@@ -59,10 +59,10 @@ private def mismatch (kind : Transform) (s : Sample) : Json := Id.run do
   let candidate := kind.representative s.xs k
   if !kind.accepts candidate then return failure "outside_domain"
   let detail := fun msg => obj (("reason",js msg) :: ("example",candidate.json) :: base)
-  let .keyed op := kind | return detail "contents"
+  let .keyed mode _ := kind | return detail "contents"
   let some (_,n) := s.result | return failure "signature"
   if candidate.result != s.result then return detail "boundary"
-  if compacts op then
+  if compacts mode then
     if s.after.take n != candidate.after.take n then return detail "stable_prefix"
     return detail "unchanged_suffix"
   if ¬ s.after.Perm s.xs then return detail "multiplicity"

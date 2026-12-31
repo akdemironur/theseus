@@ -123,3 +123,87 @@ int split_at_least(int pivot, int* values, int count) {
     }
     return split;
 }
+
+int keep_below(int* values, int count, int pivot) {
+    int read = 0;
+    int kept = 0;
+    while (read < count) {
+        if (values[read] < pivot) {
+            values[kept] = values[read];
+            ++kept;
+        }
+        ++read;
+    }
+    return kept;
+}
+
+int keep_at_most(int* values, int count, int pivot) {
+    int read = 0;
+    int kept = 0;
+    while (read < count) {
+        if (values[read] <= pivot) {
+            values[kept] = values[read];
+            ++kept;
+        }
+        ++read;
+    }
+    return kept;
+}
+
+int keep_above(int* values, int count, int pivot) {
+    int read = 0;
+    int kept = 0;
+    while (read < count) {
+        if (values[read] > pivot) {
+            values[kept] = values[read];
+            ++kept;
+        }
+        ++read;
+    }
+    return kept;
+}
+
+int keep_at_least(int* values, int count, int pivot) {
+    int read = 0;
+    int kept = 0;
+    while (read < count) {
+        if (values[read] >= pivot) {
+            values[kept] = values[read];
+            ++kept;
+        }
+        ++read;
+    }
+    return kept;
+}
+
+int split_equal(int pivot, int* values, int count) {
+    int split = 0;
+    int scan = 0;
+    int saved = 0;
+    while (scan < count) {
+        if (values[scan] == pivot) {
+            saved = values[split];
+            values[split] = values[scan];
+            values[scan] = saved;
+            ++split;
+        }
+        ++scan;
+    }
+    return split;
+}
+
+int split_unequal(int pivot, int* values, int count) {
+    int split = 0;
+    int scan = 0;
+    int saved = 0;
+    while (scan < count) {
+        if (values[scan] != pivot) {
+            saved = values[split];
+            values[split] = values[scan];
+            values[scan] = saved;
+            ++split;
+        }
+        ++scan;
+    }
+    return split;
+}
