@@ -1,3 +1,4 @@
+import Theseus.Framework.Counterexample
 import Theseus.Logic.SegmentSound
 import Theseus.Interface.Catalog
 import Theseus.Interface.Cuts
@@ -32,6 +33,8 @@ import Theseus.Framework.Playback
 import Theseus.Library.Execution
 import Theseus.Library.Ring.Observers
 import Theseus.Library.Direct
+import Theseus.Framework.FieldSteps
+import Theseus.Library.Unique.Asset
 import Theseus.Library.Unique.Target
 import Theseus.Library.Dynamic.Rules
 import Theseus.Logic
