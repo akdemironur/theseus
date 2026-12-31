@@ -26,9 +26,10 @@ def exercise(root, exe):
     start = ["start", "--target", "mirror", "--function", "mirror_samples",
              "--transform", "reverse"]
     for extra in [["--transform", "reverse"], ["--contract", "count-equal"],
-                  ["--infer-slice"], ["--examples", "missing.json"],
+                  ["--infer-slice"], ["--infer-transform"],
                   ["--from-query", "missing", "--expect-lock", "0" * 64]]:
         cli(*start, *extra, expect="invalid_input", code=1)
+    cli(*start, "--examples", "missing.json", expect="missing_input", code=1)
     cli("generate", "--transform", "reverse", "--apply", expect="invalid_input", code=1)
     cli("start", "--target", "unknown", "--function", "f", "--transform", "partial-sort",
         expect="invalid_input", code=1)

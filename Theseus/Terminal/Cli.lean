@@ -4,6 +4,7 @@ import Theseus.Terminal.Playback
 import Theseus.Terminal.Repair
 import Theseus.Terminal.QueryDiff
 import Theseus.Terminal.Counterexample
+import Theseus.Terminal.TransformInterview
 
 namespace Theseus.Terminal
 open Lean System
@@ -57,6 +58,9 @@ def guide := "Theseus terminal (theseus.project/v1)
     Check archived model evidence without a checkout. A replayed refutation exits 1.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
+  theseus spec --infer-transform [--examples FILE]   select a mutable contract by the before/after arrays
+    Supply xs, after and expected (null for void). For a returned boundary also supply key.
+    Use --infer-transform or --transform NAME with spec, start or generate and the same examples.
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
   theseus generate --transform NAME            verify an allocated mutable slice
     Choose reverse, sort-012, remove-key, keep-key, partition-lt, partition-le, partition-gt or partition-ge.
@@ -93,6 +97,7 @@ Use --target NAME to override the active target. Use --json for protocol respons
 Read docs/Terminal.md for examples, the trust boundary and failure codes."
 
 inductive Inference where
+  | transform
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
   | fold | balance | extremum | argExtremum | records | transition | pairRun | pairCount | adjacent | order | neighbors
@@ -164,8 +169,11 @@ private def parse (op : String) (o : Options) : List String → IO Options
     if ["inspect","start","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
   | "--preview" :: xs =>
     if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
+  | "--infer-transform" :: xs => do
+    unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --infer-transform"
+    parse op {o with inference := some .transform} xs
   | "--transform" :: v :: xs => do
-    unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --transform NAME"
+    unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --transform NAME"
     parse op {o with transform := some (← Transform.parse v)} xs
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
@@ -323,11 +331,11 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
     "--infer-index", "--index-where", "--last-index-where", "--infer-balance", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-excursion", "--infer-window", "--infer-distance", "--infer-crossing", "--infer-subarray", "--infer-extremum", "--infer-arg-extremum",
-    "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract", "--transform"]
+    "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract", "--transform", "--infer-transform"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
-  if args.contains "--transform" && (args.contains "--examples" || args.contains "--from-query") then
-    reject "invalid_input" "In-place contracts do not accept query examples or archives"
+  if (args.contains "--transform" || args.contains "--infer-transform") && args.contains "--from-query" then
+    reject "invalid_input" "In-place contracts do not accept query archives"
   if (!contracts.isEmpty || args.contains "--examples") &&
       args.contains "--apply" then
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
@@ -338,7 +346,8 @@ private def options (op : String) (args : List String) : IO Options := do
   parse op initial args
 
 private def Options.intent (o : Options) : IO Selection := do
-  if let some kind := o.transform then return .transform kind
+  if o.transform.isSome then return ← Transform.resolve o.transform o.examples
+  if let some .transform := o.inference then return ← Transform.resolve none o.examples
   let intent ← match o.inference with
     | some (.interview kind) => kind.resolve o.examples
     | _ => Query.resolve o.contract o.examples
@@ -350,7 +359,9 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
     return ← Query.diffQuery a b
   if op == "spec" then
+    if o.transform.isSome then return ← Transform.suggest o.transform o.examples
     match o.inference with
+    | some .transform => return ← Transform.suggest none o.examples
     | some (.filters values family) => return ← Query.inferFilters values o.examples family
     | some (.interview kind) => return ← kind.infer o.examples
     | some .extremum => return ← Query.inferExtremum o.examples
@@ -540,7 +551,14 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     let fault := field excluded "overflow"
     IO.println <| s!"Example {num excluded "sample"} excluded at xs[{num fault "index"}]. " ++
       s!"{field fault "accumulator"} {str fault "operator"} {field fault "operand"} = {str fault "exactResult"} is outside int32."
-  if op == "spec" && str r "decision" == "explicit" then
+  let mutableExamples := str r "family" == "transform"
+  if mutableExamples then
+    for row in rows r "suggestedExamples" do IO.println row.compress
+    for prediction in rows r "predictions" do
+      IO.println s!"  {str prediction "name"}  {str prediction "reason"}"
+    for a in rows (field r "question") "answers" do
+      IO.println s!"  {(field a "example").compress}  {(field a "contracts").compress}"
+  if !mutableExamples && op == "spec" && str r "decision" == "explicit" then
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
       let key := if (field row "key").isNull then "" else s!"  key {field row "key"}"
       IO.println s!"  [{i}] {(field row "xs").compress}{key}  expected {field row "expected"}"
@@ -550,7 +568,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for c in rows coverage "clauses" do
       IO.println s!"  Clause {num c "index"}  fails alone {field c "isolatedFailure"}  at equality {field c "boundary"}"
   let question := field r "question"
-  if !question.isNull then
+  if !mutableExamples && !question.isNull then
     let key := if (field question "key").isNull then "" else s!" with key {field question "key"}"
     IO.println s!"For {(field question "xs").compress}{key}, which answer fits?"
     for answer in rows question "answers" do

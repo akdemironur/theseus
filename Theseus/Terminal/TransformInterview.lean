@@ -1,0 +1,118 @@
+import Theseus.Terminal.Transform
+
+/-! Select a mutable relation from complete before/after examples before
+    reading a compilation database. The chosen relation still needs a proof. -/
+namespace Theseus.Terminal.Transform
+open Lean
+
+private def parseSample (row : Json) : Except String Sample := do
+  let xs : List Int ← fromJson? (← row.getObjVal? "xs")
+  let ys : List Int ← fromJson? (← row.getObjVal? "after")
+  let value ← row.getObjVal? "expected"
+  let keyed := (row.getObjVal? "key").isOk
+  unless (← row.getObj?).size == (if keyed then 4 else 3) do
+    throw "Use only xs, after, expected and an optional key"
+  unless xs.length ≤ 16 && xs.length == ys.length do
+    throw "Supply the complete buffer before and after the call, with equal lengths up to 16"
+  let fits := fun (x : Int) => decide (-2147483648 ≤ x ∧ x ≤ 2147483647)
+  unless xs.all fits && ys.all fits do throw "Every cell must be a signed 32-bit integer"
+  unless keyed do
+    unless value.isNull do throw "A void operation needs expected null. For an integer result include the key."
+    return ⟨xs,ys,none⟩
+  let key ← (← row.getObjVal? "key").getInt?
+  unless fits key do throw "The key must be a signed 32-bit integer"
+  let .ok n := value.getNat? | throw "Supply a nonnegative returned boundary with the key"
+  unless n ≤ xs.length do throw "The returned boundary exceeds the buffer length"
+  return ⟨xs,ys,some (key,n)⟩
+
+private def Sample.json (s : Sample) : Json :=
+  let base := [("xs",toJson s.xs), ("after",toJson s.after)]
+  match s.result with
+  | none => obj (("expected",.null) :: base)
+  | some (k,n) => obj (("key",toJson k) :: ("expected",toJson n) :: base)
+
+/-- One possible answer for each operation. Stable partitions are convenient
+    to display. Acceptance uses the full relation and allows other orders. -/
+def representative (kind : Transform) (xs : List Int) (k : Int) : Sample :=
+  match kind with
+  | .reverse => ⟨xs,xs.reverse,none⟩
+  | .sort012 => ⟨xs,xs.mergeSort (fun x y => decide (x ≤ y)),none⟩
+  | .keyed op =>
+    let p := selects op k
+    let left := xs.filter p
+    let right := if compacts op then xs.drop left.length else xs.filter (!p ·)
+    ⟨xs,left ++ right,some (k,left.length)⟩
+
+private def question (choices : List Transform) : Json :=
+  let answers := choices.map fun kind =>
+    obj [("contracts",toJson [kind.name]), ("example",(kind.representative probe probeKey).json)]
+  let keyed := if choices.all isKeyed then [("key",toJson probeKey)] else []
+  obj ([("xs",toJson probe), ("answers",toJson answers), ("maxRemaining",toJson 1)] ++ keyed)
+
+/-- Explain a rejection against the *remaining* candidates. A representative
+    partition is never reported as the only possible output. -/
+private def mismatch (kind : Transform) (s : Sample) : Json := Id.run do
+  let base := [("name",js kind.name)]
+  let failure := fun msg => obj (("reason",js msg) :: base)
+  if kind.isKeyed != s.result.isSome then return failure "signature"
+  let k := (s.result.map Prod.fst).getD 0
+  let candidate := kind.representative s.xs k
+  if !kind.accepts candidate then return failure "outside_domain"
+  let detail := fun msg => obj (("reason",js msg) :: ("example",candidate.json) :: base)
+  let .keyed op := kind | return detail "contents"
+  let some (_,n) := s.result | return failure "signature"
+  if candidate.result != s.result then return detail "boundary"
+  if compacts op then
+    if s.after.take n != candidate.after.take n then return detail "stable_prefix"
+    return detail "unchanged_suffix"
+  if ¬ s.after.Perm s.xs then return detail "multiplicity"
+  return detail "partition_side"
+
+private structure Interview where
+  choices : List Transform
+  samples : List Sample
+
+private def matchSamples (kind : Option Transform) (file : Option String) : IO Interview := do
+  let mut choices := kind.map (fun op => [op]) |>.getD all
+  let some path := file | return ⟨choices, []⟩
+  let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
+  unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
+  let mut samples := #[]
+  for (row,i) in data.zipIdx do
+    let sample ← match parseSample row with
+      | .error why => reject "invalid_input" s!"Example {i}. {why}" [("index",toJson i)]
+      | .ok s => pure s
+    let remaining := choices.filter (·.accepts sample)
+    if remaining.isEmpty then
+      reject "inconsistent" s!"Example {i} rules out every remaining transformation."
+        [("family",js "transform"), ("index",toJson i), ("sample",sample.json),
+         ("predictions",toJson (choices.map (·.mismatch sample)))]
+    choices := remaining
+    samples := samples.push sample
+  return ⟨choices,samples.toList⟩
+
+private def Interview.fields (a : Interview) : List (String × Json) :=
+  [("family",js "transform"), ("examples",toJson a.samples.length), ("profile",js "library"),
+    ("candidates",toJson (a.choices.map name))]
+
+private def Interview.ask (a : Interview) : List (String × Json) :=
+  [("decision",js "ambiguous"), ("question",question a.choices),
+   ("next",js "Supply the full resulting array and return value. Each partition shows one legal ordering.")] ++ a.fields
+
+def suggest (kind : Option Transform) (file : Option String) : IO Json := do
+  let a ← matchSamples kind file
+  let [chosen] := a.choices | return status "suggestions" a.ask
+  let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
+  return status "suggestions" (a.fields ++ [
+    ("name",js chosen.name), ("decision",js (if kind.isSome then "explicit" else "unique")),
+    ("domain",js chosen.domain), ("objective",js chosen.description), ("arguments",toJson args),
+    ("suggestedExamples",toJson [(chosen.representative probe probeKey).json]),
+    ("next",js s!"Review --transform {chosen.name} with start --preview and the same examples.")])
+
+def resolve (kind : Option Transform) (file : Option String) : IO Selection := do
+  let a ← matchSamples kind file
+  let [chosen] := a.choices
+    | reject "ambiguous_contract" "Several transformations match. No files generated." a.ask
+  return .transform chosen a.samples
+
+end Theseus.Terminal.Transform

@@ -1,0 +1,153 @@
+"""Exercise the full mutable interview without a compiler, then verify its Lean examples."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+FUNCTIONS = {
+    "reverse": "mirror_samples",
+    "sort-012": "sort_codes",
+    "remove-key": "drop_code",
+    "keep-key": "keep_code",
+    "partition-lt": "split_below",
+    "partition-le": "split_at_most",
+    "partition-gt": "split_above",
+    "partition-ge": "split_at_least",
+}
+
+
+def row(xs, after, n=None, key=1):
+    result = {"xs": xs, "after": after, "expected": n}
+    if n is not None:
+        result["key"] = key
+    return result
+
+
+def exercise(root, exe):
+    def cli(*args, expect="suggestions", code=0):
+        run = subprocess.run([exe, *args, "--json"], cwd=root, capture_output=True,
+                             text=True, timeout=420)
+        assert run.stdout, (args, run.stderr)
+        data = json.loads(run.stdout)
+        assert data["schema"] == "theseus.project/v1"
+        assert (data["status"], run.returncode) == (expect, code), (args, str(data)[:1900])
+        return data
+
+    cases = root / "cases.json"
+
+    def save(rows):
+        cases.write_text(json.dumps(rows))
+
+    infer = ["--infer-transform"]
+    examples = ["--examples", cases.name]
+    question = cli("spec", *infer)["question"]
+    assert (question["xs"], question["maxRemaining"]) == ([0, 1, 2], 1) and "key" not in question
+    probes = {}
+    for answer in question["answers"]:
+        name, = answer["contracts"]
+        probes[name] = answer["example"]
+        save([answer["example"]])
+        match = cli("spec", *infer, *examples)
+        assert match["decision"] == "unique" and match["candidates"] == [name]
+        assert match["arguments"] == ["--transform", name, *examples]
+        explicit = cli("spec", *match["arguments"])
+        assert explicit["decision"] == "explicit" and explicit["name"] == name
+        assert explicit["suggestedExamples"] == [answer["example"]]
+    assert len(question["answers"]) == len(probes) == 8 and probes.keys() == FUNCTIONS.keys()
+    assert probes["remove-key"] == row([0, 1, 2], [0, 2, 2], 2)
+    assert probes["keep-key"] == row([0, 1, 2], [1, 1, 2], 1)
+    assert probes["sort-012"] == row([0, 1, 2], [0, 1, 2])
+    assert probes["reverse"] == row([0, 1, 2], [2, 1, 0])
+
+    for sample, left in [(row([], []), 2), (row([], [], 0), 6),
+                         (row([0, 1], [0, 1], 1), 2)]:
+        save([sample])
+        result = cli("spec", *infer, *examples)
+        assert result["decision"] == "ambiguous" and len(result["candidates"]) == left, result
+        request = ["start", "--target", "undecided", "--function", "unknown", *infer, *examples]
+        no = cli(*request, expect="ambiguous_contract", code=1)
+        assert no["question"] == result["question"]
+        assert len(no["question"]["answers"]) == left
+        assert no["question"].get("key") == sample.get("key")
+
+    for rows in [[], [None], [row([0], [])], [row([], [], 1)], [row([1], [1], -1)],
+                 [dict(row([], []), key=0)], [{"xs": [], "after": [], "expected": 0}],
+                 [{"xs": [], "after": []}], [dict(row([], []), extra=7)],
+                 [row([2**31], [0])], [row([0], [-2**31-1])], [row([], [], 0, 2**31)],
+                 [row([0]*17, [0]*17)], [row([], [])]*33]:
+        save(rows)
+        cli("spec", *infer, *examples, expect="invalid_input", code=1)
+    for other in [infer, ["--infer-slice"], ["--transform", "reverse"], ["--contract", "count-lt"]]:
+        cli("spec", *infer, *other, expect="invalid_input", code=1)
+
+    # An inverted suffix or a changed multiplicity can fool checks that
+    # only compare the returned length or inspect the left-hand prefix.
+    for name, bad, reason in [
+            ("sort-012", row([0, 3], [0, 3]), "outside_domain"),
+            ("reverse", row([0, 1], [0, 1]), "contents"),
+            ("remove-key", row([2, 1, 0], [0, 2, 0], 2), "stable_prefix"),
+            ("remove-key", row([2, 1, 0], [2, 0, 1], 2), "unchanged_suffix"),
+            ("keep-key", row([2, 1, 0], [1, 1, 0], 0), "boundary"),
+            ("partition-gt", row([0, 1, 2], [2, 0, 0], 1), "multiplicity"),
+            ("partition-le", row([0, 1, 2], [0, 2, 1], 2), "partition_side")]:
+        save([probes[name], bad])
+        result = cli("spec", *infer, *examples, expect="inconsistent", code=1)
+        assert result["index"] == 1 and result["sample"] == bad
+        prediction, = result["predictions"]
+        assert (prediction["name"], prediction["reason"]) == (name, reason), result
+        cli("start", "--target", "bad", "--function", "unknown", "--transform", name,
+            *examples, expect="inconsistent", code=1)
+    assert list(root.iterdir()) == [cases], "interview created project files"
+
+    # Return a different legal ordering from the displayed partition.
+    # Both signed limits, duplicates and the maximum example length occur.
+    lo, hi = -2**31, 2**31 - 1
+    more = {
+        "reverse": row([hi, lo] * 8, [lo, hi] * 8),
+        "sort-012": row([2, 0, 1, 2] * 4, [0]*4 + [1]*4 + [2]*8),
+        "remove-key": row([2, 1, 0], [2, 0, 0], 2),
+        "keep-key": row([hi, lo, lo], [lo, lo, lo], 2, lo),
+        "partition-lt": row([0, 1, 2], [0, 2, 1], 1),
+        "partition-le": row([0, 1, 2], [1, 0, 2], 2),
+        "partition-gt": row([0, 1, 2], [2, 1, 0], 1),
+        "partition-ge": row([0, 1, 2], [2, 1, 0], 2),
+    }
+    sdk = exe.parents[1]
+    if sdk.name == "build" and sdk.parent.name == ".lake":
+        sdk = exe.parents[3]
+    src = sdk / "examples/terminal/transform"
+    shutil.copyfile(src / "transform.cpp", root / "transform.cpp")
+    shutil.copyfile(src / "CMakeLists.txt", root / "CMakeLists.txt")
+    compiler = shutil.which(os.environ.get("CLANGXX", "clang++-22")) or shutil.which("clang++")
+    assert compiler
+    subprocess.run(["cmake", "-S", ".", "-B", "build", "-G", "Ninja",
+                    f"-DCMAKE_CXX_COMPILER={compiler}"], cwd=root, check=True)
+    for name, fn in FUNCTIONS.items():
+        sample = probes[name]
+        save([sample, more[name], row([], [], 0 if "key" in sample else None)])
+        target = ["--target", name]
+        request = ["start", *target, "--function", fn, *infer, *examples]
+        preview = cli(*request, "--preview", expect="preview")
+        assert not (root / "verification" / name).exists()
+        result = cli(*request, expect="generated")
+        assert result["contract"]["name"] == name and result["contract"]["examples"] == 3
+        spec = root / "verification" / name / "Spec.lean"
+        assert spec.read_text() == preview["spec"]
+        assert preview["spec"].count("theorem Audit.sample") == 3
+        assert cli("generate", *target, "--transform", name, *examples,
+                   expect="generated")["created"] == []
+        save([sample])
+        cli("generate", *target, *infer, *examples, expect="conflict", code=1)
+        assert spec.read_text() == preview["spec"]
+        # Check from the recorded examples even after the JSON file changes.
+        cli("check", *target, expect="checked")
+        print(name, "checked with three Lean witnesses", flush=True)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        exercise(Path(directory).resolve(), Path(sys.argv[1]).resolve(strict=True))

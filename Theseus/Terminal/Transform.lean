@@ -11,10 +11,17 @@ inductive Transform where
   | reverse | sort012 | keyed (op : Query.CountWhere.Op)
   deriving BEq
 
+/-- The optional pair is the scalar argument and the returned boundary.
+    A void transform has neither. -/
+structure Transform.Sample where
+  xs : List Int
+  after : List Int
+  result : Option (Int × Nat)
+
 inductive Selection where
   | draft
   | query (intent : Query.Intent)
-  | transform (kind : Transform)
+  | transform (kind : Transform) (samples : List Transform.Sample)
 
 namespace Transform
 
@@ -43,13 +50,6 @@ def isKeyed : Transform → Bool
   | .keyed _ => true
   | _ => false
 
-/-- The optional pair is the scalar argument and the returned boundary.
-    A void transform has neither. -/
-structure Sample where
-  xs : List Int
-  after : List Int
-  result : Option (Int × Nat)
-
 def selects : Query.CountWhere.Op → Int → Int → Bool
   | .ne, k, x => decide (x ≠ k)
   | .eq, k, x => decide (x = k)
@@ -71,13 +71,14 @@ def accepts (kind : Transform) (sample : Sample) : Bool :=
     check (selects op k) sample.xs sample.after n
   | _, _ => false
 
-private def comparison : Query.CountWhere.Op → String
-  | .ne => "x ≠ k"
-  | .eq => "x = k"
-  | .lt => "x < k"
-  | .le => "x ≤ k"
-  | .gt => "k < x"
-  | .ge => "k ≤ x"
+private def comparison (op : Query.CountWhere.Op) (key : String := "k") : String :=
+  match op with
+  | .ne => s!"x ≠ {key}"
+  | .eq => s!"x = {key}"
+  | .lt => s!"x < {key}"
+  | .le => s!"x ≤ {key}"
+  | .gt => s!"{key} < x"
+  | .ge => s!"{key} ≤ x"
 
 private def opposite : Query.CountWhere.Op → Query.CountWhere.Op
   | .ne => .eq
@@ -111,7 +112,41 @@ def domain : Transform → String
   | .sort012 => "xs.length ≤ 2147483647 ∧ Mutable.Elements xs (fun x => 0 ≤ x ∧ x ≤ 2)"
   | _ => "xs.length ≤ 2147483647"
 
-private def statement (kind : Transform) (slots : Nat) (args : String) : String :=
+/-- Check each parsed example against the author-facing objective in Lean.
+    For a partition the evidence is a legal output, without imposing a
+    particular order on either side of the split. -/
+private def sampleText (kind : Transform) (s : Sample) (i : Nat) : String :=
+  let xs := (toJson s.xs).compress
+  let ys := (toJson s.after).compress
+  let start := s!"\n\ntheorem Audit.sample{i} : allowed {xs}"
+  match kind, s.result with
+  | .reverse, none =>
+    start ++ s!" ∧ ({ys} : List Int) = List.reverse {xs} := by
+  unfold allowed
+  decide"
+  | .sort012, none =>
+    start ++ s!" ∧ {ys} = arranged {xs} := by
+  refine ⟨by simp [allowed, Mutable.Elements], ?_⟩
+  exact arranged_unique (by decide) (by decide)"
+  | .keyed op, some (k,n) =>
+    let p := comparison op s!"({k} : Int)"
+    let goal := start ++ s!" ({k}) ∧
+    ({ys} : List Int).length = ({xs} : List Int).length ∧
+    objective {xs} ({k}) {ys} (.num {n}) := by"
+    let args := s!"(fun x => decide ({p})) {xs} {ys} {n} = true by decide"
+    if compacts op then
+      goal ++ s!"
+  have h := compact_iff.mp (show matchesCompact {args})
+  exact ⟨by unfold allowed; decide, h.1, {n}, rfl, h.2⟩"
+    else
+      goal ++ s!"
+  have h := split_iff.mp (show matchesSplit {args})
+  refine ⟨by unfold allowed; decide, h.1, {n}, rfl, h.2.1, h.2.2.1, ?_⟩
+  simpa only [Each, decide_eq_true_eq, decide_eq_false_iff_not, Int.not_lt, Int.not_le] using h.2.2.2"
+  | _, _ => ""
+
+/-- Render a query-independent mutable statement. -/
+private def statement (kind : Transform) (samples : List Sample) (slots : Nat) (args : String) : String :=
   let header := "import Imported
 import Theseus.Framework.MutableInfer
 
@@ -143,7 +178,9 @@ def Claim (p : Program) : Prop :=
 
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide"
   let bridge := if kind == .sort012 then "import Theseus.Framework.MutableBridge\n" else ""
-  bridge ++ header ++ body ++ "\n\nend App\n"
+  let lemmas := String.join (samples.zipIdx.map fun (s,i) => kind.sampleText s i)
+  let checks := if kind.isKeyed && !samples.isEmpty then "import Theseus.Framework.TransformExamples\n" else ""
+  bridge ++ checks ++ header ++ body ++ lemmas ++ "\n\nend App\n"
 
 private def proof (kind : Transform) (symbol : String) : String :=
   let key := if !kind.isKeyed then "_" else "k"
@@ -171,7 +208,8 @@ theorem result : Claim program :=
 end App
 "
 
-def prepare (kind : Transform) (decl : Json) (fn : Func) : IO Query.Template := do
+def prepare (kind : Transform) (samples : List Sample) (decl : Json) (fn : Func) : IO Query.Template := do
+  unless samples.all kind.accepts do reject "inconsistent" "Transformation contradicts a supplied example"
   let types := (rows decl "parameters").toList.map fun p => str p "type"
   let ordinary := (field decl "receiver").isNull
   if !kind.isKeyed then
@@ -189,8 +227,8 @@ def prepare (kind : Transform) (decl : Json) (fn : Func) : IO Query.Template := 
   let args := LoopSyntax.layoutArgs plan.params plan.ptr plan.len
   let report := obj [("name", js kind.name), ("family", js "transform"), ("profile", js "library"),
     ("roles", toJson roles), ("slots", toJson plan.slots), ("parameters", field decl "parameters"),
-    ("domain", js kind.domain), ("objective", js kind.description)]
-  return ⟨kind.statement plan.slots args, kind.proof (str decl "key"), report, [
+    ("examples", toJson samples.length), ("domain", js kind.domain), ("objective", js kind.description)]
+  return ⟨kind.statement samples plan.slots args, kind.proof (str decl "key"), report, [
     s!"Review {kind.name} for ({String.intercalate ", " roles}) with {plan.slots} private slots.",
     kind.description,
     "Require an allocated slice even at length zero. The function may write anywhere within it.",

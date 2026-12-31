@@ -180,7 +180,7 @@ def refresh (p : Project) : IO Project := do
 
 private def prepare (p : Project) (fn : Func) (contract : Selection) : IO Query.Template := do
   match contract with
-  | .transform kind => kind.prepare p.decl fn
+  | .transform kind samples => kind.prepare samples p.decl fn
   | .query intent => Query.prepare intent p.decl fn
   | .draft =>
     let (spec, proof, choices) := draft p.decl
