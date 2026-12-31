@@ -1,6 +1,6 @@
 # Select a function from a CMake build
 
-Build the SDK in the Theseus checkout. Elan must have the version from `lean-toolchain`. Use Clang 22, CMake, Ninja, Python 3.10 or later, GNU `sha256sum`, `timeout` and `diff`. The tested C++ configuration uses C++20 and the x86-64 Linux target. Check the compiler reported by `doctor`.
+Build the SDK in the Theseus checkout. Elan must have the version from `lean-toolchain`. Use Clang 22 on `PATH` as `clang++-22` or `clang++`, CMake 3.20 or later, Ninja, Python 3.10 or later, GNU `sha256sum`, `timeout` and `diff`. The commands below use `clang++-22`. Substitute the absolute path of your Clang 22 driver if needed. The tested C++ configuration uses C++20 and the x86-64 Linux target. Check the compiler reported by `doctor`.
 
 ```sh
 lake build

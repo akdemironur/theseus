@@ -28,7 +28,7 @@ else
     hi = mid;</code></pre>
 <p>Inspect indices 1 and 2. Return <strong>3</strong>.</p></section>
 </div>
-<p>The <a href="https://github.com/akdemironur/theseus/blob/master/examples/terminal/search/search.cpp">loop</a> starts with <code>lo = 0</code> and <code>hi = 3</code>. When the middle value equals 7, setting <code>hi = 1</code> keeps index 1 available as a possible answer. Setting <code>lo = 2</code> rules it out. The second 7 then pushes <code>lo</code> to 3.</p>
+<p>The <a href="https://github.com/akdemironur/theseus/blob/master/examples/terminal/search/search.cpp">loop</a> starts with <code>lo = 0</code> and <code>hi = 3</code>. The elements left to inspect lie in <code>[lo, hi)</code>. The answer can still be <code>hi</code>. When the middle value equals 7, setting <code>hi = 1</code> keeps index 1 available as a possible answer. Setting <code>lo = 2</code> rules it out. The second 7 then pushes <code>lo</code> to 3.</p>
 
 <h2>Which result meets the requirement?</h2>
 <p>Theseus reads a Clang build and checks a Lean proof about the selected function. We can specify the answer independently of the search algorithm. Here is the part of the <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Spec.lean">locked statement</a> that decides between the two comparisons.</p>
@@ -39,10 +39,10 @@ def objective (xs : List Int) (key : Int) : Nat :=
   xs.findIdx (fun x =&gt; decide (key ≤ x))</code></pre>
 <p>On a nondecreasing input, the answer is the first index whose value is at least the key, or the length if none qualifies. That gives 0 for an empty input, 1 for our example and 3 if we instead search for 8.</p>
 <p>The <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Proof.lean">proof</a> keeps the desired index between <code>lo</code> and <code>hi</code>, inclusive. Each iteration strictly decreases their distance. When the endpoints meet, only the desired answer remains.</p>
-<p>The full <code>App.Claim</code> requires a possible call for each allowed input. Under every evaluation order the model permits, the call must reach its return in finitely many steps, preserve every caller block and scope, retire six private slots and produce no observed rollback events.</p>
+<p>The full <code>App.Claim</code> requires that each allowed input has at least one valid starting state. From <em>every</em> valid state, every permitted evaluation order must reach the specified return in finitely many steps. The call must preserve all caller blocks and scopes and retire six private slots. Its rollback trace must be empty. That trace records specific lifetime events such as entering a destructor.</p>
 
 <h2 id="run">Run the two checks</h2>
-<p>From a <a href="https://github.com/akdemironur/theseus/tree/master/examples/pilots">Theseus checkout</a>, use Elan with the pinned Lean toolchain, Clang 22, Python 3.10 or later, CMake, Ninja, <code>sha256sum</code>, <code>timeout</code> and <code>diff</code>. The first build needs the pinned Lake dependencies. Run in the repository root.</p>
+<p>From a <a href="https://github.com/akdemironur/theseus/tree/master/examples/pilots">Theseus checkout</a>, use Elan with the pinned Lean toolchain, Clang 22 on <code>PATH</code> as <code>clang++-22</code> or <code>clang++</code>, Python 3.10 or later, CMake 3.20 or later, Ninja, <code>sha256sum</code>, <code>timeout</code> and <code>diff</code>. The first build needs the pinned Lake dependencies. Run in the repository root.</p>
 <pre><code>lake build
 work=$(mktemp -d)
 sdk="$work/sdk"
@@ -52,7 +52,7 @@ python3 -B "$sdk/examples/pilots/run.py" lower_bound "$work/search"</code></pre>
 <p>The runner compiles each C++20 version for x86-64 Linux, selects the overload and locks its statement before loading the proof. Here are the two results with the run-specific digests omitted.</p>
 <pre class="results"><code>lower_bound original verified · semantic · empty-kernel
 lower_bound mutant refuted · semantic · empty-kernel</code></pre>
-<p>Both results require a fresh kernel replay. For the second body the runner locks the negation of the same requirement. The <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Counterexample.lean">counterexample</a> checks that our input satisfies the premises and that execution returns 3. A stale file or an unfinished proof would establish neither fact.</p>
+<p>In each case the independent checker starts with an empty Lean kernel environment and rechecks the declarations the proof depends on. For the second body the runner locks the negation of the same requirement. The <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Counterexample.lean">counterexample</a> checks that our input satisfies the premises and that execution returns 3. A stale file or an unfinished proof would establish neither fact.</p>
 
 <h2 id="limits">What remains an assumption?</h2>
 <p>The caller supplies live integer cells, a sorted sequence with a signed 32-bit length and space for six private slots. An empty view may start at null. The model uses mathematical integers for cell values and the key.</p>
