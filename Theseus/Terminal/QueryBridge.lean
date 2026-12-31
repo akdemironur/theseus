@@ -172,6 +172,21 @@ def Excursion.answer? (kind : Excursion) (xs : List Int) (key : Int) : Option In
   guard (gaps.all inRange)
   return gaps.foldl max 0
 
+inductive Distance where
+  | deviation | variation
+  deriving BEq
+
+/-- Each nonnegative contribution is bounded by the complete total.
+    The generated proof discharges the intermediate arithmetic as well. -/
+def Distance.answer? (mode : Distance) (xs : List Int) (key : Int) : Option Int := do
+  guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
+  let gaps := match mode with
+    | .deviation => xs.map (· - key)
+    | .variation => List.zipWith (· - ·) xs (key :: xs)
+  let total := (gaps.map fun d => max d (-d)).sum
+  guard (total ≤ 2147483647)
+  return total
+
 inductive Arithmetic where
   | sum | product | balanceMin | balanceMax
   deriving BEq
@@ -214,8 +229,13 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (indexWhere : Option Index := none) (keyed : Bool := true)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
-    (excursion : Option Excursion := none) (window : Option Query.WindowMode := none) : Option String := do
-  if let some kind := window then
+    (excursion : Option Excursion := none) (window : Option Query.WindowMode := none)
+    (distance : Option Distance := none) : Option String := do
+  if let some mode := distance then
+    guard (signed && keyed && window.isNone && excursion.isNone && unseeded.isNone && subarray.isNone &&
+      arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
+    guard (mode.answer? xs key == some expected)
+  else if let some kind := window then
     guard (signed && keyed && excursion.isNone && unseeded.isNone && subarray.isNone &&
       arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
     guard (kind.answer? xs key == some expected)
@@ -277,7 +297,8 @@ def witness? (original digest statement : String) (signed : Bool := false)
     (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
-    (excursion : Option Excursion := none) (window : Option Query.WindowMode := none) :
+    (excursion : Option Excursion := none) (window : Option Query.WindowMode := none)
+    (distance : Option Distance := none) :
     Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
@@ -289,7 +310,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
   guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed
-    unseeded subarray excursion window == some statement)
+    unseeded subarray excursion window distance == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/

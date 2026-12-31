@@ -34,6 +34,7 @@ private inductive ReturnClass where
   | extremum (kind : Extremum)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
+  | distance (mode : QueryBridge.Distance)
   | window (mode : WindowMode)
   | sumWhere
   | indexWhere
@@ -57,6 +58,7 @@ private def comparisonClass : Operation → ReturnClass
   | .arithmetic kind => .arithmetic kind
   | .excursion kind => .excursion kind
   | .window kind => .window kind
+  | .distance mode => .distance mode
   | .sumWhere _ => .sumWhere
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
   | .transition _ => .transition
@@ -87,8 +89,9 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   let filtered := before.sumWhere?.isSome || after.sumWhere?.isSome
   let subarray := before.subarray?.isSome || after.subarray?.isSome
   let excursion := before.excursion?.isSome || after.excursion?.isSome
+  let distance := before.distance?.isSome || after.distance?.isSome
   let window := before.window?.isSome || after.window?.isSome
-  let extra := if filtered || subarray || excursion || window then before.orderProbes ++ after.orderProbes else []
+  let extra := if filtered || subarray || excursion || window || distance then before.orderProbes ++ after.orderProbes else []
   -- A nonempty extremum ignores the logical key but excludes the empty slice.
   let nonempty := if before.requiresNonempty || after.requiresNonempty then
       [([],0),([1],2147483648)] else []
@@ -102,7 +105,7 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   -- incomparability, but cannot certify containment on its own.
   let comparable := match before.subarray?, after.subarray? with
     | some (a,_), some (b,_) => a == b
-    | _, _ => !subarray && !excursion && !window && !filtered
+    | _, _ => !subarray && !excursion && !window && !filtered && !distance
   match lost, gained with
   | some x, some y => return ("incomparable", report x, report y)
   | some x, none =>

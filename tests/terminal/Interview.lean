@@ -434,10 +434,57 @@ theorem window_short :
     windows.map (·.answer [2147483647,1] 3) = List.replicate 6 none := by
   decide +kernel
 
+/-- Even excluded calls must agree with the mathematical domain.
+    The initial reference is checked on empty inputs as well. -/
+theorem distance_answer_iff (mode : QueryBridge.Distance) (xs : List Int) (key z : Int) :
+    let gaps := match mode with
+      | .deviation => xs.map (· - key)
+      | .variation => List.zipWith (· - ·) xs (key :: xs)
+    let total := (gaps.map fun d => max d (-d)).sum
+    (Operation.distance mode).answer xs key = some z ↔
+      (xs.length ≤ 2147483647 ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧
+        total ≤ 2147483647) ∧ z = total := by
+  intro gaps total
+  have check (b : Bool) (r : Option Int) :
+      (do guard b; r) = some z ↔ b ∧ r = some z := by
+    cases b <;> simp [guard, Option.bind]
+  let fits := fun x : Int => -2147483648 ≤ x && x ≤ 2147483647
+  change (do
+    guard (xs.length ≤ 2147483647 && (key :: xs).all fits)
+    guard (total ≤ 2147483647)
+    some total) = some z ↔ _
+  rw [check]
+  by_cases h : total ≤ 2147483647 <;>
+    simp [guard, h, fits, and_assoc, eq_comm (b := z)] <;> intros <;> exact nofun
+
+theorem distance_question_minimal (xs : List Int) (key : Int)
+    (distinct : (distances.map (·.answer xs key)).Nodup) : 2 ≤ xs.length := by
+  simp [distances] at distinct
+  match xs with
+  | [] | [_] => exact (distinct rfl).elim
+  | _ :: _ :: _ => simp
+
+/-- The first deviation is shared. The second reading compares with
+    either the fixed target or the previous reading. Both answers are
+    unique even among the full set of keyed contracts. -/
+theorem distance_question_separates :
+    let answer := fun op : Operation => op.answer distanceProbe.1 distanceProbe.2
+    let allAnswers := keyedModes.map answer
+    distances.map answer = [some 4, some 5] ∧
+      allAnswers.count (some 4) = 1 ∧ allAnswers.count (some 5) = 1 := by
+  decide +kernel
+
+/-- All individual distances fit. Which total overflows depends on
+    whether the reference changes after the first reading. -/
+theorem distance_accumulation :
+    distances.map (·.answer [-2147483647,0] 0) = [some 2147483647, none] ∧
+    distances.map (·.answer [-2147483647,-2147483647] 0) = [none, some 2147483647] := by
+  decide +kernel
+
 /-- The unsorted probe has alternating tied windows. The sorted probe
     separates the search bounds while excluding every window query. -/
 theorem keyed_batch :
-    keyedModes.length = 32 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
+    keyedModes.length = 34 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
     (keyedModes.map fun op =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
   decide +kernel
@@ -448,7 +495,7 @@ theorem previous_keyed_batch :
     let previous := keyedCore ++ recordModes ++ balances ++ excursions
     let answers := fun op : Operation =>
       (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [1,-1,0,3] (-1))
-    previous.length = 26 ∧ ((none, none) :: previous.map answers).Nodup ∧
+    previous.length = 26 ∧ ((none, none) :: (previous ++ distances).map answers).Nodup ∧
       windows.map answers = List.replicate 6 (none, none) := by
   decide +kernel
 
@@ -458,7 +505,8 @@ theorem previous_window_batch :
     let previous := keyedCore ++ recordModes ++ balances ++ excursions ++ windows.take 2
     let answers := fun op : Operation =>
       (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [4,2,3,6] 2)
-    previous.length = 28 ∧ ((none, some 1) :: (none, some 2) :: previous.map answers).Nodup ∧
+    previous.length = 28 ∧
+      ((none, some 1) :: (none, some 2) :: (previous ++ distances).map answers).Nodup ∧
       (windows.drop 2).map answers =
         [(none, some 1), (none, some 1), (none, some 2), (none, some 2)] := by
   decide +kernel
@@ -499,7 +547,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 78
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 80
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

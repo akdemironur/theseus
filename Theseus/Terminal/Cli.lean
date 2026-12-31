@@ -16,8 +16,9 @@ def commands := ["doctor","install","spec","diff-query","start","init","inspect"
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
-  theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window] [--examples FILE]             narrow query contracts before import
-    Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 32 contracts.
+  theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance] [--examples FILE]             narrow query contracts before import
+    Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 34 contracts.
+    Use --infer-distance for total absolute deviation from a fixed target or total motion since a previous reading.
     Use --infer-window for the minimum or maximum full-window sum or its first or last start.
     Use --infer-excursion for a maximum rise, maximum drop or running balance extremum.
     Use --infer-slice for a read-only array with no key. Ask up to four questions or label six inputs at once.
@@ -47,7 +48,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     or --last-end-where (one past the last match). On a miss they return length, length and zero.
     Use --infer-run '[0,42]' for a matching prefix (--prefix-where), suffix (--suffix-where),
     longest contiguous run anywhere (--longest-run-where) or total (--count-where).
-  theseus start --target NEW --function SIGNATURE [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window] [--examples FILE] [--preview]
+  theseus start --target NEW --function SIGNATURE [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
   theseus pack-query --target NAME --expect-lock DIGEST --out NEW_FILE
@@ -56,7 +57,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
-  theseus generate [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window] [--examples FILE]  write a query spec and proof for review
+  theseus generate [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance] [--examples FILE]  write a query spec and proof for review
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
     seeded-min, seeded-max   return the minimum or maximum including the signed key as the seed
     seeded-sum               add to the signed seed when every intermediate total fits int32
@@ -160,6 +161,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
+  | "--infer-distance" :: xs => do
+    unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --infer-distance"
+    parse op {o with inference := some (.interview .distance)} xs
   | "--infer-window" :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --infer-window"
     parse op {o with inference := some (.interview .window)} xs
@@ -306,7 +310,7 @@ private def options (op : String) (args : List String) : IO Options := do
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
-    "--infer-index", "--index-where", "--last-index-where", "--infer-balance", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-excursion", "--infer-window", "--infer-subarray", "--infer-extremum", "--infer-arg-extremum",
+    "--infer-index", "--index-where", "--last-index-where", "--infer-balance", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-excursion", "--infer-window", "--infer-distance", "--infer-subarray", "--infer-extremum", "--infer-arg-extremum",
     "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"

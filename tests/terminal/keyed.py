@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import balances
+import distance
 import excursions
 import infer_fold
 import records
@@ -20,7 +21,7 @@ import windows
 
 def predict(xs, key):
     return {**spec.predict(xs, key), **balances.predictions(xs, key), **excursions.predictions(xs, key),
-            **windows.predictions(xs, key), **window_indices.predictions(xs, key),
+            **distance.predictions(xs, key), **windows.predictions(xs, key), **window_indices.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
 
@@ -41,7 +42,7 @@ def exercise(root, exe):
     names = set(predict([], 0))
     indices = set(window_indices.predictions([], 0))
     widths = indices | windows.predictions([], 0).keys()
-    assert len(names) == 32 and len(widths) == 6 and len(indices) == 4
+    assert len(names) == 34 and len(widths) == 6 and len(indices) == 4
 
     def interview(rows, **kwargs):
         if rows:
@@ -55,6 +56,7 @@ def exercise(root, exe):
                  **dict.fromkeys(balances.predictions([], 0), "seed"),
                  **dict.fromkeys(transitions.OPS, "previous"),
                  **dict.fromkeys(excursions.predictions([], 0), "previous"),
+                 "sum-abs-deviation": "comparison", "total-variation": "previous",
                  **dict.fromkeys(widths, "width"),
                  **dict.fromkeys(records.OPS, "record")}
         assert reply["keyRole"] == roles[name]
@@ -85,7 +87,7 @@ def exercise(root, exe):
 
     visit([], names)
     # Files labeled using the earlier interviews still select each
-    # original contract, even though the suggested probes have changed.
+    # original contract and distinguish the two new distance queries.
     first = dict(xs=[-2, -2, -1, -1, -1], key=-1)
     batch26 = [first, dict(xs=[1, -1, 0, 3], key=-1)]
     batch28 = [first, dict(xs=[4, 2, 3, 6], key=2)]
@@ -109,7 +111,17 @@ def exercise(root, exe):
         for name in choices:
             unique(interview([*rows, dict(batch[0], expected=predict(**batch[0])[name])]), name)
 
-    for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-window"],
+    # The dedicated distance prompt suffices in the wider interview as
+    # well. Independently, the two policies overflow on opposite rows.
+    hi = infer_fold.HI
+    for name, answer, first_total, second_total in [
+        ("sum-abs-deviation", 4, hi, None), ("total-variation", 5, None, hi),
+    ]:
+        unique(interview([dict(xs=[-2, 0], key=1, expected=answer)]), name)
+        unique(interview([dict(xs=[-hi, 0], key=0, expected=first_total),
+                          dict(xs=[-hi, -hi], key=0, expected=second_total)]), name)
+
+    for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-window"], ["--infer-distance"],
                   ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
@@ -156,7 +168,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 32 keyed contracts identified within two questions. Saved examples and binary search checked.")
+    print("All 34 keyed contracts identified within two questions. Saved examples and binary search checked.")
 
 
 if __name__ == "__main__":

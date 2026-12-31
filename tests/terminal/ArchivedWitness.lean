@@ -178,6 +178,15 @@ private def peakStmt := (refutation? peak "review" [5,-4] (-2) 3 5 true (some .b
 #guard refutation? peak "review" [1,-1] 2147483647 2147483647 0 true (some .balanceMax) == none
 #guard Arithmetic.balanceMin.answer? [-1,1] (-2147483648) == none
 
+private def motion := Query.renderSpec ⟨.distance .variation, []⟩ 6 ".ptr a, .num xs.length, .num key"
+private def motionStmt :=
+  (refutation? motion "motion" [-2,0] 1 5 4 true (distance := some .variation)).getD ""
+#guard witness? motion "motion" motionStmt true (distance := some .variation) == some ([-2,0],1,5,4)
+#guard witness? motion "motion" motionStmt true (distance := some .deviation) == none
+#guard refutation? motion "motion" [-2,0] 1 4 5 true (distance := some .variation) == none
+#guard refutation? motion "motion" [2147483647,0] 0 2147483647 0 true (distance := some .variation) == none
+#guard refutation? motion "motion" [-2,0] 1 5 4 true (keyed := false) (distance := some .variation) == none
+
 private def product := folded "(· * ·)"
 private def productMismatch :=
   (refutation? product "reviewed" [-2] 3 (-6) 1 true (some .product)).getD ""

@@ -170,6 +170,7 @@ inductive Operation where
   | subarray (kind : Extremum) (nonempty : Bool)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
+  | distance (mode : QueryBridge.Distance)
   | window (mode : WindowMode)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
@@ -196,6 +197,8 @@ def Operation.name : Operation → String
       if nonempty then "-nonempty" else ""
   | .excursion .rise => "max-rise"
   | .excursion .drop => "max-drop"
+  | .distance .deviation => "sum-abs-deviation"
+  | .distance .variation => "total-variation"
   | .window .minimum => "window-min"
   | .window .maximum => "window-max"
   | .window (.index mode) => "window-" ++ mode.name
@@ -228,6 +231,10 @@ def windows : List Operation :=
 def windowProbe : List Int × Int := ([0,-1,0,4,0], 2)
 
 def excursions : List Operation := [.excursion .rise, .excursion .drop]
+
+def distances : List Operation := [.distance .deviation, .distance .variation]
+
+def distanceProbe : List Int × Int := ([-2,0], 1)
 
 def excursionProbe : List Int × Int := ([2], -1)
 
@@ -280,7 +287,7 @@ def subarrayModes : List Operation :=
 def sliceModes := neighborModes ++ extrema ++ subarrayModes
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
-def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows
+def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows ++ distances
 
 private def contracts : List Operation := keyedModes ++ sliceModes
 
@@ -290,7 +297,7 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .window _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
+  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .distance _ | .window _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
   | _ => false
 
 def Operation.unseeded? : Operation → Option Extremum
@@ -307,6 +314,10 @@ def Operation.requiresNonempty : Operation → Bool
 
 def Operation.window? : Operation → Option WindowMode
   | .window kind => some kind
+  | _ => none
+
+def Operation.distance? : Operation → Option QueryBridge.Distance
+  | .distance mode => some mode
   | _ => none
 
 def Operation.excursion? : Operation → Option QueryBridge.Excursion
@@ -341,6 +352,12 @@ private def excursionGaps : QueryBridge.Excursion → String
   | .rise => "List.zipWith (fun x low => x - low) xs (xs.scanl min key).tail"
   | .drop => "List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail"
 
+private def distanceObjective (mode : QueryBridge.Distance) : String :=
+  let deltas := match mode with
+    | .deviation => "xs.map (· - key)"
+    | .variation => "List.zipWith (· - ·) xs (key :: xs)"
+  s!"(({deltas}).map fun d => max d (-d)).sum"
+
 private def windowSums :=
   "let sums := (List.range (xs.length + 1 - key.toNat)).map fun i => ((xs.drop i).take key.toNat).sum; "
 
@@ -368,6 +385,7 @@ def Operation.objective : Operation → String
   | .window (.index mode) =>
     windowSums ++ s!"if xs.length < key.toNat then -1 else Int.ofNat (sums.zipIdx.foldl (fun best entry => if decide (entry.1 {mode.comparison} best.1) then entry else best) (sums.headD 0, 0)).2"
   | .window mode => windowSums ++ s!"sums.foldl {mode.selection.kind.pick} (sums.headD 0)"
+  | .distance mode => distanceObjective mode
   | .excursion kind => s!"({excursionGaps kind}).foldl max 0"
   | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
   | .arithmetic .balanceMax => "(xs.scanl (· + ·) key).foldl max key"
@@ -401,7 +419,7 @@ def Operation.requiresKey : Operation → Bool
 def Operation.withKeyRole (op : Operation) (base : Json) : Json := Id.run do
   if !op.requiresKey then return base
   let role := match op with
-    | .transition _ | .excursion _ => "previous"
+    | .transition _ | .excursion _ | .distance .variation => "previous"
     | .records _ => "record"
     | .window _ => "width"
     | .arithmetic _ | .extremum _ => "seed"
@@ -447,6 +465,8 @@ def Operation.orderProbes : Operation → List (List Int × Int)
   | .window _ =>
     [windowProbe, ([2,-3,1],2), ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
       ([2147483647,1],3), ([-1,2147483647,1,-1],3), ([2147483647,1],1)]
+  | .distance _ =>
+    [distanceProbe, ([],1), ([2147483647,0],0), ([2147483647,2147483647],0), ([-2147483648],0)]
   | .excursion _ =>
     [excursionProbe, ([],1), ([2,-3,1],0), ([-2,3,-1],0),
       ([2147483647],-1), ([-2147483648],0), ([-1,2147483647],0), ([1,-2147483648],0)]
@@ -809,9 +829,48 @@ theorem Audit.changeCall (xs : List Int) (key : Int)
   exact Audit.allCalls _ _ ((Audit.changeDomain xs key).2 ⟨length, levels, bound⟩)
 "
 
+private def distanceProof (mode : QueryBridge.Distance) : String :=
+  let variation := mode == .variation
+  let next := if variation then "(xs.getLastD key)" else "key"
+  s!"
+theorem Audit.batches (xs ys : List Int) (key : Int) :
+    objective (xs ++ ys) key = objective xs key + objective ys {next} :=
+  distanceAppend xs ys key {variation}
+
+theorem Audit.steady (xs : List Int) (key : Int) :
+    objective xs key = 0 ↔ ∀ x ∈ xs, x = key :=
+  distanceZero_iff xs key {variation}
+
+theorem Audit.shift (xs : List Int) (key offset : Int) :
+    objective (xs.map (· + offset)) (key + offset) = objective xs key :=
+  distanceShift xs key {variation} offset
+
+theorem Audit.span (xs : List Int) (key x y : Int)
+    (hx : x ∈ key :: xs) (hy : y ∈ key :: xs) :
+    max (x - y) (y - x) ≤ objective xs key :=
+  distanceBound xs key {variation} x y hx hy
+
+theorem Audit.safe (xs : List Int) (key : Int) :
+    (∀ j ∈ List.range (xs.length+1), Fits (objective (xs.take j) key)) ↔
+      objective xs key ≤ 2147483647 :=
+  distanceSafe_iff xs key {variation}
+
+theorem Audit.boundedCall (xs : List Int) (key lo hi : Int)
+    (length : xs.length ≤ 2147483647) (bounds : -2147483648 ≤ lo ∧ hi ≤ 2147483647)
+    (items : ∀ x ∈ key :: xs, lo ≤ x ∧ x ≤ hi)
+    (budget : (xs.length : Int) * (hi - lo) ≤ 2147483647) :
+    ReturnsOn xs key (objective xs key) := by
+  apply Audit.allCalls
+  refine ⟨length, ?_, Int.le_trans (distanceBudget xs key lo hi {variation} items) budget⟩
+  intro x hx
+  have := items x hx
+  omega
+"
+
 private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .argExtremum mode := intent.op then return mode.proof
   if let .records mode := intent.op then return mode.proof
+  if let .distance mode := intent.op then return distanceProof mode
   if let .excursion kind := intent.op then
     return excursionProof kind ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (readingPair kind row.xs row.key).lemmaText row i kind)
@@ -889,6 +948,8 @@ def Operation.domain (op : Operation) : String :=
       " ∧ (0 < key ∧ key ≤ 2147483647) ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
       " ∧ (∀ j ∈ List.range (xs.length+1), let z := ((xs.take j).drop (j-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647)" ++
       " ∧ ∀ j ∈ List.range xs.length, key.toNat ≤ j → let z := ((xs.take j).drop (j+1-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .distance mode => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
+        s!" ∧ {distanceObjective mode} ≤ 2147483647"
     | .excursion kind => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ {excursionGaps kind}, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .subarray kind nonempty =>
@@ -905,7 +966,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .window _ | .transition _ | .records _ => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .distance _ | .window _ | .transition _ | .records _ => ("", "key")
     | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
