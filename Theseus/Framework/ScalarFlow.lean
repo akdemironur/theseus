@@ -64,8 +64,8 @@ private def fork (c : Context) (p : Path) (e : Expr) : Except String (Bool → P
   let actual := subst p.values cond
   return fun b => { p with tests := p.tests ++ [(cond,b)], resolved := p.resolved ++ [(actual,b)] }
 
-private def initializeLocals (c : Context) (ss : List Stmt) : Except String Store := do
-  let mut store : Store := []
+private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []) : Except String Store := do
+  let mut store := outer
   for stmt in ss do
     let .decl d init := stmt | throw "expected initialized locals before the loop"
     unless d.ty == .int && !d.isRef do throw "expected a local integer"
@@ -78,7 +78,7 @@ private def initializeLocals (c : Context) (ss : List Stmt) : Except String Stor
 
 /-- Infer roles from the signature and initial upper bound. A second
     comparison after `&&` is checked separately from the bounds. -/
-def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
+def inferWithControl (f : Theseus.Func) : Except String (Plan × Bool × Bool) := do
   let params := f.params.map Param.id
   unless f.result == .int && params.length == 3 && params.eraseDups == params &&
       f.params.all (fun d => !d.id.isEmpty && !d.isRef) do
@@ -90,9 +90,16 @@ def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
   let .block body := f.body | throw "expected a function block"
   let some (.ret (some ret)) := body.getLast? | throw "expected a final return"
   let before ← sequence 128 body.dropLast
-  let some (.loop guard body .skip true) := before.getLast? | throw "expected one while loop"
-  let locals ← initializeLocals c before.dropLast
-  let .var result ← scalar c locals none ret | throw "expected a return variable"
+  let (setup, guard, iteration, isFor) ← match before.getLast? with
+    | some (.loop guard body .skip true) => pure ([], guard, body, false)
+    | some (.block [pre, .loop guard body incr true]) => do
+      -- Only the proposal visits these as a sequence. The proof executes
+      -- the original block, body and increment in their actual scopes.
+      pure (← sequence 128 [pre], guard, Stmt.seq [body, incr], true)
+    | _ => throw "expected one while or for loop"
+  let outer ← initializeLocals c before.dropLast
+  let .var result ← scalar c outer none ret | throw "expected a return variable"
+  let locals ← initializeLocals c setup outer
   let (bound, scan) ← match guard with
     | .binary i "&&" left right => do
       shape i .bool .prvalue
@@ -107,8 +114,12 @@ def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
   let [arg] := ints.erase len | throw "unknown length argument"
   let values := locals.map fun (id,_) => (id, Val.var id)
   let write := fun (p : Path) e => do return {p with values := ← update c p.values e}
-  let paths ← step write (fork c) 128 body ⟨[],values,[]⟩
-  return (⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩, scan)
+  let paths ← step write (fork c) 128 iteration ⟨[],values,[]⟩
+  return (⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩, scan, isFor)
+
+def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
+  let (plan, scan, _) ← inferWithControl f
+  return (plan, scan)
 
 def infer (f : Theseus.Func) : Except String Plan := Prod.fst <$> inferWithGuard f
 

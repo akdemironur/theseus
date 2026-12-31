@@ -1,0 +1,55 @@
+import Theseus.Framework.ScalarRead
+
+namespace Theseus.Framework.Buffer.Scalar
+open Logic Logic.Indexed
+
+variable {p : Program} {c : View} {ρ : Env} {n : Nat}
+  {Q : Env → Nat → Prop} {ss : List Stmt}
+
+/-- The body finishes in its own scope. The machine then executes the
+    increment before the next test. The rank must decrease across the
+    two executions together, including on every branch of the body. -/
+theorem Run.forLoop {α : Type} {test : Expr} {step incr : Stmt}
+    (ann : Loop α) (start : α) (initial : ann.valid start)
+    (locals : ρ = fill (ann.locals start) ρ) (cost : n = ann.slots start)
+    (guard : ∀ s, ann.valid s → Reads p c (fill (ann.locals s) ρ)
+      test (boolean (decide (0 < ann.rank s))))
+    (body : ∀ s, ann.valid s → 0 < ann.rank s →
+      Run p c (fill (ann.locals s) ρ) (ann.slots s) [step]
+        (fun inner slots => Run p c inner slots [incr] fun ρ' t => ∃ u, ann.valid u ∧ ann.rank u < ann.rank s ∧
+          ρ' = fill (ann.locals u) ρ ∧ t = ann.slots u))
+    (exit : ∀ s, ann.valid s → ann.rank s = 0 →
+      Run p c (fill (ann.locals s) ρ) (ann.slots s) ss Q) :
+    Run p c ρ n (.loop test step incr true :: ss) Q := by
+  intro cur k vs f
+  let tail := ss.map Instr.exec ++ k
+  have go (r : Nat) (s : α) (cur : Memory) (rank : ann.rank s = r) (valid : ann.valid s)
+      (frame : StateAt c cur (ann.slots s) (fill (ann.locals s) ρ)) :
+      ∃ out ρ' t, Q ρ' t ∧ StateAt c out t ρ' ∧
+        To p (.live (loopTest test step incr ++ tail) vs cur) (.live k vs out) := by
+    induction r using Nat.strongRecOn generalizing s cur with
+    | ind r ih =>
+      have check := (guard s valid).eval frame
+      cases r with
+      | zero =>
+        obtain ⟨_,_,_,q,g,path⟩ := exit s valid rank cur k vs frame
+        rw [rank] at check
+        refine ⟨_,_,_,q,g,(check _ _).trans ?_⟩
+        exact (To.choose (b := false) rfl).trans path
+      | succ r =>
+        obtain ⟨mid,_,_,update,g,path⟩ :=
+          body s valid (by omega) cur (.again test step incr :: tail) vs frame
+        obtain ⟨next,_,_,⟨u,v,lt,rfl,rfl⟩,advanced,incPath⟩ :=
+          update mid (loopTest test step incr ++ tail) vs g
+        obtain ⟨_,_,_,q,g',rest⟩ := ih _ (by omega : ann.rank u < r+1) u next rfl v advanced
+        rw [rank] at check
+        refine ⟨_,_,_,q,g',(check _ _).trans ?_⟩
+        refine (To.choose (b := true) rfl).trans (path.trans ?_)
+        refine To.step (u := .live (.exec incr :: (loopTest test step incr ++ tail)) vs mid)
+          rfl rfl ?_
+        exact incPath.trans rest
+  rw [locals,cost] at f
+  obtain ⟨_,_,_,q,g,path⟩ := go _ start cur rfl initial f
+  exact ⟨_,_,_,q,g,To.step rfl rfl path⟩
+
+end Theseus.Framework.Buffer.Scalar

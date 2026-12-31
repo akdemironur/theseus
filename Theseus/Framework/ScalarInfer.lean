@@ -4,6 +4,7 @@ import Theseus.Framework.ScalarSearch
 import Theseus.Framework.ScalarSuffix
 import Theseus.Framework.ScalarRunLength
 import Theseus.Framework.ScalarExtrema
+import Theseus.Framework.ScalarFor
 
 /-! Infer read-only loop annotations from an imported definition and an
     extensional result. All data from the analysis are proposals. The
@@ -25,8 +26,14 @@ private def readPlan (e : Lean.Expr) : MetaM Plan := do
     ← evalStringExpr a[6]!, ← evalStringExpr a[7]!, ← evalListExpr readPath a[8]!,
     ← evalNatExpr a[9]!⟩
 
-private def analyze (d : Ident) : CommandElabM (Plan × Bool) := do
-  analyzePlanTerm "scalar" "scalar" (← `(inferWithGuard (Definition.fn $d))) (pair readPlan evalBoolExpr)
+private def analyze (d : Ident) : CommandElabM (Plan × Bool × Bool) := do
+  analyzePlanTerm "scalar" "scalar" (← `(inferWithControl (Definition.fn $d)))
+    (pair readPlan (pair evalBoolExpr evalBoolExpr))
+
+macro "cpp_scalar_for " ann:term:arg start:term:arg : tactic =>
+  `(tactic| (
+    apply Run.forLoop $ann $start
+    all_goals try rfl))
 
 macro "scalar_sweep" : tactic =>
   `(tactic| repeat' first
@@ -58,6 +65,7 @@ private structure Candidate where
   coordinates : List String
   fold : Bool
   scan : Bool
+  isFor : Bool
   streak : Option String
   deriving Inhabited
 
@@ -87,8 +95,8 @@ private def streak? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.any fun q => q.values.lookup id == next && q.values.lookup p.result == next)
   return id
 
-private def propose (input : Plan × Bool) : Except String Candidate := do
-  let (p, scan) := input
+private def propose (input : Plan × Bool × Bool) : Except String Candidate := do
+  let (p, scan, isFor) := input
   let ids := p.locals.map Prod.fst
   unless ids.contains p.lo && ids.contains p.result do
     throw "need local induction variable and returned local"
@@ -96,7 +104,7 @@ private def propose (input : Plan × Bool) : Except String Candidate := do
   let fold := p.result != p.lo && p.result != p.hi
   let fields := if fold then ids.erase p.result else ids
   let streak := if fold then streak? p fields else none
-  return ⟨p, fields.filter (fun id => some id != streak), fold, scan, streak⟩
+  return ⟨p, fields.filter (fun id => some id != streak), fold, scan, isFor, streak⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -287,7 +295,7 @@ private def proof (c : Candidate) : Except String String := do
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "cpp_scalar_body", "cpp_scalar_run",
-    "cpp_scalar_loop (inferred c.xs key) " ++ start,
+    (if c.isFor then "cpp_scalar_for " else "cpp_scalar_loop ") ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",

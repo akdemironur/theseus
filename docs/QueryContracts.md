@@ -1212,11 +1212,38 @@ checks the archived Lean program, statement and proof. It makes no claim
 about the current source tree. Search counts and edit hints remain
 diagnostics outside the theorem.
 
+## Proving a for loop in place
+
+The same contracts apply to a single C++ `for` loop. For example, pass
+`--contract count-equal` for this implementation.
+
+```cpp
+int count_equal(const int *p, int n, int key) {
+    int count = 0;
+    for (int i = 0; i < n; ++i)
+        if (p[i] == key) ++count;
+    return count;
+}
+```
+
+The five private slots include the three arguments, `count` and the
+loop-local `i`. The proof closes the body scope, executes the increment
+on every path and checks progress before retesting the guard. Returning
+the cursor instead requires an outer declaration, as in
+`int i = 0; for (; i < n && p[i] != key; ++i) {} return i;` with
+`--find-where '[["==","key"]]'`. That case uses four slots.
+
+The [regression](../tests/terminal/for_loop.py) also checks a trailing
+count, a longest run and a seeded maximum. Changing just the first loop's
+increment to `i = i + 2` skips the second hit in `[1,1]` for key `1`.
+The locked examples let `check-change --from-examples` prove a return of
+`1` where the contract expects `2`.
+
 ## Agent recovery
 
 - Use an `int` return, one `const int*` and two by-value `int` parameters
   in any order. The planner targets a strict variable comparison in
-  a single `while` loop, integer locals and a final returned local.
+  a single `while` or `for` loop, integer locals and a final returned local.
   For `unsupported`, inspect the reason and use plain `generate` for a
   manual proof when the shape is outside this fragment.
 - A new target gets an editable pair. An identical `generate --contract`

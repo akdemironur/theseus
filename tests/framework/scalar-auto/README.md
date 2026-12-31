@@ -63,6 +63,9 @@ operational contract on the selected program.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
    the prefix update for a fold and shows that seeded minima and maxima
    fit a signed integer when the seed and all elements fit.
+   [ScalarFor](../../../Theseus/Framework/ScalarFor.lean) checks the
+   loop body and increment in execution order. Each path through the
+   body must decrease the rank by the end of the increment.
    The arithmetic tactic `omega` discharges linear facts
    including bounds on the midpoint and increments. The original
    [execution rules](../../../Theseus/Framework/ScalarRead.lean)
@@ -90,8 +93,8 @@ temporary retirement and the trusted translation boundary.
 ## Where it applies
 
 This procedure currently targets one pointer to integers and two by-value
-integer parameters in any order, integer locals, one `while` loop and a
-final return of a local. The guard compares two bounds strictly. A linear
+integer parameters in any order, integer locals, one `while` or `for` loop
+and a final return of a local. The guard compares two bounds strictly. A linear
 scan can follow that comparison with `&&` and a test of the current
 element. The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
@@ -121,7 +124,7 @@ and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
 bash verify-auto.sh /absolute/path/to/theseus
 ```
 
-[verify-auto.sh](verify-auto.sh) checks [fourteen source hashes](inference.sha256),
+[verify-auto.sh](verify-auto.sh) checks [fifteen source hashes](inference.sha256),
 builds the modules once, checks the same object hashes around each consumer
 and compares three translations using the native importer. Lean tracing in
 `Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,
@@ -132,8 +135,8 @@ invariants and proof scripts. [Command hashes](commands.sha256) and
 and objective use, required dependencies and axiom closures before the
 manual proofs are built. [Parity.lean](Parity.lean) then checks both
 original contracts, two framed calls and two empty calls. Its dependency
-checks exclude the earlier solutions. The script checks sixteen named
-kernel acknowledgements for `LoopSyntax`, seven scalar inference modules
+checks exclude the earlier solutions. The script checks seventeen named
+kernel acknowledgements for `LoopSyntax`, eight scalar inference modules
 and eight example and audit modules. The six base modules and `Program` are inputs
 to those checks.
 
