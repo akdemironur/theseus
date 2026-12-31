@@ -71,6 +71,11 @@ path in the current import to distinguish them.
 
 ## Same function, two builds
 
+This exercise deliberately uses a library-profile claim built with
+`Unary.Contract`. It illustrates build selection and drift checks with
+`verify` and `replay`. The stricter `trust` command requires a semantic
+statement such as the one in the [search exercise](Terminal.md).
+
 The installed `configuration` project compiles `selected value.cpp` twice.
 Both configurations depend on `policy.hpp`, which includes a CMake-generated
 `generated headers/config.hpp`. The compiler flag selects the value returned.
@@ -239,4 +244,4 @@ Keep these limits in mind.
 * Lookup is confined to one translation unit. A declaration such as
   `int helper(int);` with its only definition elsewhere gives no call model.
   The separate `theseus import --link` workflow has its own source receipts.
-  See `docs/HeaderImport.md` in the source checkout for its supported cases.
+  See `theseus --help` for its flags.

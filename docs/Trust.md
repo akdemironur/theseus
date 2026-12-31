@@ -40,4 +40,4 @@ The model uses only Lean's Init and Std. The test also pins the toolchain, check
 )
 ```
 
-The standalone check and CLI `--bundle` mode concern archived inputs. They cannot refresh the current C++ build. Use live `trust` for that comparison. A source edit, a failed proof and a checked counterexample are three distinct outcomes.
+The standalone check and `review --bundle DIRECTORY` concern archived inputs. They cannot refresh the current C++ build. The proof commands `verify`, `replay` and `trust` require a live selection even with `--bundle`. They refresh that selection against the supplied directory. A source edit, a failed proof and a checked counterexample are three distinct outcomes.

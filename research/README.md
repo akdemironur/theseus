@@ -8,6 +8,7 @@ From the top of a full clone, choose a new destination and run
 python3 research/export.py ../theseus-studies
 cd ../theseus-studies
 lake build
+(cd core && lake build)
 .lake/build/bin/theseus install "$PWD/.lake/study-sdk"
 .lake/study-sdk/bin/theseus doctor
 python3 -B tests/terminal/search_locks.py "$PWD/.lake/study-sdk"

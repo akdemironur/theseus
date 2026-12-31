@@ -442,7 +442,7 @@ def mapEntries {α : Type} (path : Option String)
     results := results.push (← visit choice prepare)
   let unchanged ← try pure ((← IO.FS.readFile db) == source) catch _ => pure false
   unless unchanged do
-    error "stale" "Compilation database changed during discovery. Rerun catalog."
+    error "stale" "Compilation database changed during discovery. Repeat the scan."
   return (db,results)
 
 end Theseus.Terminal.Database
