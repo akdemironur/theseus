@@ -64,4 +64,24 @@ private def rejected (j : Json) : Bool := (Witness.read? j (.keyed .partition .l
 #guard !seen .sort012 ((without lost ["key"]).setObjVal! "xs" (toJson [0, 1, 0])
   |>.setObjVal! "value" (toJson 0))
 
+private def answer (tested : Nat) (w : Json) : Json :=
+  obj [("tested", toJson tested), ("witness", w)]
+
+private def scope : SearchScope := .examples [
+  ⟨xs, xs, some (2, 5)⟩, ⟨xs, xs, some (0, 3)⟩]
+
+private def proposal (tested : Nat) (w : Json) :=
+  scope.witness? (.keyed .partition .lt) (answer tested w)
+
+-- A valid prediction on the wrong row, another key or a permutation
+-- of the reviewed input is still outside the requested replay.
+#guard (proposal 2 lost).isSome
+#guard (proposal 0 lost).isNone
+#guard (proposal 1 lost).isNone
+#guard (proposal 3 lost).isNone
+#guard (proposal 2 (lost.setObjVal! "key" (toJson 2))).isNone
+#guard (proposal 2 (lost.setObjVal! "xs" (toJson xs.reverse))).isNone
+#guard (proposal 2 (lost.setObjVal! "xs" (toJson (xs.take 2)))).isNone
+#guard (scope.witness? (.keyed .partition .lt) (obj [("witness",lost)])).isNone
+
 end Theseus.Terminal.TransformWitness

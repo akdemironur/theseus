@@ -188,6 +188,12 @@ confirms the **refutation**. The original target stays untouched. The
 function pointer such as `theseus_regression(drop_code)`. Review the
 fixture before running it on native code.
 
+You can also test exactly the inputs you reviewed, even if the JSON file
+has since changed. Use `theseus refute-transform --target compact --expect-lock DIGEST --from-examples --json`.
+On a confirmed discrepancy, `origin.sample` identifies the zero-based
+row in the locked spec. For partitions the recorded output illustrates a
+legal order. Another order is fine if it satisfies the same contract.
+
 Try a second edit from the original source by changing `!= code` to
 `== code` and choosing another output directory. This time the return
 itself is wrong. An `inconclusive` search leaves correctness open.

@@ -85,7 +85,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Both checks can compare up to eight proof files with --proofs JSON_ARRAY.
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus refute-transform --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
-    Check a transform for wrong returns and writes. Use --max-length, --values and --fuel 1..1024.
+    Check a transform for wrong returns and writes. Use --fuel 1..1024.
+    Choose --from-examples to replay the locked inputs or enumerate with --max-length and --values.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
     check-change and check-query try examples, comparison boundaries and short lists in order if the proof fails.
@@ -276,7 +277,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
       reject "invalid_input" "Use check-change or check-query --proof FILE"
     parse op {o with search := {o.search with proof := some file}} xs
   | "--from-examples" :: xs => do
-    unless ["counterexample","check-change","check-query"].contains op do reject "invalid_input" guide
+    unless ["counterexample","check-change","check-query","refute-transform"].contains op do reject "invalid_input" guide
     parse op {o with search := {o.search with inputs := .examples}} xs
   | "--from-boundaries" :: xs => do
     unless ["counterexample","check-change","check-query"].contains op do reject "invalid_input" guide

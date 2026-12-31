@@ -50,6 +50,8 @@ boundary.
 
 For any of the nineteen transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
+If the reviewed statement contains examples, add `--from-examples` to
+check those exact inputs. Use `origin.sample` to identify the row.
 On `counterexample`, inspect `witness.kind` and save `regression_cpp`. A
 `multiplicity` witness counts `value` in the partition after one call.
 `cell` lists every permitted value at `index`. `boundary` checks the return.

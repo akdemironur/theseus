@@ -33,15 +33,21 @@ def exercise(root, exe):
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
 
-    def exercise_edit(target, function, transform, examples, values, tested, excluded, old, new):
+    def exercise_edit(target, function, transform, examples, values, tested, excluded, old, new,
+                      *, from_examples=False):
         source.write_text(baseline)
         cases = [dict(xs=xs, after=ys, expected=None) for xs, ys in examples]
         (root / "cases.json").write_text(json.dumps(cases))
         cli("start", "--target", target, "--function", function, "--transform", transform,
             "--examples", "cases.json", expect="generated")
         digest = cli("lock", "--target", target, expect="locked")["lock"]
-        request = ["refute-transform", "--target", target, "--expect-lock", digest,
-                   "--max-length", "2", "--values", json.dumps(values)]
+        request = ["refute-transform", "--target", target, "--expect-lock", digest]
+        if from_examples:
+            # The source of the inputs is the reviewed spec.
+            (root / "cases.json").write_text("not the reviewed samples")
+            request.append("--from-examples")
+        else:
+            request.extend(["--max-length", "2", "--values", json.dumps(values)])
         correct = cli(*request, expect="inconclusive", code=2)
         assert correct["reason"] == "no_mismatch"
         assert (correct["tested"], correct["excluded"]) == (tested, excluded)
@@ -57,6 +63,9 @@ def exercise(root, exe):
         alias = f"\nconstexpr auto lower_bound = {function};\n"
         check_regression(compiler, result["regression_cpp"], baseline + alias, edited + alias)
         row = result["witness"]
+        if from_examples:
+            assert result["search"] == "examples" and result["origin"] == {"sample": 1}
+            assert result["tested"] == result["pairs"] == 2
         assert row["kind"] == "cell" and "key" not in row
         return row
 
@@ -79,11 +88,10 @@ def exercise(root, exe):
     # A rotation must wrap to the old first value. Keeping the old last
     # value instead only fails when the two ends differ.
     turn = exercise_edit("turn", "rotate_left", "rotate-left",
-                         [([], []), ([4, -2, 1], [-2, 1, 4])], [-1, 2], 7, 0,
-                         "line[dst] = first;", "line[dst] = line[dst];")
-    first, last = turn["xs"]
-    assert first != last
-    assert (turn["index"], turn["expected"], turn["observed"]) == (1, [first], last)
+                         [([], []), ([4, -2, 1], [-2, 1, 4])], None, 2, 0,
+                         "line[dst] = first;", "line[dst] = line[dst];", from_examples=True)
+    assert turn["xs"] == [4, -2, 1]
+    assert (turn["index"], turn["expected"], turn["observed"]) == (2, [4], 1)
 
 
 if __name__ == "__main__":

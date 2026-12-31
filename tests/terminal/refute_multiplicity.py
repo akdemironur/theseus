@@ -52,8 +52,14 @@ def exercise(root, exe):
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
     target = ["--target", "split"]
+    # The original function leaves [1,0] unchanged at pivot 0. The
+    # opposite order is a valid answer for the same unordered contract.
+    examples = root / "cases.json"
+    examples.write_text(json.dumps([
+        dict(xs=[], key=1, after=[], expected=0),
+        dict(xs=[1, 0], key=0, after=[0, 1], expected=0)]))
     cli("start", *target, "--function", "split_below", "--transform", "partition-lt",
-        expect="generated")
+        "--examples", examples.name, expect="generated")
     digest = cli("lock", *target, expect="locked")["lock"]
     request = ["refute-transform", *target, "--expect-lock", digest,
                "--values", "[0,1]", "--max-length", "2"]
@@ -61,13 +67,21 @@ def exercise(root, exe):
     assert good["reason"] == "no_mismatch" and good["tested"] == 14
     assert "witness" not in good and "refutationLock" not in good
 
+    examples.write_text("[]")
+    reviewed = ["refute-transform", *target, "--expect-lock", digest, "--from-examples"]
+    ok = cli(*reviewed, expect="inconclusive", code=2)
+    assert (ok["search"], ok["reason"], ok["tested"], ok["pairs"]) == ("examples", "no_mismatch", 2, 2)
+    assert not {"origin", "values", "maxLength", "witness"} & ok.keys()
+
     # On the right side, overwrite each new element with the first.
     # Both indices refer to the same slot until the side has two elements.
     end = "++split;\n        }"
     assert end in baseline
     edited = baseline.replace(end, end + " else { values[scan] = values[split]; }", 1)
     source.write_text(edited)
-    report = cli(*request, "--out", "evidence", expect="counterexample")
+    report = cli(*reviewed, "--out", "evidence", expect="counterexample")
+    assert report["origin"] == {"sample": 1}
+    assert report["search"] == "examples" and report["tested"] == report["pairs"] == 2
     assert report["boundary"]["profile"] == "library" and "trust" not in report
     assert report["refutationLock"] != digest
     row = report["witness"]

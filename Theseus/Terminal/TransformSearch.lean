@@ -8,7 +8,7 @@ open Lean System Counterexample
 
 private def probeSource := include_str "TransformProbe.lean.in"
 
-private def discover (p : Project) (kind : Transform) (opts : Counterexample.Options)
+private def discover (p : Project) (kind : Transform) (scope : SearchScope)
     (fuel timeout : Nat) : IO Json := IO.FS.withTempDir fun work => do
   let b : Build := {rt := p.rt, dir := p.dir, work, tools := "", cache := none, timeout}
   let (b,ok) ← b.compile "Imported" p.code
@@ -23,8 +23,8 @@ private def discover (p : Project) (kind : Transform) (opts : Counterexample.Opt
     | .mapped _ => s!"Observations.exactCells ({kind.voidUpdate} xs)"
     | _ => "Observations.unkeyed xs sort012"
   save (work/"TransformProbe.lean") (probe.replace "@UNKEYED@" unkeyed)
-  let r ← b.run b.rt.lean.toString #["--run","TransformProbe.lean",toString opts.maxLength,
-    toString fuel,(toJson opts.values).compress]
+  let (mode,items) := scope.args
+  let r ← b.run b.rt.lean.toString #["--run","TransformProbe.lean",mode,toString fuel,items.compress]
   let .ok answer := Json.parse r.stdout
     | reject "lean_error" "Could not run transform search" [("log", js (r.stdout ++ r.stderr))]
   unless r.exitCode == 0 do reject "lean_error" "Transform search failed"
@@ -52,28 +52,31 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
   let settings := fun decl => without (field decl "build") ["dependencies","preprocessedHash"]
   unless field lock "selection" == field (field p.cfg "targets") p.target && settings source == settings live.decl do
     reject "stale" "Selected declaration or build settings changed since the transform was reviewed"
-  let (kind,roles) ← reviewed spec live.decl fn
-  let keys := if kind.isKeyed then opts.values.length else 1
-  let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + keys * opts.values.length^i) 0
+  let (kind,roles,samples) ← reviewed spec live.decl fn
+  if opts.inputs == .examples && samples.isEmpty then
+    reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
+  let scope : SearchScope := if opts.inputs == .examples then .examples samples
+    else .bounded opts.maxLength opts.values
+  let total := scope.size kind
   if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 inputs"
-  let answer ← discover live kind opts fuel timeout
-  let context := live.summary.mergeObj (obj [("lock",js digest), ("originalTranslation",field lock "translation"),
+  let answer ← discover live kind scope fuel timeout
+  let context := live.summary.mergeObj (obj (scope.fields ++ [("lock",js digest), ("originalTranslation",field lock "translation"),
     ("operatorChanges",.arr (changes source live.decl)), ("roles",toJson roles),
     ("transform",js kind.name), ("tested",field answer "tested"),
     ("excluded",field answer "excluded"), ("pairs",toJson total),
-    ("values",toJson opts.values), ("maxLength",toJson opts.maxLength), ("fuel",toJson fuel)])
+    ("fuel",toJson fuel)]))
   let result ← try
     if str answer "reason" != "candidate" then pure (inconclusive (str answer "reason"))
     else
-      let some w := Witness.read? (field answer "witness") kind opts.maxLength opts.values
+      let some (w,origin) := scope.witness? kind answer
         | reject "rejected" "Unexpected observation or input outside search bounds"
       let (negative,proof) := w.sources kind spec digest fuel
       let certificate ← certify live negative proof dir timeout
       let row := w.json kind
       let key := if kind.isKeyed then s!" with key {w.key}" else ""
       let msg := s!"On {w.xs}{key}, the model gave {w.observed} for {w.label}. Expected {field row "expected"}."
-      pure (certificate.mergeObj (status "counterexample" [("witness",row),
-        ("regression_cpp",js (w.regression kind roles)), ("message",js msg)]))
+      pure (certificate.mergeObj (status "counterexample" (origin ++ [("witness",row),
+        ("regression_cpp",js (w.regression kind roles)), ("message",js msg)])))
   catch e => unconfirmed e
   unless (← live.snapshot) == snap && live.sameConfig (← read live.configPath) &&
       (← Database.evidence live.entry) == field live.decl "build" do

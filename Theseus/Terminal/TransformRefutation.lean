@@ -22,7 +22,7 @@ private def readVoidExample (line : String) : Option Sample := do
 
 /-- Re-render with the live layout and slot count. Even a custom suffix,
     different parameter order or new local must not change a reviewed claim. -/
-def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List String) := do
+def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List String × List Sample) := do
   let invalid := "Expected a generated transform with the same argument layout and slot count."
   let keyed := str decl "result" == "int"
   let marker := if keyed then "    objective " else "theorem Audit.sample"
@@ -34,8 +34,31 @@ def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List
     unless samples.all kind.accepts do continue
     let template ← kind.prepare samples decl fn
     if template.spec == source then
-      return (kind, ← IO.ofExcept (template.report.getObjValAs? (List String) "roles"))
+      return (kind, ← IO.ofExcept (template.report.getObjValAs? (List String) "roles"), samples)
   reject "unsupported" invalid
+
+/-- The reviewed examples retain full inputs, including scalar keys.
+    Never treat a displayed partition ordering as the only legal output. -/
+def Sample.input (s : Sample) : List Int × Int := (s.xs, (s.result.map Prod.fst).getD 0)
+
+inductive SearchScope where
+  | bounded (limit : Nat) (values : List Int)
+  | examples (samples : List Sample)
+
+def SearchScope.size (scope : SearchScope) (kind : Transform) : Nat :=
+  match scope with
+  | .examples samples => samples.length
+  | .bounded limit values =>
+    let keys := if kind.isKeyed then values.length else 1
+    (List.range (limit+1)).foldl (fun n i => n + keys * values.length^i) 0
+
+def SearchScope.fields : SearchScope → List (String × Json)
+  | .examples _ => [("search",js "examples")]
+  | .bounded limit values => [("search",js "bounded"),("values",toJson values),("maxLength",toJson limit)]
+
+def SearchScope.args : SearchScope → String × Json
+  | .examples samples => ("examples",toJson (samples.map Sample.input))
+  | .bounded limit values => (toString limit,toJson values)
 
 inductive Prediction where
   | boundary (n : Nat)
@@ -84,12 +107,12 @@ def Witness.regression (w : Witness) (kind : Transform) (roles : List String) : 
 
 /-- Recompute the expected observation from the reviewed requirement.
     Only accept a canonical disagreement on an input in the search domain. -/
-def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List Int) :
+private def Witness.decode? (row : Json) (kind : Transform) (admit : List Int → Int → Bool) :
     Option Witness := do
   let xs ← (row.getObjValAs? (List Int) "xs").toOption
   let k ← if kind.isKeyed then (row.getObjValAs? Int "key").toOption else some 0
   let z ← (row.getObjValAs? Int "observed").toOption
-  guard (xs.length ≤ limit && xs.all values.contains && (!kind.isKeyed || values.contains k))
+  guard (admit xs k)
   guard (kind != .sort012 || xs.all (fun x => 0 ≤ x && x ≤ 2))
   let obs := match kind with
     | .keyed mode op => Mutable.Observations.keyed xs (selects op k) (compacts mode)
@@ -115,6 +138,26 @@ def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List I
   let w : Witness := ⟨xs,k,z,prediction⟩
   guard (w.json kind == row)
   return w
+
+def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List Int) : Option Witness :=
+  decode? row kind fun xs k =>
+    xs.length ≤ limit && xs.all values.contains && (!kind.isKeyed || values.contains k)
+
+/-- Bind a proposal to its complete reviewed input at the recorded position.
+    Checking only membership in the union of all sample values would allow
+    a new input assembled from unrelated rows. -/
+def SearchScope.witness? (scope : SearchScope) (kind : Transform) (answer : Json) :
+    Option (Witness × List (String × Json)) := do
+  let row := field answer "witness"
+  let tested ← (answer.getObjValAs? Nat "tested").toOption
+  guard (0 < tested && tested ≤ scope.size kind)
+  match scope with
+  | .bounded limit values => return (← Witness.read? row kind limit values, [])
+  | .examples samples =>
+    let i := tested - 1
+    let sample ← samples[i]?
+    let w ← Witness.decode? row kind fun xs k => (xs,k) == sample.input
+    return (w, [("origin",obj [("sample",toJson i)])])
 
 private def Witness.keyedProof (w : Witness) (mode : TransformMode) (op : Query.CountWhere.Op) : String :=
   let beginProof := "  rintro ys v ⟨n, eq, bound, "

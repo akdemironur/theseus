@@ -73,7 +73,8 @@ def exercise(root, exe):
     spec = folder / "Spec.lean"
     cli(*compact[:-2], expect="invalid_input", code=1)
     for option in (["--fuel", "1025"], ["--values", "[0,0]"],
-                   ["--max-length", "8"], ["--from-examples"], ["--proofs", '["a"]']):
+                   ["--max-length", "8"], ["--from-examples", "--values", "[0]"],
+                   ["--from-examples", "--max-length", "1"], ["--from-boundaries"], ["--proofs", '["a"]']):
         cli(*compact, *option, expect="invalid_input", code=1)
     cli(*compact[:-1], "0" * 64, expect="stale", code=1)
     spec.write_bytes(before[spec] + b"-- changed\n")
@@ -116,6 +117,7 @@ def exercise(root, exe):
     # right side (e.g. [0, 1, -1] at pivot 0 becomes [-1, 1, 0]).
     source.write_text(baseline)
     split = lock("split", "split_below", "--transform", "partition-lt")
+    cli(*split, "--from-examples", expect="invalid_input", code=1)
     inconclusive(split, "--max-length", "3", "--values", "[-1,0,1]")
     change("values[scan] < pivot", "values[scan] <= pivot")
     inclusive = refute(split, *singleton)

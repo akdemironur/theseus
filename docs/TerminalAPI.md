@@ -115,12 +115,19 @@ and proof tasks are unsupported.
 The command checks the locked import, reconstructs the statement including
 its examples and translates the live source. It ignores the working proof.
 
-- `--values` supplies 1 to 16 distinct signed 32-bit integers, default
+- `--from-examples` runs the complete inputs stored in the locked spec,
+  in source order. Each row supplies its own array and optional key.
+  The working JSON file is ignored. A different legal partition order
+  is accepted. The response includes `search: "examples"`, the number of
+  rows in `pairs` and, for a confirmed witness, the zero-based row number
+  in `origin.sample`. This mode requires at least one reviewed example
+  and cannot be combined with `--values` or `--max-length`.
+- In the default `bounded` search, `--values` supplies 1 to 16 distinct signed 32-bit integers, default
   `[0,1,2]`. They supply cells and, where present, keys. The search checks
   lengths zero through `--max-length` (default 4, maximum 8) up to 10,000
   inputs. The `pairs` count includes each void input once. `sort-012`
   skips arrays with any other values and reports their count in `excluded`.
-  Search runs the model once per input and inspects the returned memory.
+- Both modes inspect a single returned buffer per input.
   Each proposed observation must fit within `--fuel` including the call
   (default 512, range 1 to 1024). A count needs another `5 * length + 3`
   steps after the call. No normal observation, no mismatch or a failed proof yields
