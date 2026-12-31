@@ -58,7 +58,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
-  theseus generate --transform NAME            reverse, remove-key or partition-lt on an allocated slice
+  theseus generate --transform NAME            verify an allocated mutable slice
+    Choose reverse, sort-012, remove-key, keep-key, partition-lt, partition-le, partition-gt or partition-ge.
     Use lock and verify for these in-place library contracts. Query replay and trust are unavailable.
   theseus generate [--apply]                   create or refresh Imported.lean
   theseus generate [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]  write a query spec and proof for review
