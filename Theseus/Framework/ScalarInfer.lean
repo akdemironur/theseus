@@ -3,6 +3,7 @@ import Theseus.Framework.ScalarLaws
 import Theseus.Framework.ScalarSearch
 import Theseus.Framework.ScalarSuffix
 import Theseus.Framework.ScalarRunLength
+import Theseus.Framework.ScalarExtrema
 
 /-! Infer read-only loop annotations from an imported definition and an
     extensional result. All data from the analysis are proposals. The
@@ -63,6 +64,12 @@ private structure Candidate where
 private def Candidate.twoEnds (c : Candidate) : Bool :=
   c.fold && c.flow.hi != c.flow.len &&
     c.flow.paths.any fun q => q.values.lookup c.flow.hi != some (.var c.flow.hi)
+
+/-- A returned accumulator initialized from the scalar argument can
+    carry a signed extremum. Only the induction index is a natural. -/
+private def Candidate.seeded (c : Candidate) : Bool :=
+  c.fold && c.flow.hi == c.flow.len && c.streak.isNone && c.coordinates == [c.flow.lo] &&
+    c.flow.locals.lookup c.flow.result == some (.var c.flow.arg)
 
 /-- A reset or a saved endpoint suggests a suffix statistic. Each path
     still has to implement the requested recurrence. -/
@@ -153,7 +160,11 @@ private def accesses : Val → List Val
 
 private def value (c : Candidate) : Val → Except String String
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
-  | .var id => if id == c.flow.arg then pure "key" else return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
+  | .var id => do
+    if id == c.flow.arg then return "key"
+    if c.seeded && id == c.flow.result then
+      return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
+    return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
   | x => return "(↑" ++ (← number c "c.xs" x) ++ " : Int)"
 
 private def closeStep (c : Candidate) (q : Path) : Except String (List String) := do
@@ -161,6 +172,14 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
+  if c.seeded then
+    return [step, "unfold objective at *", "rw [foldStep _ _ _ inRange]",
+      "first",
+      "  | (rw [Int.max_eq_left (by omega)]; rfl)",
+      "  | (rw [Int.max_eq_right (by omega)]; rfl)",
+      "  | (rw [Int.min_eq_left (by omega)]; rfl)",
+      "  | (rw [Int.min_eq_right (by omega)]; rfl)",
+      "  | fail \"seeded extremum update disagrees with the path\""]
   if c.streak.isSome then
     return [step, "unfold objective at *", "try simp only [longestRun_eq] at *",
       "simp only [longestRun_singleton_beq] at *",
@@ -237,7 +256,7 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "have current : " ++ currentRun "c.xs" l ++ " ≤ " ++ l ++ " := sinceLastPrefix _ _ _",
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", "  apply longestRunPrefix"]
-  else if c.fold then
+  else if c.fold && !c.seeded then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", if c.suffix then "  first | apply lastEndPrefix | apply sinceLastPrefix"
@@ -259,9 +278,11 @@ private def proof (c : Candidate) : Except String String := do
     "cpp_scalar_enter selected",
     "intro c key domain room",
     "unfold allowed at domain",
-    "have bounded : objective c.xs key ≤ c.xs.length := by",
+    if c.seeded then "have bounded : Fits (objective c.xs key) := by"
+    else "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
-    if c.streak.isSome then "  apply longestRunBound"
+    if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2"
+    else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
@@ -296,7 +317,10 @@ elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " po
   let c ← LoopSyntax.requirePlan "scalar inference" (propose (← analyze selected))
   let p := c.flow
   elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
-  elabCommand (← `(def $objective : List Int → Int → Nat := $post))
+  if c.seeded then
+    elabCommand (← `(def $objective : List Int → Int → Int := $post))
+  else
+    elabCommand (← `(def $objective : List Int → Int → Nat := $post))
   emit ("def layout : Layout Int := layoutOf selected fun a n x => [" ++
     layoutArgs p.params p.ptr p.len ++ "]")
   let n := Syntax.mkNumLit (toString p.slots)
