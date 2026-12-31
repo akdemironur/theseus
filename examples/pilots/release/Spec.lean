@@ -29,7 +29,10 @@ def released (q : Holding) (ptr : Addr) (m : Memory) (result : Value) (out : Mem
 
 -- Call setup. Resolve the member in the selected record and follow its
 -- binding in this receiver. No field offset or block number is fixed.
-def ptrKey := "field:UniqueInt/ptr"
+def ptrKey : String := Id.run do
+  let some r := program.records.find? (·.name == "UniqueInt") | return ""
+  let some ptr := r.fields.find? (·.id.endsWith "/ptr") | return ""
+  return ptr.id
 
 def ptrField (p : Program) : Option Param := do
   let r ← p.records.find? (·.name == "UniqueInt")

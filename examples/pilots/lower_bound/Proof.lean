@@ -1,5 +1,4 @@
 import Spec
-import Theseus.Framework.Inspect
 import Theseus.Framework.ScalarCall
 import Theseus.Framework.ScalarWitness
 import Theseus.Logic.SegmentSound
@@ -73,16 +72,13 @@ theorem search : Contract program symbol layout allowed (fun _ => 6)
     have left : w.lo ≤ m := by unfold m; omega
     have right : m < w.hi := by unfold m; omega
     have inside : m < c.xs.length := by omega
-    cpp_inspect -- @7 before
     have pos := partition key c.xs sorted m inside
     have hit : c.xs[m]? = some c.xs[m] := List.getElem?_eq_getElem inside
     repeat' first | apply half | cpp_scalar_step
     cpp_scalar_if (c.xs[m] < key)
     case positive =>
-      cpp_inspect -- @8 before
       exact ⟨⟨m+1,w.hi,m⟩, by dsimp; omega, by dsimp; omega, rfl,rfl⟩
     case negative =>
-      cpp_inspect -- @10 before
       exact ⟨⟨w.lo,m,m⟩, by dsimp; omega, by dsimp; omega, rfl,rfl⟩
   · intro w valid done
     cpp_scalar_run
