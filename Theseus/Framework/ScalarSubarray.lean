@@ -6,6 +6,45 @@ import Theseus.Framework.ScalarExtrema
     candidate, which determines whether the empty interval is admitted. -/
 namespace Theseus.Framework.Buffer.Scalar
 
+open Logic
+
+/-- The scan starts with a sentinel zero. Its tail contains the best
+    nonempty suffix sum at each successive endpoint. -/
+theorem subarrayStep (xs : List Int) (pick : Int → Int → Int) (seed : Int)
+    {i : Nat} (h : i < xs.length) :
+    ((xs.take (i+1)).scanl (fun a x => pick 0 a + x) 0).tail.foldl pick seed =
+      pick (((xs.take i).scanl (fun a x => pick 0 a + x) 0).tail.foldl pick seed)
+        (pick 0 ((xs.take i).foldl (fun a x => pick 0 a + x) 0) + xs[i]) := by
+  rw [List.take_succ_eq_append_getElem h, List.scanl_append,
+    List.tail_append_of_ne_nil List.scanl_ne_nil, List.foldl_append]
+  rfl
+
+theorem subarrayHeadStep (xs : List Int) (pick : Int → Int → Int)
+    {i : Nat} (positive : 1 ≤ i) (h : i < xs.length) :
+    ((xs.take (i+1)).scanl (fun a x => pick 0 a + x) 0).tail.foldl pick ((xs.take (i+1)).headD 0) =
+      pick (((xs.take i).scanl (fun a x => pick 0 a + x) 0).tail.foldl pick ((xs.take i).headD 0))
+        (pick 0 ((xs.take i).foldl (fun a x => pick 0 a + x) 0) + xs[i]) := by
+  have same : (xs.take (i+1)).headD 0 = (xs.take i).headD 0 := by
+    cases i with
+    | zero => omega
+    | succ => cases xs <;> rfl
+  rw [same, subarrayStep _ _ _ h]
+
+/-- Both accumulators start at the first element in the nonempty variant. -/
+theorem subarrayStart (xs : List Int) (pick : Int → Int → Int)
+    (idem : ∀ x, pick x x = x) (h : 0 < xs.length) :
+    (xs.take 1).foldl (fun a x => pick 0 a + x) 0 = xs[0] ∧
+    ((xs.take 1).scanl (fun a x => pick 0 a + x) 0).tail.foldl pick ((xs.take 1).headD 0) = xs[0] := by
+  cases xs with
+  | nil => simp at h
+  | cons x xs => simp [List.scanl_cons, idem]
+
+theorem subarraySeedFits (xs : List Int) (h : 0 < xs.length) (safe : ∀ x ∈ xs, Fits x) :
+    Fits (xs.headD 0) := by
+  cases xs with
+  | nil => simp at h
+  | cons x xs => exact safe x (by simp)
+
 private structure Selection (op : Int → Int → Int) (R : Int → Int → Prop) : Prop where
   pick : ∀ a b, op a b = a ∨ op a b = b
   extend : ∀ a b x, a = 0 ∨ R a b → R (a + x) (op 0 b + x)
@@ -144,5 +183,51 @@ theorem subarrayMinNonempty_spec (xs : List Int) (h : 0 < xs.length) :
     ∀ pre mid post : List Int, xs = pre ++ mid ++ post → mid ≠ [] →
       mid.sum ≥ (xs.scanl (fun acc x => min 0 acc + x) 0).tail.foldl min (xs.headD 0) :=
   subarray selectMin xs _ _ (firstAttained xs h) (fun _ => id) (by simp)
+
+private theorem subarraySafe (sel : Selection op R) (limit : Int) (zero : R 0 limit)
+    (within : ∀ a b, R a b → Fits b → R a limit)
+    (step : ∀ acc x, Fits x → R (op 0 acc + x) limit → Fits (op 0 acc + x))
+    (xs : List Int) (items : ∀ x ∈ xs, Fits x) :
+    (∀ z ∈ xs.scanl (fun acc x => op 0 acc + x) 0, Fits z) ↔
+    ∀ pre mid post : List Int, xs = pre ++ mid ++ post → R mid.sum limit := by
+  constructor
+  · intro safe pre mid post split
+    by_cases h : mid = []
+    · subst mid
+      exact zero
+    apply within _ _ (suffixOptimal sel pre mid h)
+    subst xs
+    have bound := foldPrefixFits _ _ _ safe (i := (pre ++ mid).length) (by simp)
+    simpa only [List.take_append_length] using bound
+  · intro bounds z hz
+    obtain ⟨i, hi, eq⟩ := List.getElem_of_mem hz
+    rw [List.getElem_scanl] at eq
+    subst z
+    cases i with
+    | zero => exact show Fits 0 by unfold Fits; decide
+    | succ i =>
+      have inside : i < xs.length := by simpa using hi
+      obtain ⟨pre, mid, split, _, sum⟩ := suffixAttained sel (xs.take (i+1))
+      have best := bounds pre mid (xs.drop (i+1)) (by rw [← split, List.take_append_drop])
+      rw [← sum, foldStep _ _ _ inside] at best
+      rw [foldStep _ _ _ inside]
+      exact step _ _ (items _ (List.getElem_mem _)) best
+
+/-- A maximum-sum scan discards negative running sums before adding.
+    Only the upper limit constrains sums of contiguous intervals. -/
+theorem subarrayMaxSafe_iff (xs : List Int)
+    (items : ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) :
+    (∀ z ∈ xs.scanl (fun acc x => max 0 acc + x) 0, -2147483648 ≤ z ∧ z ≤ 2147483647) ↔
+    ∀ pre mid post : List Int, xs = pre ++ mid ++ post → mid.sum ≤ 2147483647 :=
+  subarraySafe selectMax 2147483647 (by decide) (by unfold Fits; intros; omega)
+    (by unfold Fits; intros; omega) xs items
+
+/-- Dually the minimum-sum scan imposes only the lower limit. -/
+theorem subarrayMinSafe_iff (xs : List Int)
+    (items : ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) :
+    (∀ z ∈ xs.scanl (fun acc x => min 0 acc + x) 0, -2147483648 ≤ z ∧ z ≤ 2147483647) ↔
+    ∀ pre mid post : List Int, xs = pre ++ mid ++ post → -2147483648 ≤ mid.sum :=
+  subarraySafe selectMin (-2147483648) (by decide) (by unfold Fits; intros; omega)
+    (by unfold Fits; intros; omega) xs items
 
 end Theseus.Framework.Buffer.Scalar
