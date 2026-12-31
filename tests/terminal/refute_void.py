@@ -47,7 +47,9 @@ def exercise(root, exe):
             (root / "cases.json").write_text("not the reviewed samples")
             request.append("--from-examples")
         else:
-            request.extend(["--max-length", "2", "--values", json.dumps(values)])
+            request.extend(["--max-length", "2"])
+            if values is not None:
+                request.extend(["--values", json.dumps(values)])
         correct = cli(*request, expect="inconclusive", code=2)
         assert correct["reason"] == "no_mismatch"
         assert (correct["tested"], correct["excluded"]) == (tested, excluded)
@@ -56,7 +58,13 @@ def exercise(root, exe):
         assert baseline.count(old) == 1
         edited = baseline.replace(old, new)
         source.write_text(edited)
+        if transform == "rectify":
+            # Nonnegative inputs never reach the changed branch.
+            missed = cli(*request, "--values", "[0,1,2]", expect="inconclusive", code=2)
+            assert missed["reason"] == "no_mismatch" and missed["values"] == [0, 1, 2]
         result = cli(*request, expect="counterexample")
+        if transform == "rectify":
+            assert result["values"] == [-1, 0, 1] and result["tested"] == 2
         assert result["roles"] == ["data", "length"] and result["transform"] == transform
         assert result["boundary"]["profile"] == "library" and "trust" not in result
         assert len(result["refutationLock"]) == 64 and result["refutationLock"] != digest
@@ -68,6 +76,13 @@ def exercise(root, exe):
             assert result["tested"] == result["pairs"] == 2
         assert row["kind"] == "cell" and "key" not in row
         return row
+
+    # The common interview input contains only colors. Testing the
+    # rectifier on that alphabet alone would also admit a no-op.
+    clipped = exercise_edit("clip", "rectify", "rectify",
+                            [([-1, 0, 1], [0, 0, 1])], None, 13, 0,
+                            "samples[unread] = 0;", "samples[unread] = samples[unread];")
+    assert clipped == {"xs": [-1], "kind": "cell", "index": 0, "expected": [0], "observed": -1}
 
     # Saving the wrong endpoint copies the last value into both slots.
     mirror = exercise_edit("mirror", "mirror_samples", "reverse",

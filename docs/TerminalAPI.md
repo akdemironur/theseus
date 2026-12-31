@@ -102,7 +102,9 @@ Both `preview` and `generated` report
 Use one selector. Combining a transformation with a query selector,
 `--from-query` or `--apply` returns `invalid_input`. Unsupported
 signatures and loop layouts return `unsupported` before registration.
-A differing author file returns `conflict`. Require `verified` from
+For `rectify`, `suggestedExamples` includes a negative reading because the
+shared interview input only contains colors. A differing author file
+returns `conflict`. Require `verified` from
 `verify --expect-lock DIGEST` and check `boundary.profile = "library"`.
 These statements do not support `trust`, `check-change` or query archives.
 
@@ -122,8 +124,9 @@ its examples and translates the live source. It ignores the working proof.
   rows in `pairs` and, for a confirmed witness, the zero-based row number
   in `origin.sample`. This mode requires at least one reviewed example
   and cannot be combined with `--values` or `--max-length`.
-- In the default `bounded` search, `--values` supplies 1 to 16 distinct signed 32-bit integers, default
-  `[0,1,2]`. They supply cells and, where present, keys. The search checks
+- In the default `bounded` search, `--values` supplies 1 to 16 distinct
+  signed 32-bit integers. Defaults are `[-1,0,1]` for `rectify` and
+  `[0,1,2]` otherwise. They supply cells and, where present, keys. The search checks
   lengths zero through `--max-length` (default 4, maximum 8) up to 10,000
   inputs. The `pairs` count includes each void input once. `sort-012`
   skips arrays with any other values and reports their count in `excluded`.

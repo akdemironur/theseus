@@ -347,9 +347,9 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
   if args.contains "--target" && ["doctor","install","spec"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
-  let auto := ["check-change","check-query"].contains op && !args.contains "--max-length" && !args.contains "--values"
-  let initial : Options := if auto then {search := {inputs := .automatic}}
-    else if op == "refute-transform" then {search := {values := [0,1,2]}} else {}
+  let auto := !args.contains "--values" && (op == "refute-transform" ||
+    (["check-change","check-query"].contains op && !args.contains "--max-length"))
+  let initial : Options := if auto then {search := {inputs := .automatic}} else {}
   parse op initial args
 
 private def Options.intent (o : Options) : IO Selection := do

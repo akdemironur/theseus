@@ -70,7 +70,10 @@ def exercise(root, exe):
         assert match["arguments"] == ["--transform", name, *examples]
         explicit = cli("spec", *match["arguments"])
         assert explicit["decision"] == "explicit" and explicit["name"] == name
-        assert explicit["suggestedExamples"] == [answer["example"]]
+        expected = [answer["example"]]
+        if name == "rectify":
+            expected.append(row([-1, 0, 1], [0, 0, 1]))
+        assert explicit["suggestedExamples"] == match["suggestedExamples"] == expected
     assert len(question["answers"]) == len(probes) == 19 and probes.keys() == FUNCTIONS.keys()
     assert probes["sort-012"] == row(xs, sorted(xs))
     assert probes["reverse"] == row(xs, xs[::-1])

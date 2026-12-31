@@ -37,6 +37,12 @@ namespace Transform
 def probe : List Int := [1,0,2,1]
 def probeKey : Int := 1
 
+/-- The shared interview input must be legal for sort-012. Once we know
+    the objective, exercise the negative branch of rectification too. -/
+def searchValues : Transform → List Int
+  | .mapped .rectify => [-1,0,1]
+  | _ => [0,1,2]
+
 def all : List Transform :=
   [.reverse, .sort012, .keyed .compact .ne, .keyed .compact .eq,
    .keyed .partition .lt, .keyed .partition .le, .keyed .partition .gt, .keyed .partition .ge,
