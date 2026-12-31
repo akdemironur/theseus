@@ -15,6 +15,67 @@ private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (�
     · simp [List.findIdx_cons, h, Int.not_lt.mp h]
       exact fun y hy => Int.le_trans (Int.not_lt.mp h) (head y hy)
 
+private theorem countThrough (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
+    xs.countP (· ≤ key) = xs.findIdx (key < ·) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨head, tail⟩ := List.pairwise_cons.mp sorted
+    by_cases h : x ≤ key
+    · simp [List.findIdx_cons, h, Int.not_lt.mpr h, ih tail]
+    · simp [List.findIdx_cons, h, Int.not_le.mp h]
+      exact fun y hy => Int.lt_of_lt_of_le (Int.not_le.mp h) (head y hy)
+
+private def asCount : Kind → Kind
+  | .lower => .lt
+  | .upper => .le
+  | k => k
+
+private theorem asCount_correct (k : Kind) (xs : List Int) (key : Int)
+    (defined : predict xs key k ≠ none) :
+    predict xs key k = predict xs key (asCount k) := by
+  cases k <;> try rfl
+  · by_cases sorted : xs.Pairwise (· ≤ ·)
+    · simp [predict, asCount, Kind.sorted, guard, sorted, countBefore xs key sorted]
+    · simp [predict, guard, sorted, show Kind.lower.sorted = true by rfl] at defined
+  · by_cases sorted : xs.Pairwise (· ≤ ·)
+    · simp [predict, asCount, Kind.sorted, guard, sorted, countThrough xs key sorted]
+    · simp [predict, guard, sorted, show Kind.upper.sorted = true by rfl] at defined
+
+/-- The three singleton comparisons distinguish every return rule on the
+    shared domain. Searches can agree with counts on sorted inputs. -/
+theorem singleton_probes_complete (a b : Kind)
+    (h : predict [-1] 0 a = predict [-1] 0 b ∧ predict [0] 0 a = predict [0] 0 b ∧
+      predict [1] 0 a = predict [1] 0 b)
+    (xs : List Int) (key : Int) (ha : predict xs key a ≠ none) (hb : predict xs key b ≠ none) :
+    predict xs key a = predict xs key b := by
+  have same : asCount a = asCount b := by
+    cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rw [asCount_correct a xs key ha, asCount_correct b xs key hb, same]
+
+/-- One inversion detects every difference in the named queries' domains. -/
+theorem domain_probe_complete (a b : Kind)
+    (h : (predict [1, 0] 0 a).isSome = (predict [1, 0] 0 b).isSome)
+    (xs : List Int) (key : Int) :
+    (predict xs key a).isSome = (predict xs key b).isSome := by
+  have same : a.sorted = b.sorted := by
+    cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  unfold predict
+  rw [same]
+  cases b.sorted
+  · rfl
+  · by_cases sorted : xs.Pairwise (· ≤ ·) <;> simp [guard, sorted]
+    rfl
+
+/-- Connect the finite comparison above to the boundary probes used for
+    two named queries. Neither contributes any literal thresholds. -/
+theorem named_return_probes_complete (a b : Kind)
+    (h : ∀ p ∈ CountWhere.probes [], predict [p.1] p.2 a = predict [p.1] p.2 b)
+    (xs : List Int) (key : Int) (ha : predict xs key a ≠ none) (hb : predict xs key b ≠ none) :
+    predict xs key a = predict xs key b := by
+  exact singleton_probes_complete a b
+    ⟨h (-1,0) (by decide), h (0,0) (by decide), h (1,0) (by decide)⟩ xs key ha hb
+
 theorem one_insufficient (xs : List Int) (key : Int) :
     ¬ Function.Injective (predict xs key) := by
   intro inj

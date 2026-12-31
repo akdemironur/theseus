@@ -28,6 +28,15 @@ Of those 64 pairs, 24 have different domains and 52 have a return
 disagreement on the common domain. Those groups overlap. An unchanged
 return on sorted inputs does not justify dropping the other inputs.
 
+[Lean checks two coverage properties](../tests/terminal/Interview.lean)
+of the named predictors. A single inversion `[1,0]` at key 0 detects
+every difference in their input domains. If both predictors agree on
+`[-1]`, `[0]` and `[1]` at key 0, they agree on all inputs admitted by
+both. The proof uses the sorted-list identities for lower and upper
+bounds. This result concerns the eight named prediction functions.
+It leaves custom filters, memory layout, translation and C++ execution
+as separate questions.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation
