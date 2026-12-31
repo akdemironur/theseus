@@ -39,7 +39,9 @@ input. Try `theseus spec --examples cases.json --json`. For an unknown
 count predicate, add `--infer-count '[0,42]'` with the relevant constants.
 Answer distinguishing questions from the requirement. A unique filter
 is unique within the proposed grammar. Check its meaning before using
-the returned arguments.
+the returned arguments. For count filters, `coverage.accepted` is a
+zero-based index into `suggestedExamples`. Zero selects the first row.
+A null index means the probe did not find a passing example.
 
 ```sh
 theseus start --target hits --tu query.cpp --function hits --contract count-equal --preview --json
@@ -83,7 +85,8 @@ Matching checks layout only. Inspect the signature, then pass the chosen
 directory for each saved result. The package contains paths and build data.
 
 - On `verified`, check the selected translation, the original `reviewedLock`
-  and the new `lock`. Require `boundary.profile = semantic` and
+  and the result's `lock`. The two digests can coincide when checking the
+  original implementation unchanged. Require `boundary.profile = semantic` and
   `trust.replay = empty-kernel` for a semantic proof.
 - On `refuted` (exit 1), require the same replay. Report `witness` and
   save `regression_cpp` when a native test is useful. Direct
@@ -98,6 +101,28 @@ directory for each saved result. The package contains paths and build data.
   digest to silence drift loses the original agreement. For other errors,
   inspect the diagnostic before drawing a conclusion about behavior.
 
+## Integrate with CTest
+
+For a portable query, set `CMAKE_PREFIX_PATH` to the SDK and supply
+`REVIEWED_LOCK` separately when configuring the build. In the project's
+CTest setup, register the exact selected definition.
+
+```cmake
+enable_testing()
+find_package(Theseus CONFIG REQUIRED)
+theseus_check_query(hits FUNCTION "hits(const int *, int, int)"
+  QUERY "hits.query.json" LOCK "${REVIEWED_LOCK}" TU "query.cpp"
+  COMPILE_COMMANDS "${CMAKE_BINARY_DIR}/compile_commands.json")
+```
+
+To preserve a project's CMake files, place that snippet in an external
+file. For a top-level `project(Metrics)`, pass
+`-DCMAKE_PROJECT_Metrics_INCLUDE=/absolute/path/TheseusTests.cmake`
+when configuring a separate build. Preserve any existing include hooks.
+For an existing registered target, use `theseus_check_change(hits LOCK
+"${REVIEWED_LOCK}")` instead. Run `ctest --test-dir build -L '^theseus$'
+--no-tests=error --output-on-failure`. Only a positive proof passes.
+
 ## Replay an archive
 
 ```sh
@@ -107,7 +132,8 @@ theseus replay-query --from-query "$QUERY" --expect-lock "$DIGEST" \
 
 Use independently approved query and bundle digests. Check `scope` is
 `archived-model`, the signature and translation match the intended build,
-and the semantic replay checks above pass. A replayed refutation exits 1.
+and the semantic replay checks above pass. Ignore any saved status in
+neighboring reports. A valid proof can establish a refutation, which exits 1.
 Distinguish the archived model from today's source. Use `check-query`
 for the latter. See SDK `docs/QueryContracts.md` and `docs/Trust.md`
 for supported shapes, CTest integration and translation assumptions.
