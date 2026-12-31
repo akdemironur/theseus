@@ -37,4 +37,20 @@ theorem lastEndStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.lengt
   · rfl
   · exact Nat.succ_sub_succ ..
 
+/-- An integer flag can summarize a prefix by existence or universality.
+    The empty universal prefix already has value one. -/
+theorem flagBound (b : Bool) : b.toNat ≤ 1 := by cases b <;> decide
+
+theorem anyStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.length) :
+    ((xs.take (i+1)).any p).toNat =
+      if p xs[i] then 1 else ((xs.take i).any p).toNat := by
+  rw [List.take_succ_eq_append_getElem h, List.any_append, List.any_cons]
+  cases p xs[i] <;> simp
+
+theorem allStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.length) :
+    ((xs.take (i+1)).all p).toNat =
+      if p xs[i] then ((xs.take i).all p).toNat else 0 := by
+  rw [List.take_succ_eq_append_getElem h, List.all_append, List.all_cons]
+  cases p xs[i] <;> simp
+
 end Theseus.Framework.Buffer.Scalar

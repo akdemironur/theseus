@@ -57,6 +57,9 @@ operational contract on the selected program.
    checks linear scans, including short-circuit guards, and
    [ScalarSuffix](../../../Theseus/Framework/ScalarSuffix.lean) relates
    each prefix to the distance since the last match or its endpoint.
+   It also supplies the `List.any` and `List.all` update rules. A flag
+   can remain unchanged or switch to a fixed value. Its bound is one,
+   including on an empty prefix where the universal test is true.
    [ScalarRunLength](../../../Theseus/Framework/ScalarRunLength.lean)
    proves that the longest matching suffix across all prefixes gives the
    length of the longest contiguous run.
@@ -70,8 +73,8 @@ operational contract on the selected program.
    range fact to discharge the checked addition. The comparison may
    differ on zero because contributing zero leaves the total unchanged.
    [ScalarFor](../../../Theseus/Framework/ScalarFor.lean) checks the
-   loop body and increment in execution order. Each path through the
-   body must decrease the rank by the end of the increment.
+   loop body and increment in execution order. Each continuing path
+   must decrease the rank by the end of the increment.
    The arithmetic tactic `omega` discharges linear facts
    including bounds on the midpoint and increments. The original
    [execution rules](../../../Theseus/Framework/ScalarRead.lean)

@@ -111,6 +111,18 @@ private def Candidate.sumWhere (c : Candidate) : Bool :=
 
 private def Candidate.signed (c : Candidate) : Bool := c.seeded || c.sumWhere
 
+/-- A flag starts at zero or one and can only keep its value or
+    switch to the other constant. Check the requested prefix law on
+    each path, including the path that leaves the flag alone. -/
+private def Candidate.flag (c : Candidate) : Bool := Id.run do
+  let p := c.flow
+  unless c.fold && p.hi == p.len && c.coordinates == [p.lo] do return false
+  let some (.lit init) := p.locals.lookup p.result | return false
+  unless init == 0 || init == 1 do return false
+  let changed := some (Val.lit (1 - init))
+  let writes := p.paths.map (·.values.lookup p.result)
+  return writes.contains changed && writes.all fun x => x == changed || x == some (.var p.result)
+
 /-- A reset or a saved endpoint suggests a suffix statistic. Each path
     still has to implement the requested recurrence. -/
 private def Candidate.suffix (c : Candidate) : Bool :=
@@ -243,7 +255,9 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
       "try simp only [beq_iff_eq, decide_eq_true_eq]",
       "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
-  let update := if c.suffix then
+  let update := if c.flag then
+      "(first | rw [anyStep _ _ inRange] | rw [allStep _ _ inRange]); simp only [decide_eq_true_eq]"
+    else if c.suffix then
       "(first | rw [lastEndStep _ _ inRange] | rw [sinceLastStep _ _ inRange]); simp only [decide_eq_true_eq]"
     else "first | rw [countStep _ _ inRange] | (rw [countPStep _ _ inRange]; simp only [decide_eq_true_eq])"
   return [step, "unfold objective", update,
@@ -343,6 +357,9 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "try",
       "  have nextFits := foldPrefixFits c.xs _ key domain.2.2 (Nat.succ_le_of_lt inRange)",
       "  rw [foldStep _ _ _ inRange] at nextFits"]
+  else if c.flag then
+    lines := lines ++ [
+      "have small : objective (c.xs.take " ++ l ++ ") key ≤ 1 := by unfold objective; apply flagBound"]
   else if c.fold then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
@@ -369,10 +386,12 @@ private def proof (c : Candidate) : Except String String := do
     "intro c key domain room",
     "unfold allowed at domain",
     if c.signed then "have bounded : Fits (objective c.xs key) := by"
+    else if c.flag then "have bounded : objective c.xs key ≤ 1 := by"
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
     if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
+    else if c.flag then "  apply flagBound"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
