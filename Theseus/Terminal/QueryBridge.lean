@@ -172,6 +172,26 @@ def Excursion.answer? (kind : Excursion) (xs : List Int) (key : Int) : Option In
   guard (gaps.all inRange)
   return gaps.foldl max 0
 
+inductive Crossing where
+  | ge | gt | le | lt
+  deriving BEq
+
+def Crossing.hit (op : Crossing) (key total : Int) : Bool :=
+  match op with
+  | .ge => total ≥ key
+  | .gt => total > key
+  | .le => total ≤ key
+  | .lt => total < key
+
+/-- Only the additions through the first hit execute. Compute with
+    mathematical integers first, then check that exact prefix. -/
+def Crossing.answer? (op : Crossing) (xs : List Int) (key : Int) : Option Int := do
+  guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
+  let sums := (xs.scanl (· + ·) 0).tail
+  let i := sums.findIdx (op.hit key)
+  guard ((sums.take (i+1)).all inRange)
+  return if i < sums.length then (i : Int) else -1
+
 inductive Distance where
   | deviation | variation
   deriving BEq
@@ -230,8 +250,12 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
     (excursion : Option Excursion := none) (window : Option Query.WindowMode := none)
-    (distance : Option Distance := none) : Option String := do
-  if let some mode := distance then
+    (distance : Option Distance := none) (crossing : Option Crossing := none) : Option String := do
+  if let some mode := crossing then
+    guard (signed && keyed && distance.isNone && window.isNone && excursion.isNone && unseeded.isNone &&
+      subarray.isNone && arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
+    guard (mode.answer? xs key == some expected)
+  else if let some mode := distance then
     guard (signed && keyed && window.isNone && excursion.isNone && unseeded.isNone && subarray.isNone &&
       arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
     guard (mode.answer? xs key == some expected)
@@ -298,7 +322,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
     (excursion : Option Excursion := none) (window : Option Query.WindowMode := none)
-    (distance : Option Distance := none) :
+    (distance : Option Distance := none) (crossing : Option Crossing := none) :
     Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
@@ -310,7 +334,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
   guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed
-    unseeded subarray excursion window distance == some statement)
+    unseeded subarray excursion window distance crossing == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
@@ -343,12 +367,13 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 
 def proof (signed : Bool := false) (flag : Option Flag := none)
     (indexWhere : Option Index := none) (keyed : Bool := true)
-    (requiresNonempty : Bool := false) (window : Option Query.WindowMode := none) : String :=
+    (requiresNonempty : Bool := false) (window : Option Query.WindowMode := none)
+    (crossing : Option Crossing := none) : String :=
   let emptyKey := if window.isSome then "1" else "0"
   let empty := match indexWhere, flag with
     | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
     | none, some mode => toString (mode.answer [] 0)
-    | none, none => if window.any Query.WindowMode.indexed then "(-1)" else "0"
+    | none, none => if crossing.isSome || window.any Query.WindowMode.indexed then "(-1)" else "0"
   let emptyProof := if requiresNonempty then
       "theorem Audit.emptyExcluded (key : Int) : ¬ allowed [] key := by unfold allowed; decide"
     else s!"theorem Audit.empty : ReturnsOn [] {emptyKey} {empty} :=

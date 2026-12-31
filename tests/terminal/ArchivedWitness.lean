@@ -178,6 +178,15 @@ private def peakStmt := (refutation? peak "review" [5,-4] (-2) 3 5 true (some .b
 #guard refutation? peak "review" [1,-1] 2147483647 2147483647 0 true (some .balanceMax) == none
 #guard Arithmetic.balanceMin.answer? [-1,1] (-2147483648) == none
 
+private def reaches := Query.renderSpec ⟨.crossing .ge, []⟩ 5 ".ptr a, .num xs.length, .num key"
+private def reachStmt := (refutation? reaches "reach" [0] 0 0 (-1) true (crossing := some .ge)).getD ""
+#guard witness? reaches "reach" reachStmt true (crossing := some .ge) == some ([0],0,0,-1)
+#guard witness? reaches "reach" reachStmt true (crossing := some .gt) == none
+#guard refutation? reaches "reach" [] 1 0 (-1) true (crossing := some .ge) == none
+#guard (refutation? reaches "reach" [2147483647,1] 2147483647 0 (-1) true (crossing := some .ge)).isSome
+#guard refutation? reaches "reach" [2147483646,2] 2147483647 1 (-1) true (crossing := some .ge) == none
+#guard (proof true (crossing := some .ge)).contains "theorem Audit.empty : ReturnsOn [] 0 (-1)"
+
 private def motion := Query.renderSpec ⟨.distance .variation, []⟩ 6 ".ptr a, .num xs.length, .num key"
 private def motionStmt :=
   (refutation? motion "motion" [-2,0] 1 5 4 true (distance := some .variation)).getD ""

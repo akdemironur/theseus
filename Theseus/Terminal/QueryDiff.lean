@@ -35,6 +35,7 @@ private inductive ReturnClass where
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
   | distance (mode : QueryBridge.Distance)
+  | crossing (mode : QueryBridge.Crossing)
   | window (mode : WindowMode)
   | sumWhere
   | indexWhere
@@ -59,6 +60,7 @@ private def comparisonClass : Operation → ReturnClass
   | .excursion kind => .excursion kind
   | .window kind => .window kind
   | .distance mode => .distance mode
+  | .crossing mode => .crossing mode
   | .sumWhere _ => .sumWhere
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
   | .transition _ => .transition
@@ -89,9 +91,10 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   let filtered := before.sumWhere?.isSome || after.sumWhere?.isSome
   let subarray := before.subarray?.isSome || after.subarray?.isSome
   let excursion := before.excursion?.isSome || after.excursion?.isSome
+  let crossing := before.crossing?.isSome || after.crossing?.isSome
   let distance := before.distance?.isSome || after.distance?.isSome
   let window := before.window?.isSome || after.window?.isSome
-  let extra := if filtered || subarray || excursion || window || distance then before.orderProbes ++ after.orderProbes else []
+  let extra := if filtered || subarray || excursion || window || distance || crossing then before.orderProbes ++ after.orderProbes else []
   -- A nonempty extremum ignores the logical key but excludes the empty slice.
   let nonempty := if before.requiresNonempty || after.requiresNonempty then
       [([],0),([1],2147483648)] else []
@@ -103,9 +106,12 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
   -- For a shared direction, both variants check the same additions.
   -- Across unrelated arithmetic families a finite probe set can show
   -- incomparability, but cannot certify containment on its own.
-  let comparable := match before.subarray?, after.subarray? with
-    | some (a,_), some (b,_) => a == b
-    | _, _ => !subarray && !excursion && !window && !filtered && !distance
+  -- prefixSafe_weaken makes an inclusive stop at least as safe as
+  -- its strict counterpart. Opposite directions need separate witnesses.
+  let comparable := match before, after with
+    | .subarray a _, .subarray b _ => a == b
+    | .crossing a, .crossing b => (a == .ge || a == .gt) == (b == .ge || b == .gt)
+    | _, _ => !subarray && !excursion && !window && !filtered && !distance && !crossing
   match lost, gained with
   | some x, some y => return ("incomparable", report x, report y)
   | some x, none =>

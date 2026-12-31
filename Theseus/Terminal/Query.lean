@@ -171,6 +171,7 @@ inductive Operation where
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
   | distance (mode : QueryBridge.Distance)
+  | crossing (mode : QueryBridge.Crossing)
   | window (mode : WindowMode)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
@@ -199,6 +200,10 @@ def Operation.name : Operation → String
   | .excursion .drop => "max-drop"
   | .distance .deviation => "sum-abs-deviation"
   | .distance .variation => "total-variation"
+  | .crossing .ge => "prefix-ge"
+  | .crossing .gt => "prefix-gt"
+  | .crossing .le => "prefix-le"
+  | .crossing .lt => "prefix-lt"
   | .window .minimum => "window-min"
   | .window .maximum => "window-max"
   | .window (.index mode) => "window-" ++ mode.name
@@ -233,6 +238,10 @@ def windowProbe : List Int × Int := ([0,-1,0,4,0], 2)
 def excursions : List Operation := [.excursion .rise, .excursion .drop]
 
 def distances : List Operation := [.distance .deviation, .distance .variation]
+
+def crossings : List Operation := [.crossing .ge, .crossing .gt, .crossing .le, .crossing .lt]
+
+def crossingInputs : List (List Int × Int) := [([0],0), ([1],0)]
 
 def distanceProbe : List Int × Int := ([-2,0], 1)
 
@@ -287,7 +296,7 @@ def subarrayModes : List Operation :=
 def sliceModes := neighborModes ++ extrema ++ subarrayModes
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
-def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows ++ distances
+def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows ++ distances ++ crossings
 
 private def contracts : List Operation := keyedModes ++ sliceModes
 
@@ -297,7 +306,7 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .distance _ | .window _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
+  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .distance _ | .crossing _ | .window _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
   | _ => false
 
 def Operation.unseeded? : Operation → Option Extremum
@@ -314,6 +323,10 @@ def Operation.requiresNonempty : Operation → Bool
 
 def Operation.window? : Operation → Option WindowMode
   | .window kind => some kind
+  | _ => none
+
+def Operation.crossing? : Operation → Option QueryBridge.Crossing
+  | .crossing mode => some mode
   | _ => none
 
 def Operation.distance? : Operation → Option QueryBridge.Distance
@@ -352,6 +365,17 @@ private def excursionGaps : QueryBridge.Excursion → String
   | .rise => "List.zipWith (fun x low => x - low) xs (xs.scanl min key).tail"
   | .drop => "List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail"
 
+private def crossingPredicate (mode : QueryBridge.Crossing) : String :=
+  let op := match mode with
+    | .ge => "≥"
+    | .gt => ">"
+    | .le => "≤"
+    | .lt => "<"
+  s!"(fun total => decide (total {op} key))"
+
+private def crossingIndex (mode : QueryBridge.Crossing) : String :=
+  s!"let sums := (xs.scanl (· + ·) 0).tail; let i := sums.findIdx {crossingPredicate mode}; "
+
 private def distanceObjective (mode : QueryBridge.Distance) : String :=
   let deltas := match mode with
     | .deviation => "xs.map (· - key)"
@@ -385,6 +409,7 @@ def Operation.objective : Operation → String
   | .window (.index mode) =>
     windowSums ++ s!"if xs.length < key.toNat then -1 else Int.ofNat (sums.zipIdx.foldl (fun best entry => if decide (entry.1 {mode.comparison} best.1) then entry else best) (sums.headD 0, 0)).2"
   | .window mode => windowSums ++ s!"sums.foldl {mode.selection.kind.pick} (sums.headD 0)"
+  | .crossing mode => crossingIndex mode ++ "if i < sums.length then (i : Int) else -1"
   | .distance mode => distanceObjective mode
   | .excursion kind => s!"({excursionGaps kind}).foldl max 0"
   | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
@@ -465,6 +490,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
   | .window _ =>
     [windowProbe, ([2,-3,1],2), ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
       ([2147483647,1],3), ([-1,2147483647,1,-1],3), ([2147483647,1],1)]
+  | .crossing _ => crossingInputs ++
+    [([],0), ([-1],0), ([4,-3,6],7), ([2147483647,1],2147483647), ([-2147483648,-1],-2147483648),
+     ([2147483647,1],0), ([-2147483648,-1],0)]
   | .distance _ =>
     [distanceProbe, ([],1), ([2147483647,0],0), ([2147483647,2147483647],0), ([-2147483648],0)]
   | .excursion _ =>
@@ -829,6 +857,37 @@ theorem Audit.changeCall (xs : List Int) (key : Int)
   exact Audit.allCalls _ _ ((Audit.changeDomain xs key).2 ⟨length, levels, bound⟩)
 "
 
+private def crossingProof (mode : QueryBridge.Crossing) : String :=
+  let hit := crossingPredicate mode
+  s!"
+theorem Audit.first (xs : List Int) (key : Int) :
+    let hit := {hit}
+    (objective xs key = -1 ∧ ∀ j < xs.length, hit ((xs.take (j+1)).foldl (· + ·) 0) = false) ∨
+    ∃ i < xs.length, objective xs key = i ∧ hit ((xs.take (i+1)).foldl (· + ·) 0) = true ∧
+      ∀ j < i, hit ((xs.take (j+1)).foldl (· + ·) 0) = false :=
+  prefixAnswer_spec xs {hit}
+
+theorem Audit.appendCall (xs ys : List Int) (key : Int)
+    (valid : allowed xs key) (found : objective xs key ≠ -1)
+    (length : (xs ++ ys).length ≤ 2147483647)
+    (items : ∀ y ∈ ys, -2147483648 ≤ y ∧ y ≤ 2147483647) :
+    ReturnsOn (xs ++ ys) key (objective xs key) := by
+  have more := prefixExtend xs ys {hit} found
+  have same : objective (xs ++ ys) key = objective xs key := more.1
+  rw [← same]
+  apply Audit.allCalls
+  refine ⟨length, ?_, ?_⟩
+  · intro x hx
+    rw [List.mem_cons, List.mem_append] at hx
+    rcases hx with rfl | left | right
+    · exact valid.2.1 _ List.mem_cons_self
+    · exact valid.2.1 _ (List.mem_cons_of_mem _ left)
+    · exact items _ right
+  · change ∀ z ∈ checkedTotals (xs ++ ys) {hit}, Fits z
+    rw [more.2]
+    exact valid.2.2
+"
+
 private def distanceProof (mode : QueryBridge.Distance) : String :=
   let variation := mode == .variation
   let next := if variation then "(xs.getLastD key)" else "key"
@@ -871,6 +930,7 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .argExtremum mode := intent.op then return mode.proof
   if let .records mode := intent.op then return mode.proof
   if let .distance mode := intent.op then return distanceProof mode
+  if let .crossing mode := intent.op then return crossingProof mode
   if let .excursion kind := intent.op then
     return excursionProof kind ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (readingPair kind row.xs row.key).lemmaText row i kind)
@@ -948,6 +1008,8 @@ def Operation.domain (op : Operation) : String :=
       " ∧ (0 < key ∧ key ≤ 2147483647) ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
       " ∧ (∀ j ∈ List.range (xs.length+1), let z := ((xs.take j).drop (j-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647)" ++
       " ∧ ∀ j ∈ List.range xs.length, key.toNat ≤ j → let z := ((xs.take j).drop (j+1-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .crossing mode => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧ " ++
+        crossingIndex mode ++ "∀ z ∈ sums.take (i+1), -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .distance mode => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ {distanceObjective mode} ≤ 2147483647"
     | .excursion kind => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
@@ -966,7 +1028,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .distance _ | .window _ | .transition _ | .records _ => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .distance _ | .crossing _ | .window _ | .transition _ | .records _ => ("", "key")
     | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
@@ -1014,7 +1076,7 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 {bridge}cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty intent.op.window? ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty intent.op.window? intent.op.crossing? ++
     intent.orderProof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 

@@ -66,6 +66,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .excursion kind => kind.answer? xs key
   | .window mode => mode.answer? xs key
   | .distance mode => mode.answer? xs key
+  | .crossing mode => mode.answer? xs key
 
 private def probes : Nat → List (List Int)
   | 0 => [[]]
@@ -118,7 +119,7 @@ private def overflow? (op : Operation) (row : Sample) : Option Json := do
   if let .excursion kind := op then return ← excursionOverflow? kind row
   let (kind, initial) ← match op with
     | .arithmetic kind => some (kind, row.key)
-    | .sumWhere _ | .subarray .. => some (QueryBridge.Arithmetic.sum, 0)
+    | .sumWhere _ | .subarray .. | .crossing _ => some (QueryBridge.Arithmetic.sum, 0)
     | _ => none
   let mut acc := initial
   for (x, i) in row.xs.zipIdx do
@@ -131,6 +132,8 @@ private def overflow? (op : Operation) (row : Sample) : Option Json := do
       | .product => ("*", acc * x)
     if value < -2147483648 || 2147483647 < value then
       return overflowAt row.xs i acc symbol x value
+    if let .crossing mode := op then
+      if mode.hit row.key value then break
     acc := value
   none
 
@@ -141,7 +144,7 @@ private def explainPrediction (op : Operation) (row : Sample) (description : Jso
 
 private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do
   if op.arithmetic?.isNone && op.sumWhere?.isNone && op.subarray?.isNone && op.excursion?.isNone &&
-      op.window?.isNone && op.distance?.isNone then return base
+      op.window?.isNone && op.distance?.isNone && op.crossing?.isNone then return base
   let records := samples.zipIdx.filterMap fun (row, i) => do
     guard row.expected.isNone
     let problem ← overflow? op row
@@ -292,7 +295,7 @@ def keyedQuestion (options : List Operation) : List Int × Int :=
 def subarrayInputs : List (List Int) := [[-3,-1], [1]]
 
 inductive NamedInterview where
-  | slice | keyed | subarray | excursion | window | distance
+  | slice | keyed | subarray | excursion | window | distance | crossing
 
 private def NamedInterview.modes : NamedInterview → List Operation
   | .slice => sliceModes
@@ -300,11 +303,14 @@ private def NamedInterview.modes : NamedInterview → List Operation
   | .excursion => balances ++ excursions
   | .window => windows
   | .distance => distances
+  | .crossing => crossings
   | .keyed => keyedModes
 
 private def NamedInterview.describe (kind : NamedInterview) (file : Option String)
     (samples : List Sample) (options : List Operation) : Json := Id.run do
   let (flag, probe, batch) : String × (List Operation → List Int × Int) × Json := match kind with
+    | .crossing => ("--infer-crossing", fun left => (bestProbe left (crossingInputs.map Prod.fst), 0),
+        toJson (crossingInputs.map fun p => obj [("xs",toJson p.1), ("key",toJson p.2)]))
     | .distance => ("--infer-distance", fun (_ : List Operation) => distanceProbe, Json.null)
     | .window => ("--infer-window", fun (_ : List Operation) => windowProbe, Json.null)
     | .excursion => ("--infer-excursion", fun (_ : List Operation) => excursionProbe, Json.null)
@@ -586,7 +592,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .excursion _ | .distance _ | .window _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. =>
+    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .excursion _ | .distance _ | .crossing _ | .window _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row

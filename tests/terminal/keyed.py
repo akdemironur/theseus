@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import balances
+import crossing
 import distance
 import excursions
 import infer_fold
@@ -21,6 +22,7 @@ import windows
 
 def predict(xs, key):
     return {**spec.predict(xs, key), **balances.predictions(xs, key), **excursions.predictions(xs, key),
+            **crossing.predictions(xs, key),
             **distance.predictions(xs, key), **windows.predictions(xs, key), **window_indices.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
@@ -40,9 +42,10 @@ def exercise(root, exe):
     examples = ["--examples", cases.name]
     batch = [dict(xs=[-6, 5, -1, 0, 4], key=2), dict(xs=[-2, -2, -1, -1], key=-2)]
     names = set(predict([], 0))
+    crossings = set(crossing.predictions([], 0))
     indices = set(window_indices.predictions([], 0))
     widths = indices | windows.predictions([], 0).keys()
-    assert len(names) == 34 and len(widths) == 6 and len(indices) == 4
+    assert len(names) == 38 and len(crossings) == 4 and len(widths) == 6 and len(indices) == 4
 
     def interview(rows, **kwargs):
         if rows:
@@ -53,6 +56,7 @@ def exercise(root, exe):
         assert reply["decision"] == "unique" and reply["candidates"] == [name]
         assert reply["arguments"] == ["--contract", name, *examples]
         roles = {**dict.fromkeys(spec.predict([], 0), "comparison"),
+                 **dict.fromkeys(crossings, "comparison"),
                  **dict.fromkeys(balances.predictions([], 0), "seed"),
                  **dict.fromkeys(transitions.OPS, "previous"),
                  **dict.fromkeys(excursions.predictions([], 0), "previous"),
@@ -75,7 +79,7 @@ def exercise(root, exe):
         assert len(xs) <= 5
         if not rows:
             assert reply["batchInputs"] == batch and dict(xs=xs, key=key) == batch[0]
-            assert q["maxRemaining"] == 5
+            assert q["maxRemaining"] == 6
         groups = defaultdict(set)
         answers = predict(xs, key)
         for name in options:
@@ -86,30 +90,42 @@ def exercise(root, exe):
             visit([*rows, dict(xs=xs, key=key, expected=expected)], group)
 
     visit([], names)
-    # Files labeled using the earlier interviews still select each
-    # original contract and distinguish the two new distance queries.
+    # The 34-contract batch works unchanged. Older two-row files still
+    # select all their original contracts, plus the distance queries.
     first = dict(xs=[-2, -2, -1, -1, -1], key=-1)
     batch26 = [first, dict(xs=[1, -1, 0, 3], key=-1)]
     batch28 = [first, dict(xs=[4, 2, 3, 6], key=2)]
-    for probes, choices in [(batch, names), (batch26, names - widths), (batch28, names - indices)]:
+    for probes, choices in [(batch, names), (batch26, names - widths - crossings),
+                            (batch28, names - indices - crossings)]:
         for name in sorted(choices):
             rows = [dict(row, expected=predict(**row)[name]) for row in probes]
             unique(interview(rows), name)
 
-    # The old probes cannot settle every tie policy. One new answer
-    # suffices even for the six-way ambiguity of two negative widths.
-    for probes, answer, choices in [
-        (batch26, None, widths),
-        (batch28, 1, {"window-argmin-first", "window-argmin-last"}),
-        (batch28, 2, {"window-argmax-first", "window-argmax-last"}),
-    ]:
-        rows = [dict(first, expected=None), dict(probes[1], expected=answer)]
+    # One more answer resolves both the window tie policies and the
+    # strict versus inclusive crossings that the older probes miss.
+    def resolve(probes, answers, choices, next_input):
+        rows = [dict(row, expected=v) for row, v in zip(probes, answers)]
         pending = interview(rows)
         assert set(pending["candidates"]) == choices
-        assert {k: pending["question"][k] for k in ["xs", "key"]} == batch[0]
+        assert {k: pending["question"][k] for k in ["xs", "key"]} == next_input
         assert pending["question"]["maxRemaining"] == 1
         for name in choices:
-            unique(interview([*rows, dict(batch[0], expected=predict(**batch[0])[name])]), name)
+            unique(interview([*rows, dict(next_input, expected=predict(**next_input)[name])]), name)
+
+    resolve(batch26, (None, None), widths, batch[0])
+    resolve(batch28, (None, 1), {"window-argmin-first", "window-argmin-last"}, batch[0])
+    resolve(batch28, (None, 2), {"window-argmax-first", "window-argmax-last"}, batch[0])
+    for old in (batch26, batch28):
+        resolve(old, (-1, 0), {"prefix-ge", "prefix-gt"}, batch[0])
+        resolve(old, (0, -1), {"prefix-le", "prefix-lt"}, batch[1])
+
+    # At equality, only the strict policies read the overflowing suffix.
+    for name in crossings:
+        rows = [dict(row, expected=predict(**row)[name]) for row in batch]
+        expected = None if name in {"prefix-gt", "prefix-lt"} else 0
+        rows += [dict(xs=[key, step], key=key, expected=expected)
+                 for key, step in [(infer_fold.HI, 1), (infer_fold.LO, -1)]]
+        unique(interview(rows), name)
 
     # The dedicated distance prompt suffices in the wider interview as
     # well. Independently, the two policies overflow on opposite rows.
@@ -122,7 +138,7 @@ def exercise(root, exe):
                           dict(xs=[-hi, -hi], key=0, expected=second_total)]), name)
 
     for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-window"], ["--infer-distance"],
-                  ["--infer-fold"], ["--contract", "count-rises"]]:
+                  ["--infer-crossing"], ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
     excluded = dict(batch[0], expected=None)
@@ -168,7 +184,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 34 keyed contracts identified within two questions. Saved examples and binary search checked.")
+    print("All 38 keyed contracts identified within two questions. Saved examples and binary search checked.")
 
 
 if __name__ == "__main__":

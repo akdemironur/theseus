@@ -481,13 +481,75 @@ theorem distance_accumulation :
     distances.map (·.answer [-2147483647,-2147483647] 0) = [none, some 2147483647] := by
   decide +kernel
 
-/-- The unsorted probe has alternating tied windows. The sorted probe
-    separates the search bounds while excluding every window query. -/
-theorem keyed_batch :
-    keyedModes.length = 34 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
-    (keyedModes.map fun op =>
-      (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
+/-- The entire input must fit the ABI, but only sums through the first
+    crossing must fit. On a miss, this checks every addition. -/
+theorem crossing_answer_iff (mode : QueryBridge.Crossing) (xs : List Int) (key z : Int) :
+    let sums := (xs.scanl (· + ·) 0).tail
+    let i := sums.findIdx (mode.hit key)
+    (Operation.crossing mode).answer xs key = some z ↔
+      (xs.length ≤ 2147483647 ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧
+        ∀ s ∈ sums.take (i+1), -2147483648 ≤ s ∧ s ≤ 2147483647) ∧
+      z = (if i < sums.length then (i : Int) else -1) := by
+  intro sums i
+  have check (b : Bool) (r : Option Int) :
+      (do guard b; r) = some z ↔ b ∧ r = some z := by
+    cases b <;> simp [guard, Option.bind]
+  change (do
+    guard (xs.length ≤ 2147483647 && (key :: xs).all fits)
+    guard ((sums.take (i+1)).all fits)
+    some (if i < sums.length then (i : Int) else -1)) = some z ↔ _
+  rw [check, check]
+  simp [fits, and_assoc, eq_comm (b := z)]
+
+/-- At least two policies stop on the very first element. Their
+    answers coincide even if the unread suffix would overflow. -/
+theorem crossing_one_insufficient (xs : List Int) (key : Int) :
+    ¬(crossings.map (·.answer xs key)).Nodup := by
+  let f := fun mode => (Operation.crossing mode).answer xs key
+  change ¬[f .ge, f .gt, f .le, f .lt].Nodup
+  suffices collision : f .ge = f .gt ∨ f .ge = f .le ∨ f .le = f .lt by
+    rcases collision with h | h | h <;> simp [h]
+  unfold f
+  match xs with
+  | [] => left; simp [Operation.answer, QueryBridge.Crossing.answer?]
+  | x :: tail =>
+    have stop (a b : QueryBridge.Crossing) (ha : a.hit key x) (hb : b.hit key x) :
+        (Operation.crossing a).answer (x :: tail) key =
+        (Operation.crossing b).answer (x :: tail) key := by
+      cases tail <;> simp [Operation.answer, QueryBridge.Crossing.answer?,
+        List.scanl_cons, List.findIdx_cons, ha, hb]
+    rcases Int.lt_trichotomy x key with h | h | h
+    · right; right; apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+    · right; left; apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+    · left; apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+
+theorem crossing_batch :
+    let answers := crossings.map fun op => crossingInputs.map fun p => op.answer p.1 p.2
+    crossingInputs.map (·.1.length) = [1,1] ∧ answers.Nodup ∧
+      answers = [[some 0, some 0], [some (-1), some 0],
+        [some 0, some (-1)], [some (-1), some (-1)]] := by
   decide +kernel
+
+theorem crossing_stops_before_overflow :
+    crossings.map (·.answer [2147483647,1] 2147483647) = [some 0, none, some 0, none] ∧
+    crossings.map (·.answer [-2147483648,-1] (-2147483648)) = [some 0, none, some 0, none] := by
+  decide +kernel
+
+/-- The unsorted probe has alternating tied windows. The sorted probe
+    separates the search bounds while excluding every window query.
+    Both probes are unchanged from the 34-contract interview. -/
+theorem keyed_batch :
+    let answers := fun op : Operation =>
+      (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)
+    keyedModes.length = 38 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
+    (keyedModes.map answers).Nodup ∧
+      crossings.map answers =
+        [(some 4, some 0), (some (-1), some (-1)), (some 0, some 0), (some 0, some 1)] := by
+  decide +kernel
+
+-- Neither earlier batch distinguishes strict from inclusive crossings.
+private def legacyCrossings : List (Option Int × Option Int) :=
+  [(some (-1), some 0), (some 0, some (-1))]
 
 /-- The previous batch still identifies each of the 26 original
     targets. Only window contracts exclude both negative widths. -/
@@ -495,7 +557,9 @@ theorem previous_keyed_batch :
     let previous := keyedCore ++ recordModes ++ balances ++ excursions
     let answers := fun op : Operation =>
       (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [1,-1,0,3] (-1))
-    previous.length = 26 ∧ ((none, none) :: (previous ++ distances).map answers).Nodup ∧
+    previous.length = 26 ∧
+      (legacyCrossings ++ ((none, none) :: (previous ++ distances).map answers)).Nodup ∧
+      crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ∧
       windows.map answers = List.replicate 6 (none, none) := by
   decide +kernel
 
@@ -506,7 +570,9 @@ theorem previous_window_batch :
     let answers := fun op : Operation =>
       (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [4,2,3,6] 2)
     previous.length = 28 ∧
-      ((none, some 1) :: (none, some 2) :: (previous ++ distances).map answers).Nodup ∧
+      (legacyCrossings ++
+        ((none, some 1) :: (none, some 2) :: (previous ++ distances).map answers)).Nodup ∧
+      crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ∧
       (windows.drop 2).map answers =
         [(none, some 1), (none, some 1), (none, some 2), (none, some 2)] := by
   decide +kernel
@@ -518,10 +584,10 @@ private def keyedStep (target : Operation) (options : List Operation) :=
 /-- Replay the adaptive selector itself in addition to the fixed batch.
     A singleton after one question stays a singleton on the next. -/
 theorem keyed_interview (target : Operation) (h : target ∈ keyedModes) :
-    (keyedStep target keyedModes).length ≤ 5 ∧
+    (keyedStep target keyedModes).length ≤ 6 ∧
     (keyedStep target (keyedStep target keyedModes)).length = 1 := by
   have all : keyedModes.all fun op =>
-      (keyedStep op keyedModes).length ≤ 5 &&
+      (keyedStep op keyedModes).length ≤ 6 &&
         (keyedStep op (keyedStep op keyedModes)).length == 1 := by rfl
   simpa using List.all_eq_true.mp all target h
 
@@ -547,7 +613,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 80
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 84
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.
