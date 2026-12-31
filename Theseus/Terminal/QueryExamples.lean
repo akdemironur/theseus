@@ -170,7 +170,12 @@ private def checkExplicit (op : Operation) (samples : List Sample) : IO Unit := 
 private inductive FilterMode where
   | scan (mode : Scan)
   | index (kind : CountWhere.IndexKind)
+  | sum
   deriving BEq
+
+private def FilterMode.comparisonClass : FilterMode → FilterMode
+  | .scan mode => .scan mode.comparisonClass
+  | mode => mode
 
 private structure Hypothesis where
   mode : FilterMode
@@ -181,39 +186,91 @@ private def Hypothesis.operation (h : Hypothesis) : Operation :=
   | .scan scan => .filtered scan h.clauses
   | .index .first => .indexWhere h.clauses
   | .index .last => .lastIndexWhere h.clauses
+  | .sum => .sumWhere h.clauses
 
-private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) : Int :=
-  match h.mode with
-  | .scan scan => CountWhere.answer scan h.clauses xs key
-  | .index kind => kind.answer h.clauses xs key
+private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) : Option Int :=
+  h.operation.answer xs key
 
 private def Hypothesis.review (h : Hypothesis) : Json :=
   match h.mode with
   | .scan scan => CountWhere.review h.clauses scan
   | .index kind => CountWhere.review h.clauses .find (indexWhere := some kind)
+  | .sum => CountWhere.review h.clauses (sumWhere := true)
 
 private def Hypothesis.arguments (h : Hypothesis) (file : Option String) : List String :=
   ["--" ++ h.operation.name, CountWhere.encode h.clauses] ++ file.toList.flatMap (fun f => ["--examples",f])
 
-/-- The scan_no_mismatch_iff and index_no_mismatch_iff theorems in
-    tests/terminal/FilterCoverage.lean cover these exact pairs of predicates within a single operation.
-    Do not use this observation to rewrite the author's unbounded Lean spec. -/
+/-- FilterCoverage proves singleton coverage within each class, including
+    complementary first-hit and prefix filters, and all partial sums.
+    Keep the original unbounded Lean spec separate. -/
 private def aliasReview (left : List Hypothesis) (file : Option String) : Option Json := do
   let first :: rest := left | none
   for h in rest do
-    guard (h.mode == first.mode)
+    guard (h.mode.comparisonClass == first.mode.comparisonClass)
     let pairs := CountWhere.probes (first.clauses ++ h.clauses)
-    guard ((pairs.find? fun (x,k) => some (first.predict [x] k) != some (h.predict [x] k)).isNone)
-  -- hypotheses enumerates single comparisons before conjunctions.
+    guard ((pairs.find? fun (x,k) => first.predict [x] k != h.predict [x] k).isNone)
+  -- Within each mode, hypotheses enumerates single comparisons first.
   return obj [("name",js first.operation.name),("filter",js (CountWhere.encode first.clauses)),
     ("arguments",toJson (first.arguments file)),("alternatives",toJson rest.length)]
 
+private def sumGroups (values : List Int) (edges : List (Int × Int)) : List (List Int × Int) :=
+  (edges.map Prod.snd).eraseDups.flatMap fun k =>
+    let near := ([k, k-1, k+1] ++ values.flatMap fun v => [v, v-1, v+1]).eraseDups
+    let xs := near.filter fun x => x != 0 && -2147483648 ≤ x && x ≤ 2147483647
+    -- Distinct powers of two with alternating signs give different
+    -- sums for all subsets, including the empty one.
+    let coded := [-1,2,-4,8,-16,32]
+    [(xs,k), (coded,k), (coded.map (-·),k)]
+
+/-- Visit both sides of every comparison boundary. Repeating the low
+    endpoint can distinguish counts, positions and runs in the same
+    question. At most four literals and the key give 3 × 5 + 1 entries. -/
+private def boundaryRuns (values : List Int) (edges : List (Int × Int)) : List (List Int × Int) :=
+  (edges.map Prod.snd).eraseDups.flatMap fun k =>
+    let xs := ((k :: values).flatMap fun v => [v-1,v,v+1]).eraseDups
+    let ordered := (xs.filter fun x => -2147483648 ≤ x && x ≤ 2147483647).mergeSort
+    match ordered with
+    | [] => []
+    | x :: _ => [(ordered,k), (ordered ++ [x],k), (x :: ordered.reverse,k)]
+
+/-- Pick the smallest worst-case group, then the shortest input.
+    Each nullable answer has its own group. A null answer excludes
+    the call from the domain, including on an intermediate overflow. -/
+private def bestQuestion (options : List Hypothesis) (inputs : List (List Int × Int))
+    (hasSum : Bool) : Json := Id.run do
+  let mut best := options.length
+  let mut size := 0
+  let mut result := Json.null
+  for (xs,key) in inputs do
+    let results := options.map (·.predict xs key)
+    let distinct := results.eraseDups
+    -- Preserve ascending order for bounded scans and first occurrence
+    -- order for interviews that include signed sums and exclusions.
+    let outputs := if hasSum then distinct else distinct.mergeSort (fun a b => compare a b != .gt)
+    let groups := outputs.map fun n => (n, results.count n)
+    let worst := groups.foldl (fun m g => max m g.2) 0
+    if worst > best || (worst == best && xs.length ≥ size) then continue
+    let answers := groups.map fun (n,count) =>
+      obj [("expected",toJson n),("remaining",toJson count)]
+    result := obj [("xs",toJson xs),("key",toJson key),("answers",toJson answers),
+                   ("maxRemaining",toJson worst)]
+    best := worst
+    size := xs.length
+    if best == 1 && size ≤ 1 then break
+  return result
+
+private def sumQuestion (values : List Int) (filters : List (List CountWhere.Clause)) : Json :=
+  let edges := CountWhere.probes (values.map fun x => ⟨.eq, .literal x⟩)
+  let singles := edges.map fun (x,k) => ([x],k)
+  bestQuestion (filters.map (Hypothesis.mk .sum)) (singles ++ sumGroups values edges) true
+
 /-- Compare hypotheses on signed boundary values. Trying both orders of
     a mixed pair distinguishes searches that agree on every singleton.
-    The first question wins a tie, so prefer shorter inputs. -/
+    Compare all run lengths on a single mixed stretch when possible. -/
 private def filterQuestion (values : List Int) (options : List Hypothesis) (joint : Bool) : Json := Id.run do
-  let mut best := options.length
-  let mut result := Json.null
+  let hasSum := options.any (·.mode == .sum)
+  if hasSum && options.all (·.mode == .sum) then
+    return sumQuestion values (options.map (·.clauses))
   let edges := CountWhere.probes (values.map fun x => ⟨.eq, .literal x⟩)
   let singles := edges.map fun (x,k) => ([x],k)
   let pairs := if !joint then [] else edges.flatMap fun (x,k) =>
@@ -235,25 +292,15 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
   -- Empty input separates any from all and the two miss conventions.
   let hasLast := options.any (·.mode == .index .last)
   let hasIndex := hasLast || options.any (·.mode == .index .first)
-  let duplicates := if hasLast then edges.map fun (x,k) => ([x,x],k) else []
+  let repeatHits := hasLast || (options.any (·.mode == .scan .anyHit) && options.any (·.mode == .scan .count))
+  let duplicates := if repeatHits then edges.map fun (x,k) => ([x,x],k) else []
   let empty := if hasIndex || options.any (fun h => (flagScans.map FilterMode.scan).contains h.mode)
     then [([], 0)] else []
-  for (xs,key) in empty ++ singles ++ duplicates ++ pairs ++ runs ++ stretches do
-    let results := options.map (·.predict xs key)
-    let outputs := (List.range (max 1 xs.length + 1)).map Int.ofNat
-    let groups := (if hasIndex then -1 :: outputs else outputs).map fun n => (n,results.count n)
-    let worst := groups.foldl (fun m g => max m g.2) 0
-    if worst ≥ best then continue
-    let answers := groups.filterMap fun (n,size) =>
-      if size == 0 then none else some (obj [("expected",toJson n),("remaining",toJson size)])
-    result := obj [("xs",toJson xs),("key",toJson key),("answers",toJson answers),
-                   ("maxRemaining",toJson worst)]
-    best := worst
-    if best == 1 then break
-  return result
+  let totals := if hasSum then boundaryRuns values edges ++ sumGroups values edges else []
+  return bestQuestion options (empty ++ singles ++ duplicates ++ pairs ++ runs ++ stretches ++ totals) hasSum
 
 inductive FilterFamily where
-  | count | scan | flag | search | index | run
+  | count | scan | flag | search | index | run | combined
   deriving BEq
 
 /-- Inference never authorizes a statement. Return explicit arguments for
@@ -262,7 +309,7 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
   let values ← match CountWhere.literals text with
     | .ok xs => pure xs
     | .error message => reject "invalid_input" message
-  let samples ← readSamples file (family == .search || family == .index)
+  let samples ← readSamples file (family == .search || family == .index || family == .combined)
   let filters := CountWhere.hypotheses values
   let joint := family != .count
   let modes : List FilterMode := match family with
@@ -272,11 +319,12 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
     | .run => runScans.map .scan
     | .search => [.scan .find, .index .first]
     | .index => [.index .first, .index .last]
+    | .combined => scans.map .scan ++ [.index .first, .index .last, .sum]
   let all := modes.flatMap fun scan => filters.map (Hypothesis.mk scan)
   let mut left := all
   for (row,i) in samples.zipIdx do
     let predictRow := fun (h : Hypothesis) => h.predict row.xs row.key
-    let rest := left.filter fun h => some (predictRow h) == row.expected
+    let rest := left.filter fun h => predictRow h == row.expected
     if rest.isEmpty then
       let field := if joint then "possibleResults" else "possibleCounts"
       reject "inconsistent" s!"Example {i} rules out every remaining candidate. Check the examples or widen the family."
@@ -292,7 +340,9 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
     let encoded := CountWhere.encode chosen.clauses
     let args := chosen.arguments file
     let extra := if joint then [] else [("countWhere",js encoded)]
-    return (base.mergeObj chosen.review).mergeObj (obj (extra ++ [
+    let reviewed := withExclusions chosen.operation samples (base.mergeObj chosen.review)
+    return reviewed.mergeObj (obj (extra ++ [
+      ("domain", js chosen.operation.domain),
       ("decision",js "unique"),("arguments",toJson args),
       ("objective",js chosen.operation.objective),
       ("next",js "One candidate remains in the requested family. Review it before using the arguments with start --preview.")]))
@@ -305,38 +355,6 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
   let next := if q.isNull then "No separating probe found. Review the remaining candidates explicitly."
     else "Answer from the requirement and rerun with the updated examples."
   return base.mergeObj (obj [("decision",js "ambiguous"),("question",q),("next",js next)])
-
-/-- One signed total can separate several conditions at once. Try all
-    singleton boundaries first, then small mixed lists. Prefer a smaller
-    worst-case group, then a shorter list. A null answer is an exclusion. -/
-private def sumQuestion (values : List Int) (filters : List (List CountWhere.Clause)) :
-    Json := Id.run do
-  let edges := CountWhere.probes (values.map fun x => ⟨.eq, .literal x⟩)
-  let singles := edges.map fun (x,k) => ([x],k)
-  let groups := (edges.map Prod.snd).eraseDups.flatMap fun k =>
-    let near := ([k, k-1, k+1] ++ values.flatMap fun v => [v, v-1, v+1]).eraseDups
-    let xs := near.filter fun x => x != 0 && -2147483648 ≤ x && x ≤ 2147483647
-    -- Distinct powers of two with alternating signs give different
-    -- sums for all subsets, including the empty one.
-    let coded := [-1,2,-4,8,-16,32]
-    [(xs,k), (coded,k), (coded.map (-·),k)]
-  let mut best := filters.length
-  let mut size := 0
-  let mut result := Json.null
-  for (xs,k) in singles ++ groups do
-    if xs.isEmpty then continue
-    let totals := filters.map fun cs => CountWhere.sumAnswer? cs xs k
-    let counts := totals.eraseDups.map fun value => (value, totals.count value)
-    let worst := counts.foldl (fun m g => max m g.2) 0
-    if worst > best || (worst == best && xs.length ≥ size) then continue
-    let answers := counts.map fun (value,n) =>
-      obj [("expected",toJson value), ("remaining",toJson n)]
-    result := obj [("xs",toJson xs), ("key",toJson k), ("answers",toJson answers),
-      ("maxRemaining",toJson worst)]
-    best := worst
-    size := xs.length
-    if best == 1 && size == 1 then break
-  return result
 
 def inferSum (text : String) (file : Option String) : IO Json := do
   let values ← match CountWhere.literals text with

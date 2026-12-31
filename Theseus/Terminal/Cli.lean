@@ -18,7 +18,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
-    Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
+    Use --infer-where '[0,42]' to compare all filtered operations, including signed sums and indices.
+    Use --infer-scan '[0,42]' to compare counts, first hits, last endpoints, trailing misses and longest runs.
     Use --infer-search '[0,42]' for a first match returning length (--find-where) or -1 (--index-where) on a miss.
     Use --infer-index '[0,42]' for a first (--index-where) or last (--last-index-where) index with a -1 fallback.
     Use --infer-flag '[0,42]' to distinguish any from all and infer its filter.
@@ -155,6 +156,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-scan" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-scan '[0]' before choosing a scan"
     parse op {o with inference := some (.filters v .scan)} xs
+  | "--infer-where" :: v :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-where '[0]' before choosing a filtered operation"
+    parse op {o with inference := some (.filters v .combined)} xs
   | "--infer-run" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-run '[0]' before choosing a run length"
     parse op {o with inference := some (.filters v .run)} xs
@@ -240,7 +244,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  let selectors := ["--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
+  let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
     "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum",
     "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)

@@ -107,7 +107,12 @@ When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the
 input. Try `theseus spec --examples cases.json --json`. For an unknown
 count predicate, add `--infer-count '[0,42]'` with the relevant constants.
-Use `--infer-scan '[0,42]'` instead to infer the operation as well.
+When the operation is open, start with `--infer-where '[0,42]'` and
+the relevant thresholds. This compares all twelve filtered operations,
+including signed indices and sums. Review `domain`, `objective` and
+any exclusions. Try the four answers in `examples/terminal/lookup/intent.json`
+with `--infer-where '[0]'`. Use `--infer-scan` for the narrower choice of
+count, first hit, last endpoint, distance from last hit or longest run.
 Include mixed pairs in both orders. First index and trailing misses
 agree on every singleton. Answer questions from the requirement. A unique filter
 is unique within the proposed grammar. Check its meaning before using

@@ -38,6 +38,68 @@ Set `CLANGXX` to the path of `clang++-22` or `clang++` from Clang 22 if
 needed. The script builds and executes trusted example code.
 The [translation and model assumptions](Trust.md) still apply.
 
+## Infer a filtered operation from examples
+
+If you know the required results but have yet to choose an operation,
+try `theseus spec --infer-where '[0]' --json`. It asks about inputs
+without reading any C++. Give it the literal thresholds in the
+requirement, up to four distinct signed 32-bit integers. The key is
+always available. Use `'[]'` when only the key matters.
+
+The interview checks one comparison or two joined by AND against
+12 possible operations. With the literal zero there are 78 filters
+and 936 candidates. With four literals there are 5,580 candidates.
+
+| What the caller wants | Operations in this interview |
+| --- | --- |
+| Count or total | Count matches, sum matching values from zero |
+| A position | First index with length on a miss, first or last index with −1 on a miss, one past the last match, distance from the last match |
+| A flag | Any or all |
+| A run length | Matching prefix, suffix or longest run |
+
+For example, a sensor log can contain failures after the most recent
+valid reading. The caller wants the index of that last valid reading,
+with −1 if every reading was invalid. Zero and the limit are both
+valid. The following questions come from the CLI. Each answer comes
+from the requirement.
+
+| Readings | Limit | Answer | Remaining |
+| --- | ---: | ---: | ---: |
+| `[-1,0,1,2,3,-1]` | 2 | 3 | 70 |
+| `[2,0,2]` | 1 | 1 | 16 |
+| `[1,3,1]` | 2 | 2 | 2 |
+| `[]` | 0 | −1 | 1 |
+
+Replay the four answers with the [lookup example](../examples/terminal/lookup).
+To prove it in a fresh copy of the project, run
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/lookup" ./sensor
+cd sensor
+theseus spec --infer-where '[0]' --examples intent.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+theseus start --target lookup --function last_valid \
+  --last-index-where '[[">=",0],["<=","key"]]' --examples intent.json
+theseus check --target lookup
+```
+
+An agent should inspect `domain` and `objective`, then pass the unique
+result's `arguments` as separate arguments to `start --preview`.
+When several candidates fit, inspect `question`. A result of −1 is
+an admitted value. An answer of `null` excludes a call. For a
+[filtered sum](#try-the-adjustments-example-in-the-sdk), inspect the
+first overflowing step in `exclusions` before accepting the domain.
+
+The [signed index interview](#distinguish-the-first-and-last-valid-readings)
+starts with more information. Its four answers in `cases.json` still
+leave eight candidates under `--infer-where '[0]'`. The CLI keeps that
+ambiguity visible. Uniqueness holds only in the selected family.
+For a caller-supplied initial accumulator, use `--infer-fold`.
+The default eight named contracts, including ordered searches, have
+their own interview.
+
 ## Start with an existing project
 
 Start with an [installed SDK](Terminal.md#build-the-sdk-once) and a

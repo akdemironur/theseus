@@ -30,31 +30,40 @@ def exercise(root, exe):
         assert (run.returncode, data["status"]) == (code, expect), str(data)[:2500]
         return data
 
-    cases = root / "cases.json"
-    interview = ["spec", "--infer-index", "[0]", "--examples", cases.name]
-    rows = json.loads(cases.read_text())
-    # Follow each question in the guide before importing any C++.
-    answers = root / "answers.json"
-    for i, count in enumerate([156, 39, 8, 3]):
-        args = ["--examples", answers.name] if i else []
-        step = cli("spec", "--infer-index", "[0]", *args, expect="suggestions")
-        assert step["decision"] == "ambiguous" and len(step["scans"]) == count
-        q = step["question"]
-        assert (q["xs"], q["key"]) == (rows[i]["xs"], rows[i]["key"])
-        answers.write_text(json.dumps(rows[:i+1]))
-    assert len(rows) == 4
-    choice = cli(*interview, expect="suggestions")
-    assert choice["decision"] == "unique" and choice["considered"] == 156
-    assert choice["arguments"] == ["--last-index-where", '[[">=",0],["<=","key"]]', "--examples", cases.name]
+    def follow(mode, cases, counts):
+        # Follow each question in the guide before importing any C++.
+        answers = root / "answers.json"
+        rows = json.loads(cases.read_text())
+        assert len(rows) == len(counts)
+        for i, count in enumerate(counts):
+            args = ["--examples", answers.name] if i else []
+            step = cli("spec", mode, "[0]", *args, expect="suggestions")
+            assert step["decision"] == "ambiguous" and len(step["scans"]) == count
+            q = step["question"]
+            assert (q["xs"], q["key"]) == (rows[i]["xs"], rows[i]["key"])
+            answers.write_text(json.dumps(rows[:i+1]))
+        choice = cli("spec", mode, "[0]", "--examples", cases.name, expect="suggestions")
+        assert choice["decision"] == "unique" and choice["considered"] == counts[0]
+        assert choice["arguments"] == ["--last-index-where", '[[">=",0],["<=","key"]]', "--examples", cases.name]
+        return choice
+
+    # The four signed-index answers still admit eight options in the wider family.
+    choice = follow("--infer-index", root / "cases.json", [156, 39, 8, 3])
+    pending = cli("spec", "--infer-where", "[0]", "--examples", "cases.json", expect="suggestions")
+    assert len(pending["scans"]) == 8 and pending["question"] is not None
+    assert "arguments" not in pending
+    cases = root / "intent.json"
+    inferred = follow("--infer-where", cases, [936, 70, 16, 2])
+    assert inferred["objective"] == choice["objective"] and inferred["domain"] == choice["domain"]
 
     subprocess.run(["cmake", "-S", ".", "-B", "build", "-G", "Ninja",
                     f"-DCMAKE_CXX_COMPILER={compiler}"], cwd=root, env=env, check=True)
     subprocess.run(["cmake", "--build", "build"], cwd=root, env=env, check=True)
     target = ["--target", "lookup"]
-    start = cli("start", *target, "--function", "last_valid", *choice["arguments"], expect="generated")
+    start = cli("start", *target, "--function", "last_valid", *inferred["arguments"], expect="generated")
     contract = start["contract"]
     assert contract["name"] == "last-index-where" and contract["slots"] == 5
-    assert contract["objective"] == choice["objective"] and contract["examples"] == len(rows)
+    assert contract["objective"] == choice["objective"] and contract["examples"] == 4
     # Both functions implement the same filter and miss convention.
     # Their result and private-slot requirements differ.
     cli("start", "--target", "first", "--function", "first_valid",
@@ -63,7 +72,7 @@ def exercise(root, exe):
     diff = cli("diff-query", "--before", "verification/lookup/Spec.lean",
                "--after", "verification/first/Spec.lean", expect="query_changed", code=1)
     assert diff["domain"] == "same" and diff["slotDelta"] == -1
-    assert [c["index"] for c in diff["exampleConflicts"]] == [2]
+    assert [c["index"] for c in diff["exampleConflicts"]] == [0, 2]
     pair = diff["returnWitness"]
     assert pair["xs"] == [0, 0] and (pair["before"], pair["after"]) == (1, 0)
     assert source.read_text() == original

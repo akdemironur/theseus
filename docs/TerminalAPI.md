@@ -87,6 +87,16 @@ strings, and `question.answers[].remaining` counts each answer's group.
 For a unique result, review `countWhere` before passing `arguments` to
 `start`. No import or theorem is produced by inference.
 
+[`spec --infer-where '[0]'`](QueryContracts.md#infer-a-filtered-operation-from-examples)
+uses `scans` to compare all twelve filtered operations. A unique result
+provides `domain`, `objective`, `arguments`, `suggestedExamples` and
+`coverage`. For a sum, it also provides `exclusions`. For an ambiguous
+result, use `question.xs`, `question.key` and the groups in
+`question.answers`. A group's `expected` can be a negative integer or
+`null` for an excluded call. The CLI withholds `arguments` until a
+single candidate remains. A nested `int32Aliases.arguments` is a
+separate proposal for review.
+
 [`spec --infer-scan '[0]'`](QueryContracts.md#infer-both-the-operation-and-the-filter)
 uses the same literals and grammar across counts, first hits, trailing
 misses, last endpoints and longest matching runs. Each entry in `scans` carries a `name` and

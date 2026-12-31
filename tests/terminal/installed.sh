@@ -6,7 +6,7 @@ sdk=$(realpath "${1:?pass the SDK directory}")
 # modules and experiment records in a developer build must stay in the checkout.
 for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean-dependencies,Boost-1.0}.txt \
             examples/terminal/adjustments/{CMakeLists.txt,cases.json,adjustments.cpp} \
-            examples/terminal/lookup/{CMakeLists.txt,cases.json,lookup.cpp} \
+            examples/terminal/lookup/{CMakeLists.txt,cases.json,intent.json,lookup.cpp} \
             examples/terminal/streaks/{CMakeLists.txt,cases.json,singletons.json,streaks.cpp} \
             skills/theseus-verify/{SKILL.md,agents/openai.yaml} \
             lib/cmake/Theseus/{TheseusConfig,TheseusTests}.cmake \

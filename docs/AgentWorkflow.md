@@ -82,8 +82,9 @@ on all singletons.
 
 1. Extract requirements and expected results independently of implementation
    outputs. Run `theseus spec --examples cases.json --json` for a query.
-   For an unknown scan and predicate, use `--infer-scan '[0]'` with the
-   relevant literal thresholds. For a 0/1 result use `--infer-flag '[0]'`
+   For an unknown operation and predicate, use [`--infer-where '[0]'`](QueryContracts.md#infer-a-filtered-operation-from-examples)
+   with the relevant literal thresholds. This covers twelve filtered operations.
+   Use a narrower family when the requirement establishes one. For a 0/1 result use `--infer-flag '[0]'`
    and ask what should happen on empty input. For a filtered total
    from zero, use `--infer-sum '[0]'`. Answer from the requirement. Leave genuinely
    unknown intent open.

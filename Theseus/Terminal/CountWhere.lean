@@ -25,6 +25,14 @@ def Scan.name : Scan → String
   | .anyHit => "any-where"
   | .allHit => "all-where"
 
+/-- Prefix and suffix scans stop at the first failure in the forward
+    or reversed input. Within a class, the singleton probes suffice
+    to establish agreement on signed inputs. See FilterCoverage. -/
+def Scan.comparisonClass : Scan → Scan
+  | .leading => .find
+  | .trailing => .sinceLast
+  | mode => mode
+
 def Scan.flag (s : Scan) := "--" ++ s.name
 
 namespace CountWhere

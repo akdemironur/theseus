@@ -41,12 +41,7 @@ private inductive ReturnClass where
     scan, use its corresponding coverage theorem on signed inputs. -/
 private def comparisonClass : Operation → ReturnClass
   | .named _ => .scan .count
-  -- A matching prefix ends at the first miss. A matching suffix is
-  -- the same search on the reversed list. Agreement on all singleton
-  -- probes determines the stopping predicate even across conventions.
-  | .filtered .leading _ => .scan .find
-  | .filtered .trailing _ => .scan .sinceLast
-  | .filtered mode _ => .scan mode
+  | .filtered mode _ => .scan mode.comparisonClass
   | .extremum kind => .extremum kind
   | .arithmetic kind => .arithmetic kind
   | .sumWhere _ => .sumWhere
