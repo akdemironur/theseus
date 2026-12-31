@@ -55,6 +55,13 @@ The [single-file transfer test](../tests/terminal/pack_query.py) excludes
 the author's proof and checks that changing the lock, translation or
 source receipt invalidates the package.
 
+When the agent only needs a CI verdict, [check the package directly](QueryContracts.md#check-a-fresh-checkout-without-registering-a-target).
+The [fresh checkout test](../tests/terminal/check_query.py) runs on
+a renamed function with no project state. It verifies the original loop,
+then changes equality to inequality. The failed example shrinks to
+`[-7]`, key −7, expected 1 and observed 0. Both outcomes require independent
+replay against the receiving project's translation.
+
 ## Import a Mapnik specialization
 
 The [Mapnik Source Over method](https://github.com/mapnik/mapnik/blob/83956155128ab61b7292eedd0a623e21dd6d5b2f/deps/agg/include/agg_pixfmt_rgba.h#L842-L858)

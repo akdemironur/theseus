@@ -75,6 +75,7 @@ structure Project where
   entry : Json
   decl : Json := obj []
   code : String := ""
+  configPath : FilePath := configFile
 
 def load (rt : Runtime) (target : Option String) : IO Project := do
   unless ← configFile.pathExists do reject "missing_input" "Run theseus init from the application root"
@@ -98,7 +99,7 @@ def load (rt : Runtime) (target : Option String) : IO Project := do
       reject "stale" s!"Build entry changed for {name}. Review choices and run init --target {name} --compile-commands PATH --entry INDEX"
         [("target",js name),("database",field binding "database"),("choices",field err "choices")]
     throw e
-  return ⟨rt,cfg,name,(← IO.currentDir)/"verification"/name,entry,obj [],""⟩
+  return {rt, cfg, target := name, dir := (← IO.currentDir)/"verification"/name, entry}
 
 namespace Project
 
@@ -217,6 +218,28 @@ private def newTargetConfig (name : String) (dir : FilePath) : IO (Option Json) 
     reject "conflict" s!"Target {name} already exists. Use a new name or continue with inspect or generate."
   return before
 
+private def transfer (old : Query.Archive) (decl : Json) (fn : Func) : IO Query.Template := do
+  let template ← Query.prepare ⟨old.query.op, old.query.samples⟩ decl fn
+  unless template.spec == old.spec do
+    reject "unsupported" "The new argument roles or private slot budget would change the reviewed spec."
+      [("diff",js (← difference old.spec template.spec)), ("contract",template.report)]
+  return template
+
+/-- A portable check uses a private configuration but real local build
+    evidence. Final replay will reselect the same local declaration. -/
+def forQuery (rt : Runtime) (work : FilePath) (old : Query.Archive) (query : String)
+    (path unit : Option String) (index : Option Nat) : IO Project := do
+  let entry ← Database.selectEntry path unit index none
+  let cfg ← configure none entry (some "query")
+  let initial : Project := {
+    rt, cfg, target := "query", dir := work/"target", entry, configPath := work/"project.json"}
+  let (p, fn) ← initial.translate query
+  discard <| transfer old p.decl fn
+  let selected := p.selectedConfig
+  IO.FS.createDir p.dir
+  write p.configPath selected
+  return {p with cfg := selected}
+
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
@@ -230,12 +253,7 @@ def start (rt : Runtime) (name query : String) (path unit : Option String) (inde
   let (p, fn) ← initial.translate query
   let template ← match archive with
     | none => p.prepare fn contract
-    | some old => do
-      let author ← Query.prepare ⟨old.query.op, old.query.samples⟩ p.decl fn
-      unless author.spec == old.spec do
-        reject "unsupported" "The new argument roles or private slot budget would change the reviewed spec."
-          [("diff",js (← difference old.spec author.spec)), ("contract",author.report)]
-      pure author
+    | some old => transfer old p.decl fn
   let provenance := match archive with
     | none => obj []
     | some old => obj [("reviewedLock",js old.digest),("originalTranslation",js old.translation),
@@ -258,7 +276,7 @@ def projectFiles (p : Project) : IO (Array FilePath) := do
     (fun a b => a.toString < b.toString)
 
 def snapshotWith (p : Project) (tools : String) : IO String := do
-  let files ← hashFiles ((← p.projectFiles).push configFile)
+  let files ← hashFiles ((← p.projectFiles).push p.configPath)
   sha (files ++ tools)
 
 def snapshot (p : Project) : IO String := do
@@ -266,7 +284,7 @@ def snapshot (p : Project) : IO String := do
 
 def current (p : Project) (snap : String) : IO Unit := do
   if (← Database.evidence p.entry) != field p.decl "build" || (← p.snapshot) != snap ||
-      (← read configFile) != p.cfg || (← read (p.dir/"source.json")) != p.decl ||
+      (← read p.configPath) != p.cfg || (← read (p.dir/"source.json")) != p.decl ||
       (← IO.FS.readFile (p.dir/"Imported.lean")) != p.code then
     reject "stale" "Project changed during the request. Retry on the latest version."
 

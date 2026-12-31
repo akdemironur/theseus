@@ -71,6 +71,7 @@ jobs:
           python3 -B tests/terminal/query.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/transfer_query.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/pack_query.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/check_query.py "$RUNNER_TEMP/sdk/bin/theseus"
           lake env lean -DwarningAsError=true tests/terminal/Interview.lean
           python3 -B tests/terminal/spec.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/regression.py "$RUNNER_TEMP/sdk/bin/theseus"

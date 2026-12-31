@@ -48,14 +48,6 @@ def Options.set (o : Options) (flag value : String) : IO Options := do
     return {o with values := xs}
   | _ => reject "invalid_input" s!"Unexpected option {flag}"
 
-private structure Baseline extends Query.Archive where
-  snap : String
-
-private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseline := do
-  let snap ← p.snapshot
-  let old ← p.reviewedQuery digest timeout
-  return {toArchive := old, snap}
-
 private def changes (before after : Json) : Array Json := Id.run do
   let mut prior : Std.HashMap (String × String) Json := {}
   for p in rows before "occurrences" do
@@ -94,7 +86,7 @@ private def plan (query : Query.Reviewed) (opts : Options) (total : Nat) : List 
 
 /-- Evaluate the actual locked predicates and argument order. The edited
     implementation need not match the loop shape used to author the query. -/
-private def discover (p : Project) (old : Baseline) (positive : Option String)
+private def discover (p : Project) (old : Query.Archive) (positive : Option String)
     (opts : Options) (batches : List Json) (timeout : Nat) : IO Json :=
     IO.FS.withTempDir fun work => do
   let mut b : Build := {rt := p.rt, dir := p.dir, work, tools := "", cache := none, timeout}
@@ -144,7 +136,7 @@ private def certify (p : Project) (spec proof : String) (timeout : Nat) (dir : F
   return obj [("lock",js digest), ("boundary",field checked "boundary"), ("trust",trust),
     ("theorem",field checked "theorem"), ("proof",js proof)]
 
-private def refute (p : Project) (old : Baseline) (row : Json) (opts : Options) (timeout : Nat)
+private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Options) (timeout : Nat)
     (dir : FilePath) : IO Json := do
   let xs ← IO.ofExcept (row.getObjValAs? (List Int) "xs")
   let key ← IO.ofExcept (row.getObjValAs? Int "key")
@@ -199,13 +191,13 @@ private def publish (src dst : FilePath) : IO String := do
     IO.FS.withFile (dst/name) .writeNew fun h => h.write data
   return (← IO.FS.realPath dst).toString
 
-private def search (p : Project) (digest : String) (mode : Mode) (opts : Options) (timeout : Nat) : IO Json :=
+private def evaluate (live : Project) (old : Query.Archive) (snap : String) (mode : Mode)
+    (opts : Options) (timeout : Nat) (archive : Option FilePath := none) : IO Json :=
     IO.FS.withTempDir fun dir => do
   if let some dst := opts.out then requireNew dst
   let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + opts.values.length^(i+1)) 0
   if (opts.inputs == .bounded || opts.inputs == .automatic) && total > 10000 then
     reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
-  let old ← baseline p digest timeout
   if opts.inputs == .examples && old.query.samples.isEmpty then
     reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
   -- A separate proposal is opt-in. Never pick up an unfinished working proof
@@ -218,10 +210,6 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
       unless ← file.pathExists do reject "missing_input" s!"Missing proof proposal {file}"
       if ← file.isDir then reject "invalid_input" "Supply a Lean file as --proof FILE"
       pure (some (← IO.FS.readFile file))
-  let (live, _) ← p.reselect
-  let settings := fun source => without (field source "build") ["dependencies","preprocessedHash"]
-  unless settings old.source == settings live.decl do
-    reject "stale" "Build settings changed since the query was reviewed"
   let inputKey := if mode == .find then "lock" else "reviewedLock"
   let batches := plan old.query opts total
   let bounds := match batches with
@@ -234,8 +222,11 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
     | some script => pure [("proofSource",js (if opts.proof.isSome then "file" else "generated")),
                            ("proofHash",js (← sha script))]
     | none => pure []
-  let context := live.summary.mergeObj (obj ([(inputKey,js digest), ("originalTranslation",js old.translation),
-    ("operatorChanges",.arr (changes old.source live.decl)), ("fuel",toJson opts.fuel)] ++ bounds ++ proposal))
+  let comparison := if archive.isSome then
+      [("originalSelection",old.selection),("selectionMode",js "local")]
+    else [("operatorChanges",.arr (changes old.source live.decl))]
+  let context := live.summary.mergeObj (obj ([(inputKey,js old.digest), ("originalTranslation",js old.translation),
+    ("fuel",toJson opts.fuel)] ++ comparison ++ bounds ++ proposal))
   let answer ← try
     let report ← discover live old positive opts batches timeout
     if str report "reason" == "prove" then
@@ -258,8 +249,9 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
   if let some file := opts.proof then
     unless (← file.pathExists) && some (← IO.FS.readFile file) == positive do
       reject "stale" "Proof proposal changed during verification"
-  unless (← p.snapshot) == old.snap && (← read configFile) == p.cfg &&
-      (← Database.evidence p.entry) == field live.decl "build" do
+  if let some path := archive then old.checkCurrent path
+  unless (← live.snapshot) == snap && (← read live.configPath) == live.cfg &&
+      (← Database.evidence live.entry) == field live.decl "build" do
     reject "stale" "Project or source changed during counterexample search"
   let report := context.mergeObj answer
   if let some dst := opts.out then
@@ -267,11 +259,30 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
       return report.setObjVal! "directory" (js (← publish dir dst))
   return report
 
-def run (p : Project) (digest : String) (mode : Mode) (opts : Options) (timeout : Nat) : IO Json := do
-  try search p digest mode opts timeout
+private def withinBudget (action : IO Json) : IO Json := do
+  try action
   catch e =>
     let error := diagnostic e
     unless str error "status" == "budget_exhausted" do throw e
     return inconclusive "budget_exhausted" [("failure",error)]
+
+def run (p : Project) (digest : String) (mode : Mode) (opts : Options) (timeout : Nat) : IO Json :=
+    withinBudget do
+  let snap ← p.snapshot
+  let old ← p.reviewedQuery digest timeout
+  let (live, _) ← p.reselect
+  let settings := fun source => without (field source "build") ["dependencies","preprocessedHash"]
+  unless settings old.source == settings live.decl do
+    reject "stale" "Build settings changed since the query was reviewed"
+  evaluate live old snap mode opts timeout
+
+/-- Reuse the statement on an explicitly selected local implementation.
+    This does not assert continuity of the original build or source. -/
+def checkQuery (rt : Runtime) (archive : FilePath) (digest query : String) (path unit : Option String)
+    (index : Option Nat) (opts : Options) (timeout : Nat) : IO Json :=
+    withinBudget <| IO.FS.withTempDir fun work => do
+  let old ← Query.review rt archive digest timeout
+  let live ← Project.forQuery rt work old query path unit index
+  evaluate live old (← live.snapshot) .checkChange opts timeout archive
 
 end Theseus.Terminal.Counterexample

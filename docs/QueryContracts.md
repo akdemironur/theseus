@@ -64,6 +64,43 @@ containing `contract.lock.json`, `source.json`, `Imported.lean` and
 `Spec.lean`. The original checkout and build can be offline.
 Select the new definition explicitly.
 
+### Check a fresh checkout without registering a target
+
+For a CI job with a Clang compilation database, run one command in the
+new project. No `init`, `start`, `lock` or local project files are required.
+
+```sh
+theseus check-query --function hits --tu search.cpp \
+  --from-query "$QUERY" --expect-lock "$DIGEST" --out evidence/hits --json
+```
+
+The command uses a temporary configuration and ignores any existing
+`.theseus` and `verification` directories. Omit `--out` to leave no
+evidence directory. Specify `--compile-commands PATH` or `--entry INDEX`
+when the local build has multiple choices. The selected declaration must
+support the exact argument roles and private slot budget of the reviewed
+query. A mismatched layout stops the check before proving anything.
+
+`selectionMode: "local"` means the job chose a new implementation.
+Compare the local `signature`, `file`, `entry` and `translation` with
+the intended build. `originalSelection` and `originalTranslation` identify
+the producer of the requirement. The digest pins the original agreement.
+The new proof covers the local translation, with its own build flags.
+To enforce continuity of the same build entry, use `check-change`.
+
+The [proof and search rules](#check-a-change-in-ci) apply here too.
+Only `verified` passes CI. A `refuted` answer carries a replayed witness
+and C++ regression predicate. The new `lock` identifies the resulting
+proof or refutation. Use [standalone replay](#keep-the-proof-with-a-review)
+for an archived bundle. If the outcome is inconclusive, edit the
+[returned proof script](#try-an-agent-proof-in-a-separate-file) and try
+`check-query` again with `--proof FILE`.
+
+### Create a persistent local target
+
+To use the interactive proof tools or keep working on the local
+implementation, preview the target and then generate it.
+
 ```sh
 theseus start --target fresh --function hits --tu search.cpp \
   --from-query "$QUERY" --expect-lock "$DIGEST" --preview --json

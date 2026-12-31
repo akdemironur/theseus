@@ -70,6 +70,17 @@ input and a replayable refutation. An open question blocks the change.
 theseus check-change --target search --expect-lock DIGEST --out evidence/search --json
 ```
 
+To [check another checkout](docs/QueryContracts.md#check-a-fresh-checkout-without-registering-a-target),
+pack the reviewed requirement once. The receiving project only needs its
+Clang compilation database, the SDK, the package and the approved digest.
+
+```bash
+# Original project
+theseus pack-query --target search --expect-lock DIGEST --out search.query.json
+# Fresh build, with the transferred file
+theseus check-query --function lower_bound --tu search.cpp --from-query search.query.json --expect-lock DIGEST --json
+```
+
 The installed SDK also supports [CTest](docs/QueryContracts.md#run-from-ctest).
 After `find_package(Theseus CONFIG REQUIRED)`, register a test with
 `theseus_check_change(search LOCK "${REVIEWED_LOCK}")`.

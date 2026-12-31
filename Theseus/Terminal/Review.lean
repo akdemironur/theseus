@@ -71,6 +71,12 @@ def review (rt : Runtime) (path : FilePath) (digest : String) (timeout : Nat) : 
       reject "rejected" "Could not replay the original statement"
   return {lock, imported := code, selection, spec, query, digest, source, translation}
 
+def Archive.checkCurrent (old : Archive) (path : FilePath) : IO Unit := do
+  let (lock, source, code, spec) ← try readQuery path catch _ =>
+    reject "stale" "The reviewed query is no longer available"
+  unless lock == old.lock && source == old.source && code == old.imported && spec == old.spec do
+    reject "stale" "The reviewed query changed during verification"
+
 /-- Serialize the exact data that passed statement review. Never read an
     author proof or open a second copy of a potentially changed input. -/
 def Archive.pack (old : Archive) (dst : FilePath) : IO Json := do
