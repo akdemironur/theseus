@@ -91,20 +91,23 @@ against the selected rule for every admitted input.
 
 ## Infer the role of an integer parameter
 
-A third argument might be a fixed threshold, the previous reading
-or an initial balance. `theseus spec --infer-keyed --json` distinguishes
-**18 contracts with two questions**. The first input is unsorted, so
-a search requiring sorted data must exclude it. Each of the four folds
-has a unique answer already. The second input is sorted and contains
-the key. Here are some possible requirements for the same two inputs.
+A third argument might be a fixed threshold, a previous reading,
+a prior record or an initial balance. `theseus spec --infer-keyed --json`
+distinguishes **22 contracts with two questions**. Both use key −1.
+The sorted input contains two values below the key and three ties.
+The second input returns to a previous high. This last rise ties the
+record and the inversion excludes both searches requiring sorted data.
+Here are some possible requirements for the same two inputs.
 
-| Intended result | `[-1,-1,-2]` with key −3 | `[-1,0,1]` with key 1 | Contract | `keyRole` |
+| Intended result | `[-2,-2,-1,-1,-1]` | `[0,-1,0]` | Contract | `keyRole` |
 | --- | ---: | ---: | --- | --- |
-| Count values greater than the key | 3 | 0 | `count-gt` | `comparison` |
-| Count values below the key | 0 | 2 | `count-lt` | `comparison` |
-| First index at or above the key on sorted data | `null` | 2 | `lower-bound` | `comparison` |
+| Count values greater than the key | 0 | 2 | `count-gt` | `comparison` |
+| Count values below the key | 2 | 0 | `count-lt` | `comparison` |
+| First index with value ≥ key on sorted data | 2 | `null` | `lower-bound` | `comparison` |
 | Count rises since the previous reading | 1 | 2 | `count-rises` | `previous` |
-| Add the readings to an initial balance | −7 | 1 | `seeded-sum` | `seed` |
+| Count new highs above the prior record | 0 | 1 | `record-high` | `record` |
+| Count new highs and ties | 3 | 2 | `record-high-or-tie` | `record` |
+| Add the readings to an initial balance | −8 | −2 | `seeded-sum` | `seed` |
 
 For example, count a rise on the first reading if it exceeds the
 previous reading from the last batch. Compare each later reading
@@ -115,8 +118,8 @@ sdk=$(dirname "$(dirname "$(command -v theseus)")")
 cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
-[{"xs":[-1,-1,-2],"key":-3,"expected":1},
- {"xs":[-1,0,1],"key":1,"expected":2}]
+[{"xs":[-2,-2,-1,-1,-1],"key":-1,"expected":1},
+ {"xs":[0,-1,0],"key":-1,"expected":2}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22

@@ -9,13 +9,15 @@ import sys
 import tempfile
 
 import infer_fold
+import records
 import spec
 import transitions
 
 
 def predict(xs, key):
     return {**spec.predict(xs, key), **infer_fold.predictions(xs, key),
-            **{name: transitions.predict(name, xs, key) for name in transitions.OPS}}
+            **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
+            **{name: records.predict(name, xs, key) for name in records.OPS}}
 
 
 def exercise(root, exe):
@@ -30,9 +32,9 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-1, -1, -2], key=-3), dict(xs=[-1, 0, 1], key=1)]
+    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[0, -1, 0], key=-1)]
     names = set(predict([], 0))
-    assert len(names) == 18
+    assert len(names) == 22
 
     def interview(rows, **kwargs):
         if rows:
@@ -43,12 +45,12 @@ def exercise(root, exe):
         assert reply["decision"] == "unique" and reply["candidates"] == [name]
         assert reply["arguments"] == ["--contract", name, *examples]
         role = "previous" if name in transitions.OPS else "seed" if name.startswith("seeded-") else "comparison"
-        assert reply["keyRole"] == role
+        assert reply["keyRole"] == ("record" if name in records.OPS else role)
         assert "batchInputs" not in reply and "question" not in reply
 
     def visit(rows, options):
         reply = interview(rows)
-        assert reply["considered"] == 18 and set(reply["candidates"]) == options
+        assert reply["considered"] == 22 and set(reply["candidates"]) == options
         if len(options) == 1:
             name, = options
             unique(reply, name)
@@ -56,10 +58,10 @@ def exercise(root, exe):
         assert len(rows) < 2 and reply["decision"] == "ambiguous" and "arguments" not in reply
         q = reply["question"]
         xs, key = q["xs"], q["key"]
-        assert len(xs) <= 3
+        assert len(xs) <= 5
         if not rows:
             assert reply["batchInputs"] == batch and dict(xs=xs, key=key) == batch[0]
-            assert q["maxRemaining"] == 3
+            assert q["maxRemaining"] == 5
         groups = defaultdict(set)
         answers = predict(xs, key)
         for name in options:
@@ -77,11 +79,11 @@ def exercise(root, exe):
     for extra in [[infer], ["--infer-slice"], ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
-    excluded = dict(batch[0], expected=None)
+    excluded = dict(batch[1], expected=None)
     bounds = interview([excluded])
     assert set(bounds["candidates"]) == {"lower-bound", "upper-bound"}
-    conflict = interview([excluded, dict(batch[1], expected=0)], expect="inconsistent", code=1)
-    assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {2, 3}
+    conflict = interview([excluded, dict(batch[0], expected=0)], expect="inconsistent", code=1)
+    assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {2, 5}
 
     # On a sorted input null can instead identify a single overflowing fold.
     for name, key, x, op in [("seeded-sum", infer_fold.HI, 1, "+"),
@@ -106,7 +108,7 @@ def exercise(root, exe):
         "directory": str(root), "file": str(source),
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
-    cases.write_text(json.dumps([excluded, dict(batch[1], expected=2)]))
+    cases.write_text(json.dumps([excluded, dict(batch[0], expected=2)]))
     preview = cli(*start, "--preview", expect="preview")
     assert preview["contract"]["name"] == "lower-bound" and not (root / "verification").exists()
     assert preview["contract"]["keyRole"] == "comparison"
@@ -116,7 +118,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 18 keyed contracts identified within two questions. Binary search checked.")
+    print("All 22 keyed contracts identified within two questions. Binary search checked.")
 
 
 if __name__ == "__main__":

@@ -335,8 +335,9 @@ theorem one_insufficient (xs : List Int) (key : Int) :
 theorem keyed_one_insufficient (xs : List Int) (key : Int) :
     ¬(keyedModes.map fun op => op.answer xs key).Nodup := by
   intro distinct
-  rw [keyedModes, List.map_append, List.nodup_append, List.map_append, List.nodup_append] at distinct
-  have named := distinct.1.1
+  rw [keyedModes, List.map_append, List.nodup_append, keyedCore, List.map_append,
+    List.nodup_append, List.map_append, List.nodup_append] at distinct
+  have named := distinct.1.1.1
   let f := fun k => (Operation.named k).answer xs key
   have distinctThree : [f .lt, f .lower, f .upper].Nodup := by
     apply List.Nodup.sublist _ named
@@ -351,10 +352,16 @@ theorem keyed_one_insufficient (xs : List Int) (key : Int) :
       rfl
     simp [collision] at distinctThree
 
-/-- Include the four signed folds and six comparisons against a moving
-    predecessor. The first probe separates the folds immediately. -/
+/-- Excluding running records, two triples suffice. KeyedOptimal.lean
+    proves the matching lower bound for this subset. -/
+theorem keyed_core_batch :
+    keyedCore.length = 18 ∧
+    (keyedCore.map fun op =>
+      (op.answer [-1,-1,-2] (-3), op.answer [-1,0,1] 1)).Nodup := by decide +kernel
+
+/-- Two questions still suffice when the scalar can be a prior record. -/
 theorem keyed_batch :
-    keyedModes.length = 18 ∧ keyedFirst.1.length = 3 ∧ keyedSecond.1.length = 3 ∧
+    keyedModes.length = 22 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 3 ∧
     (keyedModes.map fun op =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
   decide +kernel
@@ -366,10 +373,10 @@ private def keyedStep (target : Operation) (options : List Operation) :=
 /-- Replay the adaptive selector itself in addition to the fixed batch.
     A singleton after one question stays a singleton on the next. -/
 theorem keyed_interview (target : Operation) (h : target ∈ keyedModes) :
-    (keyedStep target keyedModes).length ≤ 3 ∧
+    (keyedStep target keyedModes).length ≤ 5 ∧
     (keyedStep target (keyedStep target keyedModes)).length = 1 := by
   have all : keyedModes.all fun op =>
-      (keyedStep op keyedModes).length ≤ 3 &&
+      (keyedStep op keyedModes).length ≤ 5 &&
         (keyedStep op (keyedStep op keyedModes)).length == 1 := by rfl
   simpa using List.all_eq_true.mp all target h
 

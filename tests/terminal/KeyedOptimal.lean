@@ -1,13 +1,13 @@
 import Theseus.Terminal.QueryExamples
 
-/-! Lower bounds for an interview about a slice and an integer parameter. -/
+/-! Lower bounds for the 18 core contracts with a scalar parameter. -/
 namespace Theseus.Terminal.Query.KeyedOptimal
 
 private def counters : List Operation :=
   ([.equal, .ne, .lt, .le, .gt, .ge] : List Kind).map Operation.named ++ transitionModes
 
-private theorem counters_sublist : counters.Sublist keyedModes := by
-  unfold counters keyedModes
+private theorem counters_sublist : counters.Sublist keyedCore := by
+  unfold counters keyedCore
   apply List.Sublist.append _ (List.Sublist.refl _)
   apply List.Sublist.trans _ (List.sublist_append_left _ _)
   apply List.Sublist.map
@@ -73,7 +73,7 @@ private theorem collision (op : Operation) (member : op ∈ counters) :
 /-- The twelve counters require twelve distinct answer pairs, none of
     which can be zero in both coordinates. -/
 theorem capacity (xs ys : List Int) (a b : Int)
-    (distinct : (keyedModes.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
+    (distinct : (keyedCore.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
     13 ≤ (xs.length + 1) * (ys.length + 1) := by
   let answers := fun op : Operation => (op.answer xs a, op.answer ys b)
   let grid := (List.range (xs.length + 1)).flatMap fun i =>
@@ -103,7 +103,7 @@ theorem capacity (xs ys : List Int) (a b : Int)
   simpa [List.map_const, List.sum_replicate_nat] using count
 
 theorem six_entries (xs ys : List Int) (a b : Int)
-    (distinct : (keyedModes.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
+    (distinct : (keyedCore.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
     6 ≤ xs.length + ys.length := by
   have bound := capacity xs ys a b distinct
   by_cases short : xs.length + ys.length < 6
@@ -113,7 +113,7 @@ theorem six_entries (xs ys : List Int) (a b : Int)
   omega
 
 theorem needs_triple (xs ys : List Int) (a b : Int)
-    (distinct : (keyedModes.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
+    (distinct : (keyedCore.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
     3 ≤ max xs.length ys.length := by
   have := six_entries xs ys a b distinct
   omega

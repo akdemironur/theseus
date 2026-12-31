@@ -124,14 +124,13 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 18 named queries. The first has one rise, one tie and
-one fall, with all values above the initial key. One answer distinguishes
-a fixed threshold from a changing predecessor or a seed. The second
-question resolves any remaining ambiguity. [Lean checks the selector](../tests/terminal/Interview.lean)
-and [proves optimality](../tests/terminal/KeyedOptimal.lean). Every fixed
-pair needs at least six elements in total. The twelve counters require
-twelve distinct answer pairs. None can return zero twice without making
-two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
+distinguish all 22 named queries, including running records.
+[Lean checks the selector](../tests/terminal/Interview.lean) and rules
+out any single probe. The first input leaves at most five options. The
+second resolves all remaining ambiguity. For the 18 queries excluding
+records, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
+The twelve counters in that subset require twelve distinct answer pairs.
+None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.
 
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)

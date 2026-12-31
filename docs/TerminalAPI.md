@@ -84,11 +84,13 @@ interview without this flag still covers eight keyed contracts.
 
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,
-four signed folds and six transition counts. Supply `key` in every row.
+four signed folds, six transition counts and four record counts.
+Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
 generation result. It is `comparison` for a fixed comparator, `seed` for
-an initial accumulator and `previous` for the preceding reading.
+an initial accumulator, `previous` for the preceding reading or `record`
+for a high or low carried over from earlier readings.
 The `roles` array still identifies the parameter as `key`.
 
 Use `spec --contract NAME` to check an explicit named objective.

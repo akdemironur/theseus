@@ -265,9 +265,10 @@ def orderModes := pairModes Operation.order
 def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunModes
 def sliceModes := neighborModes ++ extrema
 
-def keyedModes := kinds.map Operation.named ++ folds ++ transitionModes
+def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
+def keyedModes := keyedCore ++ recordModes
 
-private def contracts : List Operation := keyedModes ++ sliceModes ++ recordModes
+private def contracts : List Operation := keyedModes ++ sliceModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)

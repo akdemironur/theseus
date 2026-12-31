@@ -17,7 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed] [--examples FILE]             narrow query contracts before import
-    Use --infer-keyed for a key, seed or previous reading. Two examples distinguish 18 contracts.
+    Use --infer-keyed for a threshold, seed, previous reading or prior record. Two examples distinguish 22 contracts.
     Use --infer-slice for a read-only array with no key. Ask up to four questions or label six inputs at once.
     Use --infer-extremum to choose a minimum or maximum value or its position.
     Use --infer-arg-extremum for the first or last index of the minimum or maximum.

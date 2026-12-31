@@ -36,11 +36,11 @@ to `start --preview` or `generate`. On `ambiguous_contract`, answer the
 next question. Review the chosen contract even when only one matches.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 18 contracts. Add `expected` to each
+asks at most two questions across 22 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
-`comparison`, a `previous` reading and a `seed` for a fold all use the
-same C++ parameter slot. Use `null` on an excluded call only when the
+`comparison`, a `previous` reading, a prior `record` and a `seed` for a
+fold all use the same C++ parameter slot. Use `null` on an excluded call only when the
 requirement implies that restriction.
 
 For an array query returning int with a const int pointer, length and key,

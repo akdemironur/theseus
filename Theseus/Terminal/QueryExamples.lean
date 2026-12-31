@@ -240,14 +240,13 @@ def inferNeighbors (file : Option String) : IO Json :=
 def sliceInputs : List (List Int) :=
   [[0,0,0], [0,1,2], [2,1,0], [0,0,1], [0,1,0], [1,0,0]]
 
-/-- One rise, one fall and one tie from the seed split the transition
-    counts from the threshold counts. Unsorted input excludes both
-    bounds and the four signed folds have their own distinct answers. -/
-def keyedFirst : List Int × Int := ([-1,-1,-2], -3)
+/-- Two values below the key followed by three ties separate both
+    search bounds and expose how often a running record is tied. -/
+def keyedFirst : List Int × Int := ([-2,-2,-1,-1,-1], -1)
 
-/-- A sorted input with a key hit separates the bounds as well as each
-    remaining group of three counts. -/
-def keyedSecond : List Int × Int := ([-1,0,1], 1)
+/-- The return to a previous high is a rise, but only an inclusive
+    record. This inversion also excludes both sorted searches. -/
+def keyedSecond : List Int × Int := ([0,-1,0], -1)
 
 def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))
