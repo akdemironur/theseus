@@ -81,4 +81,25 @@ theorem transition_question_minimal (xs : List Int) (key : Int)
   simp only [List.length_zip, List.length_cons, Nat.min_eq_right (Nat.le_succ _)] at sums
   omega
 
+/-- Removing the first reading and using it as the predecessor leaves
+    exactly the internal pairs. This also pins the operand order. -/
+theorem pair_count_cons (op : Op) (x : Int) (xs : List Int) (key : Int) :
+    (Operation.pairCount op).answer (x :: xs) key = (Operation.transition op).answer xs x := rfl
+
+#guard pairCountModes.map Operation.objective == ([">","<","=","≠","≥","≤"].map fun op =>
+  s!"(xs.zip xs.tail).countP (fun pair => decide (pair.2 {op} pair.1))")
+
+theorem pair_question_separates :
+    let answers := pairCountModes.map fun op => op.answer pairCountProbe 0
+    pairCountProbe.length = 8 ∧ answers.Nodup ∧
+      answers = [some 1, some 2, some 4, some 3, some 5, some 6] := by
+  decide
+
+theorem pair_question_minimal (xs : List Int)
+    (separates : (pairCountModes.map fun op => op.answer xs 0).Nodup) :
+    8 ≤ xs.length := by
+  cases xs with
+  | nil => exact absurd separates (by decide)
+  | cons x xs => exact Nat.succ_le_succ (transition_question_minimal xs x separates)
+
 end Theseus.Terminal.Query.Transitions

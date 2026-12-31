@@ -114,15 +114,14 @@ def exercise(root, exe):
     assert trusted["lock"] == digest and trusted["trust"]["replay"] == "empty-kernel"
 
     # A stride of two skips the only inversion in [1, 1, 0].
-    head, function = original.split("int is_sorted(")
-    head += "int is_sorted("
-    assert function.count("i < n; ++i)") == 1
-    source.write_text(head + function.replace("i < n; ++i)", "i < n; i += 2)"))
+    guard = "int is_sorted(const int *p, int n) {\n    for (int i = 1; i < n; ++i)"
+    assert original.count(guard) == 1
+    source.write_text(original.replace(guard, guard.replace("++i", "i += 2")))
     cli("start", "--target", "skip", "--function", "is_sorted", "--contract", "is-sorted", expect="generated")
     failed = cli("check", "--target", "skip", expect="lean_error", code=1)
     assert failed["module"] == "Proof" and failed["diagnostics"]
 
-    edited = head + function.replace("i < n; ++i)", "i < n - 1; ++i)")
+    edited = original.replace(guard, guard.replace("i < n", "i < n - 1"))
     source.write_text(edited)
     result = cli("check-change", *approved, "--from-boundaries", expect="refuted", code=1)
     assert result["search"] == "boundaries" and result["reviewedLock"] == digest != result["lock"]

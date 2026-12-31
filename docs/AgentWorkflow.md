@@ -121,6 +121,13 @@ possible choice from an independent predictor. The four inputs are
 empty, a tie, a rise and a fall. The twelve flag contracts alone require
 at least four binary answers in the worst case.
 
+[Unseeded pair counts](QueryContracts.md#count-pairs-within-a-slice)
+return zero on empty and singleton slices. On `[1,2,3]`, two rises
+distinguish a count from a flag. The [boundary law](../tests/terminal/Transitions.lean)
+equates the count on a nonempty input to a seeded count on its tail
+with the first reading as seed. The same law transfers the lower bound
+for the size of a separating example.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

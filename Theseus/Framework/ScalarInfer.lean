@@ -216,12 +216,27 @@ private def values (c : Candidate) (store : List (String × Val)) : Except Strin
     let some v := store.lookup id | throw s!"missing post-state for {id}"
     number c "c.xs" v)
 
+private def accesses : Val → List Val
+  | .op "[]" _ i => [i]
+  | .op _ a b => accesses a ++ accesses b
+  | _ => []
+
+/-- An unseeded pair count begins with the second reading. The empty
+    input leaves the cursor one past the supplied length. -/
+private def Candidate.pairCount (c : Candidate) : Bool :=
+  let p := c.flow
+  let prev := Val.op "-" (.var p.lo) (.lit 1)
+  c.fold && p.hi == p.len && c.coordinates == [p.lo] && c.previous.isNone && c.streak.isNone &&
+    p.locals.lookup p.lo == some (.lit 1) && p.locals.lookup p.result == some (.lit 0) &&
+    p.paths.any fun path => path.resolved.any fun (test, _) => (accesses test).contains prev
+
 private def annotation (c : Candidate) : Except String String := do
   let p := c.flow
   let l ← coord c p.lo
   let r ← number c "xs" (.var p.hi)
-  let base := if c.fold then l ++ " ≤ " ++ r else
-    l ++ " ≤ objective xs key ∧ objective xs key ≤ " ++ r
+  let base := if c.pairCount then "1 ≤ w ∧ w ≤ max 1 xs.length"
+    else if c.fold then l ++ " ≤ " ++ r
+    else l ++ " ≤ objective xs key ∧ objective xs key ≤ " ++ r
   let valid := if p.hi == p.len then base else base ++ " ∧ " ++ r ++ " ≤ xs.length"
   let ty := String.intercalate " × " (c.coordinates.map fun _ => "Nat")
   let ints := p.locals.map Prod.fst -- local bindings precede the parameters
@@ -243,11 +258,6 @@ private def annotation (c : Candidate) : Except String String := do
     "  slots _ := " ++ toString p.slots,
     "  locals w := [" ++ String.intercalate ", " slots ++ "]",
     "  rank w := " ++ (if c.scan.isSome then "objective xs key" else r) ++ " - " ++ l]
-
-private def accesses : Val → List Val
-  | .op "[]" _ i => [i]
-  | .op _ a b => accesses a ++ accesses b
-  | _ => []
 
 private def value (c : Candidate) : Val → Except String String
   | .lit n => return (if n < 0 then "(" else "(↑") ++ toString n ++ " : Int)"
@@ -295,7 +305,9 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
       "try simp only [beq_iff_eq, decide_eq_true_eq]",
       "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
-  let update := if c.previous.isSome then
+  let update := if c.pairCount then
+      "rw [pairCountStep _ _ positive inRange]; simp only [decide_eq_true_eq]"
+    else if c.previous.isSome then
       "rw [transitionStep _ _ _ inRange, previousStep _ _ inRange]; simp only [decide_eq_true_eq]"
     else if c.flag then
       "(first | rw [anyStep _ _ inRange] | rw [allStep _ _ inRange]); simp only [decide_eq_true_eq]"
@@ -386,6 +398,11 @@ private def propagate (c : Candidate) : Except String (List String) := do
         l ++ " + (c.xs.length - " ++ r ++ ") := by",
       "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
       "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.pairCount then
+    lines := lines ++ [
+      "have positive : 1 ≤ w := valid.1",
+      "have small : objective (c.xs.take w) key ≤ w := by",
+      "  unfold objective", "  rw [takeAdjacent]", "  exact Nat.le_trans (countPPrefix _ _ _) (Nat.sub_le _ _)"]
   else if c.streak.isSome then
     lines := lines ++ [
       "have current : " ++ currentRun "c.xs" l ++ " ≤ " ++ l ++ " := sinceLastPrefix _ _ _",
@@ -479,6 +496,9 @@ private def proof (c : Candidate) : Except String String := do
   if c.twoEnds then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = " ++ (← coord c p.hi) ++ " := by omega",
       "cpp_scalar_run", "rw [atEnd, List.take_append_drop]"]
+  else if c.pairCount then
+    exit := exit ++ ["have atEnd : c.xs.length ≤ w := by omega",
+      "cpp_scalar_run", "rw [List.take_of_length_le atEnd]"]
   else if c.fold then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = c.xs.length := by omega",
       "cpp_scalar_run", "rw [atEnd, List.take_length]"]
@@ -495,6 +515,7 @@ private def proof (c : Candidate) : Except String String := do
     else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.flag then "  apply flagBound"
+    else if c.pairCount then "  apply pairCountBound"
     else if c.previous.isSome then "  apply transitionBound"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
@@ -503,7 +524,8 @@ private def proof (c : Candidate) : Except String String := do
     "cpp_scalar_body", if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
-    (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
+    (if c.pairCount then ["all_goals try solve | unfold objective; rw [pairCountStart]; rfl"]
+     else if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
     "· intro w valid"] ++
     (if let some cond := test then ["  unfold objective at valid ⊢",

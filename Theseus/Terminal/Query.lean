@@ -85,6 +85,7 @@ inductive Operation where
   | indexWhere (clauses : List CountWhere.Clause)
   | lastIndexWhere (clauses : List CountWhere.Clause)
   | transition (op : CountWhere.Op)
+  | pairCount (op : CountWhere.Op)
   | adjacent (op : CountWhere.Op) (right : Bool)
   | order (op : CountWhere.Op) (every : Bool)
 
@@ -101,6 +102,7 @@ def Operation.name : Operation → String
   | .indexWhere _ => "index-where"
   | .lastIndexWhere _ => "last-index-where"
   | .transition op => CountWhere.transitionName op
+  | .pairCount op => CountWhere.pairCountName op
   | .adjacent op right => CountWhere.adjacentName op right
   | .order op every => CountWhere.orderName op every
 
@@ -113,6 +115,11 @@ def transitionModes : List Operation :=
 /-- One rise, four ties and two falls give six distinct answers. -/
 def transitionProbe : List Int × Int := ([1,1,1,1,1,0,-1], 0)
 
+def pairCountModes : List Operation :=
+  ([.gt, .lt, .eq, .ne, .ge, .le] : List CountWhere.Op).map Operation.pairCount
+
+def pairCountProbe : List Int := [1,1,1,1,1,0,-1,0]
+
 def pairModes (make : CountWhere.Op → Bool → Operation) : List Operation :=
   ([.eq, .ne, .lt, .gt, .le, .ge] : List CountWhere.Op).flatMap fun op =>
     [make op false, make op true]
@@ -122,7 +129,7 @@ def orderModes := pairModes Operation.order
 def neighborModes := adjacentModes ++ orderModes
 
 private def contracts : List Operation :=
-  kinds.map Operation.named ++ folds ++ transitionModes ++ neighborModes
+  kinds.map Operation.named ++ folds ++ transitionModes ++ pairCountModes ++ neighborModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -158,6 +165,7 @@ def Operation.objective : Operation → String
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
   | .transition op => CountWhere.transitionObjective op
+  | .pairCount op => CountWhere.pairCountObjective op
   | .adjacent op right => CountWhere.adjacentObjective op right
   | .order op every => CountWhere.orderObjective op every
   | .indexWhere cs =>
@@ -172,7 +180,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
 /-- A literal-only predicate does not need a scalar argument from C++.
     The shared Lean interface can still quantify over an ignored key. -/
 def Operation.requiresKey : Operation → Bool
-  | .adjacent .. | .order .. => false
+  | .adjacent .. | .order .. | .pairCount _ => false
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
     cs.any fun c => c.rhs == .key
   | _ => true
@@ -185,6 +193,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
       -- distinguish existence from a count, even for a tautology.
       [([], 0)] ++ CountWhere.repeatedHits cs ++ mixed
     else mixed
+  | .pairCount _ =>
+    [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0), ([1,2,3],0), ([2,2,2],0),
+      (pairCountProbe,0), ([-2147483648,2147483647,-2147483648],0)]
   | .adjacent .. | .order .. =>
     [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0),
       ([1,1,0],0), ([1,0,0],0), ([-2147483648,2147483647,-2147483648],0)]
@@ -273,7 +284,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. => ""
+    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
@@ -286,7 +297,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
-    | .adjacent .. | .order .. => ("", "_")
+    | .adjacent .. | .order .. | .pairCount _ => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if op.requiresKey then "key" else "_")

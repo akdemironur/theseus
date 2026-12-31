@@ -109,6 +109,11 @@ suggested questions selects a unique contract in at most two answers.
 Pass its `arguments` to `start --preview` and review both the comparison
 and the endpoint. Pointer and length may appear in either order.
 
+[`spec --infer-pair-count`](QueryContracts.md#count-pairs-within-a-slice)
+compares only neighbors within the input. The six contracts return
+zero on empty and singleton input. The question omits `key` and
+separates every pair of contracts in one call.
+
 [`spec --infer-transition`](QueryContracts.md#count-transitions-between-readings)
 uses `key` as the immediate predecessor of the first element. The
 six count contracts have distinct answers on the supplied question.

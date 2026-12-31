@@ -96,7 +96,12 @@ For a failing sample, read `firstViolations` to locate the first offending
 pair. Open the named lemma and `Audit.sortedPrefix` in the checked proof.
 On `[1,2,1]`, `has-repeat` returns 0 because only adjacent pairs count.
 
-When each reading is compared to the previous reading, use
+To count pairs within a batch, use `theseus spec --infer-pair-count --json`.
+On `[1,2,3]` there are two rises. On a singleton the count is zero.
+Confirm that both operands come from the slice and that the loop
+starts at index 1. See `pair_rises` and `pair_repeats` in the adjacent example.
+
+When the caller supplies the previous reading for the first element, use
 `theseus spec --infer-transition --json`. Here `key` is the predecessor
 of the first element. On `[1,1]` with key 0, `count-rises` returns 1
 and `count-gt` returns 2. Confirm that the loop saves the current reading

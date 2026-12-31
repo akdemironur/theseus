@@ -48,6 +48,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
   | .transition op => return CountWhere.transitions op xs key
+  | .pairCount op => return CountWhere.pairCount op xs
   | .adjacent op right => return CountWhere.adjacent op right xs
   | .order op every => return CountWhere.orderFlag op every xs
   | .indexWhere cs => return CountWhere.indexAnswer cs xs key
@@ -187,6 +188,9 @@ def inferFold (file : Option String) : IO Json :=
 
 def inferTransition (file : Option String) : IO Json :=
   inferNamed file "--infer-transition" transitionModes (fun _ => transitionProbe)
+
+def inferPairCount (file : Option String) : IO Json :=
+  inferNamed file "--infer-pair-count" pairCountModes (fun _ => (pairCountProbe, 0))
 
 def inferAdjacent (file : Option String) : IO Json :=
   inferNamed file "--infer-adjacent" adjacentModes (fun left => (adjacentQuestion left, 0))
@@ -455,7 +459,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. =>
+    | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row

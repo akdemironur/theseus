@@ -39,3 +39,22 @@ int has_repeat(int n, const int *p) {
     }
     return 0;
 }
+
+// Count increases entirely within this batch.
+int pair_rises(const int *p, int n) {
+    int count = 0;
+    for (int i = 1; i < n; ++i) {
+        if (p[i] > p[i - 1]) ++count;
+    }
+    return count;
+}
+
+int pair_repeats(int n, const int *p) {
+    int i = 1;
+    int count = 0;
+    while (i < n) {
+        if (p[i - 1] == p[i]) ++count;
+        ++i;
+    }
+    return count;
+}

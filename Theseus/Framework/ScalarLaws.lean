@@ -30,6 +30,32 @@ theorem countPPrefix (xs : List α) (p : α → Bool) (i : Nat) :
 theorem countPrefix [BEq α] (xs : List α) (key : α) (i : Nat) :
     (xs.take i).count key ≤ i := countPPrefix xs (· == key) i
 
+/-- Each element after the first completes one adjacent pair.
+    The empty prefix and a singleton both contain no pairs. -/
+theorem takeAdjacent (xs : List α) (i : Nat) :
+    (xs.take i).zip (xs.take i).tail = (xs.zip xs.tail).take (i - 1) := by
+  apply List.ext_getElem
+  · simp only [List.length_zip, List.length_tail, List.length_take]; omega
+  · intros; simp only [List.getElem_zip, List.getElem_tail, List.getElem_take]
+
+theorem pairCountBound (xs : List Int) (pred : Int × Int → Bool) :
+    (xs.zip xs.tail).countP pred ≤ xs.length :=
+  Nat.le_trans (countPBound _ _) (by rw [List.length_zip]; exact Nat.min_le_left ..)
+
+theorem pairCountStart (xs : List Int) (pred : Int × Int → Bool) :
+    ((xs.take 1).zip (xs.take 1).tail).countP pred = 0 := by
+  rw [takeAdjacent]
+  rfl
+
+theorem pairCountStep (xs : List Int) (pred : Int × Int → Bool) {i : Nat}
+    (positive : 1 ≤ i) (inside : i < xs.length) :
+    ((xs.take (i+1)).zip (xs.take (i+1)).tail).countP pred =
+      ((xs.take i).zip (xs.take i).tail).countP pred + if pred (xs[i-1], xs[i]) then 1 else 0 := by
+  have h : i - 1 < (xs.zip xs.tail).length := by rw [List.length_zip, List.length_tail]; omega
+  rw [takeAdjacent, takeAdjacent, Nat.add_sub_cancel]
+  simpa only [List.getElem_zip, List.getElem_tail, Nat.sub_add_cancel positive] using
+    countPStep _ pred h
+
 /-- A two-ended fold consumes the complement of the live interval. -/
 theorem countOutsideLeft (xs : List α) (p : α → Bool) {i : Nat} (r : Nat)
     (h : i < xs.length) :

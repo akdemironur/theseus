@@ -134,13 +134,23 @@ def transitions (op : Op) (xs : List Int) (key : Int) : Nat :=
 def transitionObjective (op : Op) : String :=
   s!"((key :: xs).zip xs).countP (fun pair => decide (pair.2 {op.spelling.2} pair.1))"
 
-def transitionName : Op → String
-  | .gt => "count-rises"
-  | .lt => "count-falls"
-  | .eq => "count-repeats"
-  | .ne => "count-changes"
-  | .ge => "count-nondecreasing"
-  | .le => "count-nonincreasing"
+private def transitionKind : Op → String
+  | .gt => "rises"
+  | .lt => "falls"
+  | .eq => "repeats"
+  | .ne => "changes"
+  | .ge => "nondecreasing"
+  | .le => "nonincreasing"
+
+def transitionName (op : Op) := "count-" ++ transitionKind op
+def pairCountName (op : Op) := "pair-" ++ transitionKind op
+
+/-- Count only transitions with both readings in this slice. -/
+def pairCount (op : Op) (xs : List Int) : Nat :=
+  (xs.zip xs.tail).countP fun pair => «matches» [⟨op,.key⟩] pair.2 pair.1
+
+def pairCountObjective (op : Op) : String :=
+  s!"(xs.zip xs.tail).countP (fun pair => decide (pair.2 {op.spelling.2} pair.1))"
 
 /-- The left endpoint is the pair index. A miss returns the original
     length, including the empty and singleton cases. -/

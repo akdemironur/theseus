@@ -568,6 +568,45 @@ This works for nondecreasing and nonincreasing order, both strict variants
 and equality. The latter compares `is-constant` with `first-change`.
 For example, the SDK function `first_change` returns 2 on `[7,7,-1]`.
 
+## Count pairs within a slice
+
+To count changes within a batch, compare each reading from index 1
+with the reading just before it. There are no pairs in an empty slice
+or a singleton. A run of three equal readings contains two equal pairs.
+
+```sh
+theseus spec --infer-pair-count --json
+```
+
+The question `[1,1,1,1,1,0,-1,0]` contains one rise, two falls and
+four ties. Each possible count selects a different contract.
+
+| Answer | Contract | Current compared with previous |
+| ---: | --- | --- |
+| 1 | `pair-rises` | `>` |
+| 2 | `pair-falls` | `<` |
+| 3 | `pair-changes` | `!=` |
+| 4 | `pair-repeats` | `==` |
+| 5 | `pair-nondecreasing` | `>=` |
+| 6 | `pair-nonincreasing` | `<=` |
+
+Use the [adjacent project](#find-the-first-matching-pair) configured above.
+
+```sh
+theseus start --target rises --function pair_rises --contract pair-rises
+theseus check --target rises
+theseus start --target ties --function pair_repeats --contract pair-repeats
+theseus check --target ties
+```
+
+The proof tracks the count on the consumed prefix. The cursor starts
+at 1 even for an empty input. The loop must check its bound before
+either read. For a nonempty batch, taking the first element as the
+previous reading and counting transitions on the tail gives exactly
+the same count. The Lean theorem `pair_question_minimal` uses this
+identity to show that a single separating example needs at least
+eight readings.
+
 ## Count transitions between readings
 
 A stream arrives in batches. Count each rise relative to the preceding

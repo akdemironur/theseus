@@ -144,6 +144,13 @@ the expected result is the input length, even when the cursor starts
 beyond the empty slice. A two-parameter layout uses three private slots
 including the cursor.
 
+For [unseeded pair counts](../../terminal/pair_counts.py), the invariant
+bounds the cursor between 1 and `max 1 xs.length`. Its count is the
+objective on `xs.take i`. The initial prefix contains at most one
+element and advancing introduces precisely the pair at `i-1` and `i`.
+The same `takeAdjacent` lemma relates the longest ordered prefix to
+its first violation.
+
 [ScalarSuffix](../../../Theseus/Framework/ScalarSuffix.lean) also handles a
 saved index initialized to −1. `lastIndexStep` checks that each matching
 element replaces the saved value with the current index and every miss

@@ -1,4 +1,5 @@
 import Theseus.Framework.ScalarSearch
+import Theseus.Framework.ScalarLaws
 import Theseus.Framework.ScalarCall
 
 /-! Early returns in read-only scans. An in-loop return evaluates the
@@ -208,11 +209,7 @@ theorem sortedPrefix {α : Type} (r : α → α → Prop) [DecidableRel r]
     rw [decide_eq_true_eq, ← Bool.not_eq_true, disagrees, Decidable.not_not]
   refine ⟨by unfold i; split <;> omega, ?_, ?_⟩
   · intro k hk
-    have pairs : (xs.take k).zip (xs.take k).tail = (xs.zip xs.tail).take (k - 1) := by
-      apply List.ext_getElem
-      · simp only [List.length_zip, List.length_tail, List.length_take]; omega
-      · intros; simp only [List.getElem_zip, List.getElem_tail, List.getElem_take]
-    rw [← adjacent_iff_pairwise r trans, pairs, List.all_eq_true]
+    rw [← adjacent_iff_pairwise r trans, takeAdjacent, List.all_eq_true]
     simp only [good, ← List.findIdx_eq_length, List.findIdx_take, List.length_take]
     unfold i j
     split <;> omega
