@@ -152,6 +152,35 @@ def pairCount (op : Op) (xs : List Int) : Nat :=
 def pairCountObjective (op : Op) : String :=
   s!"(xs.zip xs.tail).countP (fun pair => decide (pair.2 {op.spelling.2} pair.1))"
 
+def pairRunName : Op → String
+  | .gt => "longest-increasing"
+  | .lt => "longest-decreasing"
+  | .eq => "longest-constant"
+  | .ne => "longest-changing"
+  | .ge => "longest-nondecreasing"
+  | .le => "longest-nonincreasing"
+
+/-- A run of n matching pairs spans n + 1 elements. Only the empty
+    slice has no singleton from which to start a run. -/
+def pairRun (op : Op) (xs : List Int) : Nat :=
+  if xs.isEmpty then 0 else
+    let pairs := xs.zip xs.tail
+    ((List.range (pairs.length + 1)).map fun i =>
+      (pairs.take i).reverse.findIdx (fun pair => !(«matches» [⟨op,.key⟩] pair.2 pair.1))).foldl max 0 + 1
+
+def pairRunObjective (op : Op) : String :=
+  "if xs.isEmpty then 0 else ((List.range ((xs.zip xs.tail).length + 1)).map fun i => " ++
+    s!"((xs.zip xs.tail).take i).reverse.findIdx (fun pair => !(decide (pair.2 {op.spelling.2} pair.1)))).foldl max 0 + 1"
+
+def pairRunProof (op : Op) : String := s!"
+theorem Audit.contiguous (xs : List Int) (key : Int) (n : Nat) :
+    n ≤ objective xs key ↔
+      ∃ ys, List.IsInfix ys xs ∧ ys.length = n ∧ ∀ pair ∈ ys.zip ys.tail, pair.2 {op.spelling.2} pair.1 := by
+  change n ≤ longestPairRun xs (fun pair => decide (pair.2 {op.spelling.2} pair.1)) ↔ _
+  rw [longestPairRun_spec]
+  simp only [decide_eq_true_eq]
+"
+
 /-- The left endpoint is the pair index. A miss returns the original
     length, including the empty and singleton cases. -/
 def adjacent (op : Op) (right : Bool) (xs : List Int) : Nat :=

@@ -81,10 +81,11 @@ These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
 [`spec --infer-neighbors`](QueryContracts.md#infer-a-query-about-neighbors)
-combines position, flag and count queries. It considers 30 contracts
-and asks at most four questions of length zero or three.
-On a triple, `question.answers` can include 2 for a count and 3
-for a search that returns the length on a miss.
+combines position, flag, count and longest-run queries. It considers
+36 contracts and asks at most four questions of length zero or three.
+On the first triple, `question.answers` can include 2 for a count and
+3 for a search that missed or a run spanning the slice. A later mixed
+triple can distinguish two contracts that agree on all uniform triples.
 Use `arguments` only when `decision` is `unique`.
 
 [`spec --infer-order`](QueryContracts.md#check-ordering-across-the-whole-slice)
@@ -120,6 +121,12 @@ and the endpoint. Pointer and length may appear in either order.
 compares only neighbors within the input. The six contracts return
 zero on empty and singleton input. The question omits `key` and
 separates every pair of contracts in one call.
+
+[`spec --infer-pair-run`](QueryContracts.md#find-the-longest-ordered-interval)
+measures the longest contiguous interval in elements. The question
+omits `key`. Six answers from 2 through 7 each select one contract.
+All six return 0 on empty input and 1 on a singleton. The generated
+`Audit.contiguous` theorem describes the result using `List.IsInfix`.
 
 [`spec --infer-transition`](QueryContracts.md#count-transitions-between-readings)
 uses `key` as the immediate predecessor of the first element. The

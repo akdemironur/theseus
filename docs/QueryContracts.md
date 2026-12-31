@@ -397,35 +397,39 @@ theseus spec --infer-neighbors --json
 ```
 
 This combines 12 [endpoint searches](#find-the-first-matching-pair)
-with 12 [integer flags](#check-ordering-across-the-whole-slice) and
-six [counts](#count-pairs-within-a-slice). No implementation, key
+with 12 [integer flags](#check-ordering-across-the-whole-slice),
+six [counts](#count-pairs-within-a-slice) and six
+[longest runs](#find-the-longest-ordered-interval). No implementation, key
 or prior choice of return convention is needed. The first question
 uses `[0,0,0]`. An answer of 2 identifies a count of matching pairs.
-An answer of 3 identifies an index search that missed. Answers 0 and 1
-can have several meanings. Answer the next `question.xs` from the
-requirement.
+An answer of 3 could mean a search that missed or a run spanning the
+entire slice. Answers 0 and 1 can also have several meanings.
+Answer the next `question.xs` from the requirement.
 
-If the answers are already known, use this complete set of inputs.
-Here are five possible requirements for a timestamp reader.
+Here are six possible requirements for a timestamp reader.
 
-| Input | First drop starts | Sorted prefix ends | Is sorted | Has repeat | Repeat count |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `[]` | 0 | 0 | 1 | 0 | 0 |
-| `[0,0,0]` | 3 | 3 | 1 | 1 | 2 |
-| `[0,1,2]` | 3 | 3 | 1 | 0 | 0 |
-| `[2,1,0]` | 0 | 1 | 0 | 0 | 0 |
+| Input | First drop starts | Sorted prefix ends | Is sorted | Has repeat | Repeat count | Longest sorted run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `[0,0,0]` | 3 | 3 | 1 | 1 | 2 | 3 |
+| `[0,1,2]` | 3 | 3 | 1 | 0 | 0 | 3 |
+| `[2,1,0]` | 0 | 1 | 0 | 0 | 0 | 1 |
+| `[]` | 0 | 0 | 1 | 0 | 0 | 0 |
+| `[1,0,0]` | 0 | 1 | 0 | 1 | 1 | 2 |
 
-For the last column, use the three nonempty rows.
+The first three rows leave at most two contracts. If needed, a fourth
+question uses an empty input to distinguish flags or a mixed triple
+to tell a prefix from a run starting later. For the repeat count,
+the first three rows suffice.
 
 ```sh
 printf '%s\n' '[{"xs":[0,0,0],"expected":2},{"xs":[0,1,2],"expected":0},{"xs":[2,1,0],"expected":0}]' > repeats.json
 theseus spec --infer-neighbors --examples repeats.json --json
 ```
 
-The returned `arguments` select `--contract pair-repeats`. The four
-inputs in the table distinguish all 30 contracts. The adaptive interview stops
-as soon as only one remains. Review the domain and predicate before
-using `start`. Uniqueness is relative to this set of contracts.
+The returned `arguments` select `--contract pair-repeats`. The adaptive
+interview stops as soon as only one of the 36 contracts remains.
+Review the domain and predicate before using `start`. Uniqueness is
+relative to this set of contracts.
 
 ## Find the first matching pair
 
@@ -616,6 +620,51 @@ previous reading and counting transitions on the tail gives exactly
 the same count. The Lean theorem `pair_question_minimal` uses this
 identity to show that a single separating example needs at least
 eight readings.
+
+## Find the longest ordered interval
+
+A sensor buffer can start with an outlier. On `[3,1,2,2]` the sorted
+prefix has length 1. There are two nondecreasing pairs. The longest
+nondecreasing interval is `[1,2,2]`, with length 3. The interval can
+start or end anywhere, but skipping a reading is forbidden.
+
+```sh
+theseus spec --infer-pair-run --json
+```
+
+One answer on `[1,0,1,2,2,2,2,2,1]` identifies a contract. The length is
+in elements. Empty input returns 0, a singleton returns 1.
+
+| Answer | Contract | Current compared with previous |
+| ---: | --- | --- |
+| 2 | `longest-decreasing` | `<` |
+| 3 | `longest-increasing` | `>` |
+| 4 | `longest-changing` | `!=` |
+| 5 | `longest-constant` | `==` |
+| 6 | `longest-nonincreasing` | `<=` |
+| 7 | `longest-nondecreasing` | `>=` |
+
+In the [adjacent project](#find-the-first-matching-pair), try
+
+```sh
+printf '%s\n' '[{"xs":[1,0,1,2,2,2,2,2,1],"expected":7},{"xs":[3,1,2,2],"expected":3}]' > runs.json
+theseus spec --infer-pair-run --examples runs.json --json
+theseus start --target run --function longest_nondecreasing --contract longest-nondecreasing --examples runs.json
+theseus check --target run
+```
+
+Open `verification/run/Proof.lean`. For each length `n`,
+`Audit.contiguous` proves that the result is at least `n` exactly when
+a contiguous slice of that length satisfies every adjacent comparison.
+For `longest-changing` the values can repeat after an intervening element.
+
+The planner handles the loop shape in `longest_nondecreasing` and
+`longest_constant`. Start both lengths and the cursor at zero. Initialize
+both lengths to one on the first iteration, then extend and update the
+maximum on a match or reset the current length to one on a mismatch.
+The comparison comes from the objective on two elements. The proof
+checks both locals on every path, including the first iteration with
+no predecessor.
 
 ## Count transitions between readings
 

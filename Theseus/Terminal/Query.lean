@@ -86,6 +86,7 @@ inductive Operation where
   | lastIndexWhere (clauses : List CountWhere.Clause)
   | transition (op : CountWhere.Op)
   | pairCount (op : CountWhere.Op)
+  | pairRun (op : CountWhere.Op)
   | adjacent (op : CountWhere.Op) (right : Bool)
   | order (op : CountWhere.Op) (every : Bool)
 
@@ -103,6 +104,7 @@ def Operation.name : Operation → String
   | .lastIndexWhere _ => "last-index-where"
   | .transition op => CountWhere.transitionName op
   | .pairCount op => CountWhere.pairCountName op
+  | .pairRun op => CountWhere.pairRunName op
   | .adjacent op right => CountWhere.adjacentName op right
   | .order op every => CountWhere.orderName op every
 
@@ -120,13 +122,18 @@ def pairCountModes : List Operation :=
 
 def pairCountProbe : List Int := [1,1,1,1,1,0,-1,0]
 
+def pairRunModes : List Operation :=
+  ([.gt, .lt, .eq, .ne, .ge, .le] : List CountWhere.Op).map Operation.pairRun
+
+def pairRunProbe : List Int := [1,0,1,2,2,2,2,2,1]
+
 def pairModes (make : CountWhere.Op → Bool → Operation) : List Operation :=
   ([.eq, .ne, .lt, .gt, .le, .ge] : List CountWhere.Op).flatMap fun op =>
     [make op false, make op true]
 
 def adjacentModes := pairModes Operation.adjacent
 def orderModes := pairModes Operation.order
-def neighborModes := adjacentModes ++ orderModes ++ pairCountModes
+def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunModes
 
 private def contracts : List Operation :=
   kinds.map Operation.named ++ folds ++ transitionModes ++ neighborModes
@@ -166,6 +173,7 @@ def Operation.objective : Operation → String
   | .filtered scan clauses => CountWhere.objective clauses scan
   | .transition op => CountWhere.transitionObjective op
   | .pairCount op => CountWhere.pairCountObjective op
+  | .pairRun op => CountWhere.pairRunObjective op
   | .adjacent op right => CountWhere.adjacentObjective op right
   | .order op every => CountWhere.orderObjective op every
   | .indexWhere cs =>
@@ -180,7 +188,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
 /-- A literal-only predicate does not need a scalar argument from C++.
     The shared Lean interface can still quantify over an ignored key. -/
 def Operation.requiresKey : Operation → Bool
-  | .adjacent .. | .order .. | .pairCount _ => false
+  | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => false
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
     cs.any fun c => c.rhs == .key
   | _ => true
@@ -193,6 +201,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
       -- distinguish existence from a count, even for a tautology.
       [([], 0)] ++ CountWhere.repeatedHits cs ++ mixed
     else mixed
+  | .pairRun _ =>
+    [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0), ([3,1,2,2],0), ([1,2,3,0],0),
+      (pairRunProbe,0), ([-2147483648,2147483647,-2147483648],0)]
   | .pairCount _ =>
     [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0), ([1,2,3],0), ([2,2,2],0),
       (pairCountProbe,0), ([-2147483648,2147483647,-2147483648],0)]
@@ -258,6 +269,7 @@ theorem {v.name} :
 "
 
 private def Intent.orderProof (intent : Intent) : String := Id.run do
+  if let .pairRun op := intent.op then return CountWhere.pairRunProof op
   let some (op, flag) := intent.op.orderAudit? | return ""
   return CountWhere.prefixProof op flag ++ String.join ((violations op intent.samples).map (·.lemmaText))
 
@@ -295,7 +307,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ => ""
+    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
@@ -308,7 +320,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
-    | .adjacent .. | .order .. | .pairCount _ => ("", "_")
+    | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if op.requiresKey then "key" else "_")

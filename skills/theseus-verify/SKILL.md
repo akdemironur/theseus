@@ -74,11 +74,11 @@ For just a pointer and length, a literal filter such as
 `--find-where '[["<",0]]'` works without a key. Confirm the two roles
 in declaration order. A comparison with `"key"` requires a third parameter.
 
-If the result might be an index, count or integer flag, start with
-`theseus spec --infer-neighbors --json`. The intended results on
-`[]`, `[0,0,0]`, `[0,1,2]` and `[2,1,0]` distinguish all 30 contracts.
-For example, 1, 1, 1, 0 selects `is-sorted`. Review the returned
-`arguments` before using them with `start --preview`.
+If the result might be an index, count, integer flag or longest run,
+start with `theseus spec --infer-neighbors --json`. Follow `question.xs`
+to select among 36 contracts in at most four examples. After
+`[0,0,0]`, `[0,1,2]` and `[2,1,0]`, a final question can be empty or
+use a mixed triple. Review `arguments` before using them with `start --preview`.
 
 For the first matching pair, use `theseus spec --infer-adjacent --json`.
 Supply examples with `xs` and `expected`. On `[2,2,1]`, a drop starts
@@ -102,6 +102,12 @@ To count pairs within a batch, use `theseus spec --infer-pair-count --json`.
 On `[1,2,3]` there are two rises. On a singleton the count is zero.
 Confirm that both operands come from the slice and that the loop
 starts at index 1. See `pair_rises` and `pair_repeats` in the adjacent example.
+
+To measure the longest contiguous interval, use
+`theseus spec --infer-pair-run --json`. On `[3,1,2,2]` the sorted prefix
+has length 1, the nondecreasing pair count is 2 and the longest
+nondecreasing run has length 3. Check `Audit.contiguous` in the proof.
+See `longest_nondecreasing` for initialization before any predecessor read.
 
 When the caller supplies the previous reading for the first element, use
 `theseus spec --infer-transition --json`. Here `key` is the predecessor

@@ -1,4 +1,4 @@
-"""Select a pair position, count or order flag without assuming the return convention."""
+"""Select a pair position, count, order flag or longest run from short examples."""
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -9,13 +9,15 @@ import tempfile
 import adjacent
 import order_flags
 import pair_counts
+import pair_runs
 
 
 def exercise(root, exe):
     cases = root / "cases.json"
     examples = ["--examples", cases.name]
-    modes = {name: family.predict for family in [adjacent, order_flags, pair_counts] for name in family.OPS}
-    assert len(modes) == 30
+    families = [adjacent, order_flags, pair_counts, pair_runs]
+    modes = {name: family.predict for family in families for name in family.OPS}
+    assert len(modes) == 36
     resolved = set()
 
     def spec(*args, error=None):
@@ -29,7 +31,7 @@ def exercise(root, exe):
         if rows:
             cases.write_text(json.dumps(rows))
         reply = spec(*(examples if rows else []))
-        assert reply["considered"] == 30 and sorted(reply["candidates"]) == sorted(options)
+        assert reply["considered"] == len(modes) and sorted(reply["candidates"]) == sorted(options)
         if len(options) == 1:
             name, = options
             assert reply["decision"] == "unique"
@@ -54,6 +56,7 @@ def exercise(root, exe):
     spec("--infer-order", error="invalid_input")
     spec("--infer-adjacent", error="invalid_input")
     spec("--infer-pair-count", error="invalid_input")
+    spec("--infer-pair-run", error="invalid_input")
     cases.write_text('[{"xs":[0,0],"expected":3}]')
     assert spec(*examples, error="inconsistent")["index"] == 0
 

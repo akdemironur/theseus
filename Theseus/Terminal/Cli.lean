@@ -17,9 +17,10 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
-    Use --infer-neighbors to choose a pair position, count or 0/1 order check.
+    Use --infer-neighbors to choose a pair position, count, longest run or 0/1 order check.
     Use --infer-order for 0/1 checks of ordering, repeats or changes between neighbors.
     Use --infer-adjacent for the first matching pair or the first element that breaks sorted order.
+    Use --infer-pair-run for the longest contiguous run of related neighbors.
     Use --infer-pair-count to count comparisons between neighbors within the slice.
     Use --infer-transition to count rises, falls, repeats, changes or non-strict steps from a seed.
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
@@ -79,7 +80,7 @@ Read docs/Terminal.md for examples, the trust boundary and failure codes."
 inductive Inference where
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
-  | fold | transition | pairCount | adjacent | order | neighbors
+  | fold | transition | pairRun | pairCount | adjacent | order | neighbors
 
 structure Options where
   target : Option String := none
@@ -158,6 +159,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-adjacent" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-adjacent before choosing an endpoint"
     parse op {o with inference := some .adjacent} xs
+  | "--infer-pair-run" :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-pair-run before choosing a comparison"
+    parse op {o with inference := some .pairRun} xs
   | "--infer-pair-count" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-pair-count before choosing a comparison"
     parse op {o with inference := some .pairCount} xs
@@ -266,7 +270,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
     "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum",
-    "--infer-transition", "--infer-pair-count", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
+    "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
@@ -290,6 +294,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     | some .order => return ← Query.inferOrder o.examples
     | some .adjacent => return ← Query.inferAdjacent o.examples
     | some .pairCount => return ← Query.inferPairCount o.examples
+    | some .pairRun => return ← Query.inferPairRun o.examples
     | some .transition => return ← Query.inferTransition o.examples
     | some .fold => return ← Query.inferFold o.examples
     | some (.sumFilter values) => return ← Query.inferSum values o.examples

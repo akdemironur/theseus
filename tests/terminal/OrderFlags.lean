@@ -70,7 +70,7 @@ theorem three_insufficient (choose : List Operation → List Int) :
 
 #guard orderModes.length == 12 && separates orderQuestion 4 orderModes
 
-/-- The combined interview also admits counts and positions. Replay the
+/-- The combined interview also admits counts, positions and runs. Replay the
     actual policy for each intended operation, including nonbinary answers. -/
 private def selects (target : Operation) : Nat → List Operation → Bool
   | 0, options => options.length == 1
@@ -78,9 +78,10 @@ private def selects (target : Operation) : Nat → List Operation → Bool
     if options.length == 1 then true else
     let xs := neighborQuestion options
     let answer := target.answer xs 0
-    selects target n (options.filter (fun op => op.answer xs 0 == answer))
+    xs.length <= 3 && selects target n (options.filter (fun op => op.answer xs 0 == answer))
 
-#guard neighborModes.length == 30 && neighborModes.all fun op => selects op 4 neighborModes
+#guard neighborModes.length == 36 && neighborModes.all fun op => selects op 4 neighborModes
+-- Without a mixed triple, a run that starts late always looks like a prefix.
 #guard (neighborModes.map fun op =>
     [[], [0,0,0], [0,1,2], [2,1,0]].map (fun xs => op.answer xs 0)).eraseDups.length == 30
 

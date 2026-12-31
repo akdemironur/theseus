@@ -49,6 +49,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
   | .transition op => return CountWhere.transitions op xs key
   | .pairCount op => return CountWhere.pairCount op xs
+  | .pairRun op => return CountWhere.pairRun op xs
   | .adjacent op right => return CountWhere.adjacent op right xs
   | .order op every => return CountWhere.orderFlag op every xs
   | .indexWhere cs => return CountWhere.indexAnswer cs xs key
@@ -192,16 +193,22 @@ def inferTransition (file : Option String) : IO Json :=
 def inferPairCount (file : Option String) : IO Json :=
   inferNamed file "--infer-pair-count" pairCountModes (fun _ => (pairCountProbe, 0))
 
+def inferPairRun (file : Option String) : IO Json :=
+  inferNamed file "--infer-pair-run" pairRunModes (fun _ => (pairRunProbe, 0))
+
 def inferAdjacent (file : Option String) : IO Json :=
   inferNamed file "--infer-adjacent" adjacentModes (fun left => (adjacentQuestion left, 0))
 
 def inferOrder (file : Option String) : IO Json :=
   inferNamed file "--infer-order" orderModes (fun left => (orderQuestion left, 0))
 
-/-- Two equal steps distinguish a count of two from a bit and from a
-    missing index of three. Empty input distinguishes the quantifiers. -/
+/-- Three uniform triples leave at most two possibilities. Empty input
+    separates quantifiers. A failure followed by a hit distinguishes a
+    maximal prefix from a run that can start later. -/
 def neighborQuestion (options : List Operation) : List Int :=
-  bestProbe options [[], [0,0,0], [0,1,2], [2,1,0]]
+  let uniform := bestProbe options [[0,0,0], [0,1,2], [2,1,0]]
+  if (options.map (·.answer uniform 0)).eraseDups.length > 1 then uniform
+  else bestProbe options [[], [0,0,1], [0,0,-1], [0,1,1], [1,0,0]]
 
 def inferNeighbors (file : Option String) : IO Json :=
   inferNamed file "--infer-neighbors" neighborModes (fun left => (neighborQuestion left, 0))
@@ -462,7 +469,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ =>
+    | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row

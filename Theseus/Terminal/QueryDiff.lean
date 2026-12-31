@@ -37,6 +37,7 @@ private inductive ReturnClass where
   | indexWhere
   | transition
   | pairCount
+  | pairRun
   | adjacent
   | order
   deriving BEq
@@ -52,13 +53,14 @@ private def comparisonClass : Operation → ReturnClass
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
   | .transition _ => .transition
   | .pairCount _ => .pairCount
+  | .pairRun _ => .pairRun
   | .adjacent .. => .adjacent
   | .order .. => .order
 
 -- Every admitted filtered sum has signed inputs and a valid length.
 private def admitsAllSigned : Operation → Bool
   | .named k => !k.sorted
-  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ => true
+  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => true
   | _ => false
 
 /-- An inversion separates sorted and unsorted domains. A key just
