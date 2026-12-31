@@ -59,11 +59,20 @@ the common domain. The SDK test adds 16 comparisons between each name
 and its corresponding filter in both directions, plus two comparisons
 with the sensor filter that require both kinds of witness.
 
+The same scan can have several equivalent predicate spellings. For all
+five scans, `scan_no_mismatch_iff` characterizes agreement on signed
+32-bit elements and keys. On one element, each scan reports different
+results for a hit and a miss. This recovers agreement of the predicates
+on every element, including every reversed prefix used by longest-run
+search. Use `int32Aliases` to review a representative when the remaining
+choices use the same scan. Preserve the original spec and lock.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation
    outputs. Run `theseus spec --examples cases.json --json` for a query.
-   If a question remains, answer from the requirement. Leave genuinely
+   For an unknown scan and predicate, use `--infer-scan '[0]'` with the
+   relevant literal thresholds. If a question remains, answer from the requirement. Leave genuinely
    unknown intent open.
 2. Use `theseus start --target NAME --function SIGNATURE --tu FILE --preview --json`
    with the chosen `--contract` or `--examples` when applicable. Inspect
@@ -234,6 +243,25 @@ The [example test](../tests/terminal/shrink.py) deletes the original
 examples file after locking. The default `counterexample` search misses a change that
 only affects key 42. [Searching the reviewed examples](QueryContracts.md#shrink-a-reviewed-example)
 reduces a five-element case to one element and checks the smaller claim.
+
+## Learn an operation from event sequences
+
+A single-element example cannot distinguish first-match position from
+distance since the last match. Keep the key fixed and reverse a mixed
+pair. To distinguish a count from a longest run, use a hit, a miss and
+another hit. The [interview regression](../tests/terminal/infer_scan.py)
+compares all combinations of five scan operations and up to 465 filters
+with an independent Python implementation. It checks every answer
+group in the proposed question.
+
+The [search test](../tests/terminal/search.py) covers a short-circuit
+guard, a resettable counter and an exclusive endpoint. It packs the
+endpoint query, changes `i + 1` to `i`, replays a refutation and compiles
+the native regression. The [longest-run test](../tests/terminal/longest_run.py)
+drops the reset between runs. The resulting count still passes every
+input of length at most two. The reviewed predicate supplies a
+three-element counterexample. A second check passes the inferred
+arguments directly to the [CMake example](../examples/terminal/streaks).
 
 ## Beyond the eight named queries
 

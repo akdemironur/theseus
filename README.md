@@ -63,8 +63,20 @@ sdk=$(dirname "$(dirname "$(command -v theseus)")")
 python3 "$sdk/examples/terminal/readings/demo.py" my-first-proof
 ```
 
-For a count or binary search in an existing Clang 22 build, a single
-command can [generate the Lean spec and proof](docs/QueryContracts.md).
+For unsorted data, Theseus can [infer the operation and its predicate](docs/QueryContracts.md#infer-both-the-operation-and-the-filter)
+from examples. It compares counts, first matches, last endpoints, trailing
+misses and longest uninterrupted runs. Try the [sensor example](examples/terminal/streaks)
+without a build.
+
+```bash
+theseus spec --infer-scan '[0]' --examples examples/terminal/streaks/cases.json
+```
+
+The examples pick the longest run of readings from zero through the
+limit. See [how to prove it and catch a missing reset](docs/QueryContracts.md#prove-the-longest-stretch-of-valid-readings).
+
+In an existing Clang 22 build, one command can
+[generate the Lean spec and proof](docs/QueryContracts.md) for a supported query.
 The C++ stays unchanged. Try it with [search.cpp](examples/terminal/search/search.cpp)
 after exporting the compilation database.
 
