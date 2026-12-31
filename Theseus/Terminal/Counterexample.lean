@@ -225,11 +225,7 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
       old.query.op.indexWhere? old.query.keyed
     | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
   let certificate ← certify p negative (Refutation.proof opts.fuel old.query.keyed) timeout dir
-  let witness := obj [("xs", toJson xs), ("key", toJson key), ("expected", toJson expected),
-    ("observed", toJson observed)]
-  return certificate.mergeObj (status "refuted" [("witness",witness),
-    ("regression_cpp",js (old.query.regression xs key expected)),
-    ("message",js s!"On {xs} with key {key}, the model returned {observed}. Expected {expected}.")])
+  return certificate.mergeObj (old.query.refuted xs key expected observed)
 
 private def requireNew (dir : FilePath) : IO Unit := do
   if ← dir.pathExists then reject "invalid_input" s!"Choose a new --out directory. {dir} already exists."

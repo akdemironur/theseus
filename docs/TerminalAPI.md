@@ -101,6 +101,12 @@ on generation. Each row names a supplied `sample`, the right endpoint
 `lemma`. Indices start at zero. A sample that passes the whole check
 has no row. These are predictions until the proof checks.
 
+On `inconsistent`, a prediction can carry `firstViolation` with
+`index`, `previous` and `current`. On a refutation or replay, the
+same field can appear beside `witness`. It explains the reviewed order
+predicate on that input, and is absent if the input satisfies the order.
+It is derived from the input and carries no sample or lemma identifier.
+
 [`spec --infer-adjacent`](QueryContracts.md#find-the-first-matching-pair)
 selects among twelve searches over neighboring elements. Examples use
 `xs` and `expected`. Answer `question.xs` from the requirement.

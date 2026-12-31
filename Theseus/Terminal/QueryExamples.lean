@@ -106,10 +106,10 @@ private def overflow? (op : Operation) (row : Sample) : Option Json := do
     acc := value
   none
 
-private def withOverflow (description : Json) (detail : Option Json) : Json :=
-  match detail with
+private def explainPrediction (op : Operation) (row : Sample) (description : Json) : Json :=
+  match overflow? op row with
   | some value => description.setObjVal! "overflow" value
-  | none => description
+  | none => op.explainInput row.xs description
 
 private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do
   if op.arithmetic?.isNone && op.sumWhere?.isNone then return base
@@ -121,13 +121,13 @@ private def withExclusions (op : Operation) (samples : List Sample) (base : Json
 
 private def matching {α : Type} (name : α → String) (answer : α → List Int → Int → Option Int)
     (options : List α) (samples : List Sample)
-    (detail : α → Sample → Option Json := fun _ _ => none) : IO (List α) := do
+    (detail : α → Sample → Json → Json := fun _ _ => id) : IO (List α) := do
   let mut left := options
   for (row,i) in samples.zipIdx do
     let matchesRow := left.filter fun k => answer k row.xs row.key == row.expected
     if matchesRow.isEmpty then
-      let predictions := left.map fun k => withOverflow
-        (obj [("name",js (name k)),("expected",toJson (answer k row.xs row.key))]) (detail k row)
+      let predictions := left.map fun k => detail k row
+        (obj [("name",js (name k)),("expected",toJson (answer k row.xs row.key))])
       reject "inconsistent" s!"Example {i} rules out every remaining contract. Check the examples or write a custom spec."
         [("index",toJson i),("predictions",toJson predictions),("expected",toJson row.expected)]
     left := matchesRow
@@ -164,7 +164,7 @@ private def inferNamed (file : Option String) (flag : String) (modes : List Oper
     (probe : List Operation → List Int × Int) : IO Json := do
   let keyed := modes.any (·.requiresKey)
   let samples ← readSamples file (modes.any (·.signed)) (!keyed)
-  let options ← matching Operation.name Operation.answer modes samples overflow?
+  let options ← matching Operation.name Operation.answer modes samples explainPrediction
   let base := status "suggestions" [("examples",toJson samples.length),
     ("considered",toJson modes.length), ("candidates",toJson (options.map Operation.name))]
   if let [chosen] := options then
@@ -219,8 +219,8 @@ private def checkExplicit (op : Operation) (samples : List Sample) : IO Unit := 
     if row.expected != predicted then
       reject "inconsistent" s!"Example {i} disagrees with {op.name}"
         [("index",toJson i), ("expected",toJson row.expected),
-         ("predictions",.arr #[withOverflow (obj [("name",js op.name),("result",toJson predicted)])
-           (overflow? op row)])]
+         ("predictions",.arr #[explainPrediction op row
+           (obj [("name",js op.name),("result",toJson predicted)])])]
 
 private inductive FilterMode where
   | scan (mode : Scan)

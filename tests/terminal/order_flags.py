@@ -60,6 +60,18 @@ def exercise(root, exe):
 
     visit(OPS, [])
     assert choices.keys() == OPS.keys()
+    # Inconsistent examples can identify the exact pair before any import.
+    bad = dict(xs=[2, 2, 1, -1], expected=1)
+    cases.write_text(json.dumps([bad]))
+    mistake = cli("spec", "--contract", "is-sorted", *examples, expect="inconsistent", code=1)
+    pair = dict(index=2, previous=2, current=1)
+    assert mistake["predictions"] == [dict(name="is-sorted", result=0, firstViolation=pair)]
+    cases.write_text(json.dumps([dict(xs=[], expected=1), dict(xs=[0, 0], expected=1),
+                                 dict(xs=[0, 1], expected=1), bad]))
+    mistake = cli("spec", "--infer-order", *examples, expect="inconsistent", code=1)
+    assert mistake["index"] == 3
+    assert mistake["predictions"] == [dict(name="is-sorted", expected=0, firstViolation=pair)]
+
     # Sortedness and the first-inversion endpoint should explain the same pair.
     # Two inversions in one slice exercise the first-hit guarantee.
     inputs = [[], [4], [1, 1], [2, 2, 1, -1], [-1, -2], [1, 2]]
@@ -113,6 +125,9 @@ def exercise(root, exe):
     trusted = cli("trust", *approved, expect="verified")
     assert trusted["lock"] == digest and trusted["trust"]["replay"] == "empty-kernel"
 
+    archive, bundle = root / "order.json", root / "refuted"
+    cli("pack-query", *approved, "--out", archive, expect="packed")
+
     # A stride of two skips the only inversion in [1, 1, 0].
     guard = "int is_sorted(const int *p, int n) {\n    for (int i = 1; i < n; ++i)"
     assert original.count(guard) == 1
@@ -123,12 +138,21 @@ def exercise(root, exe):
 
     edited = original.replace(guard, guard.replace("i < n", "i < n - 1"))
     source.write_text(edited)
-    result = cli("check-change", *approved, "--from-boundaries", expect="refuted", code=1)
+    result = cli("check-change", *approved, "--from-boundaries", "--out", bundle, expect="refuted", code=1)
     assert result["search"] == "boundaries" and result["reviewedLock"] == digest != result["lock"]
     assert result["trust"]["replay"] == "empty-kernel"
     witness = result["witness"]
     x, y = witness["xs"]
     assert x > y and witness["expected"] == 0 and witness["observed"] == 1
+    assert result["firstViolation"] == dict(index=1, previous=x, current=y)
+    assert "with key" not in result["message"]
+    source.rename(root / "moved.cpp")
+    replay = cli("replay-query", "--from-query", archive, "--expect-lock", digest, "--bundle", bundle,
+                 "--expect-bundle-lock", result["lock"], expect="refuted", code=1)
+    assert replay["scope"] == "archived-model" and replay["trust"]["replay"] == "empty-kernel"
+    for field in ["firstViolation", "witness", "regression_cpp", "reviewedLock", "lock"]:
+        assert result[field] == replay[field]
+    assert "with key" not in replay["message"]
     alias = "\nconstexpr auto lower_bound = is_sorted;\n"
     check_regression(compiler, result["regression_cpp"], original + alias, edited + alias)
 

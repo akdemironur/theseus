@@ -94,6 +94,8 @@ for one requiring some pair. `is-sorted` accepts ties. Its generated
 `Audit.checkOrder` relates the return to `xs.Pairwise (· ≤ ·)`.
 For a failing sample, read `firstViolations` to locate the first offending
 pair. Open the named lemma and `Audit.sortedPrefix` in the checked proof.
+For an inconsistent example, inspect `predictions[].firstViolation`.
+On refutation, use the top-level `firstViolation` when present.
 On `[1,2,1]`, `has-repeat` returns 0 because only adjacent pairs count.
 
 To count pairs within a batch, use `theseus spec --infer-pair-count --json`.

@@ -565,6 +565,15 @@ After `start` and a successful `check`, inspect these facts in `Proof.lean`.
 - `Audit.whole` relates an entirely ordered list to a full-length prefix.
   For a flag, `Audit.accepted` proves that this is precisely when it returns 1.
 
+If the examples conflict with the chosen contract, inspect the
+`firstViolation` inside each prediction. For example, claiming that
+`[2,2,1,-1]` is sorted produces a predicted result of 0 and the same
+pair at index 2 before any files are generated. A refutation also
+reports the pair if its input violates the reviewed relation.
+Replaying the archive reconstructs the explanation from that input.
+An edited implementation can reject a valid input. In that case
+there is no violating pair to report.
+
 This works for nondecreasing and nonincreasing order, both strict variants
 and equality. The latter compares `is-constant` with `first-change`.
 For example, the SDK function `first_change` returns 2 on `[7,7,-1]`.

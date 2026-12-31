@@ -229,10 +229,22 @@ private structure Violation where
   previous : Int
   current : Int
 
+private def violation? (op : CountWhere.Op) (xs : List Int) (sample : Nat) : Option Violation := do
+  let i := CountWhere.adjacent op.complement true xs
+  return ⟨sample, xs, i, ← xs[i-1]?, ← xs[i]?⟩
+
 private def violations (op : CountWhere.Op) (samples : List Sample) : List Violation :=
-  samples.zipIdx.filterMap fun (row, sample) => do
-    let i := CountWhere.adjacent op.complement true row.xs
-    return ⟨sample, row.xs, i, ← row.xs[i-1]?, ← row.xs[i]?⟩
+  samples.zipIdx.filterMap fun (row, i) => violation? op row.xs i
+
+private def Violation.detail (v : Violation) : Json :=
+  obj [("index",toJson v.index), ("previous",toJson v.previous), ("current",toJson v.current)]
+
+/-- Diagnostics describe the contract on the given input. Only a
+    generated example gets a sample number and a named proof. -/
+def Operation.explainInput (op : Operation) (xs : List Int) (base : Json) : Json := Id.run do
+  let some (relation, _) := op.orderAudit? | return base
+  let some v := violation? relation xs 0 | return base
+  return base.setObjVal! "firstViolation" v.detail
 
 private def Violation.name (v : Violation) := s!"Audit.violation{v.sample}"
 
@@ -252,8 +264,7 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
 def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
   let some (op, _) := intent.op.orderAudit? | return base
   let rows := (violations op intent.samples).map fun v =>
-    obj [("sample",toJson v.sample), ("index",toJson v.index), ("previous",toJson v.previous),
-      ("current",toJson v.current), ("lemma",js v.name)]
+    v.detail.mergeObj (obj [("sample",toJson v.sample), ("lemma",js v.name)])
   return base.setObjVal! "firstViolations" (toJson rows)
 
 /-- Record the author's examples as checked facts about this exact spec.
@@ -431,6 +442,18 @@ def Reviewed.regression (query : Reviewed) (xs : List Int) (key expected : Int) 
   "inline bool theseus_regression(int (*query)(" ++ String.intercalate ", " types ++ ")) {\n" ++
   "    const int xs[] = {" ++ data ++ "};\n" ++
   "    return query(" ++ String.intercalate ", " actuals ++ ") == " ++ toString expected ++ ";\n}\n"
+
+/-- Use the reviewed declaration order for both live and replayed
+    counterexamples. An unused logical key is absent from the C++ call. -/
+def Reviewed.refuted (query : Reviewed) (xs : List Int) (key expected observed : Int)
+    (archived : Bool := false) : Json :=
+  let witness := obj [("xs",toJson xs), ("key",toJson key), ("expected",toJson expected),
+    ("observed",toJson observed)]
+  let input := if query.keyed then s!"{xs} with key {key}" else toString xs
+  let model := if archived then "archived model" else "model"
+  query.op.explainInput xs <| status "refuted" [("witness",witness),
+    ("regression_cpp",js (query.regression xs key expected)),
+    ("message",js s!"On {input}, the {model} returned {observed}. Expected {expected}.")]
 
 def checkSignature (decl : Json) : IO Unit := do
   let types := (rows decl "parameters").toList.map fun p => str p "type"

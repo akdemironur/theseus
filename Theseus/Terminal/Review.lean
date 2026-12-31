@@ -116,11 +116,7 @@ def replayQuery (rt : Runtime) (path : FilePath) (digest : String)
           old.query.op.signed old.query.op.arithmetic? old.query.op.sumWhere? old.query.op.flag?
           old.query.op.indexWhere? old.query.keyed
         | reject "rejected" "The bundle proves neither this reviewed statement nor its generated refutation"
-      let witness := obj [("xs",toJson xs), ("key",toJson key), ("expected",toJson expected),
-        ("observed",toJson observed)]
-      pure <| status "refuted" [("witness",witness),
-        ("regression_cpp",js (old.query.regression xs key expected)),
-        ("message",js s!"On {xs} with key {key}, the archived model returned {observed}. Expected {expected}.")]
+      pure <| old.query.refuted xs key expected observed (archived := true)
   let trust ← replaySources rt lock code spec approved timeout proof
   old.checkCurrent path
   let unchanged ← try
