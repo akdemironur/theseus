@@ -90,6 +90,12 @@ theorem argIndexInside (xs : List Int) (better : Int → Int → Bool) {i : Nat}
   have size := List.length_take_of_le (Nat.le_of_lt inside)
   simpa only [size] using argIndexLt (xs.take i) better (by omega)
 
+private theorem headOfPrefix (xs : List Int) {i : Nat} (positive : 1 ≤ i) :
+    (xs.take (i+1)).headD 0 = (xs.take i).headD 0 := by
+  cases i with
+  | zero => contradiction
+  | succ => cases xs <;> rfl
+
 theorem argIndexStep (xs : List Int) (better : Int → Int → Bool) {i : Nat}
     (positive : 1 ≤ i) (inside : i < xs.length) :
     argIndex (xs.take (i+1)) better =
@@ -99,12 +105,8 @@ theorem argIndexStep (xs : List Int) (better : Int → Int → Bool) {i : Nat}
   have size := List.length_take_of_le (Nat.le_of_lt inside)
   have value := (List.mem_zipIdx' (argEntryMem (xs.take i) better (by omega))).2
   rw [List.getElem_take] at value
-  have head : (xs.take (i+1)).headD 0 = (xs.take i).headD 0 := by
-    cases i with
-    | zero => contradiction
-    | succ => cases xs <;> rfl
   unfold argIndex
-  rw [head, List.take_succ_eq_append_getElem inside, List.zipIdx_append, List.zipIdx_singleton,
+  rw [headOfPrefix xs positive, List.take_succ_eq_append_getElem inside, List.zipIdx_append, List.zipIdx_singleton,
     size, Nat.zero_add, List.foldl_append, List.foldl_cons, List.foldl_nil, value]
   split <;> rfl
 
@@ -157,5 +159,71 @@ theorem argIndex_spec (xs : List Int) (better : Int → Int → Bool)
   rw [List.take_length] at all
   obtain ⟨hi, best⟩ := all
   exact ⟨hi, fun j hj => best j hj hj⟩
+
+/-- A nonempty consumed prefix already fixes the seed for every later step. -/
+theorem headFoldStep (xs : List Int) (op : Int → Int → Int) {i : Nat}
+    (positive : 1 ≤ i) (inside : i < xs.length) :
+    (xs.take (i+1)).foldl op ((xs.take (i+1)).headD 0) =
+      op ((xs.take i).foldl op ((xs.take i).headD 0)) xs[i] := by
+  rw [headOfPrefix xs positive, foldStep xs op _ inside]
+
+theorem headMinStart (xs : List Int) (h : 0 < xs.length) :
+    (xs.take 1).foldl min ((xs.take 1).headD 0) = xs[0] := by
+  rw [List.take_succ_eq_append_getElem h]
+  simp
+
+theorem headMaxStart (xs : List Int) (h : 0 < xs.length) :
+    (xs.take 1).foldl max ((xs.take 1).headD 0) = xs[0] := by
+  rw [List.take_succ_eq_append_getElem h]
+  simp
+
+private theorem headSeedMem (xs : List Int) (h : 0 < xs.length) : xs.headD 0 ∈ xs := by
+  cases xs with
+  | nil => contradiction
+  | cons => exact List.mem_cons_self
+
+theorem headMin_spec (xs : List Int) (h : 0 < xs.length) :
+    xs.foldl min (xs.headD 0) ∈ xs ∧ ∀ x ∈ xs, xs.foldl min (xs.headD 0) ≤ x := by
+  have mem := headSeedMem xs h
+  rw [List.foldl_min_eq_min (List.ne_nil_of_mem mem), Int.min_eq_right (List.min_le_of_mem mem)]
+  exact ⟨List.min_mem _, fun _ hx => List.min_le_of_mem hx⟩
+
+theorem headMax_spec (xs : List Int) (h : 0 < xs.length) :
+    xs.foldl max (xs.headD 0) ∈ xs ∧ ∀ x ∈ xs, x ≤ xs.foldl max (xs.headD 0) := by
+  have mem := headSeedMem xs h
+  rw [List.foldl_max_eq_max (List.ne_nil_of_mem mem), Int.max_eq_right (List.le_max_of_mem mem)]
+  exact ⟨List.max_mem _, fun _ hx => List.le_max_of_mem hx⟩
+
+theorem headMinFits (xs : List Int) (h : 0 < xs.length) (items : ∀ x ∈ xs, Fits x) :
+    Fits (xs.foldl min (xs.headD 0)) :=
+  items _ (headMin_spec xs h).1
+
+theorem headMaxFits (xs : List Int) (h : 0 < xs.length) (items : ∀ x ∈ xs, Fits x) :
+    Fits (xs.foldl max (xs.headD 0)) :=
+  items _ (headMax_spec xs h).1
+
+/-- Both ways of resolving ties select the same minimum value. -/
+theorem headMin_argIndex (xs : List Int) (h : 0 < xs.length) (last : Bool) :
+    xs.foldl min (xs.headD 0) =
+      getElem xs (argIndex xs (fun x y => if last then decide (x ≤ y) else decide (x < y)))
+        (argIndexLt xs _ h) := by
+  obtain ⟨mem, lower⟩ := headMin_spec xs h
+  obtain ⟨i, hi, eq⟩ := List.getElem_of_mem mem
+  obtain ⟨_, best⟩ := argIndex_spec xs (fun x y => if last then decide (x ≤ y) else decide (x < y))
+    (fun x _ y _ => x ≤ y) (by intros; omega) (by intros; omega)
+    (by cases last <;> simp <;> intros <;> omega) (by cases last <;> simp <;> intros <;> omega) h
+  exact Int.le_antisymm (lower _ (List.getElem_mem _)) (eq ▸ best i hi)
+
+/-- Both ways of resolving ties select the same maximum value. -/
+theorem headMax_argIndex (xs : List Int) (h : 0 < xs.length) (last : Bool) :
+    xs.foldl max (xs.headD 0) =
+      getElem xs (argIndex xs (fun x y => if last then decide (x ≥ y) else decide (x > y)))
+        (argIndexLt xs _ h) := by
+  obtain ⟨mem, upper⟩ := headMax_spec xs h
+  obtain ⟨i, hi, eq⟩ := List.getElem_of_mem mem
+  obtain ⟨_, best⟩ := argIndex_spec xs (fun x y => if last then decide (x ≥ y) else decide (x > y))
+    (fun x _ y _ => y ≤ x) (by intros; omega) (by intros; omega)
+    (by cases last <;> simp <;> intros <;> omega) (by cases last <;> simp <;> intros <;> omega) h
+  exact Int.le_antisymm (eq ▸ best i hi) (upper _ (List.getElem_mem _))
 
 end Theseus.Framework.Buffer.Scalar
