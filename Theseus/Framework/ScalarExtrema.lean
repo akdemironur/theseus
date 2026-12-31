@@ -48,4 +48,114 @@ theorem foldMinFits (xs : List Int) (seed : Int) (initial : Fits seed) (items : 
     Fits (xs.foldl min seed) :=
   foldSelectFits min (by intro a b; rw [Int.min_def]; split <;> simp) xs seed initial items
 
+/-- Select a position by comparing each candidate to the current winner.
+    On empty input zero denotes the end. On a singleton either choice
+    in the first comparison selects position zero. -/
+def argIndex (xs : List Int) (better : Int → Int → Bool) : Nat :=
+  (xs.zipIdx.foldl (fun best entry => if better entry.1 best.1 then entry else best)
+    (xs.headD 0, 0)).2
+
+/-- The retained pair always comes from the view, so both the index
+    and the value at that index refer to the same element. -/
+private theorem argEntryMem (xs : List Int) (better : Int → Int → Bool)
+    (h : 0 < xs.length) :
+    xs.zipIdx.foldl (fun best entry => if better entry.1 best.1 then entry else best)
+      (xs.headD 0, 0) ∈ xs.zipIdx := by
+  apply List.foldlRecOn
+  · cases xs with
+    | nil => contradiction
+    | cons => exact List.mem_cons_self
+  · intro best hb entry he
+    split <;> assumption
+
+theorem argIndexLt (xs : List Int) (better : Int → Int → Bool) (h : 0 < xs.length) :
+    argIndex xs better < xs.length :=
+  List.snd_lt_of_mem_zipIdx (argEntryMem xs better h)
+
+theorem argIndexBound (xs : List Int) (better : Int → Int → Bool) :
+    argIndex xs better ≤ xs.length := by
+  cases xs with
+  | nil => exact Nat.le_refl _
+  | cons => exact Nat.le_of_lt (argIndexLt _ better (Nat.zero_lt_succ _))
+
+theorem argIndexStart (xs : List Int) (better : Int → Int → Bool) :
+    argIndex (xs.take 1) better = 0 := by
+  cases xs with
+  | nil => rfl
+  | cons x xs => simp [argIndex]
+
+theorem argIndexInside (xs : List Int) (better : Int → Int → Bool) {i : Nat}
+    (positive : 1 ≤ i) (inside : i < xs.length) :
+    argIndex (xs.take i) better < i := by
+  have size := List.length_take_of_le (Nat.le_of_lt inside)
+  simpa only [size] using argIndexLt (xs.take i) better (by omega)
+
+theorem argIndexStep (xs : List Int) (better : Int → Int → Bool) {i : Nat}
+    (positive : 1 ≤ i) (inside : i < xs.length) :
+    argIndex (xs.take (i+1)) better =
+      if better xs[i] (getElem xs (argIndex (xs.take i) better)
+        (Nat.lt_trans (argIndexInside xs better positive inside) inside))
+      then i else argIndex (xs.take i) better := by
+  have size := List.length_take_of_le (Nat.le_of_lt inside)
+  have value := (List.mem_zipIdx' (argEntryMem (xs.take i) better (by omega))).2
+  rw [List.getElem_take] at value
+  have head : (xs.take (i+1)).headD 0 = (xs.take i).headD 0 := by
+    cases i with
+    | zero => contradiction
+    | succ => cases xs <;> rfl
+  unfold argIndex
+  rw [head, List.take_succ_eq_append_getElem inside, List.zipIdx_append, List.zipIdx_singleton,
+    size, Nat.zero_add, List.foldl_append, List.foldl_cons, List.foldl_nil, value]
+  split <;> rfl
+
+/-- The winning entry precedes every entry under a relation that ranks
+    values and breaks ties by index. The comparison sees the new value
+    first. Its index is strictly greater than the incumbent's. -/
+theorem argIndex_spec (xs : List Int) (better : Int → Int → Bool)
+    (R : Int → Nat → Int → Nat → Prop)
+    (refl : ∀ x i, R x i x i)
+    (trans : ∀ x i y j z k, R x i y j → R y j z k → R x i z k)
+    (takeNew : ∀ x i y j, j < i → better x y = true → R x i y j)
+    (keepOld : ∀ x i y j, j < i → ¬ better x y = true → R y j x i)
+    (nonempty : 0 < xs.length) :
+    ∃ hi : argIndex xs better < xs.length, ∀ j (hj : j < xs.length),
+      R xs[argIndex xs better] (argIndex xs better) xs[j] j := by
+  let top (n i : Nat) := ∃ hi : i < xs.length, ∀ j, j < n → ∀ hj : j < xs.length,
+    R xs[i] i xs[j] j
+  have prefixBest (n : Nat) (pos : 0 < n) (le : n ≤ xs.length) :
+      top n (argIndex (xs.take n) better) := by
+    induction n with
+    | zero => omega
+    | succ i ih =>
+      by_cases first : i = 0
+      · subst i
+        rw [argIndexStart]
+        refine ⟨nonempty, ?_⟩
+        intro j lt _
+        have : j = 0 := by omega
+        subst j
+        exact refl _ _
+      have positive : 1 ≤ i := by omega
+      have inside : i < xs.length := le
+      obtain ⟨valid, best⟩ := ih positive (Nat.le_of_lt inside)
+      have earlier := argIndexInside xs better positive inside
+      rw [argIndexStep xs better positive inside]
+      split
+      · rename_i win
+        refine ⟨inside, ?_⟩
+        intro j lt hj
+        rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ lt) with rfl | before
+        · exact refl _ _
+        · exact trans _ _ _ _ _ _ (takeNew _ _ _ _ earlier win) (best j before hj)
+      · rename_i lose
+        refine ⟨valid, ?_⟩
+        intro j lt hj
+        rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ lt) with rfl | before
+        · exact keepOld _ _ _ _ earlier lose
+        · exact best j before hj
+  have all := prefixBest xs.length nonempty (Nat.le_refl _)
+  rw [List.take_length] at all
+  obtain ⟨hi, best⟩ := all
+  exact ⟨hi, fun j hj => best j hj hj⟩
+
 end Theseus.Framework.Buffer.Scalar
