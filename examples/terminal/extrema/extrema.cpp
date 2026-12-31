@@ -33,3 +33,22 @@ int argmax_first(int n, const int *p) {
     }
     return best;
 }
+
+// The caller must provide at least one element for either value query.
+int min_value(const int *p, int n) {
+    int best = p[0];
+    for (int i = 1; i < n; ++i) {
+        if (p[i] < best) best = p[i];
+    }
+    return best;
+}
+
+int max_value(int n, const int *p) {
+    int i = 1;
+    int best = p[0];
+    while (i < n) {
+        if (best < p[i]) best = p[i];
+        ++i;
+    }
+    return best;
+}

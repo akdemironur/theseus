@@ -70,7 +70,12 @@ operational contract on the selected program.
    slices of the original list.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
    the prefix update for a fold and shows that seeded minima and maxima
-   fit a signed integer when the seed and all elements fit. Ordered
+   fit a signed integer when the seed and all elements fit. For an
+   initial read of `p[0]`, the proof uses a nonempty premise and shows
+   that the value occurs in the input. A loop tracking the index itself
+   uses `argIndexInside` to establish the extra read at `p[best]`.
+   `argIndex_spec` proves optimality and the requested tie rule together.
+   Ordered
    addition and multiplication use the result of each prefix in `List.scanl` to check
    the intermediate arithmetic, including when later terms cancel.
    A conditional addition starts at zero. The planner proves the

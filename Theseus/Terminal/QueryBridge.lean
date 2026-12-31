@@ -3,6 +3,26 @@ import Theseus.Terminal.CountWhere
 /-! Keep the public query theorem on the execution model. The generated
 proof builds the automation's read-only view from the stated memory
 conditions, then projects its segment to all modeled executions. -/
+namespace Theseus.Terminal.Query
+
+inductive Extremum where
+  | minimum | maximum
+  deriving BEq
+
+def Extremum.value (op : Extremum) (xs : List Int) (seed : Int) : Int :=
+  match op with
+  | .minimum => xs.foldl min seed
+  | .maximum => xs.foldl max seed
+
+/-- A value selected from the elements needs a nonempty input.
+    The unused logical key plays no role in the signed domain. -/
+def Extremum.unseeded? (op : Extremum) (xs : List Int) : Option Int := do
+  let first ← xs.head?
+  guard (xs.length ≤ 2147483647 && xs.all fun x => -2147483648 ≤ x && x ≤ 2147483647)
+  return op.value xs first
+
+end Theseus.Terminal.Query
+
 namespace Theseus.Terminal.QueryBridge
 
 /-- The modeled argument stack follows the declaration order. The logical
@@ -65,8 +85,12 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (signed : Bool := false) (arithmetic : Option Arithmetic := none)
     (sumWhere : Option (List Query.CountWhere.Clause) := none)
     (flag : Option Flag := none)
-    (indexWhere : Option Index := none) (keyed : Bool := true) : Option String := do
-  if let some (kind, cs) := indexWhere then
+    (indexWhere : Option Index := none) (keyed : Bool := true)
+    (unseeded : Option Query.Extremum := none) : Option String := do
+  if let some kind := unseeded then
+    guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
+    guard (kind.unseeded? xs == some expected)
+  else if let some (kind, cs) := indexWhere then
     guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone)
     guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
     guard (expected == kind.answer cs xs key)
@@ -111,8 +135,8 @@ end App
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
     (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none)
-    (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true) :
-    Option (List Int × Int × Int × Int) := do
+    (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true)
+    (unseeded : Option Query.Extremum := none) : Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -122,7 +146,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed ==
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed unseeded ==
     some statement)
   return (xs, key, expected, observed)
 
@@ -155,11 +179,16 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 " ++ claim keyed
 
 def proof (signed : Bool := false) (flag : Option Flag := none)
-    (indexWhere : Option Index := none) (keyed : Bool := true) : String :=
+    (indexWhere : Option Index := none) (keyed : Bool := true)
+    (requiresNonempty : Bool := false) : String :=
   let empty := match indexWhere, flag with
     | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
     | none, some mode => toString (mode.answer [] 0)
     | none, none => "0"
+  let emptyProof := if requiresNonempty then
+      "theorem Audit.emptyExcluded (key : Int) : ¬ allowed [] key := by unfold allowed; decide"
+    else s!"theorem Audit.empty : ReturnsOn [] 0 {empty} :=
+  Audit.allCalls [] 0 (by unfold allowed; decide)"
   s!"
 theorem ready (xs : List Int) (key : Int) :
     callReady (Witness.caller xs) Witness.base xs key {invocationOrder keyed}
@@ -193,8 +222,7 @@ theorem Audit.allCalls (xs : List Int) (key : Int) (valid : allowed xs key) :
   exact (result.2.2 (Witness.caller xs) Witness.base xs key ⟨.int, .prvalue, \"query\"⟩
     [] [] {invocationOrder keyed} (arguments Witness.base xs key).reverse valid (ready xs key)).2.2
 
-theorem Audit.empty : ReturnsOn [] 0 {empty} :=
-  Audit.allCalls [] 0 (by unfold allowed; decide)
+{emptyProof}
 
 theorem Audit.duplicates : ReturnsOn [2, 2] 2 (objective [2, 2] 2) :=
   Audit.allCalls [2, 2] 2 (by unfold allowed; decide)

@@ -211,7 +211,7 @@ theorem headMin_argIndex (xs : List Int) (h : 0 < xs.length) (last : Bool) :
   obtain ⟨i, hi, eq⟩ := List.getElem_of_mem mem
   obtain ⟨_, best⟩ := argIndex_spec xs (fun x y => if last then decide (x ≤ y) else decide (x < y))
     (fun x _ y _ => x ≤ y) (by intros; omega) (by intros; omega)
-    (by cases last <;> simp <;> intros <;> omega) (by cases last <;> simp <;> intros <;> omega) h
+    (by cases last <;> simp; intros; omega) (by cases last <;> simp; intros; omega) h
   exact Int.le_antisymm (lower _ (List.getElem_mem _)) (eq ▸ best i hi)
 
 /-- Both ways of resolving ties select the same maximum value. -/
@@ -223,7 +223,7 @@ theorem headMax_argIndex (xs : List Int) (h : 0 < xs.length) (last : Bool) :
   obtain ⟨i, hi, eq⟩ := List.getElem_of_mem mem
   obtain ⟨_, best⟩ := argIndex_spec xs (fun x y => if last then decide (x ≥ y) else decide (x > y))
     (fun x _ y _ => y ≤ x) (by intros; omega) (by intros; omega)
-    (by cases last <;> simp <;> intros <;> omega) (by cases last <;> simp <;> intros <;> omega) h
+    (by cases last <;> simp; intros; omega) (by cases last <;> simp; intros; omega) h
   exact Int.le_antisymm (eq ▸ best i hi) (upper _ (List.getElem_mem _))
 
 end Theseus.Framework.Buffer.Scalar

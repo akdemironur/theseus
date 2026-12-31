@@ -49,4 +49,33 @@ theorem arg_question_minimal (xs : List Int) (key : Int)
     rcases member with rfl | rfl | rfl | rfl <;> exact valid _
   simpa [argExtrema, positions] using separates.length_le_of_subset subset
 
+#guard extrema.map Operation.name ==
+  ["argmin-first", "argmin-last", "argmax-first", "argmax-last", "min-value", "max-value"]
+
+theorem extremum_question_separates :
+    let answers := extrema.map fun op => op.answer extremumProbe 0
+    answers.Nodup ∧ answers = [some 0, some 2, some 1, some 3, some (-2), some 4] := by
+  decide
+
+theorem extremum_question_minimal (xs : List Int) (key : Int)
+    (separates : (extrema.map fun op => op.answer xs key).Nodup) :
+    4 ≤ xs.length := by
+  rw [extrema, List.map_append] at separates
+  exact arg_question_minimal xs key (List.nodup_append.mp separates).1
+
+/-- The mathematical default for an empty fold cannot escape into the
+    interview as an admitted result. The logical key is irrelevant. -/
+example (kind : Extremum) (key : Int) : (Operation.unseeded kind).answer [] key = none := rfl
+
+theorem unseeded_answer (kind : Extremum) (xs : List Int) (key : Int) (h : 0 < xs.length)
+    (bound : xs.length ≤ 2147483647) (items : ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) :
+    (Operation.unseeded kind).answer xs key = some (kind.value xs (xs.headD 0)) := by
+  cases xs with
+  | nil => contradiction
+  | cons x xs =>
+    have good : (x :: xs).all (fun y => -2147483648 ≤ y && y ≤ 2147483647) = true := by
+      simpa only [List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] using items
+    simp at bound
+    simp [Operation.answer, Extremum.unseeded?, good, bound, guard]
+
 end Theseus.Terminal.Query.ArgExtrema

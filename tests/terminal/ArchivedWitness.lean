@@ -51,6 +51,18 @@ private def unkeyedRoundTrip (values : String) : Bool := Id.run do
 #guard !Query.generatedSpec (Query.renderSpec ⟨.indexWhere [⟨.lt, .key⟩], []⟩ 3 ".num xs.length, .ptr a")
 #guard !Query.generatedSpec (Query.renderSpec ⟨.countWhere [⟨.lt, .literal 0⟩], []⟩ 3 ".ptr a, .ptr a")
 
+private def withoutSeed :=
+  Query.renderSpec ⟨.unseeded .minimum, []⟩ 4 ".ptr a, .num xs.length"
+
+private def minimumStatement (xs : List Int) (expected : Int) :=
+  refutation? withoutSeed "min" xs 0 expected 3 true (keyed := false) (unseeded := some .minimum)
+
+#guard minimumStatement [] 0 == none
+#guard minimumStatement [4, 7] 0 == none
+#guard minimumStatement [4, 7] 7 == none
+#guard witness? withoutSeed "min" ((minimumStatement [4, 7] 4).getD "") true
+  (keyed := false) (unseeded := some .minimum) == some ([4, 7], 0, 4, 3)
+
 private def folded (op : String) : String :=
   s!"def objective (xs : List Int) (key : Int) : Int := xs.foldl {op} key\n" ++
     spec 5 ".ptr a, .num xs.length, .num key" ++ "\nend App\n"

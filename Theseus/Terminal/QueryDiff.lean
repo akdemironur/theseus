@@ -39,6 +39,7 @@ private inductive ReturnClass where
   | pairCount
   | pairRun
   | argExtremum
+  | unseeded
   | adjacent
   | order
   deriving BEq
@@ -56,6 +57,7 @@ private def comparisonClass : Operation → ReturnClass
   | .pairCount _ => .pairCount
   | .pairRun _ => .pairRun
   | .argExtremum _ => .argExtremum
+  | .unseeded _ => .unseeded
   | .adjacent .. => .adjacent
   | .order .. => .order
 
@@ -76,8 +78,11 @@ private def domainChanges (before after : Operation) : String × Json × Json :=
     if CountWhere.sameSum a b then return ("same", .null, .null)
   let filtered := before.sumWhere?.isSome || after.sumWhere?.isSome
   let extra := if filtered then before.orderProbes ++ after.orderProbes else []
+  -- A nonempty extremum ignores the logical key but excludes the empty slice.
+  let nonempty := if before.unseeded?.isSome || after.unseeded?.isSome then
+      [([],0),([1],2147483648)] else []
   let probes : List (List Int × Int) :=
-    [([1,0],0), ([],2147483648), ([1],2147483647), ([2],1073741824)] ++ extra
+    nonempty ++ [([1,0],0), ([],2147483648), ([1],2147483647), ([2],1073741824)] ++ extra
   let lost := probes.find? fun (xs,k) => (before.answer xs k).isSome && (after.answer xs k).isNone
   let gained := probes.find? fun (xs,k) => (before.answer xs k).isNone && (after.answer xs k).isSome
   let report := fun (p : List Int × Int) => observation before after p.1 p.2

@@ -117,6 +117,13 @@ of the first element. On `[1,1]` with key 0, `count-rises` returns 1
 and `count-gt` returns 2. Confirm that the loop saves the current reading
 on both paths. See the SDK project `examples/terminal/transitions`.
 
+If a minimum or maximum might be a value or a position, use
+`theseus spec --infer-extremum --json`. On `[-2,4,-2,4]` the values
+are −2 and 4, outside the four possible indices. For `min-value` and
+`max-value`, check that the caller guarantees nonempty input before
+the first read. Record empty input with `expected: null` and check
+`Audit.emptyExcluded` and `Audit.atIndex`.
+
 For the position of a minimum or maximum, use
 `theseus spec --infer-arg-extremum --json`. Ask which index wins on
 `[0,1,0,1]`. Empty input returns the end position zero. Check

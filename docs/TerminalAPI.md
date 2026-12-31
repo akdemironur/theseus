@@ -80,6 +80,13 @@ roles. The suggested inputs include empty lists with nonzero seeds.
 These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
+[`spec --infer-extremum`](QueryContracts.md#choose-a-value-or-a-position)
+selects one of two unseeded values and four indices with a single
+answer on `[-2,4,-2,4]`. `min-value` and `max-value` are signed and
+require nonempty input. Use `expected: null` for the empty slice.
+Their generated proofs include `Audit.emptyExcluded`, `Audit.extremal`
+and `Audit.atIndex`. No key or seed is required.
+
 [`spec --infer-arg-extremum`](QueryContracts.md#locate-a-minimum-or-maximum)
 selects the first or last occurrence of a minimum or maximum. The question
 omits `key`. The answer to `[0,1,0,1]` identifies exactly one index contract.

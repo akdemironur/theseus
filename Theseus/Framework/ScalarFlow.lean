@@ -115,7 +115,10 @@ private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []
     if d.id.isEmpty || d.id == c.ptr || c.ints.contains d.id || (store.lookup d.id).isSome then
       throw s!"invalid local identifier {d.id}"
     let value := subst store (← scalar c store none (← threshold init))
-    if let .op .. := value then throw "expected a literal or a scalar copy as initializer"
+    if let .op .. := value then
+      -- A read of the first element still requires a proof of nonemptiness.
+      unless value == .op "[]" (.var c.ptr) (.lit 0) do
+        throw "expected a literal, a scalar copy or the first element as initializer"
     store := store ++ [(d.id,value)]
   return store
 

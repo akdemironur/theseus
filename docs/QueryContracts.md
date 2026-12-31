@@ -747,6 +747,49 @@ After [review and locking](#start-with-an-existing-project), delete
 works. The pair `[1,1]` with key 0 reveals the stale predecessor. The
 edited function returns 2 instead of 1.
 
+## Choose a value or a position
+
+Does a peak query return the highest reading or the time it occurred?
+For an integer slice, try
+
+```sh
+theseus spec --infer-extremum --json
+```
+
+The example `[-2,4,-2,4]` gives six distinct results. Both values lie
+outside the set of possible indices. Each occurs twice.
+
+| Answer | Contract | Meaning |
+| ---: | --- | --- |
+| −2 | `min-value` | Smallest value |
+| 4 | `max-value` | Largest value |
+| 0 | `argmin-first` | First minimum |
+| 2 | `argmin-last` | Last minimum |
+| 1 | `argmax-first` | First maximum |
+| 3 | `argmax-last` | Last maximum |
+
+The two value functions initialize their accumulator from `p[0]`.
+They require a nonempty slice of signed 32-bit values. Use
+`{"xs":[],"expected":null}` for this exclusion. Empty input with
+an expected result of 0 keeps the four position contracts instead.
+If the caller supplies an initial value, see [seeded extrema](#reduce-signed-values-with-a-seed).
+
+In the [extrema project](#locate-a-minimum-or-maximum), try
+
+```sh
+printf '%s\n' '[{"xs":[-2,4,-2,4],"expected":-2},{"xs":[],"expected":null}]' > minimum.json
+theseus spec --infer-extremum --examples minimum.json --json
+theseus start --target minimum --function min_value --contract min-value --examples minimum.json
+theseus check --target minimum
+```
+
+`Audit.emptyExcluded` records the excluded input. For every nonempty list,
+`Audit.extremal` proves that the selected **value** belongs to the input
+and is at most every element. `Audit.atIndex` relates the same value to
+the [first and last minimum positions](#locate-a-minimum-or-maximum).
+For `max-value` the order reverses. The execution guarantee still needs
+the declared length, element range and caller memory premises.
+
 ## Locate a minimum or maximum
 
 An event log can reach its peak more than once. Ask which position to

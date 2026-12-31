@@ -17,6 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
+    Use --infer-extremum to choose a minimum or maximum value or its position.
     Use --infer-arg-extremum for the first or last index of the minimum or maximum.
     Use --infer-neighbors to choose a pair position, count, longest run or 0/1 order check.
     Use --infer-order for 0/1 checks of ordering, repeats or changes between neighbors.
@@ -81,7 +82,7 @@ Read docs/Terminal.md for examples, the trust boundary and failure codes."
 inductive Inference where
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
-  | fold | argExtremum | transition | pairRun | pairCount | adjacent | order | neighbors
+  | fold | extremum | argExtremum | transition | pairRun | pairCount | adjacent | order | neighbors
 
 structure Options where
   target : Option String := none
@@ -151,6 +152,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
+  | "--infer-extremum" :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-extremum before choosing a result"
+    parse op {o with inference := some .extremum} xs
   | "--infer-arg-extremum" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-arg-extremum before choosing an index"
     parse op {o with inference := some .argExtremum} xs
@@ -273,7 +277,7 @@ private def options (op : String) (args : List String) : IO Options := do
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
-    "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum", "--infer-arg-extremum",
+    "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum", "--infer-extremum", "--infer-arg-extremum",
     "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
@@ -294,6 +298,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "spec" then
     match o.inference with
     | some (.filters values family) => return ← Query.inferFilters values o.examples family
+    | some .extremum => return ← Query.inferExtremum o.examples
     | some .argExtremum => return ← Query.inferArgExtremum o.examples
     | some .neighbors => return ← Query.inferNeighbors o.examples
     | some .order => return ← Query.inferOrder o.examples

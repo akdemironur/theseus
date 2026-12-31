@@ -103,6 +103,14 @@ private def Candidate.seeded (c : Candidate) : Bool :=
   c.fold && c.flow.hi == c.flow.len && c.streak.isNone && c.coordinates == [c.flow.lo] &&
     c.flow.locals.lookup c.flow.result == some (.var c.flow.arg)
 
+/-- An unseeded extremum takes the first element as its initial
+    accumulator. Its nonempty domain must justify that first read. -/
+private def Candidate.headFold (c : Candidate) : Bool :=
+  let p := c.flow
+  c.fold && p.hi == p.len && c.streak.isNone && c.coordinates == [p.lo] &&
+    p.locals.lookup p.lo == some (.lit 1) &&
+    p.locals.lookup p.result == some (.op "[]" (.var p.ptr) (.lit 0))
+
 /-- A zero-initialized total updated by adding the current element.
     Whether that addition is required is proved on each branch. -/
 private def Candidate.sumWhere (c : Candidate) : Bool :=
@@ -125,7 +133,7 @@ private def Candidate.lastIndex (c : Candidate) : Bool :=
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
   | some (.returns _ signedFallback) => signedFallback
-  | _ => c.seeded || c.sumWhere || c.lastIndex
+  | _ => c.seeded || c.headFold || c.sumWhere || c.lastIndex
 
 /-- A flag starts at zero or one and can only keep its value or
     switch to the other constant. Check the requested prefix law on
@@ -255,6 +263,7 @@ private def annotation (c : Candidate) : Except String String := do
   let l ← coord c p.lo
   let r ← number c "xs" (.var p.hi)
   let base := if c.pairCount || c.argIndex then "1 ≤ w ∧ w ≤ max 1 xs.length"
+    else if c.headFold then "1 ≤ w ∧ w ≤ xs.length"
     else if c.fold then l ++ " ≤ " ++ r
     else l ++ " ≤ objective xs key ∧ objective xs key ≤ " ++ r
   let valid := if p.hi == p.len then base else base ++ " ∧ " ++ r ++ " ≤ xs.length"
@@ -302,15 +311,16 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
   if c.sumWhere then return [step, "rw [advance]", "rfl"]
-  if c.seeded then
-    return [step, "unfold objective at *", "rw [foldStep _ _ _ inRange]",
+  if c.seeded || c.headFold then
+    return [step, "unfold objective at *",
+      if c.headFold then "rw [headFoldStep _ _ positive inRange]" else "rw [foldStep _ _ _ inRange]",
       "first",
       "  | rfl",
       "  | (rw [Int.max_eq_left (by omega)]; rfl)",
       "  | (rw [Int.max_eq_right (by omega)]; rfl)",
       "  | (rw [Int.min_eq_left (by omega)]; rfl)",
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
-      "  | fail \"seeded fold update disagrees with the path\""]
+      "  | fail \"fold update disagrees with the path\""]
   if c.streak.isSome then
     let setup := [step, "unfold objective at *", "try simp only [longestRun_eq] at *"]
     let pair := ["simp only [longestPairRun_eq, longestPairRun_pair_beq] at *"]
@@ -429,6 +439,8 @@ private def propagate (c : Candidate) : Except String (List String) := do
         l ++ " + (c.xs.length - " ++ r ++ ") := by",
       "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
       "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.headFold then
+    lines := lines ++ ["have positive : 1 ≤ w := valid.1"]
   else if c.argIndex then
     lines := lines ++ [
       "have positive : 1 ≤ w := valid.1",
@@ -551,6 +563,7 @@ private def proof (c : Candidate) : Except String String := do
     if c.argIndex then "  apply argIndexBound"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
+    else if c.headFold then "  first | exact headMinFits _ domain.2.1 domain.2.2 | exact headMaxFits _ domain.2.1 domain.2.2"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.flag then "  apply flagBound"
     else if c.pairCount then "  apply pairCountBound"
@@ -560,10 +573,14 @@ private def proof (c : Candidate) : Except String String := do
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
-    "cpp_scalar_body", if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
+    "cpp_scalar_body"] ++
+    (if c.headFold then ["have nonempty : 0 < c.xs.length := domain.2.1",
+      "have firstRead := List.getElem?_eq_getElem nonempty"] else []) ++ [
+    if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.argIndex then ["all_goals try solve | rw [argObjective, argIndexStart]; rfl"]
+     else if c.headFold then ["all_goals try solve | unfold objective; (first | rw [headMinStart _ nonempty] | rw [headMaxStart _ nonempty]); rfl"]
      else if c.pairCount then ["all_goals try solve | unfold objective; rw [pairCountStart]; rfl"]
      else if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
