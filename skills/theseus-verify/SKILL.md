@@ -44,12 +44,20 @@ Use `sumIntervals` to show a winning or overflowing interval for an example.
 The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 32 contracts. Add `expected` to each
+asks at most two questions across 34 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
 `comparison`, a `previous` reading, a prior `record`, a window `width` and a fold
 `seed` all use the same C++ parameter slot. Use `null` on an excluded call only when the
 requirement implies that restriction.
+
+For summed absolute differences, use `--infer-distance`. On `[-2,0]`
+from 1, 4 selects `sum-abs-deviation` against the fixed target and 5
+selects `total-variation` from the preceding reading. Check
+`Audit.batches` for the starting value of the next batch. Look for
+overflow in either subtraction or addition. With bounded readings,
+`Audit.boundedCall` needs a bound on length times the reading range.
+See [the motion example](../../docs/QueryContracts.md#measure-motion-or-deviation-from-a-target).
 
 For a fixed number of consecutive items, try `--infer-window`. On
 `[0,-1,0,4,0]` with width 2, the four sums are −1, −1, 4, 4.

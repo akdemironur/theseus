@@ -132,7 +132,7 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 32 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
+distinguish all 34 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
 records, balance extrema and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
 pair each reading with the best starting point available so far.
 The [test](../tests/terminal/excursions.py) independently enumerates all
@@ -144,6 +144,17 @@ queries, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
 The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.
+
+[Motion and deviation](QueryContracts.md#measure-motion-or-deviation-from-a-target)
+both add absolute differences. The fixed target gives the
+[L1 distance](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cityblock.html)
+to a constant sequence. For motion, prepend the previous reading,
+take [adjacent differences](https://eel.is/c++draft/adjacent.difference)
+and skip the copied initial value. Theseus verifies explicit loops for
+these computations. The [laws](../Theseus/Framework/ScalarDistance.lean)
+cover safe arithmetic and the change of reference at a batch boundary.
+[Lean checks](../tests/terminal/Interview.lean) the interview domain,
+the shortest distinguishing input and the two answers in the full set.
 
 The C++ draft's [slide view](https://eel.is/c++draft/range.slide.overview)
 defines the candidate intervals for a fixed width. Theseus adds a

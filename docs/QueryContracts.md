@@ -94,7 +94,7 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record, an initial balance or a window width.
-`theseus spec --infer-keyed --json` distinguishes **32 contracts with
+`theseus spec --infer-keyed --json` distinguishes **34 contracts with
 two questions**. The first input is unsorted, so both binary searches
 exclude it. At width 2 its four sums alternate between −1 and 4.
 Starting at 2 there are three rises, one new high and an eleven-unit
@@ -109,6 +109,8 @@ key excludes all window queries.
 | Count rises since the previous reading | 3 | 1 | `count-rises` | `previous` |
 | Largest rise over any ordered pair | 11 | 1 | `max-rise` | `previous` |
 | Largest drop over any ordered pair | 8 | 0 | `max-drop` | `previous` |
+| Total distance from the target | 18 | 2 | `sum-abs-deviation` | `comparison` |
+| Total motion from the previous reading | 30 | 1 | `total-variation` | `previous` |
 | Count new highs above the prior record | 1 | 1 | `record-high` | `record` |
 | Count new highs and ties | 1 | 4 | `record-high-or-tie` | `record` |
 | Add the readings to an initial balance | 4 | −8 | `seeded-sum` | `seed` |
@@ -1055,6 +1057,70 @@ Take the answer from the caller's requirement. A unique result includes
 The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
+
+## Measure motion or deviation from a target
+
+A motor controller logs position readings in batches. From position 1,
+the readings `[-2,0]` describe a move of 3 followed by a move of 2.
+The total travel is **5**. If 1 is the target position, the same
+readings have errors of 3 and 1. The total absolute deviation is **4**.
+
+The question from `theseus spec --infer-distance --json` uses exactly
+this input. Even in `--infer-keyed`, answering 5 selects
+`total-variation` and 4 selects `sum-abs-deviation`. One reading
+always gives the same answer under both policies.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/distance" my-motion
+cd my-motion
+theseus spec --infer-distance --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target motion --function total_variation --infer-keyed --examples cases.json
+theseus check --target motion
+```
+
+The [C++ loop](../examples/terminal/distance/distance.cpp) compares
+before subtracting. Its total starts at zero. Each term is nonnegative,
+so a bound on the final mathematical total also bounds every earlier
+total and every individual difference. The signed domain checks the
+length, readings, initial reference and final total. An empty input
+returns 0. A difference or sum above 2147483647 excludes the call.
+
+Inspect `exclusions` to locate the first unsafe operation. Starting at
+−1, the first reading −2147483648 contributes 2147483647. When the
+next reading is 0, travel fails on subtraction, 0 − (−2147483648).
+Deviation fails on addition, 2147483647 + 1. The mathematical totals
+can be computed even though the modeled calls are excluded.
+
+The generated proof includes reusable statements about the objective.
+
+* `Audit.batches` splits a sequence at any boundary. For motion,
+  carry the last position across batches. For deviation, keep the target.
+* `Audit.steady` characterizes a zero result. `Audit.shift` proves that
+  changing the coordinate origin for all values leaves the total unchanged.
+* `Audit.span` bounds the absolute gap between any two readings, including
+  the initial reference. `Audit.safe` characterizes the prefix sum bounds.
+
+### Prove a call for any batch of signed 16-bit readings
+
+With at most 32768 readings, every difference is at most 65535.
+Append this to `verification/motion/Proof.lean` and run
+`theseus check --target motion`.
+
+```lean
+example (xs : List Int) (key : Int) (length : xs.length ≤ 32768)
+    (readings : ∀ x ∈ key :: xs, -32768 ≤ x ∧ x ≤ 32767) :
+    App.ReturnsOn xs key (App.objective xs key) :=
+  App.Audit.boundedCall xs key (-32768) 32767 (by omega) (by decide)
+    readings (by omega)
+```
+
+The bound is sufficient. For a longer batch with little movement,
+`Audit.allCalls` still accepts a proof of the exact domain.
+The [regression test](../tests/terminal/distance.py) removes the
+assignment to `previous`. It checks and replays a return of 4 on
+the original two-reading example where 5 was required.
 
 ## Find the best fixed-width sum
 
