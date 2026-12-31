@@ -77,7 +77,7 @@ FAMILIES = {
 BASE_MODULES = "ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall".split()
 SCALAR_MODULES = BASE_MODULES + (
     "LoopSyntax ScalarFlow ScalarLaws ScalarSearch ScalarSuffix ScalarRunLength "
-    "ScalarExtrema ScalarSubarray ScalarExcursion ScalarWindow ScalarFor ScalarStops ScalarInfer"
+    "ScalarExtrema ScalarSubarray ScalarExcursion ScalarWindow ScalarDistance ScalarFor ScalarStops ScalarInfer"
 ).split()
 MUTABLE_MODULES = BASE_MODULES + "ScalarLaws MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer".split()
 
@@ -504,7 +504,7 @@ def inference_roles(name, case):
     if mutable:
         laws, entry, syntax, flow, arrays, vc, infer = rest
     else:
-        syntax, flow, laws, search, suffix, run_length, extrema, subarray, excursion, window, for_loop, stops, infer = rest
+        syntax, flow, laws, search, suffix, run_length, extrema, subarray, excursion, window, distance, for_loop, stops, infer = rest
     analysis = {syntax: ["Theseus.Syntax", "Lean.Elab.ConfigEval.Instances", "Lean.Meta.Reduce"],
                 flow: [syntax]}
     rules = {bind: ["Theseus.Framework.RangeFrame", "Theseus.Framework.Select", "Theseus.Logic.ReturnRules"],
@@ -517,8 +517,9 @@ def inference_roles(name, case):
     else:
         engine = {**analysis, **rules, laws: [call], search: [read], stops: [search, laws, call], suffix: [laws],
                   run_length: [suffix], extrema: [laws], subarray: [extrema], excursion: [extrema], window: [extrema],
+                  distance: [suffix],
                   for_loop: [read, "Theseus.Logic.Compound"],
-                  infer: [flow, laws, search, stops, suffix, run_length, extrema, subarray, excursion, window, for_loop]}
+                  infer: [flow, laws, search, stops, suffix, run_length, extrema, subarray, excursion, window, distance, for_loop]}
     for mod, deps in engine.items():
         same(graph[mod]["imports"], deps, mod + " inputs")
         path = mod.replace(".", "/") + ".lean"

@@ -78,6 +78,11 @@ operational contract on the selected program.
    An index query keeps that value as an additional local. The
    `windowIndexPrefixStep` law updates the signed start, beginning
    with −1 until a full window exists.
+   [ScalarDistance](../../../Theseus/Framework/ScalarDistance.lean)
+   covers sums of absolute differences. With a fixed target, every
+   term uses the key. For total variation, a separate local holds
+   the previous reading. Nonnegative increments allow the last total
+   to bound each subtraction as well as each partial sum.
    [ScalarExcursion](../../../Theseus/Framework/ScalarExcursion.lean)
    checks a largest rise or drop against every chronologically ordered
    pair of readings. A new low or high may bypass subtraction. For each

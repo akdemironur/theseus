@@ -8,6 +8,7 @@ import Theseus.Framework.ScalarExtrema
 import Theseus.Framework.ScalarSubarray
 import Theseus.Framework.ScalarExcursion
 import Theseus.Framework.ScalarWindow
+import Theseus.Framework.ScalarDistance
 import Theseus.Framework.ScalarFor
 
 /-! Infer read-only loop annotations from an imported definition and an
@@ -163,10 +164,24 @@ private def Candidate.lastIndex (c : Candidate) : Bool :=
     p.locals.lookup p.result == some (.lit (-1)) && p.paths.any fun q =>
       q.values.lookup p.result == some (.var p.lo)
 
+/-- A comparison-first absolute difference is an increment on either
+    side of the reference. The proof checks the sign on every path. -/
+private def addsDistance (p : Plan) (ref : String) : Bool :=
+  let x := Val.op "[]" (.var p.ptr) (.var p.lo)
+  let adds := fun a b => some (Val.op "+" (.var p.result) (.op "-" a b))
+  p.paths.any fun q =>
+    let result := q.values.lookup p.result
+    result == adds x (.var ref) || result == adds (.var ref) x
+
+private def Candidate.distance (c : Candidate) : Bool :=
+  let p := c.flow
+  c.fold && p.hi == p.len && !p.arg.isEmpty && c.coordinates == [p.lo] &&
+    p.locals.lookup p.result == some (.lit 0) && addsDistance p (c.previous.getD p.arg)
+
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
   | some (.returns _ signedFallback) => signedFallback
-  | _ => c.window.isSome || c.subarray.isSome || c.excursion.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
+  | _ => c.distance || c.window.isSome || c.subarray.isSome || c.excursion.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
 
 /-- A flag starts at zero or one and can only keep its value or
     switch to the other constant. Check the requested prefix law on
@@ -196,9 +211,9 @@ private def streak? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.any fun q => q.values.lookup id == next && q.values.lookup p.result == next)
   return id
 
-/-- A count of transitions starts with the caller's seed as the
+/-- A transition count or total variation starts with the caller's
     previous value. Propose the last consumed element for this local,
-    then check the assignment on both hits and misses. -/
+    then check the assignment on every path. -/
 private def previous? (p : Plan) (fields : List String) : Option String := do
   guard (p.hi == p.len && p.locals.lookup p.result == some (.lit 0))
   let [id] := fields.erase p.lo | none
@@ -206,7 +221,7 @@ private def previous? (p : Plan) (fields : List String) : Option String := do
   let current := some (Val.op "[]" (.var p.ptr) (.var p.lo))
   guard (p.paths.any fun q => q.values.lookup id == current)
   let next := some (Val.op "+" (.var p.result) (.lit 1))
-  guard (p.paths.any fun q => q.values.lookup p.result == next)
+  guard (addsDistance p id || p.paths.any fun q => q.values.lookup p.result == next)
   return id
 
 /-- Two locals start at the seed. The auxiliary one accumulates each
@@ -335,7 +350,7 @@ private def currentRun (c : Candidate) (xs i : String) : String :=
     Both the comparison and the two assignments still need proofs. -/
 private def Candidate.record (c : Candidate) : Bool := Id.run do
   let some id := c.previous | return false
-  return c.flow.paths.any fun q => q.values.lookup id == some (.var id)
+  return !c.distance && c.flow.paths.any fun q => q.values.lookup id == some (.var id)
 
 private def runningTotal (c : Candidate) (xs i : String) : String := Id.run do
   if c.window.isSome then return "(rollingSum " ++ xs ++ " key.toNat " ++ i ++ ")"
@@ -431,7 +446,7 @@ private def value (c : Candidate) : Val → Except String String
   | .lit n => return (if n < 0 then "(" else "(↑") ++ toString n ++ " : Int)"
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
   | .op "-" a b => do
-    if c.excursion.isSome || c.window.isSome then return "(" ++ (← value c a) ++ " - " ++ (← value c b) ++ ")"
+    if c.distance || c.excursion.isSome || c.window.isSome then return "(" ++ (← value c a) ++ " - " ++ (← value c b) ++ ")"
     return "(↑" ++ (← number c "c.xs" (.op "-" a b)) ++ " : Int)"
   | .op "+" (.op "-" a b) x => do
     unless c.window.isSome do throw "expected a sliding window update"
@@ -464,6 +479,9 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
+  if c.distance then
+    let carry := if c.previous.isSome then ", previousStep _ _ inRange" else ""
+    return [step, "rw [advance" ++ carry ++ "]", "rfl"]
   if c.sumWhere then return [step, "rw [advance]", "rfl"]
   if c.record then
     return [step, "simp only [recordObjective, recordBest] at *",
@@ -620,6 +638,16 @@ private def sumStep (c : Candidate) (q : Path) : Except String (List String) := 
   return lines ++ ["have addFits : Fits (" ++ rhs ++ ") := by",
     "  rw [← advance]", "  exact foldPrefixFits c.xs _ 0 domain.2.2 (Nat.succ_le_of_lt inRange)"]
 
+private def distanceUpdate (c : Candidate) (q : Path) : Except String (List String) := do
+  let some next := q.values.lookup c.flow.result | throw "missing distance update"
+  let rhs ← match next with
+    | .op "+" a (.op "-" x y) =>
+      pure ("(" ++ (← value c a) ++ " + " ++ (← value c (.op "-" x y)) ++ ")")
+    | _ => value c next
+  return ["have advance : objective (c.xs.take (w+1)) key = " ++ rhs ++ " := by",
+    "  rw [increment]", "  scalar_arith \"distance increment disagrees with the path\"",
+    "have addFits : Fits " ++ rhs ++ " := by rw [← advance]; exact nextFits"]
+
 /-- Rebuild the branch tree from the substituted paths. Each recursive
     call consumes a comparison. Both sides must have at least one path. -/
 private def discharge (c : Candidate) : Nat → List Path → Except String (List String)
@@ -627,7 +655,7 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
   | fuel+1, paths => do
     if let [q] := paths then
       unless q.resolved.isEmpty do throw "uncovered path"
-      let before ← if c.sumWhere then sumStep c q else pure []
+      let before ← if c.distance then distanceUpdate c q else if c.sumWhere then sumStep c q else pure []
       return before ++ ["scalar_sweep"] ++ (← closeStep c q)
     let (test,yes,no) ← splitPaths paths Path.resolved fun q tail => {q with resolved := tail}
     let mut lines := []
@@ -677,10 +705,10 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
       return lines ++ ["scalar_sweep", "apply Run.branch (" ++ cond ++ ")", "case guard => scalar_sweep",
         "case positive =>"] ++ indent (left ++ (← discharge c fuel yes)) ++ ["case negative =>"] ++
         indent (right ++ (← discharge c fuel no))
-    let branch := if c.sumWhere then
+    let branch := if c.distance || c.sumWhere then
         ["apply Run.branch (" ++ cond ++ ")", "case guard => scalar_sweep", "case positive =>"]
       else ["scalar_split " ++ cond, "case positive =>"]
-    let enter := if c.sumWhere then ["intro"] else []
+    let enter := if c.distance || c.sumWhere then ["intro"] else []
     return lines ++ ["scalar_sweep"] ++ branch ++
       indent (enter ++ (← discharge c fuel yes)) ++ ["case negative =>"] ++
       indent (enter ++ (← discharge c fuel no))
@@ -705,6 +733,17 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "have inputAt := List.getElem?_eq_getElem inRange",
       "have nextFits : Fits (rollingSum c.xs key.toNat (w + 1)) := domain.2.2.2.1 _ (List.mem_range.mpr (by omega))",
       "unfold Fits at nextFits"]
+  else if c.distance then
+    let mode := toString c.previous.isSome
+    let ref := if c.previous.isSome then "((c.xs.take w).getLastD key)" else "key"
+    lines := lines ++ [
+      "have inputAt := List.getElem?_eq_getElem inRange",
+      "have increment : objective (c.xs.take (w+1)) key = objective (c.xs.take w) key + max (c.xs[w] - " ++
+        ref ++ ") (" ++ ref ++ " - c.xs[w]) := distanceStep c.xs key " ++ mode ++ " inRange",
+      "have nextFits : Fits (objective (c.xs.take (w+1)) key) := (distanceSafe_iff c.xs key " ++ mode ++
+        ").2 domain.2.2 _ (List.mem_range.mpr (by omega))",
+      "have both := distanceStepFits c.xs key " ++ mode ++ " domain.2.2 inRange",
+      "simp only [Fits, ↓reduceIte, Bool.false_eq_true] at both"]
   else if c.excursion.isSome then
     lines := lines ++ [
       "have inputAt := List.getElem?_eq_getElem inRange",
@@ -848,6 +887,7 @@ private def proof (c : Candidate) : Except String String := do
     if c.windowBest?.isSome then "  exact windowIndexFits _ _ _ _ domain.1"
     else if c.argIndex then "  apply argIndexBound"
     else if c.record then "  apply recordBound"
+    else if c.distance then "  exact ⟨Int.le_trans (by decide : (-2147483648 : Int) ≤ 0) (distanceNonneg c.xs key " ++ toString c.previous.isSome ++ "), domain.2.2⟩"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.window.isSome then "  rw [windowBest_eq]; exact windowBestFits _ _ _ (by intros; omega) domain.2.2.2.1"
