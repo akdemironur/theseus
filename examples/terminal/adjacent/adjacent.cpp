@@ -15,3 +15,19 @@ int adjacent_equal(int n, const int *p) {
     }
     return n;
 }
+
+int is_sorted(const int *p, int n) {
+    for (int i = 1; i < n; ++i) {
+        if (p[i] < p[i - 1]) return 0;
+    }
+    return 1;
+}
+
+int has_repeat(int n, const int *p) {
+    int i = 1;
+    while (i < n) {
+        if (p[i - 1] == p[i]) return 1;
+        ++i;
+    }
+    return 0;
+}

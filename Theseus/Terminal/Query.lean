@@ -86,6 +86,7 @@ inductive Operation where
   | lastIndexWhere (clauses : List CountWhere.Clause)
   | transition (op : CountWhere.Op)
   | adjacent (op : CountWhere.Op) (right : Bool)
+  | order (op : CountWhere.Op) (every : Bool)
 
 def Operation.countWhere := Operation.filtered .count
 
@@ -101,6 +102,7 @@ def Operation.name : Operation → String
   | .lastIndexWhere _ => "last-index-where"
   | .transition op => CountWhere.transitionName op
   | .adjacent op right => CountWhere.adjacentName op right
+  | .order op every => CountWhere.orderName op every
 
 def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
@@ -111,12 +113,15 @@ def transitionModes : List Operation :=
 /-- One rise, four ties and two falls give six distinct answers. -/
 def transitionProbe : List Int × Int := ([1,1,1,1,1,0,-1], 0)
 
-def adjacentModes : List Operation :=
+def pairModes (make : CountWhere.Op → Bool → Operation) : List Operation :=
   ([.eq, .ne, .lt, .gt, .le, .ge] : List CountWhere.Op).flatMap fun op =>
-    [.adjacent op false, .adjacent op true]
+    [make op false, make op true]
+
+def adjacentModes := pairModes Operation.adjacent
+def orderModes := pairModes Operation.order
 
 private def contracts : List Operation :=
-  kinds.map Operation.named ++ folds ++ transitionModes ++ adjacentModes
+  kinds.map Operation.named ++ folds ++ transitionModes ++ adjacentModes ++ orderModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -141,7 +146,8 @@ def Operation.indexWhere? : Operation → Option QueryBridge.Index
   | _ => none
 
 def Operation.flag? : Operation → Option QueryBridge.Flag
-  | .filtered scan cs => if flagScans.contains scan then some (scan, cs) else none
+  | .filtered scan cs => if flagScans.contains scan then some (.filtered scan cs) else none
+  | .order op every => some (.order op every)
   | _ => none
 
 def Operation.objective : Operation → String
@@ -152,6 +158,7 @@ def Operation.objective : Operation → String
   | .filtered scan clauses => CountWhere.objective clauses scan
   | .transition op => CountWhere.transitionObjective op
   | .adjacent op right => CountWhere.adjacentObjective op right
+  | .order op every => CountWhere.orderObjective op every
   | .indexWhere cs =>
     s!"let i := {CountWhere.objective cs .find}; if i < xs.length then (i : Int) else -1"
   | .lastIndexWhere cs => s!"(({CountWhere.objective cs .lastEnd} : Nat) : Int) - 1"
@@ -164,7 +171,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
 /-- A literal-only predicate does not need a scalar argument from C++.
     The shared Lean interface can still quantify over an ignored key. -/
 def Operation.requiresKey : Operation → Bool
-  | .adjacent .. => false
+  | .adjacent .. | .order .. => false
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
     cs.any fun c => c.rhs == .key
   | _ => true
@@ -177,7 +184,7 @@ def Operation.orderProbes : Operation → List (List Int × Int)
       -- distinguish existence from a count, even for a tautology.
       [([], 0)] ++ CountWhere.repeatedHits cs ++ mixed
     else mixed
-  | .adjacent .. =>
+  | .adjacent .. | .order .. =>
     [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0),
       ([1,1,0],0), ([1,0,0],0), ([-2147483648,2147483647,-2147483648],0)]
   | .transition _ =>
@@ -223,7 +230,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. => ""
+    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
@@ -236,7 +243,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
-    | .adjacent .. => ("", "_")
+    | .adjacent .. | .order .. => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if op.requiresKey then "key" else "_")

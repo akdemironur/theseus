@@ -47,7 +47,15 @@ def Arithmetic.answer? (kind : Arithmetic) (xs : List Int) (key : Int) : Option 
 def seededSum? := Arithmetic.answer? .sum
 def seededProduct? := Arithmetic.answer? .product
 
-abbrev Flag := Query.Scan × List Query.CountWhere.Clause
+inductive Flag where
+  | filtered (scan : Query.Scan) (clauses : List Query.CountWhere.Clause)
+  | order (op : Query.CountWhere.Op) (every : Bool)
+
+def Flag.answer (flag : Flag) (xs : List Int) (key : Int) : Nat :=
+  match flag with
+  | .filtered scan cs => Query.CountWhere.answer scan cs xs key
+  | .order op every => Query.CountWhere.orderFlag op every xs
+
 abbrev Index := Query.CountWhere.IndexKind × List Query.CountWhere.Clause
 
 /-- Keep the original definitions, examples and parameter order. Pin the
@@ -62,12 +70,12 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone)
     guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
     guard (expected == kind.answer cs xs key)
-  else if let some (scan, cs) := flag then
+  else if let some mode := flag then
     -- Universal quantification returns one even on an empty list.
     guard (!signed && arithmetic.isNone && sumWhere.isNone)
-    guard (Query.flagScans.contains scan)
+    if let .filtered scan _ := mode then guard (Query.flagScans.contains scan)
     guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
-    guard (expected == Int.ofNat (Query.CountWhere.answer scan cs xs key))
+    guard (expected == Int.ofNat (mode.answer xs key))
   else if let some cs := sumWhere then
     guard (signed && arithmetic.isNone && Query.CountWhere.sumAnswer? cs xs key == some expected)
   else if let some kind := arithmetic then
@@ -150,7 +158,7 @@ def proof (signed : Bool := false) (flag : Option Flag := none)
     (indexWhere : Option Index := none) (keyed : Bool := true) : String :=
   let empty := match indexWhere, flag with
     | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
-    | none, some (scan, cs) => toString (Query.CountWhere.answer scan cs [] 0)
+    | none, some mode => toString (mode.answer [] 0)
     | none, none => "0"
   s!"
 theorem ready (xs : List Int) (key : Int) :
@@ -190,6 +198,8 @@ theorem Audit.empty : ReturnsOn [] 0 {empty} :=
 
 theorem Audit.duplicates : ReturnsOn [2, 2] 2 (objective [2, 2] 2) :=
   Audit.allCalls [2, 2] 2 (by unfold allowed; decide)
-"
+" ++ match flag with
+    | some (.order op true) => Query.CountWhere.pairwiseProof op
+    | _ => ""
 
 end Theseus.Terminal.QueryBridge

@@ -31,7 +31,7 @@ theorem one_question_lower_bound (xs : List Int) (key : Int) :
   | [x] => exact ⟨1, by change 3 ≤ 12; decide⟩
   | x :: y :: xs =>
     refine ⟨0, ?_⟩
-    simp [adjacentModes, List.countP_cons, leftZero, accepts]
+    simp [adjacentModes, pairModes, List.countP_cons, leftZero, accepts]
     grind
 
 -- For each possible intent, answer the selector's first question, then

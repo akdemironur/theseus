@@ -436,13 +436,13 @@ private def earlyProof (c : Candidate) (cond : Val) : Except String String := do
     "unfold allowed at domain",
     "have bounded : Fits (objective c.xs key) := by",
     "  unfold objective",
-    if adjacent then "  first | (apply adjacentLeftFits; omega) | (apply adjacentRightFits; omega)"
+    if adjacent then "  first | apply bitFits | (apply adjacentLeftFits; omega) | (apply adjacentRightFits; omega)"
     else "  first | apply bitFits | (apply findFits; omega) | (apply indexFits; omega)",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString c.flow.params.length ++ " := rfl",
     "cpp_scalar_body",
     "repeat first | apply Finishes.block | (apply Finishes.setup (s := .seq _); cpp_scalar_run) | (apply Finishes.setup (s := .skip); cpp_scalar_run)",
     "unfold objective",
-    if adjacent then "first | apply Finishes.adjacentLeft | apply Finishes.adjacentRight"
+    if adjacent then "first | apply Finishes.adjacentLeft | apply Finishes.adjacentRight | apply Finishes.any | apply Finishes.all"
     else "first | apply Finishes.find | apply Finishes.index | apply Finishes.any | apply Finishes.all | fail \"early return requires a first-hit or flag objective\"",
     if adjacent then "apply AdjacentStops.run (inferred c.xs key)" else "apply Stops.run (inferred c.xs key)",
     "· rfl",

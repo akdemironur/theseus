@@ -445,6 +445,58 @@ After reviewing and locking the original spec, try that edit and run
 `check-change --target sorted --expect-lock DIGEST --from-boundaries`.
 The regression predicate takes a two-argument function pointer.
 
+## Check ordering across the whole slice
+
+A binary search needs a sorted input. Before using a new data source,
+you can check that the sequence is nondecreasing with an integer flag.
+For the [adjacent example](../examples/terminal/adjacent) above, save
+the following as `order.json`.
+
+```json
+[
+  {"xs": [], "expected": 1},
+  {"xs": [0,0], "expected": 1},
+  {"xs": [0,1], "expected": 1},
+  {"xs": [1,0], "expected": 0}
+]
+```
+
+```sh
+theseus spec --infer-order --examples order.json --json
+theseus start --target ordered --function is_sorted --contract is-sorted --examples order.json
+theseus check --target ordered
+theseus start --target repeat --function has_repeat --contract has-repeat
+theseus check --target repeat
+```
+
+`spec --infer-order` also works without examples. It first asks about
+the empty input. Answer 1 for a property of every pair, 0 for a property
+that needs a witness. A singleton has the same answer. The next questions
+use a tie, a rise or a fall. Follow `question.xs` until the response
+contains `arguments`. Four answers suffice in the worst case. Three
+binary answers could select at most eight contracts.
+
+| Relation on neighbors `a,b` | True on every pair | True on some pair |
+| --- | --- | --- |
+| `a <= b` | `is-sorted` | `has-nondecrease` |
+| `a < b` | `is-strictly-sorted` | `has-rise` |
+| `a >= b` | `is-descending` | `has-nonincrease` |
+| `a > b` | `is-strictly-descending` | `has-fall` |
+| `a == b` | `is-constant` | `has-repeat` |
+| `a != b` | `no-adjacent-equal` | `has-change` |
+
+For a universal check, return 0 on the first violation and 1 after
+the loop. For an existential check, return 1 on the first witness and
+0 after the loop. Both forms use a cursor starting at 1.
+
+For transitive universal comparisons the generated `Proof.lean` includes
+`Audit.pairwise` and `Audit.checkOrder`. For `is-sorted` the latter proves
+a modeled call returning `(decide (xs.Pairwise (· ≤ ·))).toNat`.
+This is the order condition used in the lower and upper bound contracts.
+Verifying a caller that chains both functions requires a separate proof.
+The distinction matters for inequality. On `[1,2,1]`, the result of
+`no-adjacent-equal` is 1 even though the first and last values agree.
+
 ## Count transitions between readings
 
 A stream arrives in batches. Count each rise relative to the preceding

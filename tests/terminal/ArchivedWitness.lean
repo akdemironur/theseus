@@ -146,8 +146,23 @@ private def flagRoundTrip (scan : Query.Scan) (xs : List Int) (expected : Int) :
 #guard flagRoundTrip .allHit [0,-1] 0
 #guard flagRoundTrip .anyHit [0,1] 0
 #guard flagRoundTrip .allHit [-1,-1] 1
-#guard refutation? (flagSpec .anyHit) "reviewed" [-1,-1] 0 2 1 (flag := some (.anyHit, below)) == none
-#guard refutation? (flagSpec .allHit) "reviewed" [] 2147483648 1 0 (flag := some (.allHit, below)) == none
+#guard refutation? (flagSpec .anyHit) "reviewed" [-1,-1] 0 2 1 (flag := some (.filtered .anyHit below)) == none
+#guard refutation? (flagSpec .allHit) "reviewed" [] 2147483648 1 0 (flag := some (.filtered .allHit below)) == none
+
+private def orderRoundTrip (every : Bool) (xs : List Int) (expected : Int) : Bool := Id.run do
+  let source := Query.renderSpec ⟨.order .le every, []⟩ 3 ".num xs.length, .ptr a"
+  let some query := Query.reviewed? source | return false
+  let flag := query.op.flag?
+  let some stmt := refutation? source "reviewed" xs 0 expected 2 (flag := flag) (keyed := false)
+    | return false
+  return flag.isSome && !query.keyed &&
+    witness? source "reviewed" stmt (flag := flag) (keyed := false) == some (xs, 0, expected, 2) &&
+    refutation? source "reviewed" xs 0 (1 - expected) 2 (flag := flag) (keyed := false) == none
+
+#guard orderRoundTrip true [] 1
+#guard orderRoundTrip false [] 0
+#guard orderRoundTrip true [2,2,1] 0
+#guard orderRoundTrip false [2,2,1] 1
 
 private def indexSpec :=
   Query.renderSpec ⟨.indexWhere below, [⟨[], 3, some (-1)⟩]⟩ 4 ".ptr a, .num xs.length, .num key"

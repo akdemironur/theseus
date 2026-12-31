@@ -99,6 +99,14 @@ return 0. Without a pair all twelve answers coincide. The adaptive
 interview reaches this lower bound of three in the worst case and
 separates all survivors with one more question.
 
+[Whole-slice order checks](QueryContracts.md#check-ordering-across-the-whole-slice)
+distinguish universal and existential requirements on empty input.
+[Four binary answers suffice](../tests/terminal/OrderFlags.lean) and
+a three-question decision tree has too few leaves. For a nondecreasing
+order check the generated call theorem uses the same `Pairwise`
+predicate as binary search. The [negative control](../tests/terminal/order_flags.py)
+omits the last pair and accepts `[1,0]`.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

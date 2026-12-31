@@ -163,6 +163,48 @@ def adjacentName (op : Op) (right : Bool) : String :=
   | .le => if right then "strictly-descending-until" else "adjacent-nondecrease"
   | .ge => if right then "strictly-sorted-until" else "adjacent-nonincrease"
 
+/-- With no adjacent pair, every universal check succeeds and every
+    existential check fails. The result is an integer flag. -/
+def orderFlag (op : Op) (every : Bool) (xs : List Int) : Nat :=
+  let pairs := xs.zip xs.tail
+  let test := fun (pair : Int × Int) => (Clause.mk op .key).holds pair.1 pair.2
+  (if every then pairs.all test else pairs.any test).toNat
+
+def orderObjective (op : Op) (every : Bool) : String :=
+  let quantifier := if every then "all" else "any"
+  s!"((xs.zip xs.tail).{quantifier} (fun pair => decide (pair.1 {op.spelling.2} pair.2))).toNat"
+
+/-- Exhibit the global relation proved by a successful local ordering
+    check. Inequality is deliberately excluded as it is not transitive. -/
+def pairwiseProof (op : Op) : String := Id.run do
+  let trans ← match op with
+    | .lt => pure "Int.lt_trans"
+    | .le => pure "Int.le_trans"
+    | .gt => pure "(fun h k => Int.lt_trans k h)"
+    | .ge => pure "(fun h k => Int.le_trans k h)"
+    | .eq => pure "Eq.trans"
+    | .ne => return ""
+  let rel := s!"(· {op.spelling.2} ·)"
+  return s!"
+theorem Audit.pairwise (xs : List Int) (key : Int) :
+    objective xs key = (decide (xs.Pairwise {rel})).toNat :=
+  adjacentAllPairwise (α := Int) {rel} {trans} xs
+
+theorem Audit.checkOrder (xs : List Int) (key : Int) (valid : allowed xs key) :
+    ReturnsOn xs key (decide (xs.Pairwise {rel})).toNat := by
+  rw [← Audit.pairwise xs key]
+  exact Audit.allCalls xs key valid
+"
+
+def orderName (op : Op) (every : Bool) : String :=
+  match op with
+  | .eq => if every then "is-constant" else "has-repeat"
+  | .ne => if every then "no-adjacent-equal" else "has-change"
+  | .lt => if every then "is-strictly-sorted" else "has-rise"
+  | .gt => if every then "is-strictly-descending" else "has-fall"
+  | .le => if every then "is-sorted" else "has-nondecrease"
+  | .ge => if every then "is-descending" else "has-nonincrease"
+
 def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
   xs.countP fun x => clauses.all (·.holds x key)
 

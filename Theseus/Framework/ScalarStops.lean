@@ -92,13 +92,13 @@ theorem implementReturns {α : Type} {layout : Layout α} {domain : List Int →
   exact ⟨fits,_,g,entry.trans done⟩
 
 /-- An existential scan succeeds when it stops at a matching element. -/
-theorem anyStop (xs : List Int) (p : Int → Bool) :
+theorem anyStop {α : Type} (xs : List α) (p : α → Bool) :
     (xs.any p).toNat = if xs.findIdx p < xs.length then 1 else 0 := by
   simp only [List.findIdx_lt_length, ← List.any_eq_true]
   cases xs.any p <;> rfl
 
 /-- A universal scan succeeds when it reaches the end without a miss. -/
-theorem allStop (xs : List Int) (p : Int → Bool) :
+theorem allStop {α : Type} (xs : List α) (p : α → Bool) :
     (xs.all p).toNat = if xs.findIdx (fun x => !(p x)) < xs.length then 0 else 1 := by
   simp only [List.findIdx_lt_length, ← List.any_eq_true, ← List.not_all_eq_any_not]
   cases xs.all p <;> rfl
@@ -142,17 +142,50 @@ theorem indexFits (xs : List Int) (p : Int → Bool) (limit : xs.length ≤ 2147
   unfold Fits
   split <;> omega
 
-theorem Finishes.any (h : Stops p c ρ n cost code pred
-    (fun j => ((if j < c.xs.length then 1 else 0 : Nat) : Int))) :
-    Finishes p c ρ n cost code (c.xs.any pred).toNat := by
+theorem Finishes.any {α : Type} {items : List α} {pred : α → Bool}
+    (h : StopsOn p c ρ n cost code items pred
+      (fun j => ((if j < items.length then 1 else 0 : Nat) : Int))) :
+    Finishes p c ρ n cost code (items.any pred).toNat := by
   rw [anyStop]
   exact h
 
-theorem Finishes.all (h : Stops p c ρ n cost code (fun x => !(pred x))
-    (fun j => ((if j < c.xs.length then 0 else 1 : Nat) : Int))) :
-    Finishes p c ρ n cost code (c.xs.all pred).toNat := by
+theorem Finishes.all {α : Type} {items : List α} {pred : α → Bool}
+    (h : StopsOn p c ρ n cost code items (fun x => !(pred x))
+      (fun j => ((if j < items.length then 0 else 1 : Nat) : Int))) :
+    Finishes p c ρ n cost code (items.all pred).toNat := by
   rw [allStop]
   exact h
+
+/-- With a transitive relation, checking each neighboring pair suffices
+    to relate every earlier value to every later one. -/
+theorem adjacent_iff_pairwise {α : Type} (r : α → α → Prop) [DecidableRel r]
+    (trans : ∀ {x y z}, r x y → r y z → r x z) (xs : List α) :
+    (xs.zip xs.tail).all (fun p => decide (r p.1 p.2)) = true ↔ xs.Pairwise r := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    cases xs with
+    | nil => simp
+    | cons y ys =>
+      simp only [List.tail_cons, List.zip_cons_cons, List.all_cons, Bool.and_eq_true,
+        decide_eq_true_eq] at ih ⊢
+      rw [ih, List.pairwise_cons (a := x)]
+      constructor
+      · rintro ⟨xy, rest⟩
+        refine ⟨?_, rest⟩
+        intro z hz
+        rcases List.mem_cons.mp hz with rfl | h
+        · exact xy
+        · exact trans xy ((List.pairwise_cons.mp rest).1 z h)
+      · exact fun ⟨head, rest⟩ => ⟨head y List.mem_cons_self, rest⟩
+
+theorem adjacentAllPairwise {α : Type} (r : α → α → Prop) [DecidableRel r]
+    (trans : ∀ {x y z}, r x y → r y z → r x z) (xs : List α) :
+    ((xs.zip xs.tail).all (fun p => decide (r p.1 p.2))).toNat =
+      (decide (xs.Pairwise r)).toNat := by
+  apply congrArg Bool.toNat
+  apply Bool.eq_iff_iff.mpr
+  rw [adjacent_iff_pairwise r trans, decide_eq_true_eq]
 
 /-- The pair index is its left endpoint. With fewer than two elements
     there are no pairs and the returned sentinel is the original length. -/

@@ -82,6 +82,12 @@ and 1 on a singleton. Check the cursor starts at one, both reads follow
 the bound and the fallback returns the length. See the SDK project
 `examples/terminal/adjacent`.
 
+For a 0/1 order check use `theseus spec --infer-order --json`. Ask
+about empty input first. Use 1 for a requirement on every pair and 0
+for one requiring some pair. `is-sorted` accepts ties. Its generated
+`Audit.checkOrder` relates the return to `xs.Pairwise (· ≤ ·)`.
+On `[1,2,1]`, `has-repeat` returns 0 because only adjacent pairs count.
+
 When each reading is compared to the previous reading, use
 `theseus spec --infer-transition --json`. Here `key` is the predecessor
 of the first element. On `[1,1]` with key 0, `count-rises` returns 1

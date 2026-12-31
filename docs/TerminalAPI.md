@@ -80,6 +80,13 @@ roles. The suggested inputs include empty lists with nonzero seeds.
 These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
+[`spec --infer-order`](QueryContracts.md#check-ordering-across-the-whole-slice)
+uses binary results for twelve predicates over adjacent elements.
+It asks at most four questions starting from the empty slice. Both this
+interview and the endpoint interview below accept examples without a
+`key`. A stored logical key does not add a parameter to a two-argument
+call. Check `contract.roles` for the actual declaration order.
+
 [`spec --infer-adjacent`](QueryContracts.md#find-the-first-matching-pair)
 selects among twelve searches over neighboring elements. Examples use
 `xs` and `expected`. Answer `question.xs` from the requirement.
