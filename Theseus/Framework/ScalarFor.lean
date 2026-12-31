@@ -1,10 +1,34 @@
 import Theseus.Framework.ScalarRead
+import Theseus.Logic.Compound
 
 namespace Theseus.Framework.Buffer.Scalar
 open Logic Logic.Indexed
 
 variable {p : Program} {c : View} {ρ : Env} {n : Nat}
   {Q : Env → Nat → Prop} {ss : List Stmt}
+
+/-- A statement discards the old value of a postfix increment. Expressions
+    that use this value need a separate rule. -/
+theorem Run.postIncrease {i h : Info} {id : String} {d : Binding} {x : Int}
+    (hit : resolve ρ id = some d)
+    (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
+    (room : Fits (x+1))
+    (rest : Run p c (assign ρ d.pos (.num (x+1))) n ss Q) :
+    Run p c ρ n (.eval (.unary i "++" true (.var h id)) :: ss) Q :=
+  Run.prepend (fun _ f => f.modify hit ty old fun loc slot =>
+    Exec.discard (Eval.inc (post := true) loc result slot.modifiable
+      (slot.load (by intro h; cases h)) room (slot.write _))) rest
+
+/-- The right operand is a pure read. Checked addition must fit before
+    updating the resolved private slot. -/
+theorem Run.addAssign {i h : Info} {id : String} {d : Binding} {x y : Int} {e : Expr}
+    (hit : resolve ρ id = some d)
+    (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
+    (rhs : Reads p c ρ e (.num y)) (room : Fits (x+y))
+    (rest : Run p c (assign ρ d.pos (.num (x+y))) n ss Q) :
+    Run p c ρ n (.eval (.binary i "+=" (.var h id) e) :: ss) Q :=
+  Run.prepend (fun _ f => f.modify hit ty old fun loc slot =>
+    Exec.discard (eval_increase result (rhs.eval f) loc (ty ▸ slot) room)) rest
 
 /-- The body finishes in its own scope. The machine then executes the
     increment before the next test. The rank must decrease across the
@@ -16,7 +40,8 @@ theorem Run.forLoop {α : Type} {test : Expr} {step incr : Stmt}
       test (boolean (decide (0 < ann.rank s))))
     (body : ∀ s, ann.valid s → 0 < ann.rank s →
       Run p c (fill (ann.locals s) ρ) (ann.slots s) [step]
-        (fun inner slots => Run p c inner slots [incr] fun ρ' t => ∃ u, ann.valid u ∧ ann.rank u < ann.rank s ∧
+        (fun inner slots => Run p c inner slots [incr] fun ρ' t =>
+          ∃ u, ann.valid u ∧ ann.rank u < ann.rank s ∧
           ρ' = fill (ann.locals u) ρ ∧ t = ann.slots u))
     (exit : ∀ s, ann.valid s → ann.rank s = 0 →
       Run p c (fill (ann.locals s) ρ) (ann.slots s) ss Q) :

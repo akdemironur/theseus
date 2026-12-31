@@ -44,6 +44,11 @@ macro "scalar_sweep" : tactic =>
     | apply (greater (t := .bool))
     | apply (atMost (t := .bool))
     | apply (atLeast (t := .bool))
+    | ((first | apply Run.postIncrease | apply Run.addAssign)
+       case hit => cpp_range_hit
+       case ty => rfl
+       case old => rfl
+       case result => rfl)
     | cpp_scalar_step)
 
 macro "scalar_split " cond:term:arg : tactic =>

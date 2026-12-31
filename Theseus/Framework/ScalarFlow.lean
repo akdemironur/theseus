@@ -50,8 +50,12 @@ private def update (c : Context) (s : Store) (e : Expr) : Except String Store :=
       shape i .int .lvalue
       shape h .int .lvalue
       pure (id, ← scalar c s none rhs)
-    | .unary i "++" false (.var h id) => do
+    | .binary i "+=" (.var h id) rhs => do
       shape i .int .lvalue
+      shape h .int .lvalue
+      pure (id, Val.op "+" (.var id) (← scalar c s none rhs))
+    | .unary i "++" post (.var h id) => do
+      shape i .int (if post then .prvalue else .lvalue)
       shape h .int .lvalue
       pure (id, Val.op "+" (.var id) (.lit 1))
     | _ => throw s!"unsupported local update at {e.info.atLoc}"

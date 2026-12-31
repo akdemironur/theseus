@@ -18,9 +18,9 @@ SOURCE = """int count_equal(const int *p, int n, int key) {
 
 int trailing(const int *p, int n, int key) {
     int age = 0;
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; i++) {
         if (p[i] == key) age = 0;
-        else ++age;
+        else age += 1;
     }
     return age;
 }
@@ -28,9 +28,9 @@ int trailing(const int *p, int n, int key) {
 int longest(const int *p, int n, int key) {
     int streak = 0;
     int best = 0;
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; i += 1) {
         if (p[i] == key) {
-            ++streak;
+            streak++;
             if (streak > best) best = streak;
         } else streak = 0;
     }
@@ -43,6 +43,13 @@ int maximum(const int *p, int n, int seed) {
         if (p[i] > best) best = p[i];
     }
     return best;
+}
+
+int consumed(const int *p, int n, int key) {
+    int count = 0;
+    int i = 0;
+    while (i < n) if (p[i++] == key) count++;
+    return count;
 }
 
 int first_match(const int *p, int n, int key) {
@@ -71,6 +78,10 @@ def exercise(root, exe):
         "directory": str(root), "file": str(source),
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
+
+    # The statement rule cannot discard an increment used as an index.
+    cli("start", "--target", "consumed", "--function", "consumed",
+        "--contract", "count-equal", expect="unsupported", code=1)
 
     cases = root / "cases.json"
     inputs = [([1, 1], 1), ([], -7), ([7, 1, 1, -2, 1, 9], 1)]

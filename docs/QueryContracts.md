@@ -1233,6 +1233,10 @@ the cursor instead requires an outer declaration, as in
 `int i = 0; for (; i < n && p[i] != key; ++i) {} return i;` with
 `--find-where '[["==","key"]]'`. That case uses four slots.
 
+The planner handles `++i`, `i++`, `i += 1` and `i = i + 1` as standalone
+updates. A use of the old value inside `p[i++]` is outside this rule.
+Both forms of increment must fit a signed integer.
+
 The [regression](../tests/terminal/for_loop.py) also checks a trailing
 count, a longest run and a seeded maximum. Changing just the first loop's
 increment to `i = i + 2` skips the second hit in `[1,1]` for key `1`.
