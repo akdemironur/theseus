@@ -72,16 +72,15 @@ private def probeSource := include_str "Probe.lean.in"
 
 /-- The reviewed operation supplies the thresholds, never the edited body.
     Named queries compare against the key with no additional literals. -/
-private def thresholds (query : Query.Reviewed) : List (Int × Int) :=
-  Query.CountWhere.probes (match query.op with
-    | .countWhere clauses => clauses
-    | .named _ => [])
+private def thresholds (query : Query.Reviewed) : List (List Int × Int) :=
+  let singles := (Query.CountWhere.probes query.op.clauses).map fun (x,k) => ([x],k)
+  singles ++ query.op.orderProbes
 
 /-- Describe the exact batches passed to the probe. Explicit search options
     always restrict the run to one batch. -/
 private def plan (query : Query.Reviewed) (opts : Options) (total : Nat) : List Json :=
   let samples := query.samples.map fun row => (row.xs, row.key)
-  let edges := (thresholds query).map fun (x,k) => ([x],k)
+  let edges := thresholds query
   let examples := obj [("search",js "examples"),("pairs",toJson samples.length),("inputs",toJson samples)]
   let boundaries := obj [("search",js "boundaries"),("pairs",toJson edges.length),("inputs",toJson edges)]
   let bounded := obj [("search",js "bounded"),("pairs",toJson total),("inputs",toJson opts.values),
@@ -208,8 +207,7 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
       | _ => reject "rejected" "Unexpected candidate phase"
     else pure opts.inputs
   if inputs == .boundaries then
-    let [x] := xs | reject "rejected" "Expected a singleton boundary probe"
-    unless (thresholds old.query).contains (x,key) do
+    unless (thresholds old.query).contains (xs,key) do
       reject "rejected" "Candidate outside the reviewed comparison boundaries"
   else if inputs == .examples then
     let origin := field row "origin"

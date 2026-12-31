@@ -19,6 +19,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus spec [--examples FILE]             narrow query contracts before import
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
+    Use the same comparisons with --find-where (first index), --since-last-where (trailing misses)
+    or --last-end-where (one past the last match). On a miss they return length, length and zero.
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
@@ -126,12 +128,6 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-count" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-count '[0]' before choosing --count-where"
     parse op {o with inferCount := some v} xs
-  | "--count-where" :: v :: xs => do
-    unless ["spec","start","generate"].contains op do
-      reject "invalid_input" "Use --count-where with spec, start or generate"
-    match Query.CountWhere.parse v with
-    | .error why => reject "invalid_input" why
-    | .ok clauses => parse op {o with contract := some (.countWhere clauses)} xs
   | "--examples" :: v :: xs => do
     unless ["spec","start","generate"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use spec, start or generate --examples FILE"
@@ -154,7 +150,14 @@ private def parse (op : String) (o : Options) : List String → IO Options
     unless ["counterexample","check-change","check-query"].contains op do reject "invalid_input" guide
     parse op {o with search := {o.search with inputs := .boundaries}} xs
   | a :: xs =>
-    if op == "pack-query" && a == "--out" then do
+    if let some scan := Query.scans.find? (·.flag == a) then do
+      unless ["spec","start","generate"].contains op do
+        reject "invalid_input" s!"Use {a} with spec, start or generate"
+      let v :: rest := xs | reject "invalid_input" s!"Missing comparisons for {a}"
+      match Query.CountWhere.parse v with
+      | .error why => reject "invalid_input" why
+      | .ok clauses => parse op {o with contract := some (.filtered scan clauses)} rest
+    else if op == "pack-query" && a == "--out" then do
       let value :: rest := xs | reject "invalid_input" "Use --out NEW_FILE"
       if value.isEmpty || value.startsWith "--" then reject "invalid_input" "Use --out NEW_FILE"
       parse op {o with packFile := some value} rest
@@ -181,7 +184,7 @@ private def options (op : String) (args : List String) : IO Options := do
     return {args := [a,b]}
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where",
+      "--max-length","--values","--fuel","--from-examples","--from-boundaries",
       "--proof","--proofs","--from-query","--infer-count","--expect-bundle-lock"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--proof" && args.contains "--proofs" then reject "invalid_input" "Choose --proof or --proofs"
@@ -190,11 +193,10 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  if args.contains "--infer-count" && args.contains "--count-where" then
-    reject "invalid_input" "Choose inference or an explicit filter"
-  if args.contains "--count-where" && args.contains "--contract" then
-    reject "invalid_input" "Choose --count-where or --contract"
-  if (args.contains "--contract" || args.contains "--examples" || args.contains "--count-where") &&
+  let contracts := args.filter fun a => ["--infer-count","--contract"].contains a ||
+    Query.scans.any (·.flag == a)
+  if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
+  if (!contracts.isEmpty || args.contains "--examples") &&
       args.contains "--apply" then
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
   if args.contains "--target" && ["doctor","install","spec"].contains op then

@@ -46,19 +46,29 @@ structure Sample where
   key : Int
   expected : Option Nat
 
-/-- The interview distinguishes eight named queries. An explicit filter
-    belongs to a separate, open family and is never inferred from examples. -/
+/-- The default interview still distinguishes the eight named queries.
+    Filtered scans require an explicit choice at generation time. -/
 inductive Operation where
   | named (kind : Kind)
-  | countWhere (clauses : List CountWhere.Clause)
+  | filtered (scan : Scan) (clauses : List CountWhere.Clause)
+
+def Operation.countWhere := Operation.filtered .count
 
 def Operation.name : Operation → String
   | .named k => k.name
-  | .countWhere _ => "count-where"
+  | .filtered scan _ => scan.name
 
 def Operation.objective : Operation → String
   | .named k => k.objective
-  | .countWhere clauses => CountWhere.objective clauses
+  | .filtered scan clauses => CountWhere.objective clauses scan
+
+def Operation.clauses : Operation → List CountWhere.Clause
+  | .named _ => []
+  | .filtered _ cs => cs
+
+def Operation.orderProbes : Operation → List (List Int × Int)
+  | .filtered scan cs => if scan == .count then [] else CountWhere.orderProbes cs
+  | .named _ => []
 
 structure Intent where
   op : Operation
@@ -91,16 +101,16 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   let ordered := match op with
     | .named k => k.sorted
-    | .countWhere _ => false
+    | .filtered .. => false
   "xs.length ≤ 2147483647" ++ if ordered then " ∧ xs.Pairwise (· ≤ ·)" else ""
 
-private def marker := "-- Theseus count-where "
+private def marker (scan : Scan) := "-- Theseus " ++ scan.name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ => ("", "key")
-    | .countWhere clauses =>
-      (marker ++ CountWhere.encode clauses ++ "\n",
+    | .filtered scan clauses =>
+      (marker scan ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")
   metadata ++ s!"import Imported
 import Theseus.Behavior
@@ -155,9 +165,10 @@ private def readLemma (line : String) : Option Sample := do
   return ⟨xs, key, expected⟩
 
 private def reconstruct (source : String) : Option (Intent × Nat × List String) := do
-  let op ← if let some marked := source.dropPrefix? marker then do
+  let op ← if let some scan := scans.find? (fun s => source.startsWith (marker s)) then do
+      let marked ← source.dropPrefix? (marker scan)
       let data := (marked.toString.splitOn "\n").headD ""
-      pure (Operation.countWhere (← (CountWhere.parse data).toOption))
+      pure (Operation.filtered scan (← (CountWhere.parse data).toOption))
     else Operation.named <$> kinds.find? (fun k => source.startsWith (header (.named k)))
   let tail ← source.dropPrefix? (header op)
   let [examples, body] := tail.toString.splitOn "\ndef privateSlots : Nat := " | none

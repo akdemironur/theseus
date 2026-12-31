@@ -2,8 +2,24 @@ import Lean.Data.Json
 
 /-! A conjunction of comparisons on the current element. No user-supplied
     expression or operator text is spliced into the generated Lean. -/
-namespace Theseus.Terminal.Query.CountWhere
+namespace Theseus.Terminal.Query
 open Lean (Json toJson)
+
+inductive Scan where
+  | count | find | sinceLast | lastEnd
+  deriving BEq, Inhabited
+
+def scans : List Scan := [.count, .find, .sinceLast, .lastEnd]
+
+def Scan.name : Scan → String
+  | .count => "count-where"
+  | .find => "find-where"
+  | .sinceLast => "since-last-where"
+  | .lastEnd => "last-end-where"
+
+def Scan.flag (s : Scan) := "--" ++ s.name
+
+namespace CountWhere
 
 inductive Op where
   | eq | ne | lt | le | gt | ge
@@ -51,14 +67,19 @@ def encode (clauses : List Clause) : String :=
       | .literal n => toJson n
     Json.arr #[.str c.op.spelling.1, value])).compress
 
-def objective (clauses : List Clause) : String :=
+def objective (clauses : List Clause) (scan : Scan := .count) : String :=
   let terms := clauses.map fun c =>
     let rhs := match c.rhs with
       | .key => "key"
       | .literal n => s!"({n} : Int)"
     s!"x {c.op.spelling.2} {rhs}"
   let pred := if terms.isEmpty then "True" else String.intercalate " ∧ " terms
-  s!"xs.countP (fun x => decide ({pred}))"
+  let op := match scan with
+    | .count => "xs.countP"
+    | .find => "xs.findIdx"
+    | .sinceLast => "xs.reverse.findIdx"
+    | .lastEnd => "xs.length - xs.reverse.findIdx"
+  s!"{op} (fun x => decide ({pred}))"
 
 private def Clause.bound (c : Clause) (key : Int) : Int :=
   match c.rhs with
@@ -77,6 +98,14 @@ private def Clause.holds (c : Clause) (x key : Int) : Bool :=
 
 def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
   xs.countP fun x => clauses.all (·.holds x key)
+
+def answer (scan : Scan) (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
+  let hit := fun x => clauses.all (·.holds x key)
+  match scan with
+  | .count => count clauses xs key
+  | .find => xs.findIdx hit
+  | .sinceLast => xs.reverse.findIdx hit
+  | .lastEnd => xs.length - xs.reverse.findIdx hit
 
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
@@ -109,12 +138,26 @@ def probes (clauses : List Clause) : List (Int × Int) :=
   values.eraseDups.flatMap fun x =>
     (([0, x, x-1, x+1].filter inRange).eraseDups).map fun k => (x,k)
 
-private def sampleJson (clauses : List Clause) (p : Int × Int) : Json :=
-  Json.mkObj [("xs",toJson [p.1]), ("key",toJson p.2), ("expected",toJson (count clauses [p.1] p.2))]
+/-- One hit and one miss at a common key expose order dependence.
+    Try both orders, since a sorted contract can exclude one of them. -/
+def orderProbes (clauses : List Clause) : List (List Int × Int) := Id.run do
+  let pairs := probes clauses
+  let values := (pairs.map Prod.fst).eraseDups
+  let mut result := []
+  for k in (pairs.map Prod.snd).eraseDups do
+    let xs := ([k, k-1, k+1].filter inRange) ++ values
+    let hit := fun x => clauses.all (·.holds x k)
+    let some x := xs.find? hit | continue
+    let some y := xs.find? (!hit ·) | continue
+    result := ([x,y],k) :: ([y,x],k) :: result
+  return result.reverse
+
+private def sampleJson (scan : Scan) (clauses : List Clause) (p : List Int × Int) : Json :=
+  Json.mkObj [("xs",toJson p.1), ("key",toJson p.2), ("expected",toJson (answer scan clauses p.1 p.2))]
 
 /-- Suggest inputs for independent review. A missing witness describes
     only this search and never certifies that a comparison is redundant. -/
-def review (clauses : List Clause) : Json :=
+def review (clauses : List Clause) (scan : Scan := .count) : Json :=
   let pairs := probes clauses
   let accepted := pairs.find? fun (x,k) => clauses.all (·.holds x k)
   let checks := clauses.zipIdx.map fun (c,i) =>
@@ -127,8 +170,12 @@ def review (clauses : List Clause) : Json :=
   let index := fun (p : Option (Int × Int)) => toJson (p.map selected.idxOf)
   let details := checks.zipIdx.map fun ((a,b), i) =>
     Json.mkObj [("index",toJson i), ("isolatedFailure",index a), ("boundary",index b)]
-  Json.mkObj [("suggestedExamples",toJson (selected.map (sampleJson clauses))),
+  let singles := selected.map fun (x,k) => ([x],k)
+  let extra := if scan == .count then [] else
+    [([],0)] ++ (orderProbes clauses).take 2 ++ accepted.toList.map (fun (x,k) => ([x,x],k))
+  Json.mkObj [("suggestedExamples",toJson ((singles ++ extra).map (sampleJson scan clauses))),
     ("coverage",Json.mkObj [("probed",toJson pairs.length), ("accepted",index accepted),
       ("clauses",toJson details)])]
 
-end Theseus.Terminal.Query.CountWhere
+end CountWhere
+end Theseus.Terminal.Query

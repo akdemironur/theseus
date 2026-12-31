@@ -87,6 +87,12 @@ and the Lean `objective`. Pass the same comparisons to `start` or
 combined with `--examples` and checked after a change. Use
 [`coverage` and `suggestedExamples`](QueryContracts.md#review-the-boundaries-before-importing-c)
 to inspect equality and single-comparison failures before import.
+[Unsorted searches](QueryContracts.md#search-unsorted-data) accept
+`--find-where`, `--since-last-where` or `--last-end-where` with the same
+grammar and response fields. Their suggested examples include an empty
+list and, when available, mixed pairs and repeated hits. The
+`coverage` indices refer to predicate satisfaction, even when a
+matching singleton has result zero.
 
 [Repairability](Repairability.md) adds three queries after `generate`.
 All accept `--target`, repeated `--editable`, `--request FILE`, `--out NEW_DIRECTORY`

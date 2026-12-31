@@ -8,7 +8,7 @@ open Lean System
 private def answer (op : Operation) (xs : List Int) (key : Int) : Option Nat :=
   match op with
   | .named kind => predict xs key kind
-  | .countWhere clauses => some (CountWhere.count clauses xs key)
+  | .filtered scan clauses => some (CountWhere.answer scan clauses xs key)
 
 private def readDraft (path : FilePath) : IO Reviewed := do
   unless ← path.pathExists do reject "missing_input" s!"Missing {path}"
@@ -28,10 +28,6 @@ private def describe (query : Reviewed) : Json :=
     ("objective",js query.op.objective), ("roles",toJson query.roles),
     ("slots",toJson query.slots), ("examples",toJson examples)]
 
-private def clauses : Operation → List CountWhere.Clause
-  | .named _ => []
-  | .countWhere cs => cs
-
 private def observation (before after : Operation) (xs : List Int) (key : Int) : Json :=
   obj [("xs",toJson xs), ("key",toJson key),
     ("before",toJson (answer before xs key)), ("after",toJson (answer after xs key))]
@@ -50,10 +46,15 @@ def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   let domain := if before.op.domain == after.op.domain then "same"
     else if (answer after.op [1,0] 0).isNone then "narrower" else "wider"
   let domainWitness := if domain == "same" then Json.null else observation before.op after.op [1,0] 0
-  let probes := CountWhere.probes (clauses before.op ++ clauses after.op)
-  let mismatch := probes.find? fun (x,k) => answer before.op [x] k != answer after.op [x] k
+  let probes := CountWhere.probes (before.op.clauses ++ after.op.clauses)
+  let singles := probes.map fun (x,k) => ([x],k)
+  let inputs := singles ++ before.op.orderProbes ++ after.op.orderProbes
+  let mismatch := inputs.find? fun (xs,k) =>
+    let a := answer before.op xs k
+    let b := answer after.op xs k
+    a.isSome && b.isSome && a != b
   let returnWitness := match mismatch with
-    | some (x,k) => observation before.op after.op [x] k
+    | some (xs,k) => observation before.op after.op xs k
     | none => Json.null
   let conflicts := before.samples.zipIdx.filterMap fun (row,i) =>
     if answer after.op row.xs row.key == row.expected then none

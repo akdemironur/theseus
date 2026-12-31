@@ -114,17 +114,23 @@ input. Changing a count threshold from `>= 42` to `> 42` can change
 the count on `[42]` while keeping the domain identical.
 
 `scope: "spec-only"` is a review aid. Return probes use singletons at
-and around literal and key boundaries. Neither outcome checks C++ code,
+and around literal and key boundaries. For an order-sensitive scan, they
+also try a hit and a miss at the same key in both orders. Only inputs
+admitted by both sides can supply a return witness. For example, for
+key 0, first equality and counting unequal values agree on every
+singleton but return 0 and 1 on `[0,1]`. Neither outcome checks C++ code,
 a lock or a Lean proof.
 
 Separate Lean theorems in the repository establish coverage of the
 mathematical predictors. For named queries, see
 `tests/terminal/Interview.lean`. For two `count-where` filters or one
 filter paired with a named query, see `tests/terminal/FilterCoverage.lean`.
-The return probes detect every difference on lists of signed 32-bit
+For these named and count queries the return probes detect every difference on lists of signed 32-bit
 values and signed 32-bit keys **admitted by both predictors**.
 This includes empty lists, duplicates and both integer endpoints.
-Sortedness remains a separate precondition for binary search.
+Sortedness remains a separate precondition for binary search. For
+`find-where`, `since-last-where` and `last-end-where`, a missing witness
+means only that the probes found no difference.
 
 These theorems do not establish the correctness of file parsing, C++
 translation, arbitrary predicates or behavior outside that numeric
@@ -270,7 +276,7 @@ ignores the old proof, translates the local definition and reconstructs
 the query, including its examples. The generated `Spec.lean` must be
 byte-identical to the original. A different argument order or private
 slot budget can change the theorem. Theseus reports `unsupported` before
-creating the target in that case. Omit `--contract`, `--count-where` and
+creating the target in that case. Omit `--contract`, all explicit predicate flags and
 `--examples` when reusing a query.
 
 Compare `originalSelection` and `originalTranslation` with the local
@@ -302,6 +308,63 @@ use [check-change](#check-a-change-in-ci).
 On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
+
+## Search unsorted data
+
+Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is
+`-2`. Choose the result the caller needs. Every operation below accepts
+the same [comparison grammar](#count-elements-matching-a-predicate)
+and returns zero for an empty log.
+
+| Option | Meaning | Result | No match |
+| --- | --- | ---: | ---: |
+| `--find-where` | Zero-based index of the first marker | 1 | length |
+| `--last-end-where` | Offset at which to resume after the last marker | 4 | 0 |
+| `--since-last-where` | Events since the last marker | 2 | length |
+| `--count-where` | Number of markers | 2 | 0 |
+
+For example, consider two functions in a translation unit listed in
+the project's compilation database.
+
+```cpp
+int first_marker(const int *log, int n, int marker) {
+    int i = 0;
+    while (i < n && log[i] != marker) ++i;
+    return i;
+}
+
+int since_marker(const int *log, int n, int marker) {
+    int i = 0;
+    int age = 0;
+    while (i < n) {
+        if (log[i] == marker) age = 0;
+        else ++age;
+        ++i;
+    }
+    return age;
+}
+```
+
+```sh
+hit='[["==","key"]]'
+theseus spec --find-where "$hit" --json
+theseus start --target first --function first_marker --find-where "$hit"
+theseus check --target first
+theseus start --target age --function since_marker --since-last-where "$hit"
+theseus check --target age
+```
+
+For the resume offset, initialize `int end = 0;` and replace the
+conditional update of `age` with `if (log[i] == marker) end = i + 1;`.
+Return `end` and select `--last-end-where "$hit"`. The generated
+objectives use `findIdx` on the list or its reverse. The proof checks
+that the short-circuit guard reads only valid elements, or that the
+accumulator describes every consumed prefix. None of these queries
+requires sorted data.
+
+Review the generated statement before [locking and replaying](#start-with-an-existing-project).
+The default eight-way interview stays separate. Pass one explicit
+predicate flag to `start` or `generate`, including when using examples.
 
 ## Infer a count filter from requirements
 
@@ -892,12 +955,13 @@ predicate and checks that the candidate belongs to the resulting set.
 The same independent replay is required for a refutation.
 
 The response reports `search: "boundaries"` and the number of `pairs`.
-Each input is a singleton. Values include 0, −1, 1, both signed 32-bit
+The first probes are singletons. Values include 0, −1, 1, both signed 32-bit
 endpoints and each literal and its neighbors. Keys include 0, the element
 and its neighbors. Duplicates and out-of-range values are skipped. Named
-queries compare only with the key, so they add no literals. At most 68
-pairs are tested. This mode can miss failures involving multiple elements
-or empty inputs. A clean search remains `inconclusive`.
+queries compare only with the key, so they add no literals. There are
+at most 68 singleton probes. For order-sensitive scans, the search then
+tries two-element inputs with a hit and miss at the same key in both
+orders when available. It can still miss longer lists and empty inputs. A clean search remains `inconclusive`.
 
 Use this option with either `counterexample` or `check-change`. Omit
 `--from-examples`, `--max-length` and `--values`. The positive proof

@@ -76,13 +76,13 @@ private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),
    ("next",js "Add the intended answer (replace a redundant example at the 32-row limit) or choose --contract when generating. Null excludes this input from the domain.")]
 
-private def checkFilter (clauses : List CountWhere.Clause) (samples : List Sample) : IO Unit := do
+private def checkFilter (scan : Scan) (clauses : List CountWhere.Clause) (samples : List Sample) : IO Unit := do
   for (row, i) in samples.zipIdx do
-    let predicted := CountWhere.count clauses row.xs row.key
+    let predicted := CountWhere.answer scan clauses row.xs row.key
     if row.expected != some predicted then
-      reject "inconsistent" s!"Example {i} disagrees with the requested count"
+      reject "inconsistent" s!"Example {i} disagrees with {scan.name}"
         [("index",toJson i), ("expected",toJson row.expected),
-         ("predictions",.arr #[obj [("name",js "count-where"),("result",toJson predicted)]])]
+         ("predictions",.arr #[obj [("name",js scan.name),("result",toJson predicted)]])]
 
 private def filterQuestion (values : List Int) (options : List (List CountWhere.Clause)) : Json := Id.run do
   let size := options.length
@@ -133,12 +133,12 @@ def inferCount (text : String) (file : Option String) : IO Json := do
 
 def suggest (file : Option String) (op : Option Operation := none) : IO Json := do
   let samples ← readSamples file
-  if let some (.countWhere clauses) := op then
-    checkFilter clauses samples
+  if let some (.filtered scan clauses) := op then
+    checkFilter scan clauses samples
     return (status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
-      ("objective",js (CountWhere.objective clauses)), ("candidates",toJson ["count-where"]),
+      ("objective",js (CountWhere.objective clauses scan)), ("candidates",toJson [scan.name]),
       ("next",js "Compare suggestedExamples with the requirement before using them with --examples.")]).mergeObj
-        (CountWhere.review clauses)
+        (CountWhere.review clauses scan)
   let options ← compatible kinds samples
   let fields := if let [kind] := options then
       [("decision",js "unique"),("candidates",toJson [kind.name]),("objective",js kind.objective),
@@ -149,9 +149,9 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
 def resolve (op : Option Operation) (file : Option String) : IO (Option Intent) := do
   if op.isNone && file.isNone then return none
   let samples ← readSamples file
-  if let some (.countWhere clauses) := op then
-    checkFilter clauses samples
-    return some ⟨.countWhere clauses, samples⟩
+  if let some (.filtered scan clauses) := op then
+    checkFilter scan clauses samples
+    return some ⟨.filtered scan clauses, samples⟩
   let options ← compatible (if let some (.named k) := op then [k] else kinds) samples
   let [chosen] := options
     | reject "ambiguous_contract" "Several contracts match. No files generated." (choices options)
