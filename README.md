@@ -48,6 +48,11 @@ proves 1 extra bit (carry flag) is the exact minimum channel width; and
 
 ## How the CMake workflow works
 
+For an agent, the SDK includes a [portable Theseus skill](skills/theseus-verify/SKILL.md).
+Give it the requirement and the path to `$sdk/skills/theseus-verify/SKILL.md`.
+For example, ask it to prove that an array query counts all readings from
+zero through the limit, preserves input and handles an empty array.
+
 Try [one proof and one counterexample](docs/QueryContracts.md#try-a-proof-and-a-counterexample-in-one-run)
 with the installed SDK on `PATH`. The demo infers a sensor filter from five
 examples, checks it against a reviewed statement, then finds a one-character

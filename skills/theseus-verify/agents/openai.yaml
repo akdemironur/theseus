@@ -1,0 +1,3 @@
+interface:
+  display_name: "Theseus C++ Verification"
+  short_description: "Write Lean contracts and replay proofs for C++"

@@ -1,0 +1,113 @@
+---
+name: theseus-verify
+description: Specify a C++ function in Lean with the Theseus SDK, prove or refute its contract, repair an open proof, or independently replay archived query evidence. Use for Theseus verification in CMake projects and review of Theseus proof artifacts.
+---
+
+# Verify C++ with Theseus
+
+Use the installed `theseus` on PATH. The matching SDK has a `docs/` directory
+next to `bin/`. Use `theseus help` for flags. Request `--json` for results,
+capture stdout even on nonzero exit, and check both status and exit code.
+Use trusted inputs. Building projects and elaborating Lean can execute code.
+
+## Select the right starting point
+
+- For existing evidence alone, go to **Replay an archive**.
+- For a reviewed requirement with a separately approved digest, go to
+  **Check a change**. Preserve that baseline before regenerating anything.
+- For a new spec, state the intended domain, return and effects from
+  requirements independently of the implementation. Keep any uncertainty
+  about endpoints, sorting or empty inputs explicit.
+
+## Make the first statement reviewable
+
+Use the application's actual Clang 22 compilation database. For a fresh
+CMake build export it with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`, preserving
+the project's flags, defines and include paths. Run from the project root.
+Use `theseus doctor --json` for missing dependencies. Pass
+`--compile-commands PATH`, `--tu FILE` and `--entry INDEX` as needed.
+
+For an array query returning int with a const int pointer, length and key,
+choose the contract from intent. The eight names are `count-equal`,
+`count-ne`, `count-lt`, `count-le`, `count-gt`, `count-ge`, `lower-bound`
+and `upper-bound`. The two searches require sorted input. A conjunction
+such as `--count-where '[[">=",0],["<=","key"]]'` counts an inclusive range.
+
+When examples clarify the requirement, use a JSON array of records such
+as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the
+input. Try `theseus spec --examples cases.json --json`. For an unknown
+count predicate, add `--infer-count '[0,42]'` with the relevant constants.
+Answer distinguishing questions from the requirement. A unique filter
+is unique within the proposed grammar. Check its meaning before using
+the returned arguments.
+
+```sh
+theseus start --target hits --tu query.cpp --function hits --contract count-equal --preview --json
+```
+
+Inspect the selected signature, flags, roles and private slots. Read the
+full `spec`, especially `allowed`, `objective`, `callReady`, preserved
+memory and `Claim`. Check empty inputs, duplicates and equality boundaries
+where applicable. For a new target drop `--preview`, compare the generated
+`verification/hits/Spec.lean` with the reviewed draft, then lock the
+reviewed agreement. Use explicit target names in shared projects.
+
+```sh
+theseus lock --target hits --json
+# DIGEST is the independently retained approved lock.
+theseus trust --target hits --expect-lock "$DIGEST" --json
+```
+
+For a custom claim, omit the contract and edit the generated draft.
+Check `Spec.lean` for placeholders. Work in `Proof.lean`, keeping
+`Imported.lean` generated. Use `check`, `goals`, `explain ID`,
+`suggest ID` or `session` for feedback. Consult SDK `docs/TerminalProof.md`
+for manual proofs. Automatic query reuse requires the exact generated spec.
+
+## Check a change
+
+Before refreshing the import, run the first command for a registered
+target. To take the agreed requirement elsewhere, export it once with
+the second command. In the receiving project, use the last two commands.
+
+```sh
+theseus check-change --target hits --expect-lock "$DIGEST" --out evidence/local --json
+theseus pack-query --target hits --expect-lock "$DIGEST" --out hits.query.json --json
+# QUERY points to the package or the original reviewed target directory.
+theseus match-query --tu query.cpp --from-query "$QUERY" --expect-lock "$DIGEST" --json
+theseus check-query --function hits --tu query.cpp --from-query "$QUERY" --expect-lock "$DIGEST" --out evidence/hits --json
+```
+
+Matching checks layout only. Inspect the signature, then pass the chosen
+`argv` directly to a subprocess with the trusted SDK. Use a fresh `--out`
+directory for each saved result. The package contains paths and build data.
+
+- On `verified`, check the selected translation, the original `reviewedLock`
+  and the new `lock`. Require `boundary.profile = semantic` and
+  `trust.replay = empty-kernel` for a semantic proof.
+- On `refuted` (exit 1), require the same replay. Report `witness` and
+  save `regression_cpp` when a native test is useful. Direct
+  `counterexample` reports a found witness as `counterexample` with
+  exit 0 and `refutationLock`.
+- On `inconclusive` (exit 2), a bounded search leaves the query open.
+  For both change checks, copy `proofAttempt.script` when present, edit
+  against `proofAttempt.diagnostics`, and retry with `--proof proposal.lean`
+  or `--proofs '["a.lean","b.lean"]'` for up to eight separate proposals.
+  Review `proofAttempts` and `selectedProof`. Keep the spec fixed.
+- On `stale`, compare the approved files, tools and build. Replacing the
+  digest to silence drift loses the original agreement. For other errors,
+  inspect the diagnostic before drawing a conclusion about behavior.
+
+## Replay an archive
+
+```sh
+theseus replay-query --from-query "$QUERY" --expect-lock "$DIGEST" \
+  --bundle "$BUNDLE" --expect-bundle-lock "$NEW_DIGEST" --json
+```
+
+Use independently approved query and bundle digests. Check `scope` is
+`archived-model`, the signature and translation match the intended build,
+and the semantic replay checks above pass. A replayed refutation exits 1.
+Distinguish the archived model from today's source. Use `check-query`
+for the latter. See SDK `docs/QueryContracts.md` and `docs/Trust.md`
+for supported shapes, CTest integration and translation assumptions.

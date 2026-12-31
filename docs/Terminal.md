@@ -5,6 +5,12 @@ Lean 4.37.1, Clang 22, CMake, Ninja, GNU coreutils and GNU diffutils. Add the
 SDK's `bin` directory to `PATH`. Run the examples in Bash. Use trusted projects
 because Lean metaprograms and project builds can perform I/O.
 
+For an agent working in another repository, point it at the installed
+[Theseus skill](../skills/theseus-verify/SKILL.md) and give it the
+requirement, relevant build and any approved digests. The entire
+`skills/theseus-verify` directory can travel with the project.
+Installing the SDK leaves your agent configuration unchanged.
+
 ## How the CLI workflow fits together
 
 Work at the root of a project that exports `compile_commands.json`.
