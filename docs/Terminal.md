@@ -86,20 +86,27 @@ cells count as data. This implementation also preserves every original
 cell at and after the new end.
 
 Before opening a project, run `theseus spec --infer-transform --json`.
-It asks about `[1,0,2,1]`. Supply the complete final buffer in `after`.
-Use `"expected":null` with no key for a void return. Otherwise include
-`"key":1` and the returned boundary in `expected`. Each answer includes an
-example you can copy if it matches your requirement. For a partition,
-you can choose a different legal ordering. This single question distinguishes
-all nineteen contracts. [Four cells are necessary](../tests/terminal/TransformProbe.lean)
-to distinguish all twelve keyed contracts for every legal output.
+Choose the entry in `question.inputs` matching the C++ signature, then
+supply the complete final buffer in `after`. Read the answer from the
+requirement. One example selects among 28 contracts.
+
+| Call | Input `xs` | `key` | `expected` |
+| --- | --- | --- | --- |
+| Void with a buffer and length | `[1,0,2,1]` | Omit | `null` |
+| Integer boundary with an extra scalar | `[1,0,2,1]` | `1` | Returned boundary |
+| Void with an extra scalar | `[1,3,4]` | `2` | `null` |
+
+Each answer includes an example you can copy if it matches your requirement.
+For a partition you can choose a different legal ordering. Lean verifies
+that [four cells are necessary](../tests/terminal/TransformProbe.lean) for
+the twelve boundary operations and three for the nine scalar void updates.
 
 For example, both `keep-lt` and `partition-lt` return `1` on this input
 and move `0` to the front. The stable filter leaves the rest untouched,
 giving `[0,0,2,1]`. The partition has to preserve both copies of `1`.
 One legal output is `[0,1,2,1]`.
 
-Try the [nineteen functions](../examples/terminal/transform/transform.cpp)
+Try the [28 functions](../examples/terminal/transform/transform.cpp)
 from a fresh directory with the SDK on PATH.
 
 ```sh
@@ -120,6 +127,9 @@ theseus start --target filter --function keep_below --transform keep-lt
 theseus check --target filter
 theseus start --target turn --function rotate_left --transform rotate-left
 theseus check --target turn
+printf '%s\n' '[{"xs":[1,3,4],"key":2,"after":[2,3,4],"expected":null}]' > floor.json
+theseus start --target floor --function clamp_min --infer-transform --examples floor.json
+theseus check --target floor
 ```
 
 The [examples](../examples/terminal/transform/cases.json) select `remove-key`.
@@ -137,6 +147,11 @@ does not require the C++ code to produce that exact order.
 | `rectify` | `void(int*, int)` | Replace negatives with zero and preserve nonnegative readings. |
 | `number-rows` | `void(int*, int)` | Assign consecutive IDs starting at one. |
 | `reflect` | `void(int*, int)` | Mirror the left half onto the right. Keep the middle cell for odd lengths. `[4,7,9]` becomes `[4,7,4]`. |
+| `zero-prefix`, `zero-suffix` | `void` result, one `int*` and two `int`s | Zero indices `j < key` or `j ≥ key`, respectively. Preserve all other cells. |
+| `index-prefix`, `index-suffix` | Same as zeroing | Write the original zero-based index to the selected cells. Preserve all other cells. |
+| `zero-key` | Same as zeroing | Zero each original match and preserve every nonmatch. |
+| `fill`, `classify` | Same as zeroing | Fill with the key, or map each original value below the key to 0 and all others to 1. |
+| `clamp-min`, `clamp-max` | Same as zeroing | Apply a lower or upper limit, respectively. Values already within the limit are preserved. |
 | `remove-key`, `keep-key` | `int` result, one `int*` and two `int`s | Keep all nonmatches or all matches, respectively, in input order. Return their count. Cells from that boundary onward have their original values. |
 | `keep-lt`, `keep-le`, `keep-gt`, `keep-ge` | Same parameter types as removal | Keep values satisfying `<`, `≤`, `>` or `≥` the key in input order. Return their count and preserve the original suffix. |
 | `partition-lt`, `partition-le`, `partition-gt`, `partition-ge`, `partition-eq`, `partition-ne` | Same parameter types as removal | Return the split index. Exactly the values satisfying `<`, `≤`, `>`, `≥`, `=` or `≠` the key go before the split. Preserve every value with its multiplicity. Order within each side is unrestricted. |
@@ -144,13 +159,16 @@ does not require the C++ code to produce that exact order.
 For keyed transforms the preview reports argument roles in declaration
 order. Here `split_below` takes the key first. Review the inferred length
 and the number of private slots. The planner expects a single supported
-`while` loop with initialized integer locals and a final return for keyed
-functions. A generated file still needs a proof check.
+`while` loop with initialized integer locals and a final return for integer
+results. Index limits are signed. A negative limit selects an empty prefix
+and the entire suffix. A generated file still needs a proof check.
 
 The claim needs an allocated slice even for zero elements, a length up
 to `2147483647` and space for the private slots. It returns ownership of
-the same slice. The function can write throughout it. A promise about the
-final suffix permits intermediate writes there. Review
+the same slice. For restricted updates, inspect `modifies` and the
+`outside` predicate in the claim. The proof planner checks the write
+region at stores. The public preservation guarantee compares entry and
+return values. It makes no assertion about intermediate writes. Review
 `verification/compact/Spec.lean`, run `theseus lock --target compact --json`
 and pass the reviewed digest to
 `theseus verify --target compact --expect-lock DIGEST`.
@@ -235,7 +253,15 @@ shows how to catch the lost zero by counting occurrences after a single call.
 Its witness is `{"kind":"multiplicity","xs":[1,0],"key":0,"value":1,"observed":2,"expected":1}`.
 The generated C++ predicate accepts every ordering with the required count.
 
-For any of the seven void operations the witness names a cell. For instance, lock
+For void operations the witness names a cell. With a scalar argument,
+`region` distinguishes a changed protected cell (`preserved`) from an
+incorrect result in the selected region (`updated`). For example,
+changing `cursor < limit` to `cursor <= limit` in `index_prefix` changes
+cell 1 of `[8,7,9]` at limit 1 from 7 to 1. The
+[regression test](../tests/terminal/refute_update.py) replays the
+counterexample and compiles the generated C++ check.
+
+For a void example without a scalar, lock
 `colors` before changing `values[scan] < 2` to `values[scan] <= 2`.
 Then run `theseus refute-transform --target colors --expect-lock DIGEST --json`
 with that lock. On `[2,1]`, cell 0 holds `2` where the sorted result

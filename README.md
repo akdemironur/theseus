@@ -136,8 +136,11 @@ After `find_package(Theseus CONFIG REQUIRED)`, register a test with
 
 For [in-place C++ loops](docs/Terminal.md#verify-an-in-place-transformation),
 run `theseus spec --infer-transform --json` before opening a project.
-One before-and-after example distinguishes nineteen contracts including
-stable filters, unordered partitions and rotations. After review,
+Choose the input for the function signature. One before-and-after
+example then distinguishes the intended operation among 28 contracts.
+For example, `[1,3,4]` with limit `2` becoming `[2,3,4]` selects
+`clamp-min`. The proof also covers preservation of every reading at or
+above the limit. After review,
 [register a CTest proof](docs/Terminal.md#run-a-locked-target-in-ctest)
 with `theseus_verify_target(compact LOCK "${REVIEWED_LOCK}")`. If a
 change breaks the contract, `refute-transform --from-examples` can turn

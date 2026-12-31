@@ -19,7 +19,7 @@ own translation unit. Check the model assumptions before replaying the proof.
 
 The [mutable interview](../Theseus/Terminal/TransformInterview.lean)
 asks for the final contents as well as the return value. A single
-`[1,0,2,1]` input with key `1` distinguishes twelve keyed contracts even
+`[1,0,2,1]` input with key `1` distinguishes twelve boundary contracts even
 when a partition can return several orderings. The
 [Lean proof](../tests/terminal/TransformProbe.lean) covers every possible
 answer and proves four cells are necessary. Prefix membership identifies
@@ -30,13 +30,29 @@ connect the executable buffer checks to the per-cell obligations used
 by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)
 also checks alternate orderings, empty buffers and rejected suffix edits.
 
-For a void call the same input gives seven distinct final arrays.
+For a void call without a scalar the same input gives seven distinct final arrays.
 The [pointwise rules](../Theseus/Framework/TransformMap.lean) connect
 five loop postconditions to executable array updates. For example, a
 rotation reads the next original cell everywhere except at the last
 position, which receives the original first cell. The generated claim
 uses one update for all lengths including zero. The
 [regression](../tests/terminal/refute_void.py) changes only that wraparound.
+
+For a void call with a scalar, ask instead about `[1,3,4]` with key 2.
+For example, a floor gives `[2,3,4]`, a cap gives `[1,2,2]`, and stamping
+the suffix with its indices gives `[1,3,2]`. The [minimality proof](../tests/terminal/TransformProbe.lean)
+shows why this input differs from the one used by `sort-012`. The limit
+must be at least 2 to distinguish zeroing a prefix from numbering it.
+On any array of zeros, ones and twos that limit makes filling the array
+and applying a floor indistinguishable. Three cells suffice for all nine
+operations and every shortest input requires key 2.
+
+The [update theorem](../Theseus/Framework/TransformUpdate.lean) ties
+the same executable output to both parts of the claim. Cells inside the
+region follow their update rule. Cells outside retain their original
+values on return. The [mutation test](../tests/terminal/refute_update.py)
+changes an index bound, a value inside the region, and a comparison
+that determines which readings are protected.
 
 ## Which writes can a caller disprove?
 

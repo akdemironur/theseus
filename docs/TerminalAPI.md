@@ -8,7 +8,7 @@ families. The existing interpreter and `theseus import` keep their own syntax.
 
 Run `theseus catalog --json` in any directory. It returns `suggestions`,
 a `count` and a `contracts` array. The list covers 38 keyed queries, 46
-queries without a key and 19 in-place transforms. Filters parameterized
+queries without a key and 28 in-place transforms. Filters parameterized
 by user-supplied constants are separate. No compilation database is needed.
 
 Each entry includes `name`, `family`, `profile`, `requiresKey`, an optional
@@ -93,8 +93,8 @@ For [mutable slices](Terminal.md#verify-an-in-place-transformation), use
 `--infer-transform` or `--transform NAME` with `spec`, `start` or `generate`.
 Both modes accept `--examples FILE`. Supply 1 to 32 rows, each with two
 equal-length arrays of up to 16 signed 32-bit integers. Include the entire
-buffer even when only a prefix is live. These two rows illustrate the
-two signatures. Use one signature per file.
+buffer even when only a prefix is live. The following rows illustrate
+the three signatures. Use one signature per file.
 
 ```json
 {"xs":[2,0,1],"after":[0,1,2],"expected":null}
@@ -104,37 +104,50 @@ two signatures. Use one signature per file.
 {"xs":[0,1,2],"key":1,"after":[0,2,1],"expected":1}
 ```
 
-Omitting `key` requires an explicit null for the void return. Supplying
-a signed 32-bit key requires an integer boundary from zero through the
-buffer length. In both cases the row must describe an admitted input.
+```json
+{"xs":[1,3,4],"key":2,"after":[2,3,4],"expected":null}
+```
+
+Use an explicit null for any void return. Include a signed 32-bit
+`key` for calls with an extra scalar, including void updates. A returned
+boundary requires a key and lies between zero and the buffer length.
+Each row must describe an admitted input.
 `spec` returns `decision` of `explicit`, `unique` or `ambiguous`.
-When ambiguous, answer on `question.xs` (currently `[1,0,2,1]`) with
-key `1` for a keyed call. A previously unique file may now admit both
-a threshold filter and `remove-key`. Add a discriminating example or
-supply an explicit selector. Each `question.answers[].example` is a complete valid
+When ambiguous, choose the entry in `question.inputs` by presence of
+`key` and the `returnsBoundary` flag. Copy its `xs` and optional `key`
+into the example and supply `after` and `expected`. Scalar void updates
+use `[1,3,4]` with key 2. Other calls use `[1,0,2,1]` and key 1 if
+applicable. The legacy `question.xs` defaults to the four-cell array
+until a single signature remains. Each `question.answers[].example` is a complete valid
 row for the named candidate. Partition answers illustrate one permitted
 ordering. For `inconsistent`, inspect the first failing `index` and
 `predictions[].reason` for the remaining candidates. Reasons cover
 `signature`, `outside_domain`, `contents`, `boundary`, `stable_prefix`,
-`unchanged_suffix`, `multiplicity` and `partition_side`. Ambiguous requests
+`unchanged_suffix`, `multiplicity`, `partition_side` and `outside_frame`.
+For scalar void updates the last reason identifies a changed protected
+cell. Both it and `contents` include the zero-based cell `index`,
+`expected` and `observed` in the prediction. Ambiguous requests
 to write a target return `ambiguous_contract` before project selection.
 
 Both `preview` and `generated` report
 `contract.family = "transform"`, `profile = "library"`, `name`, `roles`,
 `parameters`, `slots`, `domain`, `examples` and a human-readable `objective` in the
-`contract` object. Check the exact predicate in the preview's `spec`.
+`contract` object. Check `returnsBoundary`, `modifies` and the exact
+predicate in the preview's `spec`. When present, `keyRole` is `limit`,
+`value` or `comparison`.
 Use one selector. Combining a transformation with a query selector,
 `--from-query` or `--apply` returns `invalid_input`. Unsupported
 signatures and loop layouts return `unsupported` before registration.
 For `rectify`, `suggestedExamples` includes a negative reading because the
-shared interview input only contains colors. A differing author file
+interview input only contains colors. For `zero-key` a second example
+exercises matching values. A differing author file
 returns `conflict`. Require `verified` from
 `verify --expect-lock DIGEST` and check `boundary.profile = "library"`.
 These statements do not support `trust`, `check-change` or query archives.
 
 ### Mutable counterexamples
 
-Run `refute-transform` against any of the nineteen generated, locked mutable
+Run `refute-transform` against any of the 28 generated, locked mutable
 contracts. Use the original or changed body with the same build settings,
 tool installation, argument roles and private slot count. Custom statements
 and proof tasks are unsupported.
@@ -152,7 +165,8 @@ its examples and translates the live source. It ignores the working proof.
   signed 32-bit integers. Defaults are `[-1,0,1]` for `rectify` and
   `[0,1,2]` otherwise. They supply cells and, where present, keys. The search checks
   lengths zero through `--max-length` (default 4, maximum 8) up to 10,000
-  inputs. The `pairs` count includes each void input once. `sort-012`
+  inputs. The `pairs` count includes each array once without a key
+  and once per scalar value with a key. `sort-012`
   skips arrays with any other values and reports their count in `excluded`.
 - Both modes inspect a single returned buffer per input.
   Each proposed observation must fit within `--fuel` including the call
@@ -163,7 +177,10 @@ its examples and translates the live source. It ignores the working proof.
   `leanchecker` replay. The bundle's `Claim` includes the negation of
   `Requested`, the expected observation and the execution witness.
   Each `witness` includes the input `xs` and the observed integer
-  `observed`. A void call omits `key` and always reports a cell.
+  `observed`. A void call always reports a cell. For scalar void updates
+  the witness includes `key` and the report adds `region`. The value
+  `preserved` means the cell should retain its original value. The value
+  `updated` means the cell is inside the update region.
 
   | `kind` | What was observed | `expected` |
   | --- | --- | --- |

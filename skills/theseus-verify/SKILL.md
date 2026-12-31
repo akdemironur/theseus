@@ -40,14 +40,22 @@ commands. An explicit, pinned target stays live when a sibling is added.
 For a writable int array, [preview an in-place contract](../../docs/Terminal.md#verify-an-in-place-transformation)
 using `start --transform NAME`. Choose `reverse`, `sort-012` (only zeros,
 ones and twos), `delay`, `rotate-left`, `rectify`, `number-rows`, `reflect`,
-a stable filter or an unordered partition. Filters
+a scalar update, a stable filter or an unordered partition. For scalar void
+updates choose `zero-prefix`, `zero-suffix`, `index-prefix`, `index-suffix`,
+`zero-key`, `fill`, `classify`, `clamp-min` or `clamp-max`. Filters
 `remove-key`, `keep-key`, `keep-lt`, `keep-le`, `keep-gt` and `keep-ge`
 preserve the original suffix. For partitions use `partition-` followed by
 `lt`, `le`, `gt`, `ge`, `eq` or `ne`. For selection from examples, run
 `theseus spec --infer-transform --json`. Answer from the requirement with
-the full buffer before and after the call. Use a JSON array of rows like
-`{"xs":[1,0,2,1],"key":1,"after":[0,2,2,1],"expected":2}`. Omit the key and
-use `"expected":null` for void. Pass `--infer-transform --examples FILE`
+the full buffer before and after the call. Choose `question.inputs` by
+presence of a scalar and `returnsBoundary`. Copy its `xs` and optional
+`key`. Use a JSON array of rows such as
+`{"xs":[1,0,2,1],"key":1,"after":[0,2,2,1],"expected":2}` for a filter or
+`{"xs":[1,3,4],"key":2,"after":[2,3,4],"expected":null}` for a floor.
+A void return always uses null. Include `key` for any extra scalar. Inspect
+`modifies` and the preservation condition on final values. For an
+`outside_frame` rejection, check which original cell had to be preserved.
+Pass `--infer-transform --examples FILE`
 to `spec`, then `start --preview` or `generate`. Check the argument roles,
 allocated range even at length zero, slot budget and permitted writes.
 Review the statement, lock and run
@@ -55,13 +63,15 @@ Review the statement, lock and run
 calls for semantic `trust`, report that the generated proof has a different
 boundary.
 
-For any of the nineteen transformations, before refreshing a changed import run
+For any of the 28 transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
 If the reviewed statement contains examples, add `--from-examples` to
 check those exact inputs. Use `origin.sample` to identify the row.
 On `counterexample`, inspect `witness.kind` and save `regression_cpp`. A
 `multiplicity` witness counts `value` in the partition after one call.
-`cell` lists every permitted value at `index`. `boundary` checks the return.
+`cell` lists every permitted value at `index`. For a scalar void call,
+`region` says whether it should remain unchanged (`preserved`) or follow
+the update (`updated`). `boundary` checks the return.
 Replay with `verify --target NAME --bundle NEW_DIR --expect-lock REFUTATION_DIGEST`
 using `refutationLock`. This verifies a negative library claim. An
 `inconclusive` search cannot establish correctness.
