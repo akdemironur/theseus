@@ -132,8 +132,8 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 26 named queries, including records, balance extrema
-and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
+distinguish all 28 named queries, including [sliding sums](QueryContracts.md#find-the-best-fixed-width-sum),
+records, balance extrema and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
 pair each reading with the best starting point available so far.
 The [test](../tests/terminal/excursions.py) independently enumerates all
 ordered pairs and replays a regression that forgets the earlier low.
@@ -144,6 +144,12 @@ queries, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
 The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.
+
+For sliding windows the [prefix laws](../Theseus/Framework/ScalarWindow.lean)
+connect the rolling sum to every contiguous interval of the requested
+width. The [test](../tests/terminal/windows.py) adds up each slice
+independently, checks partial and intermediate sums, and replays a
+reversed comparison on two all-negative window sums.
 
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
 adds two extremal values, four extremum indices and four contiguous

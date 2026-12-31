@@ -102,14 +102,25 @@ passes. The refutation itself certifies the expected and observed values.
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,
 four signed folds, six transition counts, four record counts, two
-running balance extrema and two ordered differences.
+running balance extrema, two ordered differences and two full window sums.
 Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
 generation result. It is `comparison` for a fixed comparator, `seed` for
-an initial accumulator, `previous` for the preceding reading or `record`
-for a high or low carried over from earlier readings.
+an initial accumulator, `previous` for the preceding reading, `record`
+for an earlier high or low, and `width` for a window size.
 The `roles` array still identifies the parameter as `key`.
+
+[`--infer-window`](QueryContracts.md#find-the-best-fixed-width-sum)
+selects `window-min` or `window-max` in one question. Each entry in
+`windows` has `sample`, `lemma`, `start`, `endExclusive`, `values`, `sum`
+and `role`. The earliest optimum has role `optimum`. The first interval
+that fails a signed check has role `overflow`. For a subtraction at
+index `i`, it ends just before `i`. For an addition, it includes `i`.
+The `exclusions` array records the operator and operands. An invalid
+width or a safe short input has no interval. A conflict, refutation or
+replay gives a single `window` without the sample and lemma fields when
+such an interval exists.
 
 [`--infer-excursion`](QueryContracts.md#find-the-largest-rise-or-drop)
 on the same three commands asks one question about `max-rise`, `max-drop`,

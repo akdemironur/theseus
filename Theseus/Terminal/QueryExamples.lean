@@ -64,6 +64,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
     return kind.value xs key
   | .arithmetic kind => kind.answer? xs key
   | .excursion kind => kind.answer? xs key
+  | .window kind => kind.window? xs key
 
 private def probes : Nat → List (List Int)
   | 0 => [[]]
@@ -94,6 +95,7 @@ private def question (options : List Kind) : Json := Id.run do
     brings the mathematical result back into range. Keep the full decimal
     result for clients whose JSON numbers lose precision above 2^53. -/
 private def overflow? (op : Operation) (row : Sample) : Option Json := do
+  if let .window kind := op then return ← kind.windowOverflow? row.xs row.key
   if let .excursion kind := op then return ← excursionOverflow? kind row
   let (kind, initial) ← match op with
     | .arithmetic kind => some (kind, row.key)
@@ -121,7 +123,8 @@ private def explainPrediction (op : Operation) (row : Sample) (description : Jso
   | none => op.explainInput row.xs row.key description
 
 private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do
-  if op.arithmetic?.isNone && op.sumWhere?.isNone && op.subarray?.isNone && op.excursion?.isNone then return base
+  if op.arithmetic?.isNone && op.sumWhere?.isNone && op.subarray?.isNone && op.excursion?.isNone &&
+      op.window?.isNone then return base
   let records := samples.zipIdx.filterMap fun (row, i) => do
     guard row.expected.isNone
     let problem ← overflow? op row
@@ -261,9 +264,10 @@ def sliceInputs : List (List Int) :=
     search bounds and expose how often a running record is tied. -/
 def keyedFirst : List Int × Int := ([-2,-2,-1,-1,-1], -1)
 
-/-- The return to zero is a rise but no record. The final high
-    separates a four-unit rise from a two-unit drop. -/
-def keyedSecond : List Int × Int := ([1,-1,0,3], -1)
+/-- Returning to three is a rise but no record. The final high
+    separates a four-unit rise from a two-unit drop. The positive
+    key also selects windows with sums six, five and nine. -/
+def keyedSecond : List Int × Int := ([4,2,3,6], 2)
 
 def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))
@@ -272,17 +276,19 @@ def keyedQuestion (options : List Operation) : List Int × Int :=
 def subarrayInputs : List (List Int) := [[-3,-1], [1]]
 
 inductive NamedInterview where
-  | slice | keyed | subarray | excursion
+  | slice | keyed | subarray | excursion | window
 
 private def NamedInterview.modes : NamedInterview → List Operation
   | .slice => sliceModes
   | .subarray => subarrayModes
   | .excursion => balances ++ excursions
+  | .window => windows
   | .keyed => keyedModes
 
 private def NamedInterview.describe (kind : NamedInterview) (file : Option String)
     (samples : List Sample) (options : List Operation) : Json := Id.run do
   let (flag, probe, batch) : String × (List Operation → List Int × Int) × Json := match kind with
+    | .window => ("--infer-window", fun (_ : List Operation) => windowProbe, Json.null)
     | .excursion => ("--infer-excursion", fun (_ : List Operation) => excursionProbe, Json.null)
     | .subarray => ("--infer-subarray", fun left => (bestProbe left subarrayInputs, 0), toJson subarrayInputs)
     | .slice => ("--infer-slice", fun left => (sliceQuestion left, 0), toJson sliceInputs)
@@ -562,7 +568,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .excursion _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. =>
+    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .excursion _ | .window _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row

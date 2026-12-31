@@ -1,4 +1,4 @@
-"""Distinguish a fixed key, initial accumulator and previous reading."""
+"""Distinguish a threshold, seed, previous reading, record and window width."""
 from collections import defaultdict
 import json
 import os
@@ -14,10 +14,12 @@ import infer_fold
 import records
 import spec
 import transitions
+import windows
 
 
 def predict(xs, key):
     return {**spec.predict(xs, key), **balances.predictions(xs, key), **excursions.predictions(xs, key),
+            **windows.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
 
@@ -34,9 +36,9 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[1, -1, 0, 3], key=-1)]
+    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[4, 2, 3, 6], key=2)]
     names = set(predict([], 0))
-    assert len(names) == 26
+    assert len(names) == 28
 
     def interview(rows, **kwargs):
         if rows:
@@ -50,13 +52,14 @@ def exercise(root, exe):
                  **dict.fromkeys(balances.predictions([], 0), "seed"),
                  **dict.fromkeys(transitions.OPS, "previous"),
                  **dict.fromkeys(excursions.predictions([], 0), "previous"),
+                 **dict.fromkeys(windows.predictions([], 0), "width"),
                  **dict.fromkeys(records.OPS, "record")}
         assert reply["keyRole"] == roles[name]
         assert "batchInputs" not in reply and "question" not in reply
 
     def visit(rows, options):
         reply = interview(rows)
-        assert reply["considered"] == 26 and set(reply["candidates"]) == options
+        assert reply["considered"] == len(names) and set(reply["candidates"]) == options
         if len(options) == 1:
             name, = options
             unique(reply, name)
@@ -82,7 +85,19 @@ def exercise(root, exe):
         rows = [dict(row, expected=predict(**row)[name]) for row in batch]
         unique(interview(rows), name)
 
-    for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-fold"], ["--contract", "count-rises"]]:
+    # A saved two-row file still selects its original contract. With
+    # both keys negative, only window queries reject both inputs.
+    old_batch = [batch[0], dict(xs=[1, -1, 0, 3], key=-1)]
+    for name in sorted(names - windows.predictions([], 0).keys()):
+        rows = [dict(row, expected=predict(**row)[name]) for row in old_batch]
+        unique(interview(rows), name)
+    pending = interview([dict(row, expected=None) for row in old_batch])
+    assert set(pending["candidates"]) == {"window-min", "window-max"}
+    assert {k: pending["question"][k] for k in ["xs", "key"]} == batch[1]
+    assert pending["question"]["maxRemaining"] == 1
+
+    for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-window"],
+                  ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
     excluded = dict(batch[1], expected=None)
@@ -128,7 +143,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 26 keyed contracts identified within two questions. Binary search checked.")
+    print("All 28 keyed contracts identified within two questions. Saved examples and binary search checked.")
 
 
 if __name__ == "__main__":

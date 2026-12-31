@@ -24,7 +24,7 @@ the parameters. The pointer and length can appear in either order.
 | Inputs | Interview | What it can select |
 | --- | --- | --- |
 | Array and length | [`theseus spec --infer-slice --json`](QueryContracts.md#infer-a-slice-query) | 46 contracts for positions, values, runs, order checks, counts and [contiguous sums](QueryContracts.md#find-the-best-contiguous-sum) |
-| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 26 contracts for comparisons, searches, folds, transitions, records, [ordered changes](QueryContracts.md#find-the-largest-rise-or-drop) and [balances](QueryContracts.md#track-the-lowest-or-highest-balance) |
+| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 28 contracts for [window sums](QueryContracts.md#find-the-best-fixed-width-sum), comparisons, searches, folds, transitions, records, [ordered changes](QueryContracts.md#find-the-largest-rise-or-drop) and [balances](QueryContracts.md#track-the-lowest-or-highest-balance) |
 | Array with a filter involving constants | [`theseus spec --infer-where '[0]' --json`](QueryContracts.md#infer-a-filtered-operation-from-examples) | A predicate and operation from the caller's thresholds |
 
 Use `question` to answer one input at a time. For the first two rows,

@@ -421,11 +421,28 @@ theorem excursion_question_separates :
     let answers := (balances ++ excursions).map fun op => op.answer excursionProbe.1 excursionProbe.2
     answers.Nodup ∧ answers = [some (-1), some 1, some 3, some 0] := by decide
 
-/-- The same opening level can be a starting balance or an earlier reading. -/
+/-- Both full windows have negative sums. The initial one wins for
+    maximum, the shifted one for minimum. -/
+theorem window_question_separates :
+    let answers := windows.map fun op => op.answer windowProbe.1 windowProbe.2
+    answers.Nodup ∧ answers = [some (-2), some (-1)] := by decide +kernel
+
+/-- Translating the second probe to a positive key exposes a real
+    width without changing the equality and order comparisons. -/
 theorem keyed_batch :
-    keyedModes.length = 26 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
+    keyedModes.length = 28 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
     (keyedModes.map fun op =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
+  decide +kernel
+
+/-- The previous batch still identifies each of the 26 original
+    targets. Only the new contracts exclude both negative widths. -/
+theorem previous_keyed_batch :
+    let previous := keyedCore ++ recordModes ++ balances ++ excursions
+    let answers := fun op : Operation =>
+      (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [1,-1,0,3] (-1))
+    previous.length = 26 ∧ ((none, none) :: previous.map answers).Nodup ∧
+      windows.map answers = [(none, none), (none, none)] := by
   decide +kernel
 
 private def keyedStep (target : Operation) (options : List Operation) :=
@@ -453,7 +470,9 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
   let args := if op.requiresKey then [".num key", ".ptr a", ".num xs.length"]
     else [".num xs.length", ".ptr a"]
   let key : Int := if op.requiresKey then -1 else 0
-  let rows : List Sample := [[], [3,-1,3]].map fun xs => ⟨xs, key, op.answer xs key⟩
+  let width : Int := if op.requiresKey then 2 else 0
+  let rows : List Sample := [⟨[], key, op.answer [] key⟩,
+    ⟨[3,-1,4], width, op.answer [3,-1,4] width⟩]
   let source := renderSpec ⟨op, rows⟩ 6 (String.intercalate ", " args)
   let some q := reviewed? source | return false
   return q.op.name == op.name && q.keyed == op.requiresKey && q.arguments == args &&
@@ -461,7 +480,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 72
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 74
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

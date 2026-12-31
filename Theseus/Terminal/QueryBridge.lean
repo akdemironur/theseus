@@ -4,6 +4,7 @@ import Theseus.Terminal.CountWhere
 proof builds the automation's read-only view from the stated memory
 conditions, then projects its segment to all modeled executions. -/
 namespace Theseus.Terminal.Query
+open Lean (Json toJson)
 
 inductive Extremum where
   | minimum | maximum
@@ -32,6 +33,65 @@ def Extremum.subarray? (kind : Extremum) (nonempty : Bool) (xs : List Int) : Opt
   let sums := xs.scanl (fun acc x => pick 0 acc + x) 0
   guard (sums.all fits)
   return sums.tail.foldl pick (if nonempty then xs.headD 0 else 0)
+
+/-- A winning full window or the partial interval at the first failed
+    arithmetic operation. The right endpoint is exclusive. -/
+structure WindowWitness where
+  start : Nat
+  endExclusive : Nat
+  sum : Int
+
+def WindowWitness.overflow (w : WindowWitness) : Bool :=
+  w.sum < -2147483648 || 2147483647 < w.sum
+
+private inductive WindowScan where
+  | invalid
+  | short
+  | winner (w : WindowWitness)
+  | failed (w : WindowWitness) (index : Nat) (accumulator operand : Int) (operator : String)
+
+/-- Evict before adding. A subtraction can overflow even when the
+    completed sums on either side fit. A short input still evaluates
+    every prefix. The lagging cursor advances only on eviction. -/
+private def windowScan (kind : Extremum) (xs : List Int) (key : Int) : WindowScan := Id.run do
+  unless 1 ≤ key && key ≤ 2147483647 && xs.length ≤ 2147483647 &&
+      xs.all (fun x => -2147483648 ≤ x && x ≤ 2147483647) do return .invalid
+  let width := key.toNat
+  let mut lag := xs
+  let mut total : Int := 0
+  let mut best : Option WindowWitness := none
+  for (x, i) in xs.zipIdx do
+    let start := i + 1 - width
+    if width ≤ i then
+      let old :: rest := lag | return .invalid
+      let kept : WindowWitness := ⟨start, i, total - old⟩
+      if kept.overflow then return .failed kept i total old "-"
+      lag := rest
+      total := kept.sum
+    let next : WindowWitness := ⟨start, i + 1, total + x⟩
+    if next.overflow then return .failed next i total x "+"
+    total := next.sum
+    if width ≤ i + 1 then
+      if best.all (fun w => if kind == .maximum then decide (w.sum < total) else decide (total < w.sum)) then
+        best := some next
+  let some w := best | return .short
+  return .winner w
+
+def Extremum.window? (kind : Extremum) (xs : List Int) (key : Int) : Option Int :=
+  match windowScan kind xs key with
+  | .short => some 0
+  | .winner w => some w.sum
+  | .invalid | .failed .. => none
+
+def Extremum.windowWitness? (kind : Extremum) (xs : List Int) (key : Int) : Option WindowWitness :=
+  match windowScan kind xs key with
+  | .winner w | .failed w .. => some w
+  | .invalid | .short => none
+
+def Extremum.windowOverflow? (kind : Extremum) (xs : List Int) (key : Int) : Option Json := do
+  let .failed w i acc operand op := windowScan kind xs key | none
+  return Json.mkObj [("index",toJson i), ("accumulator",toJson acc), ("operand",toJson operand),
+    ("operator",toJson op), ("exactResult",toJson (toString w.sum)), ("prefix",toJson (xs.take (i+1)))]
 
 end Theseus.Terminal.Query
 
@@ -117,8 +177,12 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (indexWhere : Option Index := none) (keyed : Bool := true)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
-    (excursion : Option Excursion := none) : Option String := do
-  if let some kind := excursion then
+    (excursion : Option Excursion := none) (window : Option Query.Extremum := none) : Option String := do
+  if let some kind := window then
+    guard (signed && keyed && excursion.isNone && unseeded.isNone && subarray.isNone &&
+      arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
+    guard (kind.window? xs key == some expected)
+  else if let some kind := excursion then
     guard (signed && keyed && unseeded.isNone && subarray.isNone && arithmetic.isNone &&
       sumWhere.isNone && flag.isNone && indexWhere.isNone)
     guard (kind.answer? xs key == some expected)
@@ -176,7 +240,8 @@ def witness? (original digest statement : String) (signed : Bool := false)
     (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
-    (excursion : Option Excursion := none) : Option (List Int × Int × Int × Int) := do
+    (excursion : Option Excursion := none) (window : Option Query.Extremum := none) :
+    Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -186,8 +251,8 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed unseeded subarray excursion ==
-    some statement)
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed
+    unseeded subarray excursion window == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
@@ -220,15 +285,16 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 
 def proof (signed : Bool := false) (flag : Option Flag := none)
     (indexWhere : Option Index := none) (keyed : Bool := true)
-    (requiresNonempty : Bool := false) : String :=
+    (requiresNonempty : Bool := false) (window : Bool := false) : String :=
+  let emptyKey := if window then "1" else "0"
   let empty := match indexWhere, flag with
     | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
     | none, some mode => toString (mode.answer [] 0)
     | none, none => "0"
   let emptyProof := if requiresNonempty then
       "theorem Audit.emptyExcluded (key : Int) : ¬ allowed [] key := by unfold allowed; decide"
-    else s!"theorem Audit.empty : ReturnsOn [] 0 {empty} :=
-  Audit.allCalls [] 0 (by unfold allowed; decide)"
+    else s!"theorem Audit.empty : ReturnsOn [] {emptyKey} {empty} :=
+  Audit.allCalls [] {emptyKey} (by unfold allowed; decide)"
   s!"
 theorem ready (xs : List Int) (key : Int) :
     callReady (Witness.caller xs) Witness.base xs key {invocationOrder keyed}

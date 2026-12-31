@@ -82,6 +82,23 @@ private def intervalStatement (kind : Query.Extremum) (nonempty : Bool)
 #guard !intervalStatement .maximum false [-2147483648,2147483647,1] 2147483647 0
 #guard !intervalStatement .minimum true [2147483647,-2147483648,-1] (-2147483648) 0
 
+private def windowSpec := Query.renderSpec ⟨.window .maximum, []⟩ 6 ".ptr a, .num xs.length, .num key"
+
+private def peakStatement (xs : List Int) (width expected observed : Int) :=
+  refutation? windowSpec "peak" xs width expected observed true (window := some .maximum)
+
+-- Overflow while filling the buffer or evicting a value excludes the
+-- input, even when the mathematical answer is representable.
+#guard peakStatement [2147483647,1] 3 0 1 == none
+#guard peakStatement [-1,2147483647,1,-1] 3 2147483647 0 == none
+#guard peakStatement [1] 0 0 1 == none
+#guard peakStatement [2,-3,1] 2 0 (-2) == none
+#guard witness? windowSpec "peak" ((peakStatement [2,-3,1] 2 (-1) (-2)).getD "") true
+    (window := some .maximum) == some ([2,-3,1],2,-1,-2)
+#guard witness? windowSpec "peak" ((peakStatement [2,-3,1] 2 (-1) (-2)).getD "") true
+    (window := some .minimum) == none
+#guard !Query.generatedSpec (Query.renderSpec ⟨.window .maximum, []⟩ 6 ".ptr a, .num xs.length")
+
 private def rise := Query.renderSpec ⟨.excursion .rise, []⟩ 6 ".num key, .ptr a, .num xs.length"
 
 private def riseStatement (xs : List Int) (key expected observed : Int) :=

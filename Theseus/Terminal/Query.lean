@@ -189,6 +189,7 @@ inductive Operation where
   | subarray (kind : Extremum) (nonempty : Bool)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
+  | window (kind : Extremum)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
   | indexWhere (clauses : List CountWhere.Clause)
@@ -214,6 +215,8 @@ def Operation.name : Operation → String
       if nonempty then "-nonempty" else ""
   | .excursion .rise => "max-rise"
   | .excursion .drop => "max-drop"
+  | .window .minimum => "window-min"
+  | .window .maximum => "window-max"
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
   | .arithmetic .balanceMin => "balance-min"
@@ -233,6 +236,10 @@ def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
 
 def balances : List Operation := [.arithmetic .balanceMin, .arithmetic .balanceMax]
+
+def windows : List Operation := [.window .minimum, .window .maximum]
+
+def windowProbe : List Int × Int := ([2,-3,1], 2)
 
 def excursions : List Operation := [.excursion .rise, .excursion .drop]
 
@@ -287,7 +294,7 @@ def subarrayModes : List Operation :=
 def sliceModes := neighborModes ++ extrema ++ subarrayModes
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
-def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions
+def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows
 
 private def contracts : List Operation := keyedModes ++ sliceModes
 
@@ -297,7 +304,7 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
+  | .extremum _ | .unseeded _ | .subarray .. | .excursion _ | .window _ | .arithmetic _ | .sumWhere _ | .indexWhere _ | .lastIndexWhere _ => true
   | _ => false
 
 def Operation.unseeded? : Operation → Option Extremum
@@ -311,6 +318,10 @@ def Operation.subarray? : Operation → Option (Extremum × Bool)
 def Operation.requiresNonempty : Operation → Bool
   | .unseeded _ | .subarray _ true => true
   | _ => false
+
+def Operation.window? : Operation → Option Extremum
+  | .window kind => some kind
+  | _ => none
 
 def Operation.excursion? : Operation → Option QueryBridge.Excursion
   | .excursion kind => some kind
@@ -354,6 +365,9 @@ def Operation.objective : Operation → String
   | .subarray kind nonempty =>
     let seed := if nonempty then "(xs.headD 0)" else "0"
     s!"({kind.sums}).tail.foldl {kind.pick} {seed}"
+  | .window kind =>
+    "let sums := (List.range (xs.length + 1 - key.toNat)).map fun i => ((xs.drop i).take key.toNat).sum; " ++
+      s!"sums.foldl {kind.pick} (sums.headD 0)"
   | .excursion kind => s!"({excursionGaps kind}).foldl max 0"
   | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
   | .arithmetic .balanceMax => "(xs.scanl (· + ·) key).foldl max key"
@@ -389,6 +403,7 @@ def Operation.withKeyRole (op : Operation) (base : Json) : Json := Id.run do
   let role := match op with
     | .transition _ | .excursion _ => "previous"
     | .records _ => "record"
+    | .window _ => "width"
     | .arithmetic _ | .extremum _ => "seed"
     | _ => "comparison"
   return base.setObjVal! "keyRole" (js role)
@@ -429,6 +444,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
     [([],0), ([1],0), ([-1],0), ([2,-1,3],0), ([-2,1,-3],0), ([-2,3,4],0), ([2,-3,-4],0),
      ([2147483647,1,-1],0), ([-2147483648,-1,1],0)]
   | .extremum _ => extremumProbes
+  | .window _ =>
+    [windowProbe, ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
+      ([2147483647,1],3), ([-1,2147483647,1,-1],3), ([2147483647,1],1)]
   | .excursion _ =>
     [excursionProbe, ([],1), ([2,-3,1],0), ([-2,3,-1],0),
       ([2147483647],-1), ([-2147483648],0), ([-1,2147483647],0), ([1,-2147483648],0)]
@@ -553,21 +571,31 @@ private def Interval.sumDetail (v : Interval) : Json :=
   v.detail.mergeObj (obj [("sum",toJson v.values.sum),
     ("role",js (if v.overflow then "overflow" else "optimum"))])
 
+private def windowInterval? (kind : Extremum) (xs : List Int) (key : Int) : Option Interval := do
+  let w ← kind.windowWitness? xs key
+  return ⟨w.start, (xs.drop w.start).take (w.endExclusive - w.start)⟩
+
+private def windowName (i : Nat) := s!"Audit.window{i}"
+
 private def sumName (i : Nat) := s!"Audit.sumInterval{i}"
 
-private def Interval.sumLemma (v : Interval) (row : Sample) (i : Nat) (kind : Extremum)
-    (nonempty : Bool) : String :=
+private def Interval.sumLemma (v : Interval) (row : Sample) (i : Nat)
+    (mode : Option Bool) : String :=
   let xs := (toJson row.xs).compress
   let n := v.values.length
   let values := (toJson v.values).compress
   let term := s!"({values} : List Int).sum"
-  let size := if nonempty then s!"0 < {n} ∧ " else ""
+  let (name, size) := match mode with
+    | some nonempty => (sumName i, if nonempty then s!"0 < {n} ∧ " else "")
+    | none =>
+      let op := if v.overflow then "≤" else "="
+      (windowName i, s!"{n} {op} ({row.key} : Int).toNat ∧ ")
   let evidence := if v.overflow then
-      if kind == .maximum then s!"2147483647 < {term}" else s!"{term} < -2147483648"
+      if v.values.sum > 2147483647 then s!"2147483647 < {term}" else s!"{term} < -2147483648"
     else s!"objective {xs} ({row.key}) = {term}"
   let proof := if v.overflow then "decide" else s!"rw [Audit.sample{i}.2]; decide"
   s!"
-theorem {sumName i} :
+theorem {name} :
     {size}{v.start} + {n} ≤ ({xs} : List Int).length ∧
     (({xs} : List Int).drop {v.start}).take {n} = {values} ∧
     {term} = {v.values.sum} ∧ {evidence} := by
@@ -592,6 +620,9 @@ theorem {intervalName sample} :
 /-- Diagnostics describe the contract on the given input. Only a
     generated example gets a sample number and a named proof. -/
 def Operation.explainInput (op : Operation) (xs : List Int) (key : Int) (base : Json) : Json := Id.run do
+  if let .window kind := op then
+    let some v := windowInterval? kind xs key | return base
+    return base.setObjVal! "window" v.sumDetail
   if let .excursion kind := op then
     return base.setObjVal! "orderedPair" (readingPair kind xs key).detail
   if let .subarray kind nonempty := op then
@@ -625,6 +656,23 @@ theorem Audit.attained (xs : List Int) (key : Int) :
 theorem Audit.optimal (xs : List Int) (key : Int) :
     ∀ i ≤ xs.length, objective xs key {order} (xs.take i).foldl (· + ·) key :=
   ({lemma} xs key).2
+"
+
+private def windowProof (kind : Extremum) : String :=
+  let lemma := if kind == .minimum then "windowMin_spec" else "windowMax_spec"
+  let order := if kind == .minimum then "≥" else "≤"
+  s!"
+theorem Audit.short (xs : List Int) (key : Int) (h : xs.length < key.toNat) :
+    objective xs key = 0 :=
+  windowShort xs key.toNat {kind.pick} h
+
+theorem Audit.attained (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) :
+    ∃ i : Nat, i + key.toNat ≤ xs.length ∧ objective xs key = ((xs.drop i).take key.toNat).sum :=
+  ({lemma} xs key.toNat h).1
+
+theorem Audit.optimal (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) :
+    ∀ i : Nat, i + key.toNat ≤ xs.length → ((xs.drop i).take key.toNat).sum {order} objective xs key :=
+  ({lemma} xs key.toNat h).2
 "
 
 private def subarrayProof (kind : Extremum) (nonempty : Bool) : String :=
@@ -713,9 +761,12 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .arithmetic .balanceMin := intent.op then return balanceProof true
   if let .arithmetic .balanceMax := intent.op then return balanceProof false
   if let .unseeded kind := intent.op then return kind.proof
+  if let .window kind := intent.op then
+    return windowProof kind ++ String.join (intent.samples.zipIdx.filterMap fun (row,i) =>
+      (windowInterval? kind row.xs row.key).map (·.sumLemma row i none))
   if let .subarray kind nonempty := intent.op then
     return subarrayProof kind nonempty ++ String.join (intent.samples.zipIdx.filterMap fun (row,i) =>
-      (sumInterval? kind nonempty row.xs).map (·.sumLemma row i kind nonempty))
+      (sumInterval? kind nonempty row.xs).map (·.sumLemma row i (some nonempty)))
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (interval op row.xs).lemmaText row i)
@@ -727,6 +778,11 @@ def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
     let rows := intent.samples.zipIdx.map fun (row,i) =>
       (readingPair kind row.xs row.key).detail.mergeObj (obj [("sample",toJson i), ("lemma",js (pairName i))])
     return base.setObjVal! "orderedPairs" (toJson rows)
+  if let .window kind := intent.op then
+    let rows := intent.samples.zipIdx.filterMap fun (row,i) => do
+      let v ← windowInterval? kind row.xs row.key
+      return v.sumDetail.mergeObj (obj [("sample",toJson i), ("lemma",js (windowName i))])
+    return base.setObjVal! "windows" (toJson rows)
   if let .subarray kind nonempty := intent.op then
     let rows := intent.samples.zipIdx.filterMap fun (row, i) => do
       let v ← sumInterval? kind nonempty row.xs
@@ -772,6 +828,10 @@ def Operation.domain (op : Operation) : String :=
     | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .window _ =>
+      " ∧ (0 < key ∧ key ≤ 2147483647) ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
+      " ∧ (∀ j ∈ List.range (xs.length+1), let z := ((xs.take j).drop (j-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647)" ++
+      " ∧ ∀ j ∈ List.range xs.length, key.toNat ≤ j → let z := ((xs.take j).drop (j+1-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .excursion kind => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ {excursionGaps kind}, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .subarray kind nonempty =>
@@ -788,7 +848,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .transition _ | .records _ => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ | .excursion _ | .window _ | .transition _ | .records _ => ("", "key")
     | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ | .subarray .. => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
@@ -835,7 +895,7 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 {bridge}cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty intent.op.window?.isSome ++
     intent.orderProof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 

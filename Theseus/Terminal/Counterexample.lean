@@ -223,7 +223,7 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
   let some negative := QueryBridge.refutation? old.spec old.digest xs key expected observed
       old.query.op.signed old.query.op.arithmetic? old.query.op.sumWhere? old.query.op.flag?
       old.query.op.indexWhere? old.query.keyed old.query.op.unseeded? old.query.op.subarray?
-      old.query.op.excursion?
+      old.query.op.excursion? old.query.op.window?
     | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
   let certificate ← certify p negative (Refutation.proof opts.fuel old.query.keyed) timeout dir
   return certificate.mergeObj (old.query.refuted xs key expected observed)

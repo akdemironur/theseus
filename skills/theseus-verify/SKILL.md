@@ -44,12 +44,19 @@ Use `sumIntervals` to show a winning or overflowing interval for an example.
 The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 26 contracts. Add `expected` to each
+asks at most two questions across 28 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
-`comparison`, a `previous` reading, a prior `record` and a `seed` for a
-fold all use the same C++ parameter slot. Use `null` on an excluded call only when the
+`comparison`, a `previous` reading, a prior `record`, a window `width` and a fold
+`seed` all use the same C++ parameter slot. Use `null` on an excluded call only when the
 requirement implies that restriction.
+
+For a fixed number of consecutive items, try `--infer-window`. On
+`[2,-3,1]` with width 2, −1 selects `window-max` and −2 selects
+`window-min`. Review the zero fallback for short inputs and the positive
+width requirement. Inspect `windows` and `exclusions` for overflow during
+initialization, subtraction of the outgoing item or addition of the new
+one. See [the C++ example](../../docs/QueryContracts.md#find-the-best-fixed-width-sum).
 
 For the largest rise or drop across time, try `--infer-excursion`.
 The previous reading and `[2]` give four answers when the key is −1.

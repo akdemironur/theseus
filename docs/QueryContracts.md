@@ -93,15 +93,16 @@ against the selected rule for every admitted input.
 ## Infer the role of an integer parameter
 
 A third argument might be a fixed threshold, a previous reading,
-a prior record or an initial balance. `theseus spec --infer-keyed --json`
-distinguishes **26 contracts with two questions**. Both use key −1.
+a prior record, an initial balance or a window width.
+`theseus spec --infer-keyed --json` distinguishes **28 contracts with
+two questions**. The first key is −1 and the second is 2.
 The sorted input contains two values below the key and three ties.
 The second input dips before reaching a new high. The inversion
 excludes both searches requiring sorted data. From the opening level
 there are three rises, two strict records and one four-unit climb.
 Here are some possible requirements for the same two inputs.
 
-| Intended result | `[-2,-2,-1,-1,-1]` | `[1,-1,0,3]` | Contract | `keyRole` |
+| Intended result | `[-2,-2,-1,-1,-1]`, key −1 | `[4,2,3,6]`, key 2 | Contract | `keyRole` |
 | --- | ---: | ---: | --- | --- |
 | Count values greater than the key | 0 | 3 | `count-gt` | `comparison` |
 | Count values below the key | 2 | 0 | `count-lt` | `comparison` |
@@ -111,9 +112,11 @@ Here are some possible requirements for the same two inputs.
 | Largest drop over any ordered pair | 1 | 2 | `max-drop` | `previous` |
 | Count new highs above the prior record | 0 | 2 | `record-high` | `record` |
 | Count new highs and ties | 3 | 2 | `record-high-or-tie` | `record` |
-| Add the readings to an initial balance | −8 | 2 | `seeded-sum` | `seed` |
-| Lowest balance reached | −8 | −1 | `balance-min` | `seed` |
-| Highest balance reached | −1 | 2 | `balance-max` | `seed` |
+| Add the readings to an initial balance | −8 | 17 | `seeded-sum` | `seed` |
+| Lowest balance reached | −8 | 2 | `balance-min` | `seed` |
+| Highest balance reached | −1 | 17 | `balance-max` | `seed` |
+| Lowest full window sum | `null` | 5 | `window-min` | `width` |
+| Highest full window sum | `null` | 9 | `window-max` | `width` |
 
 For example, count a rise on the first reading if it exceeds the
 previous reading from the last batch. Compare each later reading
@@ -125,7 +128,7 @@ cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
 [{"xs":[-2,-2,-1,-1,-1],"key":-1,"expected":1},
- {"xs":[1,-1,0,3],"key":-1,"expected":3}]
+ {"xs":[4,2,3,6],"key":2,"expected":3}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
@@ -138,8 +141,9 @@ theseus check --target sensor
 For an agent, `question` supplies the next input and `batchInputs`
 contains both `{xs,key}` objects. Fill in `expected` from an independent
 requirement. A `null` answer excludes a call. Check the reason carefully,
-since both unsorted search inputs and intermediate arithmetic overflow
-can exclude calls. The default eight-contract interview is unchanged.
+since a nonpositive width, unsorted search input or arithmetic overflow
+can exclude calls. Keep each answer with its original input and key
+when reusing examples across releases. The default eight-contract interview is unchanged.
 
 ## Infer a filtered operation from examples
 
@@ -1048,6 +1052,51 @@ Take the answer from the caller's requirement. A unique result includes
 The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
+
+## Find the best fixed-width sum
+
+A monitor reports the largest total over exactly three consecutive
+readings. The previous sample leaves the window before the new one
+enters. On `[-8,4,5,-9]`, width 3 gives 1 from `[-8,4,5]`. Changing
+the width to 2 gives 9 from `[4,5]`. The same proof covers both calls.
+
+Ask `theseus spec --infer-window --json`. For `[2,-3,1]` with width 2
+the full windows sum to −1 and −2. Returning −1 selects `window-max`
+and −2 selects `window-min`. The first full sum must compete even when
+it is negative. A shorter input returns zero if its partial sums fit.
+Use a positive width and give `null` for a nonpositive width.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/windows" my-monitor
+cd my-monitor
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus spec --infer-window --examples cases.json --json
+theseus start --target peak --function window_max --infer-window --examples cases.json --preview
+# Confirm the order of subtraction and addition in the implementation.
+theseus start --target peak --function window_max --infer-window --examples cases.json
+theseus check --target peak
+```
+
+The [example loops](../examples/terminal/windows/windows.cpp) first
+build the initial window, then use `total = total - p[i - width] + p[i]`.
+The signed 32-bit domain covers all input values, the length, the
+width, each partial and full sum, and the value between those two
+operations. Reordering the arithmetic can change the safe domain.
+
+For example, at width 3 the two full sums in
+`[-1,2147483647,1,-1]` both equal 2147483647. Removing −1 leaves
+2147483648. Read `exclusions` to see the subtraction at index 3.
+The `windows` entry for [sample 7](../examples/terminal/windows/cases.json)
+locates the overflowing pair `[2147483647,1]` at indices 1 and 2.
+Even when no full window exists, `[2147483647,1]` at width 3 fails
+during the second addition.
+
+In the checked proof, `Audit.window7` certifies the slice and its
+out-of-range sum. `Audit.short` covers the fallback, `Audit.attained`
+locates a full window reaching the answer, and `Audit.optimal` compares
+it with every other full window. Each admitted example also has an
+`Audit.callN` theorem about the translated function.
 
 ## Find the largest rise or drop
 
