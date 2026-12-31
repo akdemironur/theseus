@@ -167,19 +167,21 @@ def suggestedExamples (kind : Transform) : List Json :=
     | _ => [kind.questionCells]
   inputs.map fun xs => (kind.representative xs kind.questionKey).json
 
-def suggestRows (kind : Option Transform) (file : Option String) (data : Array Json) (pool := all) : IO Json := do
+def suggestRows (kind : Option Transform) (file : Option String) (data : Array Json) (pool := all) :
+    IO (Json × Option Selection) := do
   let a ← matchSamples kind data pool
-  let [chosen] := a.choices | return status "suggestions" a.ask
+  let [chosen] := a.choices | return (status "suggestions" a.ask,none)
   let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
-  return status "suggestions" (a.fields ++ chosen.metadata ++ chosen.exampleMetadata a.samples ++ [
+  let report := status "suggestions" (a.fields ++ chosen.metadata ++ chosen.exampleMetadata a.samples ++ [
     ("name",js chosen.name), ("decision",js (if kind.isSome then "explicit" else "unique")),
     ("domain",js chosen.domain), ("objective",js chosen.description), ("arguments",toJson args),
     ("effectExample",chosen.effectExample.json),
     ("suggestedExamples",toJson chosen.suggestedExamples), ("boundaryExamples",toJson chosen.boundaryExamples),
     ("next",js s!"Review --transform {chosen.name} with start --preview and the same examples.")])
+  return (report,some (.transform chosen a.samples))
 
 def suggest (kind : Option Transform) (file : Option String) (pool := all) : IO Json := do
-  suggestRows kind file (← readExampleRows file) pool
+  return (← suggestRows kind file (← readExampleRows file) pool).1
 
 def resolve (kind : Option Transform) (file : Option String) : IO Selection := do
   let a ← matchSamples kind (← readExampleRows file)

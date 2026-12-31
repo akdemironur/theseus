@@ -18,12 +18,13 @@ def commands := ["doctor","install","catalog","spec","diff-query","start","init"
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus catalog [--json]   list named queries and transforms with their interview examples
-  theseus catalog --project [--examples FILE] [--compile-commands PATH]   rank proof candidates across all build entries
+  theseus catalog --project [--examples FILE [--try N]] [--compile-commands PATH]   rank proof candidates across all build entries
+    With independent examples, try the first N matching proofs in temporary projects.
   theseus catalog --tu FILE [--compile-commands PATH] [--entry INDEX]   find eligible array loops
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]             narrow query contracts before import
     Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 40 contracts.
-    Use --infer-crossing for the first index where a running sum reaches or passes a threshold.
+    Use --infer-crossing for the first index where a running sum satisfies one of six comparisons.
     Use --infer-distance for total absolute deviation from a fixed target or total motion since a previous reading.
     Use --infer-window for the minimum or maximum full-window sum or its first or last start.
     Use --infer-excursion for a maximum rise, maximum drop or running balance extremum.
@@ -142,6 +143,7 @@ structure Options where
   expectedLock : Option String := none
   expectedBuild : Option String := none
   project : Bool := false
+  trials : Nat := 0
   bundleLock : Option String := none
   bundle : Option String := none
   repair : Repair.Options := {}
@@ -337,17 +339,22 @@ private def parse (op : String) (o : Options) : List String → IO Options
 
 private def options (op : String) (args : List String) : IO Options := do
   if op == "catalog" && !args.isEmpty then
-    let usage := "Use catalog [--project [--examples FILE] | --tu FILE [--entry INDEX]] [--compile-commands PATH] [--json]"
+    let usage := "Use catalog [--project [--examples FILE [--try N]] | --tu FILE [--entry INDEX]] [--compile-commands PATH] [--json]"
     if args.contains "--project" then
       let mut opts : Options := {project := true}
       let mut pending := ""
       for arg in args do
         if !pending.isEmpty then
           if arg.isEmpty || arg.startsWith "--" then reject "invalid_input" usage
-          opts := if pending == "--examples" then {opts with examples := arg} else {opts with file := arg}
+          if pending == "--try" then
+            let some n := arg.toNat? | reject "invalid_input" "Use a positive --try count"
+            if n == 0 then reject "invalid_input" "Use a positive --try count"
+            opts := {opts with trials := n}
+          else
+            opts := if pending == "--examples" then {opts with examples := arg} else {opts with file := arg}
           pending := ""
         else
-          unless ["--project","--compile-commands","--examples"].contains arg && args.count arg == 1 do
+          unless ["--project","--compile-commands","--examples","--try"].contains arg && args.count arg == 1 do
             reject "invalid_input" usage
           if arg != "--project" then pending := arg
       unless pending.isEmpty do reject "invalid_input" usage
@@ -409,7 +416,7 @@ private def Options.intent (o : Options) : IO Selection := do
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
   if op == "catalog" then
-    if o.project then return ← ContractCatalog.forProject o.file o.examples
+    if o.project then return ← ContractCatalog.forProject o.file o.examples o.trials
     if let some unit := o.unit then return ← ContractCatalog.forUnit o.file unit o.index
     return ContractCatalog.catalog.get
   if op == "diff-query" then

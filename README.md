@@ -136,8 +136,10 @@ After `find_package(Theseus CONFIG REQUIRED)`, register a test with
 
 Run `theseus catalog --project --json` to [rank candidate loops across a build](docs/TerminalAPI.md#rank-candidates-across-a-project).
 For one file use `theseus catalog --tu src/readings.cpp --json`.
-Each supported loop gets an interview command and preview arguments.
-The catalog leaves project files unchanged.
+With independent examples, `theseus catalog --project --examples cases.json --try 4`
+tries a single inferred contract against up to four matching definitions.
+In the [records example](docs/Terminal.md#first-proof-from-two-examples),
+only `record_high` passes the Lean check. No target is registered.
 
 For [in-place C++ loops](docs/Terminal.md#verify-an-in-place-transformation),
 run `theseus spec --infer-transform --json` before opening a project.

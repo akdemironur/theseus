@@ -72,9 +72,13 @@ def exercise(root, exe):
         tasks = {t["signature"].split("(")[0]: t for t in result["tasks"]}
         assert result["matched"] == len(result["tasks"]) == len(tasks)
         assert set(tasks) == names, (flag, tasks.keys())
+        assert all("trial" not in t for t in tasks.values())
         if chosen is None:
             assert expected["decision"] == "ambiguous" and expected["question"]["answers"]
             assert all("trialArgv" not in t for t in tasks.values())
+            blocked = cli(*catalog, *examples, "--try", "2", expect="ambiguous_contract", code=1)
+            assert blocked["question"] == expected["question"]
+            assert blocked["candidates"] == expected["candidates"]
             return tasks
         assert expected["decision"] == "unique" and expected["candidates"] == [chosen]
         selector = "--transform" if flag == "--infer-transform" else "--contract"
@@ -96,10 +100,30 @@ def exercise(root, exe):
         item = contracts[name]
         return match(item["interview"], item["suggestedExamples"], names, name)
 
+    def trials(tasks, budget, statuses):
+        result = cli(*catalog, *examples, "--try", str(budget))
+        assert result["matched"] == len(result["tasks"]) == len(tasks)
+        assert result["attempted"] == min(budget, len(tasks)) == len(statuses)
+        assert result["checked"] == statuses.count("checked")
+        # A failed proof is a trial outcome. The build entry itself succeeded.
+        assert result["complete"] is True and result["failed"] == 0
+        for i, (row, task) in enumerate(zip(result["tasks"], tasks.values())):
+            assert row["rank"] == i + 1 and row["trialArgv"] == task["trialArgv"]
+            if i >= budget:
+                assert "trial" not in row
+                continue
+            trial = row["trial"]
+            assert trial["status"] == statuses[i], trial
+            if statuses[i] == "lean_error":
+                assert trial["module"] == "Proof" and trial["diagnostics"]
+
     keyed = {"count_equal", "hits"}
     match("--infer-keyed", [dict(xs=[0], key=0, expected=1)], keyed)
     query = unique("count-equal", keyed)
     assert cli("catalog", *examples, *build, "--project") == cli(*catalog, *examples)
+    assert list(query) == ["count_equal", "hits"]
+    trials(query, 1, ["lean_error"])
+    trials(query, 2, ["lean_error", "checked"])
     failed = cli(*query["count_equal"]["trialArgv"][1:], expect="lean_error", code=1)
     assert failed["module"] == "Proof" and failed["diagnostics"]
     shown = cli(*query["hits"]["trialArgv"][1:], expect="preview")
@@ -111,15 +135,19 @@ def exercise(root, exe):
     # distinguishes a buffer update from a returned compaction boundary.
     match("--infer-transform", [dict(xs=[], key=0, after=[], expected=None)], {"clamp_min"})
     unique("remove-key", {"drop_code"})
-    writer = unique("clamp-min", {"clamp_min"})["clamp_min"]
-    shown = cli(*writer["trialArgv"][1:], expect="preview")
+    writers = unique("clamp-min", {"clamp_min"})
+    trials(writers, 2, ["checked"])
+    shown = cli(*writers["clamp_min"]["trialArgv"][1:], expect="preview")
     assert shown["check"]["status"] == "checked" and shown["contract"]["name"] == "clamp-min"
-    unique("reverse", set())
+    trials(unique("reverse", set()), 2, [])
 
     for bad in [["catalog", *examples], ["catalog", "--tu", source.name, *build, *examples],
                 [*catalog, "--examples"], [*catalog, "--examples", ""], [*catalog, *examples, *examples],
                 [*catalog, *examples, "--entry", "0"], [*catalog, *examples, "--check"]]:
         cli(*bad, expect="invalid_input", code=1)
+    cli(*catalog, "--try", "1", expect="invalid_input", code=1)
+    for bad in ([], ["0"], ["-1"], ["many"], ["1", "--try", "2"]):
+        cli(*catalog, *examples, "--try", *bad, expect="invalid_input", code=1)
     keyed_row = dict(xs=[0], key=0, expected=1)
     slice_row = dict(xs=[0], expected=1)
     mutable_row = dict(xs=[0], key=0, after=[0], expected=None)

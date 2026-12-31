@@ -85,6 +85,27 @@ pin. Run it in the same directory and recheck the displayed examples. The
 name `count_equal` to an implementation that counts smaller values. Its
 proof fails while the same requirement checks for a function named `hits`.
 
+### Try a requirement across several definitions
+
+```sh
+theseus catalog --project --examples cases.json --try 4 --json
+```
+
+A positive `--try N` runs a fresh Lean check on the first N matching tasks
+in rank order, or all matches if fewer. The interview must resolve uniquely
+before the scan. Otherwise an ambiguous interview exits 1 with
+`ambiguous_contract` and a `question`. All trials use the same parsed
+requirement. Each candidate has its own build, parameter roles and local
+slots. Theseus never registers the temporary targets.
+
+Check `attempted` and `checked`, then inspect `tasks[].trial.status`.
+Unattempted tasks omit `trial`. A proof error can include `module` and
+`diagnostics`. It does not establish a counterexample. A completed scan
+returns `candidates` with exit 0 even when no proof checks. The `failed`
+and `complete` fields refer only to build entry discovery.
+Use `trialArgv` for the full statement and proof of a promising task.
+Review it before registering, locking and verifying.
+
 ### Find a starting point in a C++ file
 
 In a project with a compilation database, run

@@ -36,7 +36,10 @@ When examples are available, add `--examples FILE` to `catalog --project`.
 Use `after` for a mutable buffer and `key` for an extra scalar. On ambiguity
 answer `requirement.question` before retrying. For a unique requirement,
 run a matching task's `trialArgv` directly, without shell interpolation.
-A failed trial does not establish a counterexample.
+To try multiple candidates, use `catalog --project --examples FILE --try N --json`.
+Check `attempted`, `checked` and individual `trial.status` values. The scan
+can succeed with zero checked proofs. Inspect the statement with `trialArgv`
+before registering a result. A failed trial does not establish a counterexample.
 
 For a specific file, use `theseus catalog --tu FILE --json`
 to find supported definitions without registering a target. Check

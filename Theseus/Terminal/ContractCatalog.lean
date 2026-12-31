@@ -1,5 +1,5 @@
 import Theseus.Terminal.QueryExamples
-import Theseus.Terminal.Project
+import Theseus.Terminal.Feedback
 
 /-! Discover the finite, named selectors without importing a project.
     Each batch uses the same inputs and semantics as its interview.
@@ -133,7 +133,7 @@ private def taskName (occupied : Std.HashSet String) (item : Json) (index ordina
 
 /-- Resolve the requirement before looking at any C++ definition. The presence
     of after distinguishes a buffer update, even when expected is null. -/
-private def inferRequirement (file : String) : IO Json := do
+private def inferRequirement (file : String) : IO (Json × Option Selection) := do
   let data ← readExampleRows (some file)
   let has := fun (row : Json) (key : String) => (row.getObjVal? key).isOk
   for key in ["key","after"] do
@@ -141,7 +141,8 @@ private def inferRequirement (file : String) : IO Json := do
       reject "invalid_input" s!"Use {key} in every example or omit it throughout."
   if has data[0]! "after" then return ← Transform.suggestRows none (some file) data
   let kind : Query.NamedInterview := if has data[0]! "key" then .keyed else .slice
-  kind.inferRows (some file) data
+  let (report,intent) ← kind.inferRows (some file) data
+  return (report,intent.map Selection.query)
 
 private def matchTask (requirement entry task : Json) : Option Json := do
   let names := rows requirement "candidates"
@@ -154,10 +155,48 @@ private def matchTask (requirement entry task : Json) : Option Json := do
   let trial := ["theseus","start","--target",str task "target","--preview","--check","--json"] ++ pin ++ args
   return task.setObjVal! "trialArgv" (toJson trial)
 
+/-- Try the same typed intent for every candidate. Do not read the examples
+    again between attempts or derive a weaker contract from a failed proof. -/
+private def runTrials (db : String) (units tasks : Array Json) (intent : Selection)
+    (limit : Nat) : IO (Array Json × Nat) := do
+  let rt ← runtime
+  let mut checked := 0
+  let mut result := tasks
+  for i in [:min limit tasks.size] do
+    let task := tasks[i]!
+    let index := num task "entryIndex"
+    let unit := units[index]!
+    let check := fun (p : Project) => p.check "check" true 240
+    let report ← try
+      Project.start rt (str task "target") (str task "signature") (some db)
+        (some (str unit "file")) (some index) intent true none (some (str task "build")) (some check)
+    catch e =>
+      let err := diagnostic e
+      if str err "status" == "stale" then throw e
+      pure err
+    let trial ← if str report "status" == "preview" then do
+      let feedback := field report "check"
+      unless str feedback "status" == "checked" do
+        reject "invalid_input" "Missing Lean result for preview"
+      checked := checked + 1
+      pure feedback
+    else pure report
+    let summary := obj ((pairs trial).filter fun (key,_) =>
+      ["status","module","message","translation","diagnostics"].contains key)
+    result := result.set! i (task.setObjVal! "trial" summary)
+  return (result,checked)
+
 /-- Preserve duplicate and header definitions under every compile command.
     Rank by planner costs. Neither the ranking nor a layout is proof evidence. -/
-def forProject (path examples : Option String) : IO Json := do
-  let requirement ← examples.mapM inferRequirement
+def forProject (path examples : Option String) (limit : Nat) : IO Json := do
+  let interview ← examples.mapM inferRequirement
+  let requirement := interview.map Prod.fst
+  let trialIntent ← if limit == 0 then pure none else do
+    let some (req,choice) := interview | reject "invalid_input" "Supply --examples FILE with --try N"
+    let some intent := choice
+      | reject "ambiguous_contract" "Answer the next question before trying proofs."
+          (pairs (without req ["status"]))
+    pure (some intent)
   let (db,results) ← Database.mapEntries path scanUnit
   let occupied ← occupiedTargets
   let mut count := 0
@@ -183,27 +222,39 @@ def forProject (path examples : Option String) : IO Json := do
   let ranked := sorted.mapIdx fun i (_,task) => task.setObjVal! "rank" (toJson (i + 1))
   let extra := requirement.toList.flatMap fun req =>
     [("requirement",req), ("matched",toJson ranked.size)]
+  let units := results.map Prod.fst
+  let (ranked,extra,message) ← if let some intent := trialIntent then do
+    let (tested,checked) ← runTrials db.toString units ranked intent limit
+    let attempted := min limit ranked.size
+    let counts := [("attempted",toJson attempted), ("checked",toJson checked)]
+    pure (tested,extra ++ counts,s!"{checked} of {attempted} Lean trials passed. No targets registered.")
+  else pure (ranked,extra,"No proof has been checked.")
   return status "candidates" <| extra ++ [
     ("scope",js "project"), ("database",js db.toString),
     ("complete",toJson (failed == 0)), ("failed",toJson failed),
     ("count",toJson count), ("compatible",toJson compatible),
     ("ordering",toJson ["symbolicPaths","slots","file","line","column","signature","entryIndex"]),
-    ("units",.arr (results.map Prod.fst)), ("tasks",.arr ranked),
-    ("message",js s!"{compatible} of {count} definitions have a supported layout. {failed} of {results.size} build entries failed. No proof has been checked.")]
+    ("units",.arr units), ("tasks",.arr ranked),
+    ("message",js s!"{compatible} of {count} definitions have a supported layout. {failed} of {results.size} build entries failed. {message}")]
 
 def display (answer : Json) : IO Unit := do
+  if str answer "status" == "ambiguous_contract" then
+    IO.println s!"  Next question  {(field answer "question").compress}"
+    return
   if str answer "scope" == "project" then
     let req := field answer "requirement"
     if !req.isNull then
       IO.println s!"  {num answer "matched"} compatible layouts for {(field req "candidates").compress}"
       if str req "decision" == "ambiguous" then
         IO.println s!"  Next question  {(field req "question").compress}"
-      else IO.println "  Use each trialArgv in the JSON output to check a candidate without registration."
+      else IO.println "  Run trialArgv from the JSON output to review an individual preview."
     for unit in rows answer "units" do
       if str unit "status" != "candidates" then
         IO.println s!"  entry {num unit "index"}  {str unit "file"}  {str unit "status"}  {str unit "message"}"
     for task in rows answer "tasks" do
-      IO.println s!"  {num task "rank"}. {str task "signature"}  entry {num task "entryIndex"}  {num task "symbolicPaths"} paths  {num task "slots"} slots  {str task "interview"}"
+      let outcome := str (field task "trial") "status"
+      let suffix := if outcome.isEmpty then "" else "  " ++ outcome
+      IO.println s!"  {num task "rank"}. {str task "signature"}  entry {num task "entryIndex"}  {num task "symbolicPaths"} paths  {num task "slots"} slots  {str task "interview"}{suffix}"
     IO.println "Use catalog --project --json for target names and pinned preview arguments."
     return
   if str answer "status" == "candidates" then

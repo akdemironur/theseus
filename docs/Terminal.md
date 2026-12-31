@@ -56,7 +56,9 @@ Start in a fresh directory with the SDK on PATH. The requirement is to
 count new highs, excluding ties. Given an initial high of zero, both
 `[0,0,1]` and `[4,1,2,4]` set exactly one record. These two answers in
 [`cases.json`](../examples/terminal/records/cases.json) select `record-high`
-from 40 possibilities. The function name is used to select the C++ body.
+from 40 possibilities. The project scan finds four matching layouts.
+Only `record_high` passes a temporary Lean check for that requirement.
+The other functions track lows or count ties.
 
 ```sh
 sdk=$(dirname "$(dirname "$(command -v theseus)")")
@@ -64,6 +66,8 @@ cp -R "$sdk/examples/terminal/records" first-proof
 cd first-proof
 theseus spec --infer-keyed --examples cases.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+# Try the requirement against the four definitions before choosing a name.
+theseus catalog --project --examples cases.json --try 4
 theseus start --target highs --function record_high --infer-keyed --examples cases.json --preview
 # Review the objective, its domain and the tie rule.
 theseus start --target highs --function record_high --infer-keyed --examples cases.json

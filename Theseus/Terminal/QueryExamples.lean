@@ -322,12 +322,16 @@ private def NamedInterview.describe (kind : NamedInterview) (file : Option Strin
   if options.length == 1 || batch.isNull then return report
   return report.setObjVal! "batchInputs" batch
 
-def NamedInterview.inferRows (kind : NamedInterview) (file : Option String) (data : Array Json) : IO Json := do
+def NamedInterview.inferRows (kind : NamedInterview) (file : Option String) (data : Array Json) :
+    IO (Json × Option Intent) := do
   let (samples, options) ← narrowNamed data kind.modes
-  return kind.describe file samples options
+  let intent : Option Intent := match options with
+    | [op] => some ⟨op,samples⟩
+    | _ => none
+  return (kind.describe file samples options,intent)
 
 def NamedInterview.infer (kind : NamedInterview) (file : Option String) : IO Json := do
-  kind.inferRows file (← readExampleRows file)
+  return (← kind.inferRows file (← readExampleRows file)).1
 
 /-- Resolve from the requirements before inspecting a C++ implementation.
     On ambiguity, return the same question as spec without writing a project. -/
