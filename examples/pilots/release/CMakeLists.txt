@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(release LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_library(release STATIC release.cpp)
+target_compile_features(release PRIVATE cxx_std_20)
+target_include_directories(release PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../library)
