@@ -88,6 +88,17 @@ Theseus counts transitions across batches. It takes an explicit seed so
 that the first reading in each batch also has a predecessor. See the
 [six comparison contracts](QueryContracts.md#count-transitions-between-readings).
 
+[Adjacent search](QueryContracts.md#find-the-first-matching-pair) now
+works with a pointer and length. For `[2,2,1]` the nondecreasing prefix
+has length 2. The violating pair starts at index 1. The proof checks
+both reads in range, including when only the final pair matches.
+[The interview test](../tests/terminal/Adjacent.lean) proves a lower
+bound on the largest group after one question. On every first pair,
+three comparisons hold. All three left-endpoint searches therefore
+return 0. Without a pair all twelve answers coincide. The adaptive
+interview reaches this lower bound of three in the worst case and
+separates all survivors with one more question.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

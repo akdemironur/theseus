@@ -70,6 +70,18 @@ A leading `if (hit) return 1;` and fallback 0 suggest
 `--any-where`. For `--all-where`, return 0 on the first miss and 1
 on exhaustion. Review the branch and fallback separately.
 
+For just a pointer and length, a literal filter such as
+`--find-where '[["<",0]]'` works without a key. Confirm the two roles
+in declaration order. A comparison with `"key"` requires a third parameter.
+
+For the first matching pair, use `theseus spec --infer-adjacent --json`.
+Supply examples with `xs` and `expected`. On `[2,2,1]`, a drop starts
+at index 1 (`adjacent-fall`) and ends the sorted prefix at index 2
+(`sorted-until`). A miss returns the length, including 0 on empty input
+and 1 on a singleton. Check the cursor starts at one, both reads follow
+the bound and the fallback returns the length. See the SDK project
+`examples/terminal/adjacent`.
+
 When each reading is compared to the previous reading, use
 `theseus spec --infer-transition --json`. Here `key` is the predecessor
 of the first element. On `[1,1]` with key 0, `count-rises` returns 1

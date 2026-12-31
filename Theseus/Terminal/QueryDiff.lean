@@ -36,6 +36,7 @@ private inductive ReturnClass where
   | sumWhere
   | indexWhere
   | transition
+  | adjacent
   deriving BEq
 
 /-- Named queries reduce to counts on their own domain. For another
@@ -48,11 +49,12 @@ private def comparisonClass : Operation → ReturnClass
   | .sumWhere _ => .sumWhere
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
   | .transition _ => .transition
+  | .adjacent .. => .adjacent
 
 -- Every admitted filtered sum has signed inputs and a valid length.
 private def admitsAllSigned : Operation → Bool
   | .named k => !k.sorted
-  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ => true
+  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. => true
   | _ => false
 
 /-- An inversion separates sorted and unsorted domains. A key just

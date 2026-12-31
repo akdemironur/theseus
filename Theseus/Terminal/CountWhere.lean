@@ -142,6 +142,27 @@ def transitionName : Op → String
   | .ge => "count-nondecreasing"
   | .le => "count-nonincreasing"
 
+/-- The left endpoint is the pair index. A miss returns the original
+    length, including the empty and singleton cases. -/
+def adjacent (op : Op) (right : Bool) (xs : List Int) : Nat :=
+  let pairs := xs.zip xs.tail
+  let j := pairs.findIdx fun pair => (Clause.mk op .key).holds pair.1 pair.2
+  if j < pairs.length then (if right then j + 1 else j) else xs.length
+
+def adjacentObjective (op : Op) (right : Bool) : String :=
+  let hit := if right then "j + 1" else "j"
+  s!"let j := (xs.zip xs.tail).findIdx (fun pair => decide (pair.1 {op.spelling.2} pair.2)); " ++
+    s!"if j < (xs.zip xs.tail).length then {hit} else xs.length"
+
+def adjacentName (op : Op) (right : Bool) : String :=
+  match op with
+  | .eq => if right then "first-repeat" else "adjacent-equal"
+  | .ne => if right then "first-change" else "adjacent-different"
+  | .lt => if right then "descending-until" else "adjacent-rise"
+  | .gt => if right then "sorted-until" else "adjacent-fall"
+  | .le => if right then "strictly-descending-until" else "adjacent-nondecrease"
+  | .ge => if right then "strictly-sorted-until" else "adjacent-nonincrease"
+
 def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
   xs.countP fun x => clauses.all (·.holds x key)
 

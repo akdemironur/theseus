@@ -388,6 +388,63 @@ On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
 
+## Find the first matching pair
+
+A log reader wants to know how many timestamps can be processed in order.
+The first decrease ends the usable prefix. For `[2,2,1]`, the pair
+`(2,1)` begins at index 1 and the first out-of-order timestamp is at
+index 2. Use `adjacent-fall` for the former and `sorted-until` for the
+latter. The input itself need not be sorted.
+
+```sh
+theseus spec --infer-adjacent --json
+```
+
+The first question uses `[0,0,0,1,2,1]`. Its first tie, rise and fall
+start at indices 0, 2 and 4. Answer 5 selects `sorted-until` immediately.
+Answer 0 leaves three possibilities. On the next input `[0,1,0]`, answer
+3 selects `adjacent-equal`, 0 selects `adjacent-nondecrease` and 1 selects
+`adjacent-nonincrease`. Record the intended answers as
+`[{"xs":[0,0,0,1,2,1],"expected":0},{"xs":[0,1,0],"expected":3}]` and
+pass the file to `spec --infer-adjacent --examples FILE`.
+
+| First matching pair `(a,b)` | Index of `a` | Index of `b` |
+| --- | --- | --- |
+| `a == b` | `adjacent-equal` | `first-repeat` |
+| `a != b` | `adjacent-different` | `first-change` |
+| `a < b` | `adjacent-rise` | `descending-until` |
+| `a > b` | `adjacent-fall` | `sorted-until` |
+| `a <= b` | `adjacent-nondecrease` | `strictly-descending-until` |
+| `a >= b` | `adjacent-nonincrease` | `strictly-sorted-until` |
+
+All twelve contracts return the original length on a miss. Empty input
+returns 0 and a singleton returns 1. Every comparison is between actual
+neighbors. Use [transition counts](#count-transitions-between-readings)
+when the first reading has a predecessor outside the batch.
+
+The [SDK example](../examples/terminal/adjacent) contains a `for` loop
+returning `i` and a `while` loop returning `i - 1`. Both start at 1, test
+`i < n` before reading and return `n` on exhaustion.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/adjacent" ./adjacent
+cd adjacent
+theseus spec --infer-adjacent --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+theseus start --target sorted --function sorted_until --contract sorted-until --examples cases.json
+theseus check --target sorted
+theseus start --target repeated --function adjacent_equal --contract adjacent-equal
+theseus check --target repeated
+```
+
+Review which endpoint is returned and whether ties break the ordering.
+Changing `>` to `>=` shortens the accepted prefix on `[0,0]` from 2 to 1.
+After reviewing and locking the original spec, try that edit and run
+`check-change --target sorted --expect-lock DIGEST --from-boundaries`.
+The regression predicate takes a two-argument function pointer.
+
 ## Count transitions between readings
 
 A stream arrives in batches. Count each rise relative to the preceding

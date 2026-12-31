@@ -101,7 +101,7 @@ temporary retirement and the trusted translation boundary.
 
 ## Where it applies
 
-This procedure currently targets one pointer to integers and two by-value
+This procedure currently targets one pointer to integers and one or two by-value
 integer parameters in any order, integer locals, one `while` or `for` loop
 and a final return of a local or an early return with a fallback.
 The guard compares two bounds strictly. A linear
@@ -134,6 +134,15 @@ the result in scope and unwinds the actual continuation. The fallback
 is checked separately on exhaustion. The [early return test](../../terminal/early_return.py)
 covers length and flag results. The [signed index test](../../terminal/index_where.py)
 covers −1 on a miss and verifies a refutation after a fallback edit.
+
+[Adjacent search](../../terminal/adjacent.py) starts the cursor at one.
+`AdjacentStops.run` instantiates the same induction on `xs.zip xs.tail`.
+At logical position `j` the cursor equals `j+1`. The proof checks both
+array reads and the original comparison. Returning `j` identifies the
+pair and returning `j+1` identifies the second element. On exhaustion
+the expected result is the input length, even when the cursor starts
+beyond the empty slice. A two-parameter layout uses three private slots
+including the cursor.
 
 [ScalarSuffix](../../../Theseus/Framework/ScalarSuffix.lean) also handles a
 saved index initialized to −1. `lastIndexStep` checks that each matching

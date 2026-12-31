@@ -80,6 +80,15 @@ roles. The suggested inputs include empty lists with nonzero seeds.
 These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
+[`spec --infer-adjacent`](QueryContracts.md#find-the-first-matching-pair)
+selects among twelve searches over neighboring elements. Examples use
+`xs` and `expected`. Answer `question.xs` from the requirement.
+Each `question.answers` row lists the contracts with that result.
+`question.maxRemaining` bounds the surviving count. Following the
+suggested questions selects a unique contract in at most two answers.
+Pass its `arguments` to `start --preview` and review both the comparison
+and the endpoint. Pointer and length may appear in either order.
+
 [`spec --infer-transition`](QueryContracts.md#count-transitions-between-readings)
 uses `key` as the immediate predecessor of the first element. The
 six count contracts have distinct answers on the supplied question.

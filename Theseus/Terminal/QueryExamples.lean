@@ -48,6 +48,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
   | .transition op => return CountWhere.transitions op xs key
+  | .adjacent op right => return CountWhere.adjacent op right xs
   | .indexWhere cs => return CountWhere.indexAnswer cs xs key
   | .lastIndexWhere cs => return CountWhere.lastIndexAnswer cs xs key
   | .sumWhere cs => CountWhere.sumAnswer? cs xs key
@@ -133,11 +134,27 @@ private def matching {α : Type} (name : α → String) (answer : α → List In
 private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) :=
   matching Kind.name (fun k xs key => (predict xs key k).map Int.ofNat) options samples
 
-/-- Each family supplies one call whose answers separate every pair.
-    The probes are checked in Interview.lean and Transitions.lean. -/
-private def inferSeparated (file : Option String) (flag : String) (modes : List Operation)
-    (probe : List Int × Int) : IO Json := do
-  let samples ← readSamples file (modes.any (·.signed))
+private def worstGroup (predictions : List (Option Int)) : Nat :=
+  predictions.eraseDups.foldl (fun n a => max n (predictions.count a)) 0
+
+/-- The long probe separates left and right indices by spacing the first
+    tie, rise and fall two positions apart. Prefer a shorter follow-up
+    whenever it separates the remaining comparisons just as well. -/
+def adjacentQuestion (options : List Operation) : List Int := Id.run do
+  let mut best := options.length + 1
+  let mut chosen := []
+  for xs in [[0,0], [0,1], [1,0], [0,1,0], [0,0,1], [0,0,-1], [0,0,0,1,2,1]] do
+    let worst := worstGroup (options.map (·.answer xs 0))
+    if worst ≥ best then continue
+    chosen := xs
+    best := worst
+    if best == 1 then break
+  return chosen
+
+private def inferNamed (file : Option String) (flag : String) (modes : List Operation)
+    (probe : List Operation → List Int × Int) : IO Json := do
+  let keyed := modes.any (·.requiresKey)
+  let samples ← readSamples file (modes.any (·.signed)) (!keyed)
   let options ← matching Operation.name Operation.answer modes samples overflow?
   let base := status "suggestions" [("examples",toJson samples.length),
     ("considered",toJson modes.length), ("candidates",toJson (options.map Operation.name))]
@@ -146,19 +163,24 @@ private def inferSeparated (file : Option String) (flag : String) (modes : List 
     return (withExclusions chosen samples base).mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
       ("domain",js chosen.domain), ("objective",js chosen.objective),
       ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
-  let (xs, key) := probe
-  let answers := options.map fun op => obj [
-    ("expected",toJson (op.answer xs key)), ("contracts",toJson [op.name])]
-  let q := obj [("xs",toJson xs), ("key",toJson key), ("answers",toJson answers),
-    ("maxRemaining",toJson 1)]
+  let (xs, key) := probe options
+  let predictions := options.map (·.answer xs key)
+  let answers := predictions.eraseDups.map fun a =>
+    let group := options.filter (·.answer xs key == a)
+    obj [("expected",toJson a), ("contracts",toJson (group.map Operation.name))]
+  let q := obj [("xs",toJson xs), ("answers",toJson answers), ("maxRemaining",toJson (worstGroup predictions))]
+  let q := if keyed then q.setObjVal! "key" (toJson key) else q
   return base.mergeObj (obj [("decision",js "ambiguous"), ("question",q),
     ("next",js s!"Supply the intended answer and rerun spec {flag} with the updated examples.")])
 
 def inferFold (file : Option String) : IO Json :=
-  inferSeparated file "--infer-fold" folds ([-2],3)
+  inferNamed file "--infer-fold" folds (fun _ => ([-2],3))
 
 def inferTransition (file : Option String) : IO Json :=
-  inferSeparated file "--infer-transition" transitionModes transitionProbe
+  inferNamed file "--infer-transition" transitionModes (fun _ => transitionProbe)
+
+def inferAdjacent (file : Option String) : IO Json :=
+  inferNamed file "--infer-adjacent" adjacentModes (fun left => (adjacentQuestion left, 0))
 
 private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),
@@ -416,9 +438,10 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .transition _ | .extremum _ | .arithmetic _ =>
+    | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
-        obj [("xs",toJson xs),("key",toJson k),("expected",toJson (chosen.answer xs k))]
+        let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
+        if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row
       return (withExclusions chosen samples base).setObjVal! "suggestedExamples" (toJson rows)
     | .named _ => return base
   let options ← compatible kinds samples

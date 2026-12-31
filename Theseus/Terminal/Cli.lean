@@ -17,6 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
+    Use --infer-adjacent for the first matching pair or the first element that breaks sorted order.
     Use --infer-transition to count rises, falls, repeats, changes or non-strict steps from a seed.
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
     Use --infer-where '[0,42]' to compare all filtered operations, including signed sums and indices.
@@ -75,7 +76,7 @@ Read docs/Terminal.md for examples, the trust boundary and failure codes."
 inductive Inference where
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
-  | fold | transition
+  | fold | transition | adjacent
 
 structure Options where
   target : Option String := none
@@ -145,6 +146,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
+  | "--infer-adjacent" :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-adjacent before choosing an endpoint"
+    parse op {o with inference := some .adjacent} xs
   | "--infer-transition" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-transition before choosing a comparison"
     parse op {o with inference := some .transition} xs
@@ -250,7 +254,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
     "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum",
-    "--infer-transition", "--sum-where", "--contract"]
+    "--infer-transition", "--infer-adjacent", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
@@ -270,6 +274,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "spec" then
     match o.inference with
     | some (.filters values family) => return ← Query.inferFilters values o.examples family
+    | some .adjacent => return ← Query.inferAdjacent o.examples
     | some .transition => return ← Query.inferTransition o.examples
     | some .fold => return ← Query.inferFold o.examples
     | some (.sumFilter values) => return ← Query.inferSum values o.examples

@@ -1,0 +1,17 @@
+// Length of the longest nondecreasing prefix.
+int sorted_until(const int *p, int n) {
+    for (int i = 1; i < n; ++i) {
+        if (p[i - 1] > p[i]) return i;
+    }
+    return n;
+}
+
+// Left endpoint of the first equal pair, or n if there is none.
+int adjacent_equal(int n, const int *p) {
+    int i = 1;
+    while (i < n) {
+        if (p[i - 1] == p[i]) return i - 1;
+        ++i;
+    }
+    return n;
+}

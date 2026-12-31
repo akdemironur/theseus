@@ -424,32 +424,42 @@ macro "scalar_return" : tactic =>
 
 private def earlyProof (c : Candidate) (cond : Val) : Except String String := do
   let test ← conditionText c cond
+  let adjacent := c.flow.locals.lookup c.flow.lo == some (.lit 1)
+  let check := if adjacent then [
+      "· intro j before inside",
+      "  let w := j + 1",
+      "  have left := List.getElem?_eq_getElem (show j < c.xs.length by omega)"]
+    else ["· intro w before inside"]
   let actions := [
     "apply implementReturns selected (by rfl) (by decide)",
     "intro c key domain room",
     "unfold allowed at domain",
     "have bounded : Fits (objective c.xs key) := by",
     "  unfold objective",
-    "  first | apply bitFits | (apply findFits; omega) | (apply indexFits; omega)",
+    if adjacent then "  first | (apply adjacentLeftFits; omega) | (apply adjacentRightFits; omega)"
+    else "  first | apply bitFits | (apply findFits; omega) | (apply indexFits; omega)",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString c.flow.params.length ++ " := rfl",
     "cpp_scalar_body",
     "repeat first | apply Finishes.block | (apply Finishes.setup (s := .seq _); cpp_scalar_run) | (apply Finishes.setup (s := .skip); cpp_scalar_run)",
     "unfold objective",
-    "first | apply Finishes.find | apply Finishes.index | apply Finishes.any | apply Finishes.all | fail \"early return requires a first-hit or flag objective\"",
-    "apply Stops.run (inferred c.xs key)",
+    if adjacent then "first | apply Finishes.adjacentLeft | apply Finishes.adjacentRight"
+    else "first | apply Finishes.find | apply Finishes.index | apply Finishes.any | apply Finishes.all | fail \"early return requires a first-hit or flag objective\"",
+    if adjacent then "apply AdjacentStops.run (inferred c.xs key)" else "apply Stops.run (inferred c.xs key)",
     "· rfl",
     "· intro w before",
-    "  scalar_sweep",
-    "· intro w before inside",
+    "  scalar_sweep"] ++ check ++ [
     "  have hit := List.getElem?_eq_getElem inside",
     "  simp only [Bool.not_eq_true', decide_eq_true_eq, decide_eq_false_iff_not]",
     "  apply Reads.rephrase (P := " ++ test ++ ")",
-    "  · scalar_arith \"return test must agree with the stopping condition\"",
+    if adjacent then "  · simp only [w, Nat.add_sub_cancel] <;> scalar_arith \"test must agree on the adjacent pair\""
+    else "  · scalar_arith \"return test must agree with the stopping condition\"",
     "  · scalar_sweep",
     "· intro w inside",
-    "  scalar_return",
+    if adjacent then "  rw [ite_eq_left (show w < (c.xs.zip c.xs.tail).length by rw [adjacentLength]; omega)]; scalar_return"
+    else "  scalar_return",
     "· intro w progress",
-    "  have inside : w < c.xs.length := Nat.lt_of_lt_of_le progress List.findIdx_le_length",
+    if adjacent then "  have inside := adjacentInside progress"
+    else "  have inside : w < c.xs.length := Nat.lt_of_lt_of_le progress List.findIdx_le_length",
     "  scalar_sweep",
     "  first | exact ⟨rfl, rfl⟩ | fail \"a miss must advance the cursor by one\"",
     "· scalar_return"]

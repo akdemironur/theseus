@@ -171,8 +171,8 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
     | some (.returns ..) => do
       -- Track the stopping index. Both actual return expressions stay
       -- in the selected body and must independently prove their answers.
-      unless locals == [(lo, .lit 0)] && hi == len do
-        throw "early return requires one cursor starting at zero and a length bound"
+      unless (locals == [(lo, .lit 0)] || locals == [(lo, .lit 1)]) && hi == len do
+        throw "early return requires one cursor starting at zero or one and a length bound"
       pure lo
     | _ => do
       let .var id ← scalar c outer none ret | throw "expected a return variable"
