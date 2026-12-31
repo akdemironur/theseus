@@ -1099,7 +1099,11 @@ With a target of 7 and entries `[9,-2]`, `prefix-ge` returns 0 and
 
 Ask `theseus spec --infer-crossing --json`. The two inputs approach
 zero from opposite sides. With a key of zero, the pair of answers
-identifies one of six stopping rules.
+identifies one of six stopping rules. Both two-element inputs are
+[as short as possible for a fixed pair](../tests/terminal/Interview.lean).
+On any first element, three comparisons stop together. A second input
+with one element can separate at most two of those answers. This applies
+in either order, even when the two examples use different keys.
 
 | Test after each addition | Answer on `[-1,1]` | Answer on `[1,-1]` | Contract |
 | --- | ---: | ---: | --- |

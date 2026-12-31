@@ -501,14 +501,13 @@ theorem crossing_answer_iff (mode : QueryBridge.Crossing) (xs : List Int) (key z
   rw [check, check]
   simp [fits, and_assoc, eq_comm (b := z)]
 
-/-- At least two policies stop on the very first element. Their
-    answers coincide even if the unread suffix would overflow. -/
-theorem crossing_one_insufficient (xs : List Int) (key : Int) :
-    ¬(crossings.map (·.answer xs key)).Nodup := by
-  let f := fun mode => (Operation.crossing mode).answer xs key
-  change ¬[f .ge, f .gt, f .le, f .lt, f .eq, f .ne].Nodup
-  suffices collision : f .ge = f .gt ∨ f .ge = f .le ∨ f .le = f .lt by
-    rcases collision with h | h | h <;> simp [h]
+/-- Regardless of the suffix, three comparisons stop together on the
+    first element. Out-of-range inputs exclude every policy together. -/
+private theorem crossing_triple (xs : List Int) (key : Int) :
+    let f := fun mode => (Operation.crossing mode).answer xs key
+    (f .ge = f .gt ∧ f .ge = f .ne) ∨ (f .ge = f .le ∧ f .ge = f .eq) ∨
+    (f .le = f .lt ∧ f .le = f .ne) := by
+  intro f
   unfold f
   match xs with
   | [] => left; simp [Operation.answer, QueryBridge.Crossing.answer?]
@@ -519,9 +518,51 @@ theorem crossing_one_insufficient (xs : List Int) (key : Int) :
       cases tail <;> simp [Operation.answer, QueryBridge.Crossing.answer?,
         List.scanl_cons, List.findIdx_cons, ha, hb]
     rcases Int.lt_trichotomy x key with h | h | h
-    · right; right; apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
-    · right; left; apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
-    · left; apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+    · right; right; constructor <;> apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+    · right; left; constructor <;> apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+    · left; constructor <;> apply stop <;> simp [QueryBridge.Crossing.hit] <;> omega
+
+theorem crossing_one_insufficient (xs : List Int) (key : Int) :
+    ¬(crossings.map (·.answer xs key)).Nodup := by
+  rcases crossing_triple xs key with ⟨h,_⟩ | ⟨h,_⟩ | ⟨h,_⟩ <;> simp [crossings,h]
+
+/-- A singleton can distinguish at most two policies within any triple.
+    Even an invalid element cannot add a third answer. -/
+private theorem short_collision (xs : List Int) (key : Int) (short : xs.length < 2)
+    (a b c : QueryBridge.Crossing) :
+    let f := fun mode => (Operation.crossing mode).answer xs key
+    f a = f b ∨ f a = f c ∨ f b = f c := by
+  intro f
+  unfold f
+  match xs with
+  | [] => left; simp [Operation.answer, QueryBridge.Crossing.answer?]
+  | [x] =>
+    have same (u v : QueryBridge.Crossing) (h : u.hit key x = v.hit key x) :
+        (Operation.crossing u).answer [x] key = (Operation.crossing v).answer [x] key := by
+      simp [Operation.answer, QueryBridge.Crossing.answer?, List.scanl_cons, List.findIdx_cons, h]
+    have pairs (i j k : Bool) : i = j ∨ i = k ∨ j = k := by decide +revert
+    rcases pairs (a.hit key x) (b.hit key x) (c.hit key x) with h | h | h
+    · exact .inl (same a b h)
+    · exact .inr (.inl (same a c h))
+    · exact .inr (.inr (same b c h))
+  | _ :: _ :: _ => simp at short; omega
+
+private theorem crossing_short_insufficient {α : Type} (combine : Option Int → Option Int → α)
+    (xs ys : List Int) (a b : Int) (short : xs.length < 2) :
+    ¬(crossings.map fun op => combine (op.answer xs a) (op.answer ys b)).Nodup := by
+  rcases crossing_triple ys b with ⟨h,g⟩ | ⟨h,g⟩ | ⟨h,g⟩
+  · rcases short_collision xs a short .ge .gt .ne with e | e | e <;> simp [crossings,← h,← g,e]
+  · rcases short_collision xs a short .ge .le .eq with e | e | e <;> simp [crossings,← h,← g,e]
+  · rcases short_collision xs a short .le .lt .ne with e | e | e <;> simp [crossings,← h,← g,e]
+
+/-- Every fixed two-probe batch needs at least two cells on each side,
+    even if the other side is arbitrarily long and uses a different key. -/
+theorem crossing_batch_minimal (xs ys : List Int) (a b : Int)
+    (distinct : (crossings.map fun op => (op.answer xs a, op.answer ys b)).Nodup) :
+    2 ≤ xs.length ∧ 2 ≤ ys.length := by
+  constructor
+  · exact Nat.le_of_not_gt fun h => crossing_short_insufficient Prod.mk xs ys a b h distinct
+  · exact Nat.le_of_not_gt fun h => crossing_short_insufficient (fun l r => (r,l)) ys xs b a h distinct
 
 theorem crossing_batch :
     let answers := crossings.map fun op => crossingInputs.map fun p => op.answer p.1 p.2
