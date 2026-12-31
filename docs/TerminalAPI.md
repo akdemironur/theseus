@@ -73,6 +73,15 @@ they report `ambiguous_contract` unless a matching `--contract` was supplied.
 `inconsistent` identifies the first zero-based `index` eliminating the
 remaining candidates and their `predictions`. Both errors exit 1.
 
+[`--infer-slice`](QueryContracts.md#infer-a-slice-query) is available on
+`spec`, `start` and `generate`. It considers 42 keyless contracts using
+rows with `xs` and `expected`. An ambiguous response supplies both
+`question` for an adaptive interview and `batchInputs` for offline labels.
+`spec` returns `suggestions` with exit 0. For the same ambiguous input
+the other two commands exit 1 with `ambiguous_contract`. A unique result
+lets generation proceed. Use only one selector per command. The default
+interview without this flag still covers eight keyed contracts.
+
 Use `spec --contract NAME` to check an explicit named objective.
 [`seeded-min` and `seeded-max`](QueryContracts.md#reduce-signed-values-with-a-seed)
 return signed results. `key` denotes the seed in examples and argument

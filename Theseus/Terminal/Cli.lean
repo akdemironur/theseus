@@ -16,7 +16,8 @@ def commands := ["doctor","install","spec","diff-query","start","init","inspect"
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
-  theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
+  theseus spec [--contract NAME | --infer-slice] [--examples FILE]             narrow query contracts before import
+    Use --infer-slice for a read-only array with no key. Ask up to four questions or label six inputs at once.
     Use --infer-extremum to choose a minimum or maximum value or its position.
     Use --infer-arg-extremum for the first or last index of the minimum or maximum.
     Use --infer-neighbors to choose a pair position, count, longest run or 0/1 order check.
@@ -40,7 +41,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     or --last-end-where (one past the last match). On a miss they return length, length and zero.
     Use --infer-run '[0,42]' for a matching prefix (--prefix-where), suffix (--suffix-where),
     longest contiguous run anywhere (--longest-run-where) or total (--count-where).
-  theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
+  theseus start --target NEW --function SIGNATURE [--contract NAME | --infer-slice] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
   theseus pack-query --target NAME --expect-lock DIGEST --out NEW_FILE
@@ -49,7 +50,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
-  theseus generate [--contract NAME] [--examples FILE]  write a query spec and proof for review
+  theseus generate [--contract NAME | --infer-slice] [--examples FILE]  write a query spec and proof for review
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
     seeded-min, seeded-max   return the minimum or maximum including the signed key as the seed
     seeded-sum               add to the signed seed when every intermediate total fits int32
@@ -82,7 +83,7 @@ Read docs/Terminal.md for examples, the trust boundary and failure codes."
 inductive Inference where
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
-  | fold | extremum | argExtremum | transition | pairRun | pairCount | adjacent | order | neighbors
+  | fold | extremum | argExtremum | transition | pairRun | pairCount | adjacent | order | neighbors | slice
 
 structure Options where
   target : Option String := none
@@ -152,6 +153,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
+  | "--infer-slice" :: xs => do
+    unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --infer-slice"
+    parse op {o with inference := some .slice} xs
   | "--infer-extremum" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-extremum before choosing a result"
     parse op {o with inference := some .extremum} xs
@@ -277,7 +281,7 @@ private def options (op : String) (args : List String) : IO Options := do
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
-    "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum", "--infer-extremum", "--infer-arg-extremum",
+    "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-extremum", "--infer-arg-extremum",
     "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
@@ -290,6 +294,11 @@ private def options (op : String) (args : List String) : IO Options := do
   let initial : Options := if auto then {search := {inputs := .automatic}} else {}
   parse op initial args
 
+private def Options.intent (o : Options) : IO (Option Query.Intent) :=
+  match o.inference with
+  | some .slice => Query.resolveSlice o.examples
+  | _ => Query.resolve o.contract o.examples
+
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
   if op == "diff-query" then
@@ -298,6 +307,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "spec" then
     match o.inference with
     | some (.filters values family) => return ← Query.inferFilters values o.examples family
+    | some .slice => return ← Query.inferSlice o.examples
     | some .extremum => return ← Query.inferExtremum o.examples
     | some .argExtremum => return ← Query.inferArgExtremum o.examples
     | some .neighbors => return ← Query.inferNeighbors o.examples
@@ -343,11 +353,11 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let archive ← match o.fromQuery, o.expectedLock with
       | none, none => pure none
       | some folder, some digest => do
-        if o.contract.isSome || o.examples.isSome then
+        if o.contract.isSome || o.examples.isSome || o.inference.isSome then
           reject "invalid_input" "A reviewed query already includes the contract and examples"
         pure (some (← Query.review rt folder digest o.timeout))
       | _, _ => reject "invalid_input" "Use --from-query FILE_OR_DIR and --expect-lock DIGEST together"
-    return ← Project.start rt target query o.file o.unit o.index (← Query.resolve o.contract o.examples) o.preview archive
+    return ← Project.start rt target query o.file o.unit o.index (← o.intent) o.preview archive
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
@@ -361,7 +371,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let mode := if op == "check-change" then Counterexample.Mode.checkChange else .find
     return ← Counterexample.run p digest mode o.search o.timeout
   if op == "inspect" then return ← p.inspect o.query
-  if op == "generate" then return ← p.generate o.apply (← Query.resolve o.contract o.examples)
+  if op == "generate" then return ← p.generate o.apply (← o.intent)
   if op == "cancel" then return ← Session.cancel p
   let p ← match o.bundle with
     | none => p.refresh
@@ -462,7 +472,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       s!"{field fault "accumulator"} {str fault "operator"} {field fault "operand"} = {str fault "exactResult"} is outside int32."
   if op == "spec" && str r "decision" == "explicit" then
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
-      IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"
+      let key := if (field row "key").isNull then "" else s!"  key {field row "key"}"
+      IO.println s!"  [{i}] {(field row "xs").compress}{key}  expected {field row "expected"}"
     let coverage := field r "coverage"
     if !coverage.isNull && (field coverage "accepted").isNull then
       IO.println "  No passing element found in these probes."
@@ -470,13 +481,16 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       IO.println s!"  Clause {num c "index"}  fails alone {field c "isolatedFailure"}  at equality {field c "boundary"}"
   let question := field r "question"
   if !question.isNull then
-    IO.println s!"For {(field question "xs").compress} with key {field question "key"}, which answer fits?"
+    let key := if (field question "key").isNull then "" else s!" with key {field question "key"}"
+    IO.println s!"For {(field question "xs").compress}{key}, which answer fits?"
     for answer in rows question "answers" do
       let outcome := field answer "expected"
       let label := if outcome.isNull then "outside domain" else outcome.compress
       if (field answer "remaining").isNull then
         IO.println s!"  {label}  {(field answer "contracts").compress}"
       else IO.println s!"  {label}  {num answer "remaining"} remaining"
+  if !(field r "batchInputs").isNull then
+    IO.println s!"Or label all six inputs at once  {(field r "batchInputs").compress}"
   if code == "inconsistent" then IO.println (field r "predictions").compress
   if ["inspect","init","start"].contains op then
     let e := field r "entry"

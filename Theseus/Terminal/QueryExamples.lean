@@ -163,11 +163,14 @@ def adjacentQuestion (options : List Operation) : List Int :=
 def orderQuestion (options : List Operation) : List Int :=
   bestProbe options [[], [0,0], [0,1], [1,0]]
 
-private def inferNamed (file : Option String) (flag : String) (modes : List Operation)
-    (probe : List Operation → List Int × Int) : IO Json := do
-  let keyed := modes.any (·.requiresKey)
-  let samples ← readSamples file (modes.any (·.signed)) (!keyed)
+private def narrowNamed (file : Option String) (modes : List Operation) :
+    IO (List Sample × List Operation) := do
+  let samples ← readSamples file (modes.any (·.signed)) (!(modes.any (·.requiresKey)))
   let options ← matching Operation.name Operation.answer modes samples explainPrediction
+  return (samples, options)
+
+private def describeNamed (file : Option String) (flag : String) (modes : List Operation)
+    (probe : List Operation → List Int × Int) (samples : List Sample) (options : List Operation) : Json := Id.run do
   let base := status "suggestions" [("examples",toJson samples.length),
     ("considered",toJson modes.length), ("candidates",toJson (options.map Operation.name))]
   if let [chosen] := options then
@@ -182,9 +185,14 @@ private def inferNamed (file : Option String) (flag : String) (modes : List Oper
     let group := options.filter (·.answer xs key == a)
     obj [("expected",toJson a), ("contracts",toJson (group.map Operation.name))]
   let q := obj [("xs",toJson xs), ("answers",toJson answers), ("maxRemaining",toJson (worstGroup predictions))]
-  let q := if keyed then q.setObjVal! "key" (toJson key) else q
+  let q := if modes.any (·.requiresKey) then q.setObjVal! "key" (toJson key) else q
   return base.mergeObj (obj [("decision",js "ambiguous"), ("question",q),
     ("next",js s!"Supply the intended answer and rerun spec {flag} with the updated examples.")])
+
+private def inferNamed (file : Option String) (flag : String) (modes : List Operation)
+    (probe : List Operation → List Int × Int) : IO Json := do
+  let (samples, options) ← narrowNamed file modes
+  return describeNamed file flag modes probe samples options
 
 def inferFold (file : Option String) : IO Json :=
   inferNamed file "--infer-fold" folds (fun _ => ([-2],3))
@@ -222,6 +230,29 @@ def neighborQuestion (options : List Operation) : List Int :=
 
 def inferNeighbors (file : Option String) : IO Json :=
   inferNamed file "--infer-neighbors" neighborModes (fun left => (neighborQuestion left, 0))
+
+/-- An offline oracle can label all six inputs in one batch. The three
+    rotations distinguish positions and runs that agree on uniform steps. -/
+def sliceInputs : List (List Int) :=
+  [[0,0,0], [0,1,2], [2,1,0], [0,0,1], [0,1,0], [1,0,0]]
+
+private def describeSlice (file : Option String) (samples : List Sample) (options : List Operation) : Json :=
+  let report := describeNamed file "--infer-slice" sliceModes (fun left => (neighborQuestion left, 0))
+    samples options
+  if options.length == 1 then report else report.setObjVal! "batchInputs" (toJson sliceInputs)
+
+def inferSlice (file : Option String) : IO Json := do
+  let (samples, options) ← narrowNamed file sliceModes
+  return describeSlice file samples options
+
+/-- Resolve from the requirements before inspecting a C++ implementation.
+    On ambiguity, return the same question as spec without writing a project. -/
+def resolveSlice (file : Option String) : IO (Option Intent) := do
+  let (samples, options) ← narrowNamed file sliceModes
+  let [chosen] := options
+    | reject "ambiguous_contract" "Several slice contracts match. No files generated."
+        (pairs (without (describeSlice file samples options) ["status"]))
+  return some ⟨chosen, samples⟩
 
 private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),

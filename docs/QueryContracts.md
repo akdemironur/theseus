@@ -38,6 +38,56 @@ Set `CLANGXX` to the path of `clang++-22` or `clang++` from Clang 22 if
 needed. The script builds and executes trusted example code.
 The [translation and model assumptions](Trust.md) still apply.
 
+## Infer a slice query
+
+Start here when the requirement describes an integer result for a
+read-only array and its length. Run `theseus spec --infer-slice --json`
+in any directory. It compares **42 contracts** covering the position of
+a pair, a count of pairs, an order flag, a longest contiguous run, a
+minimum or maximum value and an extremum index with a tie rule.
+
+- **Interactive** — answer `question.xs` from the requirement. Append
+  `{"xs":[0,1,2],"expected":2}` if the intended answer to the first
+  question is 2. Save the array of rows as `cases.json` and repeat
+  `theseus spec --infer-slice --examples cases.json --json`. At most
+  four answers select a contract when one of these 42 rules is intended.
+- **Batch** — give the six arrays in `batchInputs` to an independent
+  reference or a domain expert. Store each input with its `expected`
+  result in the same format. The arrays each have three entries. Add
+  cases for empty input, signed extremes and application-specific ties
+  to document the intended behavior. Use `null` only for an excluded call.
+
+For example, to return **the last position of the maximum**, the answers
+to the six inputs below are 2, 2, 0, 2, 1 and 0. On an empty slice the
+end position is zero. Try the full proof with the installed SDK.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/extrema" my-peak
+cd my-peak
+cat > peak.json <<'JSON'
+[{"xs":[0,0,0],"expected":2}, {"xs":[0,1,2],"expected":2},
+ {"xs":[2,1,0],"expected":0}, {"xs":[0,0,1],"expected":2},
+ {"xs":[0,1,0],"expected":1}, {"xs":[1,0,0],"expected":0},
+ {"xs":[],"expected":0}]
+JSON
+theseus spec --infer-slice --examples peak.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target peak --function argmax_last --infer-slice --examples peak.json --preview
+# Review the domain, result, effects and tie policy before continuing.
+theseus start --target peak --function argmax_last --infer-slice --examples peak.json
+theseus check --target peak
+```
+
+The interview selects [`argmax-last`](#locate-a-minimum-or-maximum).
+`start` and `generate` accept the same selector. When several contracts
+match, both return `ambiguous_contract` and another question without
+writing author files. On a unique match they generate the same statement
+and proof as the explicit `--contract` in `arguments`. Keep the selected
+name or the reviewed lock when repeating the check. A unique match is
+relative to the candidate list. The proof checks the translated function
+against the selected rule for every admitted input.
+
 ## Infer a filtered operation from examples
 
 If you know the required results but have yet to choose an operation,

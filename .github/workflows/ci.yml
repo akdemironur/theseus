@@ -86,6 +86,7 @@ jobs:
           lake env lean -DwarningAsError=true tests/terminal/OrderFlags.lean
           lake env lean -DwarningAsError=true tests/terminal/PairRuns.lean
           lake env lean -DwarningAsError=true tests/terminal/ArgExtrema.lean
+          lake env lean -DwarningAsError=true tests/terminal/Slice.lean
           lake env lean -DwarningAsError=true tests/terminal/FilterCoverage.lean
           python3 -B tests/terminal/spec.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/diff_query.py "$RUNNER_TEMP/sdk/bin/theseus"
@@ -115,6 +116,7 @@ jobs:
           python3 -B tests/terminal/adjacent.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/order_flags.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/neighbors.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/slice.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/pair_counts.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/pair_runs.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/arg_extrema.py "$RUNNER_TEMP/sdk/bin/theseus"

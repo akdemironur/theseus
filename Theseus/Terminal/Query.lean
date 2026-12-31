@@ -209,9 +209,10 @@ def pairModes (make : CountWhere.Op → Bool → Operation) : List Operation :=
 def adjacentModes := pairModes Operation.adjacent
 def orderModes := pairModes Operation.order
 def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunModes
+def sliceModes := neighborModes ++ extrema
 
 private def contracts : List Operation :=
-  kinds.map Operation.named ++ folds ++ transitionModes ++ neighborModes ++ extrema
+  kinds.map Operation.named ++ folds ++ transitionModes ++ sliceModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)

@@ -114,6 +114,14 @@ must be transitive to obtain a global pairwise guarantee. For equality,
 `[7,7,-1]` has a constant prefix of length 2. In contrast, distinct
 neighbors in `[1,2,1]` cannot establish that all elements differ.
 
+For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
+adds the two extremal values and four extremum indices to the neighbor
+queries below. [Lean checks](../tests/terminal/Slice.lean) that every
+answer path selects its target within four questions and that six fixed
+inputs distinguish all 42 candidates offline. The [generation test](../tests/terminal/slice.py)
+compares the preview against an explicit choice, repeats generation and
+checks the proof on the C++ implementation.
+
 Agents can [choose among all 36 contracts](QueryContracts.md#infer-a-query-about-neighbors)
 without knowing whether the result is a position, count, integer flag or
 longest run. [The combined interview](../tests/terminal/neighbors.py)

@@ -10,18 +10,21 @@ import adjacent
 import order_flags
 import pair_counts
 import pair_runs
+import select_extrema
 
 
-def exercise(root, exe):
+def exercise(root, exe, flag):
     cases = root / "cases.json"
     examples = ["--examples", cases.name]
     families = [adjacent, order_flags, pair_counts, pair_runs]
     modes = {name: family.predict for family in families for name in family.OPS}
-    assert len(modes) == 36
+    if flag == "--infer-slice":
+        modes.update(dict.fromkeys(select_extrema.NAMES, select_extrema.predict))
+    assert len(modes) == (42 if flag == "--infer-slice" else 36)
     resolved = set()
 
     def spec(*args, error=None):
-        result = subprocess.run([exe, "spec", "--infer-neighbors", *args, "--json"],
+        result = subprocess.run([exe, "spec", flag, *args, "--json"],
                                 cwd=root, capture_output=True, text=True, timeout=30)
         reply = json.loads(result.stdout)
         assert (result.returncode, reply["status"]) == (int(bool(error)), error or "suggestions"), reply
@@ -53,6 +56,16 @@ def exercise(root, exe):
 
     visit(modes, [])
     assert resolved == modes.keys()
+    if flag == "--infer-slice":
+        batch = spec()["batchInputs"]
+        assert len(batch) == 6 and all(len(xs) <= 3 for xs in batch)
+        for name, predict in modes.items():
+            cases.write_text(json.dumps([dict(xs=xs, expected=predict(name, xs)) for xs in batch]))
+            answer = spec(*examples)
+            assert answer["decision"] == "unique" and "batchInputs" not in answer
+            assert answer["arguments"] == ["--contract", name, *examples]
+    for extra in ["--infer-slice", "--infer-neighbors", "--infer-extremum", "--infer-arg-extremum"]:
+        spec(extra, error="invalid_input")
     spec("--infer-order", error="invalid_input")
     spec("--infer-adjacent", error="invalid_input")
     spec("--infer-pair-count", error="invalid_input")
@@ -63,4 +76,5 @@ def exercise(root, exe):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        exercise(Path(directory).resolve(), Path(sys.argv[1]).resolve(strict=True))
+        for mode in ["--infer-neighbors", "--infer-slice"]:
+            exercise(Path(directory).resolve(), Path(sys.argv[1]).resolve(strict=True), mode)
