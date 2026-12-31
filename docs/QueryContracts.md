@@ -53,7 +53,8 @@ minimum or maximum value and an extremum index with a tie rule.
   four answers select a contract when one of these 42 rules is intended.
 - **Batch** — give the six arrays in `batchInputs` to an independent
   reference or a domain expert. Store each input with its `expected`
-  result in the same format. The arrays each have three entries. Add
+  result in the same format. Six is the smallest fixed batch when each
+  array has at most three entries. Add
   cases for empty input, signed extremes and application-specific ties
   to document the intended behavior. Use `null` only for an excluded call.
 

@@ -118,7 +118,12 @@ For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-q
 adds the two extremal values and four extremum indices to the neighbor
 queries below. [Lean checks](../tests/terminal/Slice.lean) that every
 answer path selects its target within four questions and that six fixed
-inputs distinguish all 42 candidates offline. The [generation test](../tests/terminal/slice.py)
+inputs distinguish all 42 candidates offline. With at most three entries
+per input, [six is optimal](../tests/terminal/SliceOptimal.lean).
+To distinguish each of three counts from its flag, both comparisons
+must hit. To distinguish each of three runs from its prefix, only the
+second comparison must hit. One triple can cover only one of these six
+pairs. The [generation test](../tests/terminal/slice.py)
 compares the preview against an explicit choice, repeats generation and
 checks the proof on the C++ implementation.
 
