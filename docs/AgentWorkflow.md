@@ -49,6 +49,16 @@ extends from singletons to lists. Recheck with
 lake env lean -DwarningAsError=true tests/terminal/FilterCoverage.lean
 ```
 
+The same file proves `mixed_no_mismatch_iff` and its reverse for a named
+operation paired with a custom predicate. A named count contributes one
+comparison against the key. On sorted lists, binary search returns the
+length of the prefix preceding its stopping point. This is a count
+using `<` for lower bound and `≤` for upper bound. Neither comparison
+introduces another literal. The original probes therefore suffice on
+the common domain. The SDK test adds 16 comparisons between each name
+and its corresponding filter in both directions, plus two comparisons
+with the sensor filter that require both kinds of witness.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

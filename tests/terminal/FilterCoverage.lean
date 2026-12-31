@@ -1,8 +1,8 @@
-import Theseus.Terminal.CountWhere
+import Theseus.Terminal.QueryExamples
 
 /-! Coverage of the actual singleton probes used by diff-query.
-The statement below concerns two count predictors on signed 32-bit
-inputs. It does not assume any C++ implementation satisfies either. -/
+These statements compare two custom filters or one custom filter and
+a named query on signed 32-bit inputs. They assume no C++ behavior. -/
 namespace Theseus.Terminal.Query.CountWhere.Coverage
 
 def Signed (x : Int) : Prop := -2147483648 ≤ x ∧ x ≤ 2147483647
@@ -166,5 +166,81 @@ theorem no_mismatch_iff (a b : List Clause) :
     have same := h [p.1] p.2 (by simpa using hx) hk
     cases p
     simpa using same
+
+-- A named search counts the prefix preceding its stopping point. This
+-- equality requires a sorted list, unlike the corresponding count.
+private theorem prefix_count (xs : List Int) (sorted : xs.Pairwise (· ≤ ·))
+    (take stop : Int → Bool)
+    (partition : ∀ x, take x = true ↔ stop x ≠ true)
+    (mono : ∀ x y, x ≤ y → stop x = true → stop y = true) :
+    xs.findIdx stop = xs.countP take := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨head, tail⟩ := List.pairwise_cons.mp sorted
+    by_cases h : stop x = true
+    · have rest : xs.countP take = 0 :=
+        List.countP_eq_zero.mpr fun y hy => by
+          rw [partition]
+          exact fun ne => ne (mono x y (head y hy) h)
+      simp [List.findIdx_cons, h, partition, rest]
+    · simp [List.findIdx_cons, h, ih tail, partition]
+
+private def asClause (kind : Kind) : Clause :=
+  ⟨match kind with
+    | .equal => .eq
+    | .ne => .ne
+    | .lt | .lower => .lt
+    | .le | .upper => .le
+    | .gt => .gt
+    | .ge => .ge, .key⟩
+
+private theorem named_count (kind : Kind) (xs : List Int) (key : Int)
+    (admitted : predict xs key kind ≠ none) :
+    predict xs key kind = some (count [asClause kind] xs key) := by
+  cases kind <;> simp [asClause, count_eq, eval] <;> try rfl
+  · by_cases sorted : xs.Pairwise (· ≤ ·)
+    · simp [predict, guard, sorted, show Kind.lower.sorted = true by rfl]
+      apply prefix_count xs sorted <;> intros <;> simp_all only [ne_eq, decide_eq_true_eq] <;> omega
+    · simp [predict, guard, sorted, show Kind.lower.sorted = true by rfl] at admitted
+  · by_cases sorted : xs.Pairwise (· ≤ ·)
+    · simp [predict, guard, sorted, show Kind.upper.sorted = true by rfl]
+      apply prefix_count xs sorted <;> intros <;> simp_all only [ne_eq, decide_eq_true_eq] <;> omega
+    · simp [predict, guard, sorted, show Kind.upper.sorted = true by rfl] at admitted
+
+private theorem singleton_admitted (kind : Kind) (x k : Int) :
+    predict [x] k kind ≠ none := by
+  simp [predict, guard]
+
+/-- A named query contributes no literal thresholds. On the common
+    domain its return is one comparison against the key, so exactly the
+    custom filter's probe list suffices. Domain changes remain separate. -/
+theorem mixed_no_mismatch_iff (kind : Kind) (cs : List Clause) :
+    ((probes cs).find? fun (x,k) => predict [x] k kind != some (count cs [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      predict xs k kind ≠ none → predict xs k kind = some (count cs xs k) := by
+  rw [List.find?_eq_none]
+  constructor
+  · intro h xs k sx sk admitted
+    rw [named_count kind xs k admitted]
+    apply congrArg some
+    apply probes_complete _ _ _ xs k sx sk
+    have same : probes ([asClause kind] ++ cs) = probes cs := by
+      simp [probes, asClause]
+    rw [same]
+    rintro ⟨x,j⟩ mem
+    have eq := h (x,j) mem
+    simpa [named_count kind [x] j (singleton_admitted kind x j)] using eq
+  · rintro h ⟨x,k⟩ mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    have eq := h [x] k (by simpa using hx) hk (singleton_admitted kind x k)
+    simp [eq]
+
+theorem mixed_reverse_no_mismatch_iff (cs : List Clause) (kind : Kind) :
+    ((probes cs).find? fun (x,k) => some (count cs [x] k) != predict [x] k kind) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      predict xs k kind ≠ none → predict xs k kind = some (count cs xs k) := by
+  rw [← mixed_no_mismatch_iff, List.find?_eq_none, List.find?_eq_none]
+  exact forall_congr' fun (x,k) => by simp only [bne_comm]
 
 end Theseus.Terminal.Query.CountWhere.Coverage

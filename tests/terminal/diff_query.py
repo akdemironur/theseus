@@ -19,25 +19,54 @@ def check_named_queries(exe, specs):
                   gt=operator.gt, ge=operator.ge)
     searches = {"lower-bound": bisect_left, "upper-bound": bisect_right}
     assert set(specs) == {f"count-{op}" for op in counts} | searches.keys()
+    paths = dict(specs)
 
     def predict(name, xs, key):
         if name in searches:
             return searches[name](xs, key) if xs == sorted(xs) else None
-        return sum(counts[name[6:]](x, key) for x in xs)
+        if name == "readings":
+            return sum(0 <= x <= key for x in xs)
+        op = counts[name.split("-", 1)[1]]
+        return sum(op(x, key) for x in xs)
 
-    aliases = [{"count-lt", "lower-bound"}, {"count-le", "upper-bound"}]
-    for a, b in product(specs, repeat=2):
-        proc = subprocess.run([exe, "diff-query", "--before", specs[a], "--after", specs[b], "--json"],
+    def compare(a, b, same_return):
+        proc = subprocess.run([exe, "diff-query", "--before", paths[a], "--after", paths[b], "--json"],
                               capture_output=True, text=True, timeout=20, env=dict(os.environ, PATH=""))
         row = json.loads(proc.stdout)
         assert (proc.returncode, row["status"]) == (
             (0, "query_unchanged") if a == b else (1, "query_changed")), (a, b, row)
-        assert (row["domainWitness"] is not None) == ((a in searches) != (b in searches))
-        assert (row["returnWitness"] is None) == (a == b or {a, b} in aliases)
-        for w in (row["domainWitness"], row["returnWitness"]):
+        domain = "same" if (a in searches) == (b in searches) else "wider" if a in searches else "narrower"
+        assert row["domain"] == domain and (row["domainWitness"] is None) == (domain == "same")
+        assert (row["returnWitness"] is None) == same_return, (a, b, row)
+        for kind in ("domainWitness", "returnWitness"):
+            w = row[kind]
             if w is not None:
+                assert (None in (w["before"], w["after"])) == (kind == "domainWitness"), (a, b, w)
                 assert predict(a, w["xs"], w["key"]) == w["before"] != w["after"] == predict(
                     b, w["xs"], w["key"]), (a, b, w)
+
+    aliases = [{"count-lt", "lower-bound"}, {"count-le", "upper-bound"}]
+    for a, b in product(specs, repeat=2):
+        compare(a, b, a == b or {a, b} in aliases)
+
+    # Use the SDK's expression for each explicit filter in a generated count layout.
+    with tempfile.TemporaryDirectory() as tmp:
+        template = specs["count-equal"].read_text()
+        for suffix, op in dict(equal="==", ne="!=", lt="<", le="<=", gt=">", ge=">=").items():
+            clauses = json.dumps([[op, "key"]], separators=(",", ":"))
+            spec = subprocess.check_output([exe, "spec", "--count-where", clauses, "--json"],
+                                           cwd=tmp, text=True, timeout=20, env=dict(os.environ, PATH=""))
+            path = Path(tmp) / f"where-{suffix}.lean"
+            path.write_text(f"-- Theseus count-where {clauses}\n" +
+                            template.replace("xs.count key", json.loads(spec)["objective"]))
+            paths[path.stem] = path
+        for name in specs:
+            suffix = {"lower-bound": "lt", "upper-bound": "le"}.get(name, name.removeprefix("count-"))
+            compare(name, f"where-{suffix}", True)
+            compare(f"where-{suffix}", name, True)
+        paths["readings"] = READINGS / "Reviewed.lean"
+        compare("readings", "upper-bound", False)
+        compare("upper-bound", "readings", False)
 
 
 def exercise(root, exe):
