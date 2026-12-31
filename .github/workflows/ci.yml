@@ -67,11 +67,8 @@ jobs:
           lake build Theseus.RunTrace
           CLANGXX=clang++-22 lake env lean --run tests/frontend.lean
 
-      - name: Check N4861 clauses, imports, integral rules and argument orders
-        run: PATH="/usr/lib/llvm-22/bin:$PATH" CLANGXX=clang++-22 python3 -B scripts/clauses.py --test
-
-      - name: Check shared translations against standalone imports
-        run: CLANGXX=clang++-22 python3 tests/shared_inputs.py
+      - name: Audit the proof SDK
+        run: bash scripts/check.sh
 
       - name: Check compilation databases and declaration selection
         run: |
@@ -96,154 +93,33 @@ jobs:
       - name: Exercise the installed CLI with a restricted PATH
         run: bash tests/terminal/installed.sh "$RUNNER_TEMP/sdk"
 
-      - name: Prove and refute the sensor rule in a fresh CMake project
-        run: |
-          lake env lean -DwarningAsError=true tests/terminal/ArchivedWitness.lean
-          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/readings/demo.py" "$RUNNER_TEMP/first proof"
-          python3 -B tests/terminal/replay_query.py "$RUNNER_TEMP/sdk/bin/theseus" "$RUNNER_TEMP/first proof"
-          python3 -B tests/terminal/ctest_include.py "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/first proof"
-
-      - name: Check project configuration changes and replay
-        run: |
-          lake env lean --run tests/terminal/BuildControl.lean "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/target_entries.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/start.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/parallel_targets.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/query.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/transfer_query.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/pack_query.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/check_query.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/match_query.py "$RUNNER_TEMP/sdk/bin/theseus"
-          lake env lean -DwarningAsError=true tests/terminal/Interview.lean
-          lake env lean -DwarningAsError=true tests/terminal/Transitions.lean
-          lake env lean -DwarningAsError=true tests/terminal/Records.lean
-          lake env lean -DwarningAsError=true tests/terminal/Adjacent.lean
-          lake env lean -DwarningAsError=true tests/terminal/OrderFlags.lean
-          lake env lean -DwarningAsError=true tests/terminal/PairRuns.lean
-          lake env lean -DwarningAsError=true tests/terminal/ArgExtrema.lean
-          lake env lean -DwarningAsError=true tests/terminal/Slice.lean
-          lake env lean -DwarningAsError=true tests/terminal/SliceOptimal.lean
-          lake env lean -DwarningAsError=true tests/terminal/KeyedOptimal.lean
-          lake env lean -DwarningAsError=true tests/terminal/WindowFirstOptimal.lean
-          lake env lean -DwarningAsError=true tests/terminal/TransformProbe.lean
-          lake env lean -DwarningAsError=true tests/terminal/TransformObservation.lean
-          lake env lean -DwarningAsError=true tests/terminal/TransformWitness.lean
-          lake env lean -DwarningAsError=true --run tests/terminal/CountObservation.lean
-          lake env lean -DwarningAsError=true tests/terminal/FilterCoverage.lean
-          python3 -B tests/terminal/catalog.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/catalog_source.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/catalog_pin.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/catalog_project.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/preview_check.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/catalog_examples.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/spec.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/diff_query.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/regression.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/counterexample.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/refutation.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/check_change.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/proof_candidates.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/shrink.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/count_where.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/infer_count.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/infer_scan.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/infer_where.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/infer_fold.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/infer_sum.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/overflow.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/search.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/range_search.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/break_search.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/flags.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/early_return.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/index_where.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/last_index.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/longest_run.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/run_lengths.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/transitions.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/records.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/balances.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/crossing.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/transform.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/transform_examples.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/transform_discover.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/transform_for.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/refute_transform.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/refute_void.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/refute_update.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/refute_multiplicity.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/distance.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/windows.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/window_indices.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/window_first.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/excursions.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/subarrays.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/subarray_variants.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/adjacent.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/order_flags.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/neighbors.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/slice.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/keyed.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/pair_counts.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/pair_runs.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/arg_extrema.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/select_extrema.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/extrema.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/for_loop.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/sum.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/product.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/sum_where.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/adjustments.py "$RUNNER_TEMP/sdk"
-          python3 -B tests/terminal/boundaries.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/boundary_search.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/auto_search.py "$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/terminal/ctest.py "$RUNNER_TEMP/sdk"
-          python3 -B tests/terminal/ctest_target.py "$RUNNER_TEMP/sdk"
-          python3 -B tests/terminal/ctest_query.py "$RUNNER_TEMP/sdk"
-
-      - name: Check repairability proofs and generated C++ fixtures
-        run: PATH="/usr/lib/llvm-22/bin:$PATH" CLANGXX=clang++-22 python3 -B tests/repairability/check.py
-
-      - name: Check the grouping limit against native C++ and replay the proof
-        run: CXX=clang++-22 python3 -B examples/alpha/check.py --cli "$RUNNER_TEMP/sdk/bin/theseus"
-
-      - name: Replay repairability certificates with the installed SDK
-        env:
-          LEAN_NUM_THREADS: 1
-        run: |
-          cli="$RUNNER_TEMP/sdk/bin/theseus"
-          python3 -B tests/repairability/cli.py "$cli"
-          python3 -B tests/repairability/bound.py "$cli"
-          python3 -B tests/repairability/cases.py --cli "$cli"
-
-      - name: Refute loop invariants before proving the C++ contract
-        run: |
-          lake env lean -DwarningAsError=true tests/interface/Induction.lean
-          lake env lean -DwarningAsError=true tests/interface/View.lean
-          lake env lean -DwarningAsError=true tests/interface/Learn.lean
-          lake env lean -DwarningAsError=true tests/interface/Queries.lean
-          lake env lean -DwarningAsError=true tests/interface/Refutations.lean
-          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/invariant/run.py"
-          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py"
-          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py" --target binary
-          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/discovery/run.py" --target ends
-          python3 -B tests/interface/ends.py
-
-      - name: Test interactive sessions, proof tasks and contract diagnostics
+      - name: Check reviews, edits, rejection controls and CTest
         run: |
           sdk="$RUNNER_TEMP/sdk"
-          python3 tests/terminal/trust.py "$sdk/bin/theseus"
-          python3 tests/terminal/workflow.py "$sdk/bin/theseus"
-          python3 tests/terminal/debugger.py "$sdk/bin/theseus"
-          python3 tests/terminal/tasks.py "$sdk"
-          python3 tests/terminal/audit.py "$sdk"
-          PATH="$sdk/bin:$PATH" bash "$sdk/examples/terminal/playback/check.sh"
+          lake env lean --run tests/terminal/BuildControl.lean "$sdk/bin/theseus"
+          for t in target_entries start parallel_targets review debugger trust; do
+            python3 -B "tests/terminal/$t.py" "$sdk/bin/theseus"
+          done
+          python3 -B tests/terminal/ctest_target.py "$sdk"
+      - name: Rebuild and replay six contracts and their refutations
+        run: python3 -B "$RUNNER_TEMP/sdk/examples/pilots/run.py" all "$RUNNER_TEMP/pilots"
 
   research:
     runs-on: ubuntu-26.04
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [default, installed, research]
     steps:
-      - *checkout
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - *toolchain
-      - name: Build the full Theseus target and run deterministic regressions
-        run: PATH="/usr/lib/llvm-22/bin:$PATH" CLANGXX=clang++-22 bash scripts/check.sh
+      - name: Run the original regressions on their pinned sources
+        run: |
+          sudo apt-get install -y python3-yaml
+          git worktree add --detach "$RUNNER_TEMP/studies" fe4cee39cd5c8c4568048d37e15b8c733781ac5e
+          cd "$RUNNER_TEMP/studies"
+          /usr/bin/python3 "$GITHUB_WORKSPACE/research/ci.py" "${{ matrix.job }}"

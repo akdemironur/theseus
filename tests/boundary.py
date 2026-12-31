@@ -62,7 +62,16 @@ def default():
         print(root, *sorted(map(str, local)), sep="\n")
         roots.update(local)
     compare(Path(".lake/build/lib/lean"), roots, "*.olean")
-    print(inventory(p.with_suffix(".lean") for p in roots), end="")
+    sources = [p.with_suffix(".lean") for p in roots]
+    lines = sum(len(p.read_bytes().splitlines()) for p in sources)
+    print(f"Default union · {len(roots)} modules · {lines} physical lines")
+    forbidden = {"Applications", "Inputs", "Trial", "Repairability", "Query", "ScalarInfer"}
+    for p in roots:
+        if forbidden.intersection(p.with_suffix("").parts):
+            raise SystemExit(f"Unexpected study or generator in default build: {p}")
+    if len(roots) > 250 or lines > 40000:
+        raise SystemExit("Default build exceeds 250 modules or 40,000 lines")
+    print(inventory(sources), end="")
 
 
 def installed(sdk):
