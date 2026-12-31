@@ -28,7 +28,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
   theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
-  theseus check-change --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
+  theseus check-change --target NAME --expect-lock DIGEST [--proof FILE] [--out NEW_DIRECTORY]
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
@@ -113,6 +113,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--native" :: xs => if op == "playback" then parse op {o with native := true} xs else reject "invalid_input" guide
   | "--fresh" :: xs => parse op {o with fresh := true} xs
   | "--changed" :: xs => parse op o xs
+  | "--proof" :: file :: xs => do
+    unless op == "check-change" && !file.isEmpty && !file.startsWith "--" do
+      reject "invalid_input" "Use check-change --proof FILE"
+    parse op {o with search := {o.search with proof := some file}} xs
   | "--from-examples" :: xs => do
     unless ["counterexample","check-change"].contains op do reject "invalid_input" guide
     parse op {o with search := {o.search with fromExamples := true}} xs
@@ -132,7 +136,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples","--count-where"] do
+      "--max-length","--values","--fuel","--from-examples","--count-where","--proof"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--from-examples" && (args.contains "--max-length" || args.contains "--values") then
     reject "invalid_input" "Choose --from-examples or bounded input enumeration"

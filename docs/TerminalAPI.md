@@ -487,7 +487,11 @@ the full named target passed acceptance. `conditional` and `composed` are
 task outcomes. `checked` is feedback or an isolated result. A verified
 refutation from `counterexample` returns `counterexample` and exits 0.
 The CI command `check-change` reports that result as `refuted` and exits 1.
-Both `open` and
-`inconclusive` exit 2.
+Its optional [`--proof FILE`](QueryContracts.md#try-an-agent-proof-in-a-separate-file)
+selects a separate positive proof for this run. Track it by `proofSource`
+and `proofHash`. Read failed elaboration feedback under `proofAttempt`
+(`script`, `diagnostics`, `goals`, `proposals`, `attempts`, `obligations`, `steps`).
+Only the top-level `proof` belongs to the replayed statement.
+Both `open` and `inconclusive` exit 2.
 All other failures exit 1. Session subrequests use the JSON status directly.
 See [diagnostics](TerminalTroubleshooting.md) for recovery.

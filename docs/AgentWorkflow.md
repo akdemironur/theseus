@@ -38,6 +38,11 @@ own translation unit. Check the model assumptions before replaying the proof.
    [counterexample](QueryContracts.md#find-a-counterexample-after-a-source-edit)
    to search directly. Save the evidence, both digests and the source
    revision. An inconclusive search still requires a proof.
+7. If the generated proof left obligations, take `proofAttempt.script`
+   and `proofAttempt.diagnostics` from the same response. Edit a copy and
+   [try the candidate](QueryContracts.md#try-an-agent-proof-in-a-separate-file)
+   with `check-change --proof proposal.lean`. Keep the reviewed lock.
+   If the result is `refuted`, inspect the witness before further proof work.
 
 ## Import a Mapnik specialization
 

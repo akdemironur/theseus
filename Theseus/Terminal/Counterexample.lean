@@ -17,6 +17,7 @@ structure Options where
   values : List Int := [0, -1, 1]
   out : Option FilePath := none
   fromExamples : Bool := false
+  proof : Option FilePath := none
 
 def Options.set (o : Options) (flag value : String) : IO Options := do
   match flag with
@@ -103,7 +104,8 @@ private def probeSource := include_str "Probe.lean.in"
 
 /-- Evaluate the actual locked predicates and argument order. The edited
     implementation need not match the loop shape used to author the query. -/
-private def discover (p : Project) (old : Baseline) (mode : Mode) (opts : Options) (timeout : Nat) : IO Json :=
+private def discover (p : Project) (old : Baseline) (positive : Option String)
+    (opts : Options) (timeout : Nat) : IO Json :=
     IO.FS.withTempDir fun work => do
   let mut b : Build := {rt := p.rt, dir := p.dir, work, tools := "", cache := none, timeout}
   for (name, source) in [("Imported",p.code), ("Spec",old.spec)] do
@@ -111,14 +113,14 @@ private def discover (p : Project) (old : Baseline) (mode : Mode) (opts : Option
     unless ok do reject "lean_error" s!"Failed to compile {name}" [("diagnostics",field next.messages name)]
     b := next
   let mut attempt := obj []
-  if mode == .checkChange then
+  if let some script := positive then
     -- A trial can save a full lock and replay on an open proof. Its result
     -- only selects which statement to certify in a second, clean directory.
-    let (trial, ok) ← b.compile "Proof" (some old.query.proof)
+    let (trial, ok) ← b.compile "Proof" (some script)
     if ok then return obj [("reason",js "prove")]
-    let errors := (rows trial.messages "Proof").filter (fun msg => str msg "severity" == "error")
-    let code := if errors.isEmpty then "lean_error" else messageStatus errors
-    attempt := obj [("proofAttempt",status code [("diagnostics",.arr errors)])]
+    let snap ← sha (toJson [old.digest,p.revision,script]).compress
+    let info ← feedback p "Proof" script snap (rows trial.messages "Proof") false
+    attempt := obj [("proofAttempt",info.setObjVal! "script" (js script))]
   save (work/"Probe.lean") probeSource
   let (limit, inputs) := if opts.fromExamples then
       ("examples", toJson (old.query.samples.map fun sample => (sample.xs, sample.key)))
@@ -200,6 +202,16 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
   let old ← baseline p digest timeout
   if opts.fromExamples && old.query.samples.isEmpty then
     reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
+  -- A separate proposal is opt-in. Never pick up an unfinished working proof
+  -- implicitly. Retain the same bytes for both trial and independent replay.
+  let positive ← match mode, opts.proof with
+    | .find, none => pure none
+    | .find, some _ => reject "invalid_input" "Use check-change --proof FILE"
+    | .checkChange, none => pure (some old.query.proof)
+    | .checkChange, some file => do
+      unless ← file.pathExists do reject "missing_input" s!"Missing proof proposal {file}"
+      if ← file.isDir then reject "invalid_input" "Supply a Lean file as --proof FILE"
+      pure (some (← IO.FS.readFile file))
   let (live, _) ← p.reselect
   let settings := fun source => without (field source "build") ["dependencies","preprocessedHash"]
   unless settings old.source == settings live.decl do
@@ -209,12 +221,17 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
       [("search",js "examples"), ("pairs",toJson old.query.samples.length)]
     else [("search",js "bounded"), ("values",toJson opts.values),
       ("maxLength",toJson opts.maxLength), ("pairs",toJson total)]
+  let proposal ← match positive with
+    | some script => pure [("proofSource",js (if opts.proof.isSome then "file" else "generated")),
+                           ("proofHash",js (← sha script))]
+    | none => pure []
   let context := live.summary.mergeObj (obj ([(inputKey,js digest), ("originalTranslation",js old.translation),
-    ("operatorChanges",.arr (changes old.source live.decl)), ("fuel",toJson opts.fuel)] ++ bounds))
+    ("operatorChanges",.arr (changes old.source live.decl)), ("fuel",toJson opts.fuel)] ++ bounds ++ proposal))
   let answer ← try
-    let report ← discover live old mode opts timeout
+    let report ← discover live old positive opts timeout
     if str report "reason" == "prove" then
-      let certificate ← certify live old.spec old.query.proof timeout dir
+      let some script := positive | reject "rejected" "Unexpected proof result during search"
+      let certificate ← certify live old.spec script timeout dir
       pure (certificate.mergeObj (status "verified" [
         ("message",js "The current translation satisfies the reviewed query. Independent replay passed.")]))
     else
@@ -229,6 +246,9 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
     let error := diagnostic e
     if str error "status" == "stale" then throw e
     pure (inconclusive (str error "status") [("failure",error)])
+  if let some file := opts.proof then
+    unless (← file.pathExists) && some (← IO.FS.readFile file) == positive do
+      reject "stale" "Proof proposal changed during verification"
   unless (← p.snapshot) == old.snap && (← read configFile) == p.cfg &&
       (← Database.evidence p.entry) == field live.decl "build" do
     reject "stale" "Project or source changed during counterexample search"

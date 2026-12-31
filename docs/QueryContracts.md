@@ -300,8 +300,35 @@ per run. Replay the resulting bundle with `theseus trust --target bounds
 successful replay of a **refutation** still means the code fails its query.
 
 The [search limits](#find-a-counterexample-after-a-source-edit) apply only
-to the counterexample phase. Use the command below to skip the positive
+to the counterexample phase. Use `counterexample` to skip the positive
 proof attempt and search directly. Its exit convention is different.
+
+### Try an agent proof in a separate file
+
+When the generated proof fails, save the JSON response as `attempt.json`.
+Read `proofAttempt.diagnostics` and any reported goals. For an
+`inconclusive` result you can extract the exact script, edit the copy
+and try it against the same reviewed statement.
+
+```sh
+jq -ej '.proofAttempt.script | strings' attempt.json > proposal.lean
+# Edit proposal.lean, keeping the import of Spec and the type of App.result.
+theseus check-change --target bounds --expect-lock "$DIGEST" \
+  --proof proposal.lean --out evidence/proposal --json
+```
+
+Use one file that imports `Spec` and any needed SDK modules. Theseus
+compiles it as `Proof.lean` in a temporary directory with the fresh import
+and original spec. It leaves the target's proof alone. **Review scripts
+before running them.** Lean metaprograms can perform I/O. The temporary
+directory provides no sandbox.
+
+`proofSource` (`generated` or `file`) and `proofHash` (SHA-256) describe
+the attempted positive proof. The reviewed lock still pins the agreement.
+On `verified`, the returned `proof` and exported `Proof.lean` contain the
+successful script. On `refuted`, both contain the independent proof of the
+mismatch. The failed positive script and its feedback stay under
+`proofAttempt`. Treat this feedback as editing guidance only.
 
 ## Run from CTest
 

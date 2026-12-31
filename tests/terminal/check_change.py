@@ -36,15 +36,21 @@ def exercise(root, exe):
     script = (folder / "Proof.lean").read_bytes()
     assert b"Audit.call0" in script
     (folder / "Proof.lean").write_text("import Spec\ntheorem unfinished : (\n")
+    proposal = root / "proposal lean.lean"
+    candidate = script.replace(b"cpp_readonly_plan selected", b"-- custom candidate")
+    assert candidate != script
+    proposal.write_bytes(candidate)
+    broken = root / "broken.lean"
+    broken.write_text("import Spec\ntheorem proposal : (\n")
 
     def snapshot():
-        files = [root / ".theseus/project.json", *folder.rglob("*")]
+        files = [root / ".theseus/project.json", proposal, broken, *folder.rglob("*")]
         return {p: p.read_bytes() for p in files if p.is_file()}
 
     before = snapshot()
 
-    def check(status, code, *args, digest=reviewed):
-        out = root / status
+    def check(status, code, *args, digest=reviewed, destination=None):
+        out = root / (destination or status)
         data = cli("check-change", "--expect-lock", digest, "--out", out.name, *args,
                    expect=status, code=code)
         assert snapshot() == before
@@ -62,16 +68,28 @@ def exercise(root, exe):
 
     source.write_text(original.replace("data[mid] < key", "data[mid] <= key"))
     check("stale", 1, digest="0" * 64)
+    check("missing_input", 1, "--proof", "missing.lean")
+    cli("counterexample", "--expect-lock", reviewed, "--proof", proposal.name,
+        expect="invalid_input", code=1)
+    assert snapshot() == before
     verified = check("verified", 0)
+    assert verified["proofSource"] == "generated"
     assert "regression_cpp" not in verified
     assert (root / "verified/Spec.lean").read_bytes() == before[folder / "Spec.lean"]
     assert (root / "verified/Proof.lean").read_bytes() == script
+    custom = check("verified", 0, "--proof", proposal.name, destination="custom")
+    assert custom["proofSource"] == "file"
+    assert custom["proofHash"] == sha256(candidate).hexdigest()
+    assert (root / "custom/Proof.lean").read_bytes() == candidate
 
     source.write_text(original.replace("data[i] == key", "data[i] != key"))
     undecided = check("inconclusive", 2, "--max-length", "0")
     assert undecided["reason"] == "no_mismatch" and undecided["proofAttempt"]["diagnostics"]
+    assert undecided["proofAttempt"]["script"].encode() == script
     assert not ({"lock", "trust", "witness"} & undecided.keys())
-    refuted = check("refuted", 1, "--from-examples")
+    refuted = check("refuted", 1, "--from-examples", "--proof", broken.name)
+    assert refuted["proofAttempt"]["script"] == broken.read_text()
+    assert refuted["proofAttempt"]["diagnostics"]
     assert refuted["lock"] != verified["lock"]
     assert refuted["origin"]["xs"] == [-7, 3, -7]
     assert refuted["witness"] == dict(xs=[-7], key=-7, expected=1, observed=0)
