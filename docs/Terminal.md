@@ -7,8 +7,12 @@ because Lean metaprograms and project builds can perform I/O.
 
 ## How the CLI workflow fits together
 
-Every verification project follows the same six steps from the root of a CMake
-project that exports `compile_commands.json`:
+Work at the root of a project that exports `compile_commands.json`.
+For a new target, `theseus start --target NAME --tu FILE --function SIGNATURE`
+combines the first three operations below. Add `--preview --json` to
+inspect the selection and both proposed author files without writing them.
+For counts and binary searches, `theseus spec --json` can
+[identify a contract from examples](QueryContracts.md#choose-from-examples).
 
 | Command | What it does |
 | --- | --- |

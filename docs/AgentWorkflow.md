@@ -69,7 +69,7 @@ direct translation uses the original header. The specialized bodies serve
 only as comparison data. This check can detect a translation difference
 but cannot prove that Clang or the Theseus frontend is correct.
 
-For Source Over, the theorem starts at method invocation with valid premultiplied RGBA8 pixels, four
+For Source Over, the theorem starts at invocation with valid premultiplied RGBA8 pixels, four
 writable destination bytes and coverage 255. It bounds the maximum
 channel error against the once-rounded reference by one unit and
 exhibits an attaining pair. Dispatch, SIMD, partial coverage and compiled

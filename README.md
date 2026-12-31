@@ -62,8 +62,12 @@ theseus trust --target search --expect-lock DIGEST  # insert the reviewed lock d
 ```
 
 Add `--preview --json` to `start` to inspect both files without writing.
-Each new target retains its own build entry. For other properties, use the
-[manual workflow](docs/Terminal.md).
+Each new target retains its own build entry. Run `theseus spec --json`
+to [distinguish eight contracts in two questions](docs/QueryContracts.md#choose-from-examples)
+before selecting any code. The [agent workflow](docs/AgentWorkflow.md)
+also covers direct import of twelve Mapnik operators and a checked
+counterexample to a one-character change in binary search. For other
+properties, use the [manual workflow](docs/Terminal.md).
 
 1. **Build your C++ project normally** with CMake and `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` using Clang 22.
 2. **Import a C++ function:** `theseus inspect` and `theseus generate` resolve types, templates, and overloads through Clang and emit `verification/<target>/Imported.lean` plus starter `Spec.lean` and `Proof.lean`.
