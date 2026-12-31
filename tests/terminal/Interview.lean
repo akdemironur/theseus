@@ -32,6 +32,55 @@ theorem arithmetic_answer_iff (kind : QueryBridge.Arithmetic) (xs : List Int) (k
   rw [check, check, List.getLast?_scanl, Option.some.injEq, eq_comm (a := xs.foldl combine key)]
   simp [fits, and_assoc]
 
+private def fits (x : Int) : Bool := -2147483648 ≤ x && x ≤ 2147483647
+
+-- Generalize the initial accumulator to reason about the interview loop.
+private def checkedSum (cs : List CountWhere.Clause) (xs : List Int) (key start : Int) :
+    Option Int := do
+  let mut acc := start
+  for x in xs do
+    if CountWhere.matches cs x key then
+      acc := acc + x
+      guard (fits acc)
+  return acc
+
+private theorem checkedSum_iff (cs : List CountWhere.Clause) (xs : List Int) (key start z : Int)
+    (safe : fits start) :
+    let combine := fun (acc x : Int) => if CountWhere.matches cs x key then acc + x else acc
+    checkedSum cs xs key start = some z ↔
+      (∀ y ∈ xs.scanl combine start, fits y) ∧ z = xs.foldl combine start := by
+  intro combine
+  induction xs generalizing start with
+  | nil => simp [checkedSum, safe, eq_comm (a := start)]
+  | cons x xs ih =>
+    by_cases hit : CountWhere.matches cs x key
+    · by_cases ok : fits (start + x)
+      · simpa [checkedSum, combine, hit, safe, ok, List.forIn_cons, guard] using ih (start + x) ok
+      · have bad : start + x ∈ xs.scanl combine (start + x) :=
+          List.mem_of_getElem? (i := 0) List.getElem?_scanl_zero
+        simp [checkedSum, combine, hit, safe, ok, List.forIn_cons, guard, failure]
+        exact fun h => False.elim (ok (h _ bad))
+    · simpa [checkedSum, combine, hit, safe, List.forIn_cons] using ih start safe
+
+/-- Signed filtered sums check the key and every input, including misses.
+    Every prefix must fit even when later terms cancel an overflow. -/
+theorem sumWhere_answer_iff (cs : List CountWhere.Clause) (xs : List Int) (key z : Int) :
+    let combine := fun (acc x : Int) => if CountWhere.matches cs x key then acc + x else acc
+    (Operation.sumWhere cs).answer xs key = some z ↔
+      (xs.length ≤ 2147483647 ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧
+       ∀ y ∈ xs.scanl combine 0, -2147483648 ≤ y ∧ y ≤ 2147483647) ∧
+      z = xs.foldl combine 0 := by
+  intro combine
+  change (do
+    guard (xs.length ≤ 2147483647 && (key :: xs).all fits)
+    checkedSum cs xs key 0) = some z ↔ _
+  have check (b : Bool) (r : Option Int) : (do guard b; r) = some z ↔ b ∧ r = some z := by
+    cases b <;> simp [guard, Option.bind]
+  have h := checkedSum_iff cs xs key 0 z (by decide)
+  dsimp only at h
+  rw [check, h]
+  simp [fits, and_assoc, combine]
+
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
     xs.countP (· < key) = xs.findIdx (key ≤ ·) := by
   induction xs with

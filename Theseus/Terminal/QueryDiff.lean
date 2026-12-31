@@ -33,6 +33,7 @@ private inductive ReturnClass where
   | scan (mode : Scan)
   | extremum (kind : Extremum)
   | arithmetic (kind : QueryBridge.Arithmetic)
+  | sumWhere
   deriving BEq
 
 /-- Named queries reduce to counts on their own domain. For another
@@ -42,22 +43,41 @@ private def comparisonClass : Operation → ReturnClass
   | .filtered mode _ => .scan mode
   | .extremum kind => .extremum kind
   | .arithmetic kind => .arithmetic kind
+  | .sumWhere _ => .sumWhere
+
+-- Every admitted filtered sum has signed inputs and a valid length.
+private def admitsAllSigned : Operation → Bool
+  | .named k => !k.sorted
+  | .filtered .. | .extremum _ => true
+  | _ => false
 
 /-- An inversion separates sorted and unsorted domains. A key just
     outside the int32 range separates bounded and unbounded modeled
     arguments. The final two probes overflow only the sum and only
     the product respectively. These are specification probes, never C++ calls. -/
 private def domainChanges (before after : Operation) : String × Json × Json := Id.run do
+  -- FilterCoverage.sum_no_mismatch_iff and sum_domain_iff cover the
+  -- intermediate totals as well as the result, even for a zero hit.
+  if let (.sumWhere a, .sumWhere b) := (before, after) then
+    if CountWhere.sameSum a b then return ("same", .null, .null)
+  let filtered := before.sumWhere?.isSome || after.sumWhere?.isSome
+  let extra := if filtered then before.orderProbes ++ after.orderProbes else []
   let probes : List (List Int × Int) :=
-    [([1,0],0), ([],2147483648), ([1],2147483647), ([2],1073741824)]
+    [([1,0],0), ([],2147483648), ([1],2147483647), ([2],1073741824)] ++ extra
   let lost := probes.find? fun (xs,k) => (before.answer xs k).isSome && (after.answer xs k).isNone
   let gained := probes.find? fun (xs,k) => (before.answer xs k).isNone && (after.answer xs k).isSome
   let report := fun (p : List Int × Int) => observation before after p.1 p.2
   match lost, gained with
   | some x, some y => return ("incomparable", report x, report y)
-  | some x, none => return ("narrower", report x, .null)
-  | none, some y => return ("wider", report y, .null)
-  | none, none => return ("same", .null, .null)
+  | some x, none =>
+    let relation := if !filtered || admitsAllSigned before then "narrower" else "unresolved"
+    return (relation, report x, .null)
+  | none, some y =>
+    let relation := if !filtered || admitsAllSigned after then "wider" else "unresolved"
+    return (relation, report y, .null)
+  | none, none =>
+    let relation := if !filtered || before.domain == after.domain then "same" else "unresolved"
+    return (relation, .null, .null)
 
 def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   let before ← readDraft beforeFile

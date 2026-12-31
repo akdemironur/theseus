@@ -45,6 +45,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   match op with
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
+  | .sumWhere cs => CountWhere.sumAnswer? cs xs key
   | .extremum kind =>
     guard ((key :: xs).all fun x => -2147483648 ≤ x && x ≤ 2147483647)
     return kind.value xs key
@@ -79,9 +80,14 @@ private def question (options : List Kind) : Json := Id.run do
     brings the mathematical result back into range. Keep the full decimal
     result for clients whose JSON numbers lose precision above 2^53. -/
 private def overflow? (op : Operation) (row : Sample) : Option Json := do
-  let kind ← op.arithmetic?
-  let mut acc := row.key
+  let (kind, initial) ← match op with
+    | .arithmetic kind => some (kind, row.key)
+    | .sumWhere _ => some (QueryBridge.Arithmetic.sum, 0)
+    | _ => none
+  let mut acc := initial
   for (x, i) in row.xs.zipIdx do
+    if let .sumWhere cs := op then
+      unless CountWhere.matches cs x row.key do continue
     let (symbol, value) := match kind with
       | .sum => ("+", acc + x)
       | .product => ("*", acc * x)
@@ -98,7 +104,7 @@ private def withOverflow (description : Json) (detail : Option Json) : Json :=
   | none => description
 
 private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do
-  if op.arithmetic?.isNone then return base
+  if op.arithmetic?.isNone && op.sumWhere?.isNone then return base
   let records := samples.zipIdx.filterMap fun (row, i) => do
     guard row.expected.isNone
     let problem ← overflow? op row
@@ -264,6 +270,8 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
       ("next",js "Review the domain, objective and examples before using start --preview.")]
     match chosen with
     | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
+    | .sumWhere cs =>
+      return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
     | .extremum _ | .arithmetic _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         obj [("xs",toJson xs),("key",toJson k),("expected",toJson (chosen.answer xs k))]

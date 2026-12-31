@@ -1,4 +1,4 @@
-import Theseus.Terminal.QueryBridge
+import Theseus.Terminal.Query
 
 namespace Theseus.Terminal.QueryBridge
 
@@ -75,6 +75,23 @@ private def productMismatch :=
 #guard seededProduct? [] (-2147483648) == some (-2147483648)
 #guard seededProduct? [2147483648] 0 == none
 #guard seededProduct? [2,0] 1073741824 == none
+
+private def below : List Query.CountWhere.Clause := [⟨.lt, .key⟩]
+private def filtered := Query.renderSpec ⟨.sumWhere below, []⟩ 5 ".ptr a, .num xs.length, .num key"
+private def filteredMismatch :=
+  (refutation? filtered "reviewed" [-3,7,-2] 1 (-5) 2 true none (some below)).getD ""
+
+#guard witness? filtered "reviewed" filteredMismatch true none (some below) ==
+  some ([-3,7,-2], 1, -5, 2)
+#guard witness? filtered "reviewed" filteredMismatch true none (some [⟨.gt, .key⟩]) == none
+#guard witness? filtered "reviewed" filteredMismatch true (some .sum) == none
+#guard witness? filtered "reviewed"
+  (filteredMismatch.replace "expectedValue : Int := -5" "expectedValue : Int := -3")
+  true none (some below) == none
+-- The skipped 7 cannot rescue an overflowing prefix, even with later cancellation.
+#guard refutation? filtered "reviewed" [-2147483648,7,-1,1] 2 (-2147483648) 0
+  true none (some below) == none
+#guard refutation? filtered "reviewed" [2147483648] 0 0 1 true none (some below) == none
 
 #guard (proof false).contains "(n : Nat)"
 #guard proof true == (proof false).replace "(n : Nat)" "(n : Int)"

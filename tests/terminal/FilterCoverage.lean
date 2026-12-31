@@ -1,9 +1,9 @@
 import Theseus.Terminal.QueryExamples
 
 /-! Coverage of the actual singleton probes used by diff-query.
-These statements compare two filters under the same scan or a count
-filter and a named query on signed 32-bit inputs. They assume no C++
-behavior. -/
+These statements compare two filters for the same scan or sum, or a
+count filter and a named query on signed 32-bit inputs. They assume
+no C++ behavior. -/
 namespace Theseus.Terminal.Query.CountWhere.Coverage
 
 def Signed (x : Int) : Prop := -2147483648 ≤ x ∧ x ≤ 2147483647
@@ -41,9 +41,10 @@ private theorem nearby {cs : List Clause} {c : Clause} {n t : Int}
 
 -- Choose an anchor on the side of x that leaves room for a neighboring
 -- key. Rounding down preserves strictness at n because n+1 is an anchor.
--- Rounding up uses n-1 symmetrically.
+-- Rounding up uses n-1 symmetrically. The anchors -1 and 1 keep
+-- nonzero inputs nonzero, even if the filters contain no literals.
 private theorem representative (cs : List Clause) (x k : Int) (sx : Signed x) (sk : Signed k) :
-    ∃ y j, (y,j) ∈ probes cs ∧ SameOrder x k y j ∧
+    ∃ y j, (y,j) ∈ probes cs ∧ SameOrder x k y j ∧ (x ≠ 0 → y ≠ 0) ∧
       ∀ c ∈ cs, ∀ n, c.rhs = .literal n → SameOrder x n y n := by
   unfold Signed at sx sk
   by_cases side : k < x
@@ -54,10 +55,14 @@ private theorem representative (cs : List Clause) (x k : Int) (sx : Signed x) (s
     obtain ⟨mem, upper⟩ := List.mem_filter.mp hy
     have xy : x ≤ y := of_decide_eq_true upper
     have bound : y ≤ 2147483647 := List.min_le_of_mem hi
-    refine ⟨y, y-1, probe_mem mem ?_ ?_ (Or.inr (Or.inl rfl)), ?_, ?_⟩
+    refine ⟨y, y-1, probe_mem mem ?_ ?_ (Or.inr (Or.inl rfl)), ?_, ?_, ?_⟩
     · unfold Signed; omega
     · unfold Signed; omega
     · unfold SameOrder; omega
+    · intro nz zero
+      have neg : (-1 : Int) ∈ xs := List.mem_filter.mpr ⟨by simp [anchors], decide_eq_true (by omega)⟩
+      have : y ≤ -1 := List.min_le_of_mem neg
+      omega
     intro c hc n rhs
     have least (t : Int) (atAnchor : t = n ∨ t = n-1 ∨ t = n+1) (ge : x ≤ t) : y ≤ t :=
       List.min_le_of_mem (l := xs) (List.mem_filter.mpr ⟨nearby hc rhs atAnchor, decide_eq_true ge⟩)
@@ -73,11 +78,15 @@ private theorem representative (cs : List Clause) (x k : Int) (sx : Signed x) (s
     have yx : y ≤ x := of_decide_eq_true lower
     have bound : -2147483648 ≤ y := List.le_max_of_mem lo
     let j := if k = x then y else y+1
-    refine ⟨y, j, probe_mem mem ?_ ?_ ?_, ?_, ?_⟩
+    refine ⟨y, j, probe_mem mem ?_ ?_ ?_, ?_, ?_, ?_⟩
     · unfold Signed; omega
     · unfold Signed j; split <;> omega
     · unfold j; split <;> omega
     · unfold SameOrder j; split <;> omega
+    · intro nz zero
+      have pos : (1 : Int) ∈ xs := List.mem_filter.mpr ⟨by simp [anchors], decide_eq_true (by omega)⟩
+      have : 1 ≤ y := List.le_max_of_mem pos
+      omega
     intro c hc n rhs
     have greatest (t : Int) (atAnchor : t = n ∨ t = n-1 ∨ t = n+1) (le : t ≤ x) : t ≤ y :=
       List.le_max_of_mem (l := xs) (List.mem_filter.mpr ⟨nearby hc rhs atAnchor, decide_eq_true le⟩)
@@ -120,6 +129,14 @@ private theorem same_count (cs : List Clause) {x k y j : Int}
     exact ⟨fun hx c hc => (h c hc) ▸ hx c hc, fun hy c hc => (h c hc).symm ▸ hy c hc⟩
   simp only [count_eq, List.countP_singleton, same]
 
+private theorem count_representative (a b : List Clause) (x k : Int) (sx : Signed x) (sk : Signed k) :
+    ∃ y j, (y,j) ∈ probes (a ++ b) ∧ (x ≠ 0 → y ≠ 0) ∧
+      count a [x] k = count a [y] j ∧ count b [x] k = count b [y] j := by
+  obtain ⟨y,j,mem,key,nz,lit⟩ := representative (a ++ b) x k sx sk
+  exact ⟨y,j,mem,nz,
+    same_count a fun c hc => eval_agrees c key (lit c (List.mem_append_left b hc)),
+    same_count b fun c hc => eval_agrees c key (lit c (List.mem_append_right a hc))⟩
+
 /-- Pairwise agreement on the generated probes implies equal counts on
     every signed input, even for arbitrary list lengths and duplicates. -/
 theorem probes_complete (a b : List Clause)
@@ -129,14 +146,8 @@ theorem probes_complete (a b : List Clause)
   rw [count_eq, count_eq]
   apply List.countP_congr
   intro x hx
-  obtain ⟨y,j,mem,key,lit⟩ := representative (a ++ b) x k (sx x hx) sk
-  have same : count a [x] k = count b [x] k := by
-    calc
-      count a [x] k = count a [y] j := same_count a fun c hc =>
-        eval_agrees c key (lit c (List.mem_append_left b hc))
-      _ = count b [y] j := agree (y,j) mem
-      _ = count b [x] k := (same_count b fun c hc =>
-        eval_agrees c key (lit c (List.mem_append_right a hc))).symm
+  obtain ⟨y,j,mem,_,ha,hb⟩ := count_representative a b x k (sx x hx) sk
+  have same := ha.trans ((agree (y,j) mem).trans hb.symm)
   simp only [count_eq, List.countP_singleton] at same
   grind only
 
@@ -215,6 +226,84 @@ theorem no_mismatch_iff (a b : List Clause) :
     ((probes (a ++ b)).find? fun (x,k) => some (count a [x] k) != some (count b [x] k)) = none ↔
     ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k → count a xs k = count b xs k :=
   scan_no_mismatch_iff .count a b
+
+/-- The filtered sum updates its accumulator only on a hit. A singleton
+    contribution is this operation applied to an initial value of zero. -/
+def addHit (cs : List Clause) (k acc x : Int) : Int :=
+  if cs.all (fun c => eval c x k) then acc + x else acc
+
+private theorem addHit_iff (a b : List Clause) (k acc x : Int) :
+    addHit a k acc x = addHit b k acc x ↔ x = 0 ∨ count a [x] k = count b [x] k := by
+  simp only [addHit, count_eq, List.countP_singleton]
+  split <;> split <;> omega
+
+-- A signed singleton cannot overflow a zero-initialized sum. Connect
+-- the actual checked predictor to the mathematical contribution.
+private theorem sum_singleton (cs : List Clause) (x k : Int) (sx : Signed x) (sk : Signed k) :
+    sumAnswer? cs [x] k = some (addHit cs k 0 x) := by
+  simp [sumAnswer?, guard]
+  split
+  next input =>
+    simp [input.2, addHit, -List.all_eq_true]
+    split
+    · rw [ite_eq_left (by assumption)]; rfl
+    · rw [ite_eq_right (by assumption)]; rfl
+  next bad =>
+    have test {y : Int} (sy : Signed y) : (decide (-2147483648 ≤ y) && decide (y ≤ 2147483647)) = true :=
+      by simpa [Signed] using sy
+    exact False.elim (bad ⟨test sk, test sx⟩)
+
+/-- A difference at zero is invisible to the sum. For any other element
+    its nonzero representative forces the filters to agree. -/
+theorem sum_probes_complete (a b : List Clause)
+    (agree : ∀ p ∈ probes (a ++ b), addHit a p.2 0 p.1 = addHit b p.2 0 p.1)
+    (xs : List Int) (k : Int) (sx : ∀ x ∈ xs, Signed x) (sk : Signed k) (acc : Int) :
+    xs.foldl (addHit a k) acc = xs.foldl (addHit b k) acc ∧
+    xs.scanl (addHit a k) acc = xs.scanl (addHit b k) acc := by
+  induction xs generalizing acc with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons x xs ih =>
+    have step : addHit a k acc x = addHit b k acc x := by
+      rw [addHit_iff]
+      by_cases zero : x = 0
+      · exact .inl zero
+      obtain ⟨y,j,mem,nz,ha,hb⟩ := count_representative a b x k (sx x (by simp)) sk
+      have hit := ((addHit_iff a b j 0 y).mp (agree (y,j) mem)).resolve_left (nz zero)
+      exact .inr (ha.trans (hit.trans hb.symm))
+    rw [List.foldl_cons, List.foldl_cons, List.scanl_cons, List.scanl_cons, step]
+    obtain ⟨result, prefixes⟩ :=
+      ih (fun y hy => sx y (List.mem_cons_of_mem _ hy)) (addHit b k acc x)
+    exact ⟨result, congrArg (acc :: ·) prefixes⟩
+
+/-- The finite comparison covers both the return value and every
+    intermediate sum, including totals that exceed the signed range. -/
+theorem sum_no_mismatch_iff (a b : List Clause) :
+    ((probes (a ++ b)).find? fun (x,k) => sumAnswer? a [x] k != sumAnswer? b [x] k) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      xs.foldl (addHit a k) 0 = xs.foldl (addHit b k) 0 ∧
+      xs.scanl (addHit a k) 0 = xs.scanl (addHit b k) 0 := by
+  rw [List.find?_eq_none]
+  constructor
+  · intro h xs k sx sk
+    apply sum_probes_complete a b _ xs k sx sk 0
+    rintro ⟨x,j⟩ mem
+    obtain ⟨hx,hj⟩ := probe_signed mem
+    simpa [sum_singleton a x j hx hj, sum_singleton b x j hx hj] using h (x,j) mem
+  · rintro h ⟨x,k⟩ mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    simpa [sum_singleton a x k hx hk, sum_singleton b x k hx hk] using
+      (h [x] k (by simpa using hx) hk).1
+
+/-- Equality of the scans preserves the full filtered sum domain, even
+    when an intermediate overflow would be hidden by the final sum. -/
+theorem sum_domain_iff (a b : List Clause)
+    (agree : ((probes (a ++ b)).find? fun (x,k) => sumAnswer? a [x] k != sumAnswer? b [x] k) = none)
+    (xs : List Int) (k : Int) :
+    (xs.length ≤ 2147483647 ∧ (∀ x ∈ k :: xs, Signed x) ∧ ∀ z ∈ xs.scanl (addHit a k) 0, Signed z) ↔
+    (xs.length ≤ 2147483647 ∧ (∀ x ∈ k :: xs, Signed x) ∧ ∀ z ∈ xs.scanl (addHit b k) 0, Signed z) := by
+  refine and_congr_right fun _ => and_congr_right fun input => ?_
+  have sx := fun x (hx : x ∈ xs) => input x (List.mem_cons_of_mem _ hx)
+  rw [((sum_no_mismatch_iff a b).mp agree xs k sx (input k (by simp))).2]
 
 -- A named search counts the prefix preceding its stopping point. This
 -- equality requires a sorted list, unlike the corresponding count.

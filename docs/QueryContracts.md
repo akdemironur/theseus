@@ -497,6 +497,49 @@ contract, without executing the implementation. The repository theorem
 `arithmetic_answer_iff` in `tests/terminal/Interview.lean` relates the
 predictor to the range conditions and fold result for every input.
 
+## Add matching adjustments
+
+Use `--sum-where` for a signed total starting at zero. Here the key is
+a threshold. An empty slice and a slice with no hits both return zero.
+
+```cpp
+int total_from(const int *p, int n, int threshold) {
+    int total = 0;
+    for (int i = 0; i < n; ++i)
+        if (p[i] >= threshold) total += p[i];
+    return total;
+}
+```
+
+```sh
+theseus spec --sum-where '[[">=","key"]]' --json
+theseus start --target total --function total_from --sum-where '[[">=","key"]]'
+theseus check --target total --json
+```
+
+The same [comparison grammar](#count-elements-matching-a-predicate)
+supports one to four clauses. The spec requires a signed 32-bit key,
+every input to fit even if skipped, and every intermediate total to
+fit. For the threshold −7, the first row below sums −7, −7 and 2.
+In the second row, skipping the negative adjustments makes adding
+1 overflow. The first bad input is at index 3 in the original array.
+
+```json
+[
+  {"xs":[-9,-7,0,-7,2],"key":-7,"expected":-12},
+  {"xs":[-9,2147483647,-8,1,-1],"key":-7,"expected":null}
+]
+```
+
+Two filters that differ only on zero give the same sum at every
+step. The repository theorem `sum_no_mismatch_iff` in
+`tests/terminal/FilterCoverage.lean` proves that comparing singleton
+contributions at the clause boundaries suffices for all signed lists.
+`diff-query` then reports the same domain as well. When filters make
+different contributions, a domain comparison may be `unresolved`.
+A witness in only one direction can disprove equality without
+establishing inclusion in the other direction.
+
 ## Search unsorted data
 
 Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is

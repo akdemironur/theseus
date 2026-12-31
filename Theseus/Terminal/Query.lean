@@ -81,6 +81,7 @@ inductive Operation where
   | extremum (kind : Extremum)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
+  | sumWhere (clauses : List CountWhere.Clause)
 
 def Operation.countWhere := Operation.filtered .count
 
@@ -91,6 +92,7 @@ def Operation.name : Operation → String
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
   | .filtered scan _ => scan.name
+  | .sumWhere _ => "sum-where"
 
 def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
@@ -103,11 +105,15 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .arithmetic _ => true
+  | .extremum _ | .arithmetic _ | .sumWhere _ => true
   | _ => false
 
 def Operation.arithmetic? : Operation → Option QueryBridge.Arithmetic
   | .arithmetic kind => some kind
+  | _ => none
+
+def Operation.sumWhere? : Operation → Option (List CountWhere.Clause)
+  | .sumWhere cs => some cs
   | _ => none
 
 def Operation.objective : Operation → String
@@ -116,13 +122,15 @@ def Operation.objective : Operation → String
   | .extremum .maximum => "xs.foldl max key"
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
+  | .sumWhere cs => s!"xs.foldl {CountWhere.sumStep cs} 0"
 
 def Operation.clauses : Operation → List CountWhere.Clause
-  | .filtered _ cs => cs
+  | .filtered _ cs | .sumWhere cs => cs
   | _ => []
 
 def Operation.orderProbes : Operation → List (List Int × Int)
   | .filtered scan cs => CountWhere.orderProbes scan cs
+  | .sumWhere cs => CountWhere.sumProbes cs
   | .extremum _ => extremumProbes
   | .arithmetic .sum => sumProbes
   | .arithmetic .product => productProbes
@@ -161,18 +169,20 @@ def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
     | .filtered .. => ""
+    | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
+        s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
         " ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
     | .arithmetic kind => " ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {arithmeticOp kind} key, -2147483648 ≤ z ∧ z ≤ 2147483647"
 
-private def marker (scan : Scan) := "-- Theseus " ++ scan.name ++ " "
+private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ => ("", "key")
-    | .filtered scan clauses =>
-      (marker scan ++ CountWhere.encode clauses ++ "\n",
+    | .filtered _ clauses | .sumWhere clauses =>
+      (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")
   let domainKey := if op.signed then "key" else "_"
   let result := if op.signed then "Int" else "Nat"
@@ -231,10 +241,13 @@ private def readLemma (signed : Bool) (line : String) : Option Sample := do
   return ⟨xs, key, expected⟩
 
 private def reconstruct (source : String) : Option (Intent × Nat × List String) := do
-  let op ← if let some scan := scans.find? (fun s => source.startsWith (marker s)) then do
-      let marked ← source.dropPrefix? (marker scan)
-      let data := (marked.toString.splitOn "\n").headD ""
-      pure (Operation.filtered scan (← (CountWhere.parse data).toOption))
+  let readFilter := fun (name : String) => do
+    let marked ← source.dropPrefix? (marker name)
+    (CountWhere.parse ((marked.toString.splitOn "\n").headD "")).toOption
+  let op ← if source.startsWith (marker "sum-where") then
+      Operation.sumWhere <$> readFilter "sum-where"
+    else if let some scan := scans.find? (fun s => source.startsWith (marker s.name)) then
+      Operation.filtered scan <$> readFilter scan.name
     else contracts.find? (fun candidate => source.startsWith (header candidate))
   let tail ← source.dropPrefix? (header op)
   let [examples, body] := tail.toString.splitOn "\ndef privateSlots : Nat := " | none

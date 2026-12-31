@@ -68,13 +68,19 @@ def encode (clauses : List Clause) : String :=
       | .literal n => toJson n
     Json.arr #[.str c.op.spelling.1, value])).compress
 
-def objective (clauses : List Clause) (scan : Scan := .count) : String :=
+private def predicate (clauses : List Clause) : String :=
   let terms := clauses.map fun c =>
     let rhs := match c.rhs with
       | .key => "key"
       | .literal n => s!"({n} : Int)"
     s!"x {c.op.spelling.2} {rhs}"
-  let pred := if terms.isEmpty then "True" else String.intercalate " ∧ " terms
+  if terms.isEmpty then "True" else String.intercalate " ∧ " terms
+
+def sumStep (clauses : List Clause) : String :=
+  s!"(fun acc x => if {predicate clauses} then acc + x else acc)"
+
+def objective (clauses : List Clause) (scan : Scan := .count) : String :=
+  let pred := predicate clauses
   let hit := s!"(fun x => decide ({pred}))"
   match scan with
   | .count => "xs.countP " ++ hit
@@ -99,6 +105,8 @@ private def Clause.holds (c : Clause) (x key : Int) : Bool :=
   | .gt => x > y
   | .ge => x ≥ y
 
+def «matches» (cs : List Clause) (x key : Int) : Bool := cs.all (·.holds x key)
+
 def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
   xs.countP fun x => clauses.all (·.holds x key)
 
@@ -114,6 +122,16 @@ def answer (scan : Scan) (clauses : List Clause) (xs : List Int) (key : Int) : N
       (xs.take i).reverse.findIdx (fun x => !(hit x))).foldl max 0
 
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
+
+/-- Validate skipped inputs too. Each partial sum must fit before proceeding. -/
+def sumAnswer? (cs : List Clause) (xs : List Int) (key : Int) : Option Int := do
+  guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
+  let mut acc : Int := 0
+  for x in xs do
+    if «matches» cs x key then
+      acc := acc + x
+      guard (inRange acc)
+  return acc
 
 /-- A small, explicit vocabulary. The implementation cannot supply
     constants or choose the desired predicate. -/
@@ -161,17 +179,35 @@ def orderProbes (scan : Scan) (clauses : List Clause) : List (List Int × Int) :
     if scan == .longest then result := ([x,y,x],k) :: result
   return result.reverse
 
-private def sampleJson (scan : Scan) (clauses : List Clause) (p : List Int × Int) : Json :=
-  Json.mkObj [("xs",toJson p.1), ("key",toJson p.2), ("expected",toJson (answer scan clauses p.1 p.2))]
+/-- Try nonzero hits, misses and repetitions up to the example length
+    limit. An overflowing repetition also tests a contract exclusion. -/
+def sumProbes (cs : List Clause) : List (List Int × Int) :=
+  let pairs := probes cs
+  let hits := pairs.filter fun (x,k) => x != 0 && «matches» cs x k
+  let missed := pairs.find? fun (x,k) => x != 0 && !«matches» cs x k
+  let singles := [hits.find? (·.1 < 0), hits.find? (·.1 > 0), missed]
+  let repeated := hits.map fun (x,k) => ([x,x],k)
+  let safe := repeated.find? fun (xs,k) => (sumAnswer? cs xs k).isSome
+  let overflow := hits.filterMap fun (x,k) => do
+    let limit : Nat := if x < 0 then 2147483648 else 2147483647
+    let n := limit / x.natAbs + 1
+    guard (n ≤ 16)
+    return (x, (List.replicate n x,k))
+  let extremes := [overflow.find? (·.1 < 0), overflow.find? (·.1 > 0)]
+  let initial : List (List Int × Int) := [([],0), ([-1],0)]
+  let selected := singles.filterMap fun p => p.map fun (x,k) => ([x],k)
+  (initial ++ selected ++ safe.toList ++ extremes.filterMap (·.map Prod.snd)).eraseDups
 
 /-- Suggest inputs for independent review. A missing witness describes
     only this search and never certifies that a comparison is redundant. -/
-def review (clauses : List Clause) (scan : Scan := .count) : Json :=
+def review (clauses : List Clause) (scan : Scan := .count) (sumWhere : Bool := false) : Json :=
   let pairs := probes clauses
-  let accepted := pairs.find? fun (x,k) => clauses.all (·.holds x k)
+  -- A zero hit leaves a sum unchanged. Prefer a visible contribution.
+  let candidates := if sumWhere then pairs.filter (·.1 != 0) ++ pairs.filter (·.1 == 0) else pairs
+  let accepted := candidates.find? fun (x,k) => «matches» clauses x k
   let checks := clauses.zipIdx.map fun (c,i) =>
     let others := clauses.eraseIdx i
-    let eligible := pairs.filter fun (x,k) => others.all (·.holds x k)
+    let eligible := candidates.filter fun (x,k) => «matches» others x k
     let isolated := eligible.find? fun (x,k) => !c.holds x k
     let boundary := eligible.find? fun (x,k) => x == c.bound k
     (isolated, boundary)
@@ -180,12 +216,21 @@ def review (clauses : List Clause) (scan : Scan := .count) : Json :=
   let details := checks.zipIdx.map fun ((a,b), i) =>
     Json.mkObj [("index",toJson i), ("isolatedFailure",index a), ("boundary",index b)]
   let singles := selected.map fun (x,k) => ([x],k)
-  let extra := if scan == .count then [] else
+  let extra := if sumWhere then sumProbes clauses else if scan == .count then [] else
     [([],0)] ++ (orderProbes scan clauses).take (if scan == .longest then 3 else 2) ++
       accepted.toList.map (fun (x,k) => ([x,x],k))
-  Json.mkObj [("suggestedExamples",toJson ((singles ++ extra).map (sampleJson scan clauses))),
+  let inputs := if sumWhere then (singles ++ extra).eraseDups else singles ++ extra
+  let rows := inputs.map fun (xs,k) =>
+    let expected := if sumWhere then toJson (sumAnswer? clauses xs k) else toJson (answer scan clauses xs k)
+    Json.mkObj [("xs",toJson xs), ("key",toJson k), ("expected",expected)]
+  Json.mkObj [("suggestedExamples",toJson rows),
     ("coverage",Json.mkObj [("probed",toJson pairs.length), ("accepted",index accepted),
       ("clauses",toJson details)])]
+
+/-- Agreement on these singletons implies agreement of every partial
+    sum on signed inputs. See sum_no_mismatch_iff in FilterCoverage. -/
+def sameSum (a b : List Clause) : Bool :=
+  ((probes (a ++ b)).find? fun (x,k) => sumAnswer? a [x] k != sumAnswer? b [x] k).isNone
 
 end CountWhere
 end Theseus.Terminal.Query

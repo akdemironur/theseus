@@ -1,3 +1,5 @@
+import Theseus.Terminal.CountWhere
+
 /-! Keep the public query theorem on the execution model. The generated
 proof builds the automation's read-only view from the stated memory
 conditions, then projects its segment to all modeled executions. -/
@@ -44,8 +46,11 @@ def seededProduct? := Arithmetic.answer? .product
     actual mismatch in the statement so even a different proof must
     establish this particular input and both results. -/
 def refutation? (original digest : String) (xs : List Int) (key expected observed : Int)
-    (signed : Bool := false) (arithmetic : Option Arithmetic := none) : Option String := do
-  if let some kind := arithmetic then
+    (signed : Bool := false) (arithmetic : Option Arithmetic := none)
+    (sumWhere : Option (List Query.CountWhere.Clause) := none) : Option String := do
+  if let some cs := sumWhere then
+    guard (signed && arithmetic.isNone && Query.CountWhere.sumAnswer? cs xs key == some expected)
+  else if let some kind := arithmetic then
     guard (signed && kind.answer? xs key == some expected)
   else if signed then
     -- A seeded extremum must select the seed or an element.
@@ -76,7 +81,8 @@ end App
 /- Parse only the four generated literals. Accept them only if rebuilding
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
-    (arithmetic : Option Arithmetic := none) : Option (List Int × Int × Int × Int) := do
+    (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none) :
+    Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -86,7 +92,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic == some statement)
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
