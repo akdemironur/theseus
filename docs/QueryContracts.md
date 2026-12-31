@@ -1095,9 +1095,27 @@ of each interval. The first also checks equality with the objective.
 The second proves the sum exceeds the signed upper limit. The report
 picks one winner when intervals tie. The C++ contract returns only a sum.
 
-The loop keeps the best sum ending at the previous position. It discards
-a negative suffix for a maximum, or a positive suffix for a minimum,
-before adding the next reading. Every addition must fit in signed 32 bits.
+The loop keeps the best sum ending at the previous position. A maximum
+discards negative suffixes. A minimum discards positive ones. Both
+[restart styles](../tests/terminal/subarray_variants.py) below work for
+a maximum. The first works with either empty policy. The second uses
+zero-initialized sums and permits an empty interval.
+
+```cpp
+// Restart directly from the current reading.
+if (current < 0) current = p[i];
+else current += p[i];
+if (current > best) best = current;
+```
+
+```cpp
+// Remember the result, then prepare for the next iteration.
+current += p[i];
+if (current > best) best = current;
+if (current < 0) current = 0;
+```
+
+Every addition must fit in signed 32 bits.
 With `[-2147483648,2147483647,1]` every ordinary prefix sum fits.
 The maximum scan restarts after the first element, then overflows on the
 last one. The minimum scan is safe on this input.

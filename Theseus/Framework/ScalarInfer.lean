@@ -80,6 +80,15 @@ macro "scalar_split " cond:term:arg : tactic =>
 macro "scalar_arith " why:str : tactic =>
   `(tactic| first | omega | fail $why)
 
+/-- A running suffix can be reset before adding the new element or
+    clamped at zero after the addition. Only the latter changes the
+    quantity stored at the loop boundary. -/
+private structure SuffixSum where
+  id : String
+  pick : String
+  clamped : Bool
+  deriving Inhabited
+
 /-- Only the local slots representing independent coordinates survive in
     the induction state. The returned accumulator can be described by
     applying the postcondition to the consumed elements. A returned guard
@@ -93,7 +102,7 @@ private structure Candidate where
   streak : Option String
   previous : Option String
   balance : Option String
-  subarray : Option (String × String)
+  subarray : Option SuffixSum
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -191,9 +200,9 @@ private def balance? (p : Plan) (fields : List String) : Option String := do
   return id
 
 /-- Two accumulators start together at zero or the first element.
-    A comparison with zero suggests which suffix sum survives. The
-    guard, reset, addition and selection still require path proofs. -/
-private def subarray? (p : Plan) (fields : List String) : Option (String × String) := do
+    A comparison with a constant suggests the direction and whether
+    the addition precedes the reset. The proof checks the threshold. -/
+private def subarray? (p : Plan) (fields : List String) : Option SuffixSum := do
   guard (p.hi == p.len)
   let [id] := fields.erase p.lo | none
   let some seed := p.locals.lookup id | none
@@ -201,13 +210,18 @@ private def subarray? (p : Plan) (fields : List String) : Option (String × Stri
   guard ((seed == .lit 0 && p.locals.lookup p.lo == some (.lit 0)) ||
     (seed == .op "[]" (.var p.ptr) (.lit 0) && p.locals.lookup p.lo == some (.lit 1)))
   let x := Val.op "[]" (.var p.ptr) (.var p.lo)
-  guard (p.paths.any fun q => q.values.lookup id == some (.op "+" (.var id) x))
-  let some q := p.paths.find? fun q => q.values.lookup id == some (.op "+" (.lit 0) x) | none
-  let some (.op op a b, yes) := q.resolved.head? | none
-  guard (["<", "<=", ">", ">="].contains op)
-  guard ((a == .var id && b == .lit 0) || (a == .lit 0 && b == .var id))
-  let negative := (a == .var id) == (op == "<" || op == "<=")
-  return (id, if negative == yes then "max" else "min")
+  let added := Val.op "+" (.var id) x
+  guard (p.paths.any fun q => q.values.lookup id == some added)
+  let q ← p.paths.find? fun q => (q.values.lookup id).any fun v =>
+    v == .op "+" (.lit 0) x || v == x || v == .lit 0
+  let some (.op op a b, yes) := q.resolved.find? (fun
+    | (.op op v (.lit _), _) | (.op op (.lit _) v, _) =>
+      ["<", "<=", ">", ">="].contains op && (v == added || v == .var id)
+    | _ => false) | none
+  let clamped := a == added || b == added
+  guard (!clamped || seed == .lit 0)
+  let negative := (a == added || a == .var id) == (op == "<" || op == "<=")
+  return ⟨id, if negative == yes then "max" else "min", clamped⟩
 
 private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
   let (p, scan, isFor) := input
@@ -222,7 +236,7 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let balance := if fold && streak.isNone && previous.isNone then balance? p fields else none
   let subarray := if fold then subarray? p fields else none
   let coords := fields.filter fun id =>
-    ![streak, previous, balance, subarray.map Prod.fst].contains (some id)
+    ![streak, previous, balance, subarray.map SuffixSum.id].contains (some id)
   return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
@@ -259,14 +273,14 @@ private def Candidate.record (c : Candidate) : Bool := Id.run do
   let some id := c.previous | return false
   return c.flow.paths.any fun q => q.values.lookup id == some (.var id)
 
-private def runningTotal (c : Candidate) (xs i : String) : String :=
-  let op := match c.subarray with
-    | some (_, pick) => "(fun a x => " ++ pick ++ " 0 a + x) 0"
-    | none => "(· + ·) key"
-  "((" ++ xs ++ ".take " ++ i ++ ").foldl " ++ op ++ ")"
+private def runningTotal (c : Candidate) (xs i : String) : String := Id.run do
+  let fold := "((" ++ xs ++ ".take " ++ i ++ ").foldl "
+  let some s := c.subarray | return fold ++ "(· + ·) key)"
+  let raw := fold ++ "(fun a x => " ++ s.pick ++ " 0 a + x) 0)"
+  return if s.clamped then "(" ++ s.pick ++ " 0 " ++ raw ++ ")" else raw
 
 private def Candidate.running (c : Candidate) (id : String) : Bool :=
-  c.balance == some id || c.subarray.map Prod.fst == some id
+  c.balance == some id || c.subarray.map SuffixSum.id == some id
 
 private def previousValue (c : Candidate) (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ (if c.record then ").foldl recordBest key)" else ").getLastD key)")
@@ -383,15 +397,28 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "  | (rw [Int.min_eq_left (by omega)]; rfl)",
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
       "  | fail \"running record or count disagrees with the path\""]
-  if let some (id, pick) := c.subarray then
+  if let some s := c.subarray then
     let current := runningTotal c "c.xs" "w"
-    let reset := q.values.lookup id == some (.op "+" (.lit 0) (.op "[]" (.var c.flow.ptr) (.var c.flow.lo)))
-    let side := if q.values.lookup c.flow.result == some (.var c.flow.result) then "left" else "right"
-    return [step, "unfold objective at *",
+    let base := if s.clamped then current else s.pick ++ " 0 " ++ current
+    let raw := "(" ++ base ++ " + c.xs[w])"
+    let updated := if s.clamped then s.pick ++ " 0 " ++ raw else raw
+    let some localSum := q.values.lookup s.id | throw "missing suffix"
+    let some best := q.values.lookup c.flow.result | throw "missing optimum"
+    -- Add the sign fact only at the leaf. Introducing it before the
+    -- split can close an impossible arm before the script visits it.
+    let sign := if !s.clamped then [] else
+      let bound := if s.pick == "max" then
+          "0 ≤ objective (c.xs.take w) key := (subarrayMax_spec _).2 [] [] (c.xs.take w) rfl"
+        else "0 ≥ objective (c.xs.take w) key := (subarrayMin_spec _).2 [] [] (c.xs.take w) rfl"
+      ["have sign : " ++ bound]
+    return [step] ++ sign ++ [
+      "have saved : " ++ s.pick ++ " (objective (c.xs.take w) key) " ++ raw ++
+        " = " ++ (← value c best) ++ " := by scalar_arith \"subarray optimum disagrees with the path\"",
+      "have suffixEq : " ++ updated ++ " = " ++ (← value c localSum) ++ " := by scalar_arith \"suffix restart disagrees with the path\"",
+      "unfold objective at *",
       if c.headFold then "rw [subarrayHeadStep _ _ positive inRange, foldStep _ _ _ inRange]"
       else "rw [subarrayStep _ _ _ inRange, foldStep _ _ _ inRange]",
-      "rw [show " ++ pick ++ " 0 " ++ current ++ " = " ++ (if reset then "0" else current) ++ " by omega]",
-      "rw [Int." ++ pick ++ "_eq_" ++ side ++ " (by omega)]", "rfl"]
+      "rw [saved, suffixEq]", "rfl"]
   if c.seeded || c.headFold then
     return [step, "unfold objective at *",
       if c.balance.isSome then "rw [balanceStep _ _ _ inRange, foldStep _ _ _ inRange]"
@@ -659,7 +686,7 @@ private def proof (c : Candidate) : Except String String := do
     else if c.record then "  apply recordBound"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
-    else if let some (_, pick) := c.subarray then
+    else if let some ⟨_, pick, _⟩ := c.subarray then
       "  exact " ++ (if pick == "max" then "foldMaxFits" else "foldMinFits") ++
         " _ _ (" ++ subarrayBound ++ ") (fun z hz => domain.2.2 z (List.mem_of_mem_tail hz))"
     else if c.headFold then "  first | exact headMinFits _ domain.2.1 domain.2.2 | exact headMaxFits _ domain.2.1 domain.2.2"
@@ -683,7 +710,7 @@ private def proof (c : Candidate) : Except String String := do
     (if c.argIndex then ["all_goals try solve | rw [argObjective, argIndexStart]; rfl"]
      else if c.balance.isSome then ["all_goals try solve | rw [show objective (c.xs.take 0) key = key by simp [objective]]; rfl"]
      else if c.headFold && c.subarray.isSome then
-       let pick := c.subarray.get!.2
+       let pick := c.subarray.get!.pick
        ["all_goals try solve | have start := subarrayStart c.xs " ++ pick ++
          " (by intro x; omega) nonempty; unfold objective; rw [start.1, start.2]; rfl"]
      else if c.headFold then ["all_goals try solve | unfold objective; (first | rw [headMinStart _ nonempty] | rw [headMaxStart _ nonempty]); rfl"]

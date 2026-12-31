@@ -71,7 +71,10 @@ operational contract on the selected program.
    [ScalarSubarray](../../../Theseus/Framework/ScalarSubarray.lean)
    relates each running sum after a restart to the best nonempty suffix.
    The planner checks the sign test, the addition and the selection
-   independently. Initializing both locals from the first element
+   independently. A reset after addition stores the suffix clamped at
+   zero. The proof checks the raw addition before applying this clamp.
+   A branch that reloads the current element uses the same recurrence
+   as zeroing the suffix before adding. Initializing both locals from the first element
    requires a nonempty domain. Starting at zero admits the empty interval.
    The overall optimum is an actual interval sum in either case.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
