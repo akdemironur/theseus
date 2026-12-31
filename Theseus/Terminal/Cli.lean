@@ -376,6 +376,10 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if op == "spec" && !(field r "int32Aliases").isNull then
     let proposed := field r "int32Aliases"
     IO.println s!"Review --{str proposed "name"} '{str proposed "filter"}'"
+  for excluded in rows r "exclusions" do
+    let fault := field excluded "overflow"
+    IO.println <| s!"Example {num excluded "sample"} excluded at xs[{num fault "index"}]. " ++
+      s!"{field fault "accumulator"} {str fault "operator"} {field fault "operand"} = {str fault "exactResult"} is outside int32."
   if op == "spec" && str r "decision" == "explicit" then
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
       IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"

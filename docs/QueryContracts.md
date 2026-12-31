@@ -469,6 +469,34 @@ overflows but multiplying by 1 fits. The repository test
 `tests/terminal/product.py` also changes `*=` to `+=` on an admitted
 input, where both operations fit but disagree.
 
+### Diagnose the first overflowing operation
+
+When `spec --infer-fold` selects a sum or product, or when you request
+one explicitly, each excluded example appears in `exclusions`. If a
+numeric expectation conflicts with an overflow, inspect
+`predictions[].overflow` in the `inconsistent` response.
+
+For seed −2147483647 and factors `[-1,2147483647,0]` the first step fits.
+The second step exceeds the range before the final zero can be used.
+
+```json
+{
+  "index": 1,
+  "accumulator": 2147483647,
+  "operator": "*",
+  "operand": 2147483647,
+  "exactResult": "4611686014132420609",
+  "prefix": [-1, 2147483647]
+}
+```
+
+Both the sample and element indices are zero-based. The exact result
+is a decimal string so a JSON reader using floating-point numbers can
+preserve every digit. These diagnostics come from the mathematical
+contract, without executing the implementation. The repository theorem
+`arithmetic_answer_iff` in `tests/terminal/Interview.lean` relates the
+predictor to the range conditions and fold result for every input.
+
 ## Search unsorted data
 
 Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is

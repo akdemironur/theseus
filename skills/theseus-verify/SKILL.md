@@ -62,6 +62,11 @@ requires wrapping or saturation, this contract does not cover it.
 For `--contract seeded-product`, each partial product must fit too.
 With seed −2147483648, `[-1,0]` is excluded and `[0,-1]` returns 0.
 
+Check `exclusions[].overflow` for the first failing step. If a numeric
+example conflicts with the domain, look at `predictions[].overflow`.
+Keep `exactResult` as a decimal string. Confirm whether the caller
+allows that exclusion before accepting the contract.
+
 When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the
 input. Try `theseus spec --examples cases.json --json`. For an unknown

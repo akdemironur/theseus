@@ -74,13 +74,46 @@ private def question (options : List Kind) : Json := Id.run do
       if best == 1 then return result
   return result
 
+/-- Examples have already been checked for signed operands and a signed
+    seed. Report the first overflowing operation, even if a later step
+    brings the mathematical result back into range. Keep the full decimal
+    result for clients whose JSON numbers lose precision above 2^53. -/
+private def overflow? (op : Operation) (row : Sample) : Option Json := do
+  let kind ← op.arithmetic?
+  let mut acc := row.key
+  for (x, i) in row.xs.zipIdx do
+    let (symbol, value) := match kind with
+      | .sum => ("+", acc + x)
+      | .product => ("*", acc * x)
+    if value < -2147483648 || 2147483647 < value then
+      return obj [("index",toJson i), ("accumulator",toJson acc), ("operand",toJson x),
+        ("operator",js symbol), ("exactResult",js (toString value)),
+        ("prefix",toJson (row.xs.take (i+1)))]
+    acc := value
+  none
+
+private def withOverflow (description : Json) (detail : Option Json) : Json :=
+  match detail with
+  | some value => description.setObjVal! "overflow" value
+  | none => description
+
+private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do
+  if op.arithmetic?.isNone then return base
+  let records := samples.zipIdx.filterMap fun (row, i) => do
+    guard row.expected.isNone
+    let problem ← overflow? op row
+    return obj [("sample",toJson i), ("overflow",problem)]
+  return base.setObjVal! "exclusions" (toJson records)
+
 private def matching {α : Type} (name : α → String) (answer : α → List Int → Int → Option Int)
-    (options : List α) (samples : List Sample) : IO (List α) := do
+    (options : List α) (samples : List Sample)
+    (detail : α → Sample → Option Json := fun _ _ => none) : IO (List α) := do
   let mut left := options
   for (row,i) in samples.zipIdx do
     let matchesRow := left.filter fun k => answer k row.xs row.key == row.expected
     if matchesRow.isEmpty then
-      let predictions := left.map fun k => obj [("name",js (name k)),("expected",toJson (answer k row.xs row.key))]
+      let predictions := left.map fun k => withOverflow
+        (obj [("name",js (name k)),("expected",toJson (answer k row.xs row.key))]) (detail k row)
       reject "inconsistent" s!"Example {i} rules out every remaining contract. Check the examples or write a custom spec."
         [("index",toJson i),("predictions",toJson predictions),("expected",toJson row.expected)]
     left := matchesRow
@@ -93,12 +126,12 @@ private def compatible (options : List Kind) (samples : List Sample) : IO (List 
     element -2, the minimum, maximum, sum and product are -2, 3, 1 and -6. -/
 def inferFold (file : Option String) : IO Json := do
   let samples ← readSamples file true
-  let options ← matching Operation.name Operation.answer folds samples
+  let options ← matching Operation.name Operation.answer folds samples overflow?
   let base := status "suggestions" [("examples",toJson samples.length),
     ("considered",toJson folds.length), ("candidates",toJson (options.map Operation.name))]
   if let [chosen] := options then
     let args := ["--contract",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
-    return base.mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
+    return (withExclusions chosen samples base).mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
       ("domain",js chosen.domain), ("objective",js chosen.objective),
       ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
   let xs : List Int := [-2]
@@ -123,7 +156,8 @@ private def checkExplicit (op : Operation) (samples : List Sample) : IO Unit := 
     if row.expected != predicted then
       reject "inconsistent" s!"Example {i} disagrees with {op.name}"
         [("index",toJson i), ("expected",toJson row.expected),
-         ("predictions",.arr #[obj [("name",js op.name),("result",toJson predicted)]])]
+         ("predictions",.arr #[withOverflow (obj [("name",js op.name),("result",toJson predicted)])
+           (overflow? op row)])]
 
 private structure Hypothesis where
   scan : Scan
@@ -233,7 +267,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .extremum _ | .arithmetic _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         obj [("xs",toJson xs),("key",toJson k),("expected",toJson (chosen.answer xs k))]
-      return base.setObjVal! "suggestedExamples" (toJson rows)
+      return (withExclusions chosen samples base).setObjVal! "suggestedExamples" (toJson rows)
     | .named _ => return base
   let options ← compatible kinds samples
   let fields := if let [kind] := options then

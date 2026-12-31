@@ -11,6 +11,27 @@ theorem fold_question_separates :
     (folds.map (fun op => op.answer [-2] 3)) = [some (-2), some 3, some 1, some (-6)] := by
   decide
 
+/-- The interview enforces the generated domain for sums and products.
+    The scan includes the seed, all intermediate values and the final result. -/
+theorem arithmetic_answer_iff (kind : QueryBridge.Arithmetic) (xs : List Int) (key z : Int) :
+    let combine : Int → Int → Int := match kind with
+      | .sum => (· + ·)
+      | .product => (· * ·)
+    kind.answer? xs key = some z ↔
+      (xs.length ≤ 2147483647 ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧
+       ∀ y ∈ xs.scanl combine key, -2147483648 ≤ y ∧ y ≤ 2147483647) ∧
+      z = xs.foldl combine key := by
+  intro combine
+  let fits := fun x : Int => -2147483648 ≤ x && x ≤ 2147483647
+  change (do
+    guard (xs.length ≤ 2147483647 && xs.all fits)
+    guard ((xs.scanl combine key).all fits)
+    (xs.scanl combine key).getLast?) = some z ↔ _
+  have check (b : Bool) (r : Option Int) : (do guard b; r) = some z ↔ b ∧ r = some z := by
+    cases b <;> simp [guard, Option.bind]
+  rw [check, check, List.getLast?_scanl, Option.some.injEq, eq_comm (a := xs.foldl combine key)]
+  simp [fits, and_assoc]
+
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
     xs.countP (· < key) = xs.findIdx (key ≤ ·) := by
   induction xs with
