@@ -61,6 +61,7 @@ With a −1 fallback, use `--infer-index '[0]'` to choose between the
 first and last hit. A forward loop that starts with `int last = -1;`
 and overwrites `last = i;` on each hit suggests `--last-index-where`.
 Check two matching values. Returning 0 selects the first and 1 the last.
+See `examples/terminal/lookup` in the SDK for both implementations.
 A leading `if (hit) return 1;` and fallback 0 suggest
 `--any-where`. For `--all-where`, return 0 on the first miss and 1
 on exhaustion. Review the branch and fallback separately.

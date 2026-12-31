@@ -75,6 +75,14 @@ theseus spec --infer-scan '[0]' --examples examples/terminal/streaks/cases.json
 The examples pick the longest run of readings from zero through the
 limit. See [how to prove it and catch a missing reset](docs/QueryContracts.md#prove-the-longest-stretch-of-valid-readings).
 
+Which reading does the caller want when two match? The [lookup example](docs/QueryContracts.md#distinguish-the-first-and-last-valid-readings)
+uses four answers to choose the filter and the occurrence. Prove both
+C++ implementations and compare their contracts on a repeated value.
+
+```bash
+theseus spec --infer-index '[0]' --examples examples/terminal/lookup/cases.json
+```
+
 To sum just the entries in a range, try the [adjustments example](docs/QueryContracts.md#try-the-adjustments-example-in-the-sdk).
 Two answers select the inclusive range from 78 candidate filters.
 The proof checks every partial sum, including when later adjustments

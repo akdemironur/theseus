@@ -886,10 +886,29 @@ For the rule above, four answers select one of 156 candidates.
 | `[0,1]` | 1 | 1 | 3 |
 | `[0]` | 1 | 0 | 1 |
 
+The [lookup project](../examples/terminal/lookup) in the SDK contains
+these answers and both C++ functions. Copy it to a writable directory.
+
 ```sh
-theseus start --target latest --function last_valid --last-index-where '[[">=",0],["<=","key"]]'
-theseus check --target latest
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/lookup" ./lookup
+cd lookup
+theseus spec --infer-index '[0]' --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+valid='[[">=",0],["<=","key"]]'
+theseus start --target lookup --function last_valid --last-index-where "$valid" --examples cases.json
+theseus check --target lookup
+theseus start --target first --function first_valid --index-where "$valid"
+theseus check --target first
+theseus diff-query --before verification/lookup/Spec.lean --after verification/first/Spec.lean --json
 ```
+
+The last command reports `query_changed` and exits with code 1.
+The third example conflicts with the first-match rule. The returned
+`returnWitness` is a new example, `[0,0]` with key 0, that isolates
+the difference. The first-match implementation uses one fewer private
+slot, so the report also gives `slotDelta` of −1.
 
 The generated objective takes the exclusive endpoint of the last
 match, converts it to an integer and subtracts one. The proof checks
