@@ -421,6 +421,23 @@ theorem two_suffice :
   intro a b h
   cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
 
+-- A selection must survive review and replay. Use actual predictions,
+-- including excluded inputs, and a non-default C++ argument order.
+private def roundTripNamed (op : Operation) : Bool := Id.run do
+  let args := if op.requiresKey then [".num key", ".ptr a", ".num xs.length"]
+    else [".num xs.length", ".ptr a"]
+  let key : Int := if op.requiresKey then -1 else 0
+  let rows : List Sample := [[], [3,-1,3]].map fun xs => ⟨xs, key, op.answer xs key⟩
+  let source := renderSpec ⟨op, rows⟩ 6 (String.intercalate ", " args)
+  let some q := reviewed? source | return false
+  return q.op.name == op.name && q.keyed == op.requiresKey && q.arguments == args &&
+    q.slots == 6 && !q.proof.isEmpty && q.samples.length == rows.length &&
+    (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
+
+#guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 66
+#guard (keyedModes ++ sliceModes).all roundTripNamed
+
 -- The claim suffix alone cannot pin a query across a change of App.program.
 -- Round-trip the actual generator, including every argument order.
 #guard kinds.all fun kind =>
