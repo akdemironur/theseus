@@ -32,7 +32,8 @@ commands. An explicit, pinned target stays live when a sibling is added.
 
 For a writable int array, [preview an in-place contract](../../docs/Terminal.md#verify-an-in-place-transformation)
 using `start --transform NAME`. Choose `reverse`, `sort-012` (only zeros,
-ones and twos), a stable filter or an unordered partition. Filters
+ones and twos), `delay`, `rotate-left`, `rectify`, `number-rows`, `reflect`,
+a stable filter or an unordered partition. Filters
 `remove-key`, `keep-key`, `keep-lt`, `keep-le`, `keep-gt` and `keep-ge`
 preserve the original suffix. For partitions use `partition-` followed by
 `lt`, `le`, `gt`, `ge`, `eq` or `ne`. For selection from examples, run
@@ -47,7 +48,7 @@ Review the statement, lock and run
 calls for semantic `trust`, report that the generated proof has a different
 boundary.
 
-For any of the fourteen transformations, before refreshing a changed import run
+For any of the nineteen transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
 On `counterexample`, inspect `witness.kind` and save `regression_cpp`. A
 `multiplicity` witness counts `value` in the partition after one call.

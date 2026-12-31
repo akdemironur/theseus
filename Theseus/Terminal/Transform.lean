@@ -1,5 +1,6 @@
 import Theseus.Framework.MutableFlow
 import Theseus.Framework.TransformCheck
+import Theseus.Framework.TransformMap
 import Theseus.Terminal.Query
 
 /-! Mutable calls return ownership of the updated slice. Their postconditions
@@ -14,6 +15,7 @@ inductive TransformMode where
 
 inductive Transform where
   | reverse | sort012 | keyed (mode : TransformMode) (op : Query.CountWhere.Op)
+  | mapped (op : Mutable.MapOp)
   deriving BEq
 
 /-- The optional pair is the scalar argument and the returned boundary.
@@ -39,7 +41,8 @@ def all : List Transform :=
   [.reverse, .sort012, .keyed .compact .ne, .keyed .compact .eq,
    .keyed .partition .lt, .keyed .partition .le, .keyed .partition .gt, .keyed .partition .ge,
    .keyed .compact .lt, .keyed .compact .le, .keyed .compact .gt, .keyed .compact .ge,
-   .keyed .partition .eq, .keyed .partition .ne]
+   .keyed .partition .eq, .keyed .partition .ne,
+   .mapped .delay, .mapped .rotateLeft, .mapped .rectify, .mapped .numberRows, .mapped .reflect]
 
 def name : Transform → String
   | .reverse => "reverse"
@@ -56,6 +59,25 @@ def name : Transform → String
   | .keyed .compact .ge => "keep-ge"
   | .keyed .partition .eq => "partition-eq"
   | .keyed .partition .ne => "partition-ne"
+  | .mapped .delay => "delay"
+  | .mapped .rotateLeft => "rotate-left"
+  | .mapped .rectify => "rectify"
+  | .mapped .numberRows => "number-rows"
+  | .mapped .reflect => "reflect"
+
+/-- Use constructor names from this closed enumeration in generated Lean. -/
+def mapId : Mutable.MapOp → String
+  | .delay => ".delay"
+  | .rotateLeft => ".rotateLeft"
+  | .rectify => ".rectify"
+  | .numberRows => ".numberRows"
+  | .reflect => ".reflect"
+
+def voidUpdate : Transform → String
+  | .mapped op => s!"(MapOp.output {mapId op})"
+  | .sort012 => "arranged"
+  | .reverse => "List.reverse"
+  | .keyed .. => ""
 
 def parse (s : String) : IO Transform := do
   let some kind := all.find? (·.name == s)
@@ -79,6 +101,7 @@ def compacts (mode : TransformMode) : Bool := mode == .compact
 /-- A partition can have many valid outputs. Test the relation directly. -/
 def accepts (kind : Transform) (sample : Sample) : Bool :=
   match kind, sample.result with
+  | .mapped op, none => sample.after == op.output sample.xs
   | .reverse, none => sample.after == sample.xs.reverse
   | .sort012, none => sample.xs.all (fun x => 0 ≤ x && x ≤ 2) &&
       sample.after == sample.xs.mergeSort (fun x y => decide (x ≤ y))
@@ -113,6 +136,11 @@ def splitRules (op : Query.CountWhere.Op) : String :=
   "Each, decide_eq_true_eq, decide_eq_false_iff_not, " ++ complement
 
 def description : Transform → String
+  | .mapped .delay => "Shift right one cell, keeping the first value and dropping the last."
+  | .mapped .rotateLeft => "Rotate the slice one cell to the left, moving the first value to the end."
+  | .mapped .rectify => "Replace negative elements with zero and preserve all other values."
+  | .mapped .numberRows => "Write consecutive row numbers from 1 through the slice length."
+  | .mapped .reflect => "Copy the first half onto the reversed second half. Preserve the middle cell."
   | .reverse => "Reverse the entire slice in place and return void."
   | .sort012 => "Sort a slice of zeros, ones and twos in ascending order, preserving multiplicities. Return void."
   | .keyed mode op =>
@@ -122,6 +150,15 @@ def description : Transform → String
       s!"Return the split. Preserve the multiset, with {comparison op} before the split and {comparison (opposite op)} after it. No stability guarantee."
 
 private def post : Transform → String
+  | .mapped op =>
+    let condition := match op with
+      | .delay => "x = cell xs (j - 1)"
+      | .rotateLeft => "(j + 1 < xs.length → x = cell xs (j + 1)) ∧ (j + 1 = xs.length → x = cell xs 0)"
+      | .rectify => "x = max 0 (cell xs j)"
+      | .numberRows => "x = (j : Int) + 1"
+      | .reflect =>
+        "(j + j < xs.length → x = cell xs j) ∧ (xs.length ≤ j + j → x = cell xs (xs.length - 1 - j))"
+    s!"v = .unit ∧ Each a (fun j x => {condition})"
   | .reverse => "v = .unit ∧ a = xs.reverse"
   | .sort012 => "v = .unit ∧ a.Perm xs ∧ a.Pairwise (· ≤ ·)"
   | .keyed mode op => if compacts mode then
@@ -144,8 +181,8 @@ private def sampleText (kind : Transform) (s : Sample) (i : Nat) : String :=
   let ys := (toJson s.after).compress
   let start := s!"\n\ntheorem Audit.sample{i} : allowed {xs}"
   match kind, s.result with
-  | .reverse, none =>
-    start ++ s!" ∧ ({ys} : List Int) = List.reverse {xs} := by
+  | .reverse, none | .mapped _, none =>
+    start ++ s!" ∧ ({ys} : List Int) = {kind.voidUpdate} {xs} := by
   unfold allowed
   decide"
   | .sort012, none =>
@@ -179,7 +216,7 @@ open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic
 
 "
   let body := if !kind.isKeyed then
-    let update := if kind == .sort012 then "arranged" else "List.reverse"
+    let update := kind.voidUpdate
     let witness := if kind == .sort012 then "simp [allowed, Mutable.Elements]" else "unfold allowed; decide"
     s!"def allowed (xs : List Int) : Prop := {kind.domain}
 
@@ -201,29 +238,37 @@ def Claim (p : Program) : Prop :=
     (fun xs k a v => outside allCells xs k a ∧ objective xs k a v)
 
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide"
-  let bridge := if kind == .sort012 then "import Theseus.Framework.MutableBridge\n" else ""
+  let bridge := match kind with
+    | .sort012 => "import Theseus.Framework.MutableBridge\n"
+    | .mapped _ => "import Theseus.Framework.TransformMap\n"
+    | _ => ""
   let lemmas := String.join (samples.zipIdx.map fun (s,i) => kind.sampleText s i)
   let checks := if kind.isKeyed && !samples.isEmpty then "import Theseus.Framework.TransformExamples\n" else ""
   bridge ++ checks ++ header ++ body ++ lemmas ++ "\n\nend App\n"
 
 private def proof (kind : Transform) (symbol : String) : String :=
   let key := if !kind.isKeyed then "_" else "k"
+  let (engine,command) := match kind with
+    | .mapped _ => ("Discover", "cpp_discover")
+    | _ => ("RegionDiscover", "cpp_discover_regions")
+  let input := if kind == .mapped .numberRows then "_" else "xs"
   let conclude := match kind with
+    | .mapped op => s!"Mutable.Contract.mapped {mapId op} Inferred.correct (fun _ _ => rfl)"
     | .reverse => "Mutable.Contract.determined Inferred.correct (fun _ _ => rfl)"
     | .sort012 => "Mutable.Contract.ordered Inferred.correct (fun _ _ => rfl)"
     | .keyed _ _ => "Inferred.correct"
   s!"import Spec
-import Theseus.Framework.RegionDiscover
+import Theseus.Framework.{engine}
 import Theseus.Framework.MutableBridge
 
 namespace App
 open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic
 
 namespace Inferred
-cpp_discover_regions program {reprStr symbol}
+{command} program {reprStr symbol}
   requires (fun xs _ => {kind.domain})
   modifies allCells
-  ensures (fun xs {key} a v => {kind.post})
+  ensures (fun {input} {key} a v => {kind.post})
 end Inferred
 
 theorem result : Claim program :=

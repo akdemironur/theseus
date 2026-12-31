@@ -36,6 +36,7 @@ private def Sample.json (s : Sample) : Json :=
 def representative (kind : Transform) (xs : List Int) (k : Int) : Sample :=
   match kind with
   | .reverse => ⟨xs,xs.reverse,none⟩
+  | .mapped op => ⟨xs,op.output xs,none⟩
   | .sort012 => ⟨xs,xs.mergeSort (fun x y => decide (x ≤ y)),none⟩
   | .keyed mode op =>
     let p := selects op k

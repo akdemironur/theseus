@@ -90,7 +90,7 @@ Use `"expected":null` with no key for a void return. Otherwise include
 `"key":1` and the returned boundary in `expected`. Each answer includes an
 example you can copy if it matches your requirement. For a partition,
 you can choose a different legal ordering. This single question distinguishes
-all fourteen contracts. [Four cells are necessary](../tests/terminal/TransformProbe.lean)
+all nineteen contracts. [Four cells are necessary](../tests/terminal/TransformProbe.lean)
 to distinguish all twelve keyed contracts for every legal output.
 
 For example, both `keep-lt` and `partition-lt` return `1` on this input
@@ -98,7 +98,7 @@ and move `0` to the front. The stable filter leaves the rest untouched,
 giving `[0,0,2,1]`. The partition has to preserve both copies of `1`.
 One legal output is `[0,1,2,1]`.
 
-Try the [fourteen functions](../examples/terminal/transform/transform.cpp)
+Try the [nineteen functions](../examples/terminal/transform/transform.cpp)
 from a fresh directory with the SDK on PATH.
 
 ```sh
@@ -117,6 +117,8 @@ theseus check --target colors
 theseus start --target split --function split_below --transform partition-lt --preview --json
 theseus start --target filter --function keep_below --transform keep-lt
 theseus check --target filter
+theseus start --target turn --function rotate_left --transform rotate-left
+theseus check --target turn
 ```
 
 The [examples](../examples/terminal/transform/cases.json) select `remove-key`.
@@ -129,6 +131,11 @@ does not require the C++ code to produce that exact order.
 | --- | --- | --- |
 | `reverse` | `void(int*, int)` | The second argument is the length. The entire slice is reversed. |
 | `sort-012` | `void(int*, int)` | Sort zeros, ones and twos in ascending order with all multiplicities intact. Other inputs are outside the domain. |
+| `delay` | `void(int*, int)` | Shift one place right. Keep the first cell and drop the last value. `[4,7,9]` becomes `[4,4,7]`. |
+| `rotate-left` | `void(int*, int)` | Move the first value to the end. `[4,7,9]` becomes `[7,9,4]`. |
+| `rectify` | `void(int*, int)` | Replace negatives with zero and preserve nonnegative readings. |
+| `number-rows` | `void(int*, int)` | Assign consecutive IDs starting at one. |
+| `reflect` | `void(int*, int)` | Mirror the left half onto the right. Keep the middle cell for odd lengths. `[4,7,9]` becomes `[4,7,4]`. |
 | `remove-key`, `keep-key` | `int` result, one `int*` and two `int`s | Keep all nonmatches or all matches, respectively, in input order. Return their count. Cells from that boundary onward have their original values. |
 | `keep-lt`, `keep-le`, `keep-gt`, `keep-ge` | Same parameter types as removal | Keep values satisfying `<`, `≤`, `>` or `≥` the key in input order. Return their count and preserve the original suffix. |
 | `partition-lt`, `partition-le`, `partition-gt`, `partition-ge`, `partition-eq`, `partition-ne` | Same parameter types as removal | Return the split index. Exactly the values satisfying `<`, `≤`, `>`, `≥`, `=` or `≠` the key go before the split. Preserve every value with its multiplicity. Order within each side is unrestricted. |
@@ -193,7 +200,7 @@ shows how to catch the lost zero by counting occurrences after a single call.
 Its witness is `{"kind":"multiplicity","xs":[1,0],"key":0,"value":1,"observed":2,"expected":1}`.
 The generated C++ predicate accepts every ordering with the required count.
 
-The same command works for `reverse` and `sort-012`. For instance, lock
+For any of the seven void operations the witness names a cell. For instance, lock
 `colors` before changing `values[scan] < 2` to `values[scan] <= 2`.
 Then run `theseus refute-transform --target colors --expect-lock DIGEST --json`
 with that lock. On `[2,1]`, cell 0 holds `2` where the sorted result

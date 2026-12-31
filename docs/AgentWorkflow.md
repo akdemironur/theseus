@@ -30,6 +30,14 @@ connect the executable buffer checks to the per-cell obligations used
 by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)
 also checks alternate orderings, empty buffers and rejected suffix edits.
 
+For a void call the same input gives seven distinct final arrays.
+The [pointwise rules](../Theseus/Framework/TransformMap.lean) connect
+five loop postconditions to executable array updates. For example, a
+rotation reads the next original cell everywhere except at the last
+position, which receives the original first cell. The generated claim
+uses one update for all lengths including zero. The
+[regression](../tests/terminal/refute_void.py) changes only that wraparound.
+
 ## Which writes can a caller disprove?
 
 A bad return or an impossible value at one index gives a short,

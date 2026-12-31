@@ -64,7 +64,8 @@ private theorem keyedCount (xs ys : List Int) (key : Int) (n : Nat) :
     (Transform.all.map (·.accepts ⟨xs, ys, some (key,n)⟩)).count true =
       choices.countP (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩) := by
   change (false :: false ::
-    choices.map (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩)).count true = _
+    (choices.map (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩)) ++
+    [false,false,false,false,false]).count true = _
   simp [List.count_eq_countP, Function.comp_def]
 
 /-- Every keyed answer to the CLI probe selects at most one contract. -/
@@ -141,13 +142,13 @@ private theorem sorted : probe.mergeSort (fun x y => decide (x ≤ y)) = [0,1,1,
 
 theorem void_disjoint (ys : List Int) :
     (Transform.all.map (·.accepts ⟨probe, ys, none⟩)).count true ≤ 1 := by
-  by_cases h : ys = [1,2,0,1]
-  · subst ys
-    simp only [Transform.all, List.map, Transform.accepts, sorted]
-    decide
-  · simp only [Transform.all, List.map, Transform.accepts, sorted]
-    simp [probe, h, List.count_cons]
-    split <;> decide
+  have colors : probe.all (fun x => 0 ≤ x && x ≤ 2) = true := by decide
+  have distinct : [probe.reverse, [0,1,1,2], MapOp.delay.output probe,
+      MapOp.rotateLeft.output probe, MapOp.rectify.output probe,
+      MapOp.numberRows.output probe, MapOp.reflect.output probe].Nodup := by decide
+  simpa only [Transform.all, List.map, Transform.accepts, sorted, colors, Bool.true_and,
+    List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
+    BEq.comm (α := List Int)] using List.nodup_iff_count.mp distinct ys
 
 /-- Every selector accepts at least one concrete response to the probe. -/
 theorem all_have_answers :
@@ -156,7 +157,8 @@ theorem all_have_answers :
     let examples := [void [1,2,0,1], void [0,1,1,2], keyed [0,2,2,1] 2, keyed [1,1,2,1] 2,
       keyed [0,1,2,1] 1, keyed [1,0,1,2] 3, keyed [2,1,0,1] 1, keyed [1,2,1,0] 3,
       keyed [0,0,2,1] 1, keyed [1,0,1,1] 3, keyed [2,0,2,1] 1, keyed [1,2,1,1] 3,
-      keyed [1,1,0,2] 2, keyed [0,2,1,1] 2]
+      keyed [1,1,0,2] 2, keyed [0,2,1,1] 2, void [1,1,0,2], void [0,2,1,1],
+      void [1,0,2,1], void [1,2,3,4], void [1,0,0,1]]
     (Transform.all.zipWith Transform.accepts examples).count true = Transform.all.length := by
   simp only [Transform.all, List.zipWith, Transform.accepts, sorted]
   decide

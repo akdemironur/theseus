@@ -93,6 +93,7 @@ def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List I
   guard (kind != .sort012 || xs.all (fun x => 0 ≤ x && x ≤ 2))
   let obs := match kind with
     | .keyed mode op => Mutable.Observations.keyed xs (selects op k) (compacts mode)
+    | .mapped op => Mutable.Observations.exactCells (op.output xs)
     | .reverse => Mutable.Observations.unkeyed xs false
     | .sort012 => Mutable.Observations.unkeyed xs true
   let prediction : Prediction ← match str row "kind" with
@@ -155,7 +156,7 @@ def Witness.sources (w : Witness) (kind : Transform) (source digest : String)
     | .multiplicity x _ => ("Count", s!"({x}) ({w.observed})", " ?_", "intro ys v ok len seen
     rw [prediction ys v ok len] at seen
     exact absurd seen (by decide)", ".2.2.2.2.2")
-  let update := if kind == .reverse then "List.reverse" else "arranged"
+  let update := kind.voidUpdate
   let pre := if kind.isKeyed then "allowed" else "(fun xs _ => allowed xs)"
   let post := if kind.isKeyed then "" else s!"
 def objective : Mutable.Post := fun xs _ ys v => v = .unit ∧ ys = {update} xs
@@ -183,7 +184,7 @@ end App
   let additional := if extra.isEmpty then "" else "  · decide\n"
   let predict := match kind with
     | .keyed mode op => w.keyedProof mode op
-    | .reverse => "  rintro ys v ⟨_, rfl⟩ _\n  decide"
+    | .reverse | .mapped _ => "  rintro ys v ⟨_, rfl⟩ _\n  decide"
     | .sort012 =>
       let sorted := (toJson ((representative kind w.xs 0).after)).compress
       s!"  rintro ys v ⟨_, rfl⟩ _
@@ -192,7 +193,10 @@ end App
   decide"
   let permit := if kind == .sort012 then "simp [allowed, Mutable.Elements]" else "unfold allowed; decide"
   let useClaim := if kind.isKeyed then "claim" else
-    let same := if kind == .reverse then "List.length_reverse" else "arranged_length xs"
+    let same := match kind with
+      | .mapped op => s!"MapOp.output_length {mapId op} xs"
+      | .reverse => "List.length_reverse"
+      | _ => "arranged_length xs"
     s!"Buffer.Contract.relational claim (fun _ _ _ => rfl) (fun xs _ => {same})"
   let proof := s!"import Spec
 import Theseus.Framework.TransformBoundary

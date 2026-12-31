@@ -25,6 +25,11 @@ FUNCTIONS = {
     "keep-ge": "keep_at_least",
     "partition-eq": "split_equal",
     "partition-ne": "split_unequal",
+    "delay": "delay",
+    "rotate-left": "rotate_left",
+    "rectify": "rectify",
+    "number-rows": "number_rows",
+    "reflect": "reflect",
 }
 
 
@@ -66,9 +71,14 @@ def exercise(root, exe):
         explicit = cli("spec", *match["arguments"])
         assert explicit["decision"] == "explicit" and explicit["name"] == name
         assert explicit["suggestedExamples"] == [answer["example"]]
-    assert len(question["answers"]) == len(probes) == 14 and probes.keys() == FUNCTIONS.keys()
+    assert len(question["answers"]) == len(probes) == 19 and probes.keys() == FUNCTIONS.keys()
     assert probes["sort-012"] == row(xs, sorted(xs))
     assert probes["reverse"] == row(xs, xs[::-1])
+    assert probes["delay"] == row(xs, [1, 1, 0, 2])
+    assert probes["rotate-left"] == row(xs, [0, 2, 1, 1])
+    assert probes["rectify"] == row(xs, xs)
+    assert probes["number-rows"] == row(xs, [1, 2, 3, 4])
+    assert probes["reflect"] == row(xs, [1, 0, 0, 1])
     for op in (operator.lt, operator.le, operator.gt, operator.ge, operator.eq, operator.ne):
         selected = [x for x in xs if op(x, 1)]
         rest = [x for x in xs if not op(x, 1)]
@@ -86,7 +96,8 @@ def exercise(root, exe):
                     match = cli("spec", *infer, *examples)
                     assert match["decision"] == "unique" and match["candidates"] == [split], sample
 
-    for sample, left in [(row([], []), 2), (row([], [], 0), 12),
+    for sample, left in [(row([], []), 7), (row([], [], 0), 12),
+                         (row([1], [1]), 7), (row([-1], [-1]), 4),
                          (row([0, 1], [0, 1], 1), 4)]:
         save([sample])
         result = cli("spec", *infer, *examples)
@@ -112,6 +123,11 @@ def exercise(root, exe):
     for name, bad, reason in [
             ("sort-012", row([0, 3], [0, 3]), "outside_domain"),
             ("reverse", row([0, 1], [0, 1]), "contents"),
+            ("delay", row([1, 2, 3], [1, 1, 1]), "contents"),
+            ("rotate-left", row([1, 2, 3], [2, 3, 3]), "contents"),
+            ("rectify", row([-2, 1], [2, 1]), "contents"),
+            ("number-rows", row([5, 5], [0, 1]), "contents"),
+            ("reflect", row([1, 2, 3], [1, 1, 1]), "contents"),
             ("remove-key", row([2, 1, 0], [0, 2, 0], 2), "stable_prefix"),
             ("remove-key", row([2, 1, 0], [2, 0, 1], 2), "unchanged_suffix"),
             ("keep-key", row([2, 1, 0], [1, 1, 0], 0), "boundary"),
@@ -150,6 +166,11 @@ def exercise(root, exe):
         "keep-ge": row([lo, 0, hi], [0, hi, hi], 2, 0),
         "partition-eq": row([0, 1, 2], [1, 2, 0], 1),
         "partition-ne": row([0, 1, 2], [2, 0, 1], 2),
+        "delay": row([lo, hi, hi, 0], [lo, lo, hi, hi]),
+        "rotate-left": row([lo, hi, hi, 0], [hi, hi, 0, lo]),
+        "rectify": row([lo, -1, 0, hi, hi], [0, 0, 0, hi, hi]),
+        "number-rows": row([lo, hi, hi, 0], [1, 2, 3, 4]),
+        "reflect": row([lo, hi, 7, 0, 0], [lo, hi, 7, hi, lo]),
     }
     sdk = exe.parents[1]
     if sdk.name == "build" and sdk.parent.name == ".lake":
@@ -163,16 +184,24 @@ def exercise(root, exe):
                     f"-DCMAKE_CXX_COMPILER={compiler}"], cwd=root, check=True)
     for name, fn in FUNCTIONS.items():
         sample = probes[name]
-        save([sample, more[name], row([], [], 0 if "key" in sample else None)])
+        rows = [sample, more[name], row([], [], 0 if "key" in sample else None)]
+        if "key" not in sample:
+            # A singleton has no neighbor to copy or swap.
+            if name == "sort-012":
+                rows.append(row([2], [2]))
+            else:
+                single = {"number-rows": 1, "rectify": 0}.get(name, lo)
+                rows.append(row([lo], [single]))
+        save(rows)
         target = ["--target", name]
         request = ["start", *target, "--function", fn, *infer, *examples]
         preview = cli(*request, "--preview", expect="preview")
         assert not (root / "verification" / name).exists()
         result = cli(*request, expect="generated")
-        assert result["contract"]["name"] == name and result["contract"]["examples"] == 3
+        assert result["contract"]["name"] == name and result["contract"]["examples"] == len(rows)
         spec = root / "verification" / name / "Spec.lean"
         assert spec.read_text() == preview["spec"]
-        assert preview["spec"].count("theorem Audit.sample") == 3
+        assert preview["spec"].count("theorem Audit.sample") == len(rows)
         assert cli("generate", *target, "--transform", name, *examples,
                    expect="generated")["created"] == []
         save([sample])
@@ -180,7 +209,7 @@ def exercise(root, exe):
         assert spec.read_text() == preview["spec"]
         # Check from the recorded examples even after the JSON file changes.
         cli("check", *target, expect="checked")
-        print(name, "checked with three Lean witnesses", flush=True)
+        print(name, "checked with", len(rows), "Lean witnesses", flush=True)
 
 
 if __name__ == "__main__":

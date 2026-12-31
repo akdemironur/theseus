@@ -207,3 +207,56 @@ int split_unequal(int pivot, int* values, int count) {
     }
     return split;
 }
+
+void delay(int* signal, int n) {
+    int edge = n;
+    while (edge > 1) {
+        --edge;
+        signal[edge] = signal[edge - 1];
+    }
+}
+
+void rotate_left(int* line, int n) {
+    int first = 0;
+    int start = 1;
+    int dst = 0;
+    while (dst < n) {
+        if (start != 0) {
+            first = line[0];
+            --start;
+        } else {
+            if (dst + 1 < n)
+                line[dst] = line[dst + 1];
+            else
+                line[dst] = first;
+            ++dst;
+        }
+    }
+}
+
+void rectify(int* samples, int n) {
+    int unread = n;
+    while (unread != 0) {
+        --unread;
+        if (samples[unread] < 0)
+            samples[unread] = 0;
+    }
+}
+
+void number_rows(int* rows, int n) {
+    int end = n;
+    while (0 < end) {
+        --end;
+        rows[end] = end + 1;
+    }
+}
+
+void reflect(int* data, int n) {
+    int right = n;
+    int left = 0;
+    while (left < right) {
+        --right;
+        data[right] = data[left];
+        ++left;
+    }
+}

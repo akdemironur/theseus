@@ -23,6 +23,7 @@ import Theseus.Framework.RegionDiscover
 import Theseus.Framework.TransformBoundary
 import Theseus.Framework.CountObservation
 import Theseus.Framework.TransformVoid
+import Theseus.Framework.TransformMap
 import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.UnaryCall
 import Theseus.Framework.Playback

@@ -1,6 +1,7 @@
 import Imported
 import Theseus.Framework.CountObservation
 import Theseus.Framework.TransformCheck
+import Theseus.Framework.TransformMap
 import Lean.Data.Json
 
 /-! Propose a disagreement with a mutable transform. The separate proof
@@ -52,7 +53,7 @@ private def search (limit fuel : Nat) (values : List Int) : Json := Id.run do
         let some (remaining,v,m) := observe xs k fuel
           | return report "no_observation" tested excluded
         let expected := if keyed then Observations.keyed xs (selects k) compact
-          else Observations.unkeyed xs sort012
+          else @UNKEYED@
         let scalar := if keyed then [("key", toJson k)] else []
         let candidate := fun fields => (report "candidate" tested excluded).setObjVal! "witness"
           (Json.mkObj ([("xs", toJson xs)] ++ scalar ++ fields))

@@ -76,6 +76,15 @@ def exercise(root, exe):
     assert colors["xs"] == [2, 1]
     assert (colors["index"], colors["expected"], colors["observed"]) == (0, [1], 2)
 
+    # A rotation must wrap to the old first value. Keeping the old last
+    # value instead only fails when the two ends differ.
+    turn = exercise_edit("turn", "rotate_left", "rotate-left",
+                         [([], []), ([4, -2, 1], [-2, 1, 4])], [-1, 2], 7, 0,
+                         "line[dst] = first;", "line[dst] = line[dst];")
+    first, last = turn["xs"]
+    assert first != last
+    assert (turn["index"], turn["expected"], turn["observed"]) == (1, [first], last)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:

@@ -108,7 +108,7 @@ These statements do not support `trust`, `check-change` or query archives.
 
 ### Mutable counterexamples
 
-Run `refute-transform` against any of the fourteen generated, locked mutable
+Run `refute-transform` against any of the nineteen generated, locked mutable
 contracts. Use the original or changed body with the same build settings,
 tool installation, argument roles and private slot count. Custom statements
 and proof tasks are unsupported.

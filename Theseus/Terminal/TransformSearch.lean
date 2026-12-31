@@ -19,7 +19,10 @@ private def discover (p : Project) (kind : Transform) (opts : Counterexample.Opt
     | _ => (Query.CountWhere.Op.eq, false)
   let probe := (probeSource.replace "@COMPARISON@" (comparison op)).replace "@COMPACT@" (toString compact)
   let probe := (probe.replace "@KEYED@" (toString kind.isKeyed)).replace "@SORT@" (toString (kind == .sort012))
-  save (work/"TransformProbe.lean") probe
+  let unkeyed := match kind with
+    | .mapped _ => s!"Observations.exactCells ({kind.voidUpdate} xs)"
+    | _ => "Observations.unkeyed xs sort012"
+  save (work/"TransformProbe.lean") (probe.replace "@UNKEYED@" unkeyed)
   let r ← b.run b.rt.lean.toString #["--run","TransformProbe.lean",toString opts.maxLength,
     toString fuel,(toJson opts.values).compress]
   let .ok answer := Json.parse r.stdout
