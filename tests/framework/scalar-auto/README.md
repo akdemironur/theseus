@@ -68,6 +68,11 @@ operational contract on the selected program.
    the current run or resets it to one, then preserves or improves
    the maximum. `longestPairRun_spec` relates that maximum to contiguous
    slices of the original list.
+   [ScalarWindow](../../../Theseus/Framework/ScalarWindow.lean) relates
+   a rolling total to all contiguous intervals of a given width. Its
+   prefix laws distinguish filling the first window, recording its sum
+   and sliding one position. Removing the outgoing element has its own
+   range obligation before adding the incoming element.
    [ScalarExcursion](../../../Theseus/Framework/ScalarExcursion.lean)
    checks a largest rise or drop against every chronologically ordered
    pair of readings. A new low or high may bypass subtraction. For each
@@ -236,8 +241,8 @@ invariants and proof scripts. [Command hashes](commands.sha256) and
 and objective use, required dependencies and axiom closures before the
 manual proofs are built. [Parity.lean](Parity.lean) then checks both
 original contracts, two framed calls and two empty calls. Its dependency
-checks exclude the earlier solutions. The script checks twenty named
-kernel acknowledgements for `LoopSyntax`, eleven scalar inference modules
+checks exclude the earlier solutions. The script checks twenty-one named
+kernel acknowledgements for `LoopSyntax`, twelve scalar inference modules
 and eight example and audit modules. The six base modules and `Program` are inputs
 to those checks.
 

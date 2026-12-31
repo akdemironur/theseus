@@ -7,6 +7,7 @@ import Theseus.Framework.ScalarRunLength
 import Theseus.Framework.ScalarExtrema
 import Theseus.Framework.ScalarSubarray
 import Theseus.Framework.ScalarExcursion
+import Theseus.Framework.ScalarWindow
 import Theseus.Framework.ScalarFor
 
 /-! Infer read-only loop annotations from an imported definition and an
