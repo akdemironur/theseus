@@ -112,7 +112,7 @@ theorem distanceBound (xs : List Int) (key : Int) (variation : Bool) (x y : Int)
       omega
 
 /-- Nonnegative increments make the final bound necessary and sufficient
-    for every partial total, including the initial zero. -/
+    for every running total, including the initial zero. -/
 theorem distanceSafe_iff (xs : List Int) (key : Int) (variation : Bool) :
     (∀ j ∈ List.range (xs.length+1), Fits (distanceTotal (xs.take j) key variation)) ↔
       distanceTotal xs key variation ≤ 2147483647 := by

@@ -216,7 +216,7 @@ private theorem shortSumFits (ys : List Int) (width lo hi : Int)
       omega
 
 /-- A sufficient condition independent of the stream length. The same
-    bound covers the initial partial sums and the k−1 retained readings
+    bound covers the initial prefix sums and the k−1 retained readings
     after eviction, before the incoming reading is added. -/
 theorem windowRangeFits (xs : List Int) (width lo hi : Int) (positive : 0 < width)
     (items : ∀ x ∈ xs, lo ≤ x ∧ x ≤ hi)
