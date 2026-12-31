@@ -55,6 +55,10 @@ private def update (c : Context) (s : Store) (e : Expr) : Except String Store :=
       shape i .int .lvalue
       shape h .int .lvalue
       pure (id, Val.op "+" (.var id) (← scalar c s none rhs))
+    | .binary i "-=" (.var h id) rhs => do
+      shape i .int .lvalue
+      shape h .int .lvalue
+      pure (id, Val.op "-" (.var id) (← scalar c s none rhs))
     | .binary i "*=" (.var h id) rhs => do
       shape i .int .lvalue
       shape h .int .lvalue

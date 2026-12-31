@@ -22,12 +22,13 @@ int window_min(int width, const int *p, int n) {
     int total = 0;
     int best = 0;
     while (i < n) {
-        if (i < width) {
-            total = total + p[i];
-            if (i + 1 == width) best = total;
-        } else {
-            total = total - p[i - width] + p[i];
+        if (width <= i) {
+            total -= p[i - width];
+            total += p[i];
             if (total < best) best = total;
+        } else {
+            total += p[i];
+            if (i == width - 1) best = total;
         }
         ++i;
     }

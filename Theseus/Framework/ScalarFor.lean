@@ -30,6 +30,17 @@ theorem Run.addAssign {i h : Info} {id : String} {d : Binding} {x y : Int} {e : 
   Run.prepend (fun _ f => f.modify hit ty old fun loc slot =>
     Exec.discard (eval_increase result (rhs.eval f) loc (ty ▸ slot) room)) rest
 
+/-- A sliding window evicts the outgoing value before adding the next.
+    Check the intermediate subtraction even if the next sum fits. -/
+theorem Run.subAssign {i h : Info} {id : String} {d : Binding} {x y : Int} {e : Expr}
+    (hit : resolve ρ id = some d)
+    (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
+    (rhs : Reads p c ρ e (.num y)) (room : Fits (x-y))
+    (rest : Run p c (assign ρ d.pos (.num (x-y))) n ss Q) :
+    Run p c ρ n (.eval (.binary i "-=" (.var h id) e) :: ss) Q :=
+  Run.prepend (fun _ f => f.modify hit ty old fun loc slot =>
+    Exec.discard (eval_subtract result (rhs.eval f) loc (ty ▸ slot) room)) rest
+
 theorem mulFits {x y : Int} (h : Fits (x*y)) :
     integerOp .int "*" x y = .ok (.num (x*y)) := arithmetic_int h
 

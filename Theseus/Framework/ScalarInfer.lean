@@ -69,7 +69,7 @@ macro "scalar_sweep" : tactic =>
     | (with_reducible apply add)
     | (with_reducible apply sub)
     | apply mulFits
-    | ((first | apply Run.postIncrease | apply Run.addAssign | apply Run.mulAssign)
+    | ((first | apply Run.postIncrease | apply Run.addAssign | apply Run.subAssign | apply Run.mulAssign)
        case hit => cpp_range_hit
        case ty => rfl
        case old => rfl
@@ -254,13 +254,16 @@ private def excursion? (p : Plan) (fields : List String) : Option Excursion := d
 /-- A fill path adds the current item. A slide first removes the item
     at distance key. The split, first winner and subsequent comparisons
     still have to establish the requested objective on every path. -/
-private def window? (p : Plan) (fields : List String) : Option String := do
+private def window? (p : Plan) (fields : List String) : OptionT (Except String) String := do
   guard (p.hi == p.len && !p.arg.isEmpty && p.locals.lookup p.lo == some (.lit 0))
-  let [id] := fields.erase p.lo | none
+  let [id] := fields.erase p.lo | failure
   guard (p.locals.lookup id == some (.lit 0) && p.locals.lookup p.result == some (.lit 0))
   let input := Val.op "[]" (.var p.ptr) (.var p.lo)
   let old := Val.op "[]" (.var p.ptr) (.op "-" (.var p.lo) (.var p.arg))
-  guard (p.paths.any fun q => q.values.lookup id == some (.op "+" (.var id) input))
+  let added := Val.op "+" (.var id) input
+  guard (p.paths.any fun q => q.values.lookup id == some added)
+  if p.paths.any (fun q => q.values.lookup id == some (.op "-" added old)) then
+    throwThe String "window addition precedes removal. The intermediate sum can overflow even when both windows fit. Check the arithmetic order."
   guard (p.paths.any fun q => q.values.lookup id ==
     some (.op "+" (.op "-" (.var id) old) input))
   return id
@@ -278,7 +281,7 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let balance := if fold && streak.isNone && previous.isNone then balance? p fields else none
   let subarray := if fold then subarray? p fields else none
   let excursion := if fold && previous.isNone then excursion? p fields else none
-  let window := if fold then window? p fields else none
+  let window ← if fold then (window? p fields).run else pure none
   let coords := fields.filter fun id =>
     ![streak, previous, balance, window, subarray.map SuffixSum.id, excursion.map Excursion.id].contains (some id)
   return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray, excursion, window⟩
@@ -606,7 +609,11 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
           "first", "  | " ++ cut ++ cond ++ " := by"] ++ indent byOrder ++
           ["  | " ++ cut ++ "¬ " ++ cond ++ " := by"] ++ indent byOrder ++
           ["  | fail \"the result predicate must partition the observed comparison at the read index\""]
-    if c.window.isSome && test == .op "<" (.var c.flow.lo) (.var c.flow.arg) then
+    let cursor := Val.var c.flow.lo
+    let width := Val.var c.flow.arg
+    let fills := test == .op "<" cursor width || test == .op ">" width cursor
+    let slides := test == .op ">=" cursor width || test == .op "<=" width cursor
+    if c.window.isSome && (fills || slides) then
       let fill := [
         "intro early",
         "have filling : w < key.toNat := by omega",
@@ -621,9 +628,10 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
         "rw [← rollingRemove _ _ positive full inRange] at removed",
         "have slide := rollingShiftStep _ _ full inRange",
         "rw [slide] at nextFits"]
+      let (left, right) := if fills then (fill, move) else (move, fill)
       return lines ++ ["scalar_sweep", "apply Run.branch (" ++ cond ++ ")", "case guard => scalar_sweep",
-        "case positive =>"] ++ indent (fill ++ (← discharge c fuel yes)) ++ ["case negative =>"] ++
-        indent (move ++ (← discharge c fuel no))
+        "case positive =>"] ++ indent (left ++ (← discharge c fuel yes)) ++ ["case negative =>"] ++
+        indent (right ++ (← discharge c fuel no))
     let branch := if c.sumWhere then
         ["apply Run.branch (" ++ cond ++ ")", "case guard => scalar_sweep", "case positive =>"]
       else ["scalar_split " ++ cond, "case positive =>"]

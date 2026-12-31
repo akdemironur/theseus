@@ -1079,7 +1079,19 @@ theseus check --target peak
 ```
 
 The [example loops](../examples/terminal/windows/windows.cpp) first
-build the initial window, then use `total = total - p[i - width] + p[i]`.
+build the initial window. The maximum loop uses
+`total = total - p[i - width] + p[i]`. The minimum loop performs the
+same operations with `-=` and `+=`. A shared addition after an
+optional removal works too.
+
+```cpp
+if (i >= width) total -= p[i - width];
+total += p[i];
+if (i + 1 == width || (i + 1 > width && total > best)) best = total;
+```
+
+At width 1 on `[2147483647,1]`, moving the addition before the removal
+would evaluate 2147483647 + 1. The planner diagnoses that order.
 The signed 32-bit domain covers all input values, the length, the
 width, each partial and full sum, and the value between those two
 operations. Reordering the arithmetic can change the safe domain.

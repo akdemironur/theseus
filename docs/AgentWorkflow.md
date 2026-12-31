@@ -145,11 +145,19 @@ The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.
 
-For sliding windows the [prefix laws](../Theseus/Framework/ScalarWindow.lean)
-connect the rolling sum to every contiguous interval of the requested
-width. The [test](../tests/terminal/windows.py) adds up each slice
-independently, checks partial and intermediate sums, and replays a
-reversed comparison on two all-negative window sums.
+The C++ draft's [slide view](https://eel.is/c++draft/range.slide.overview)
+defines the candidate intervals for a fixed width. Theseus adds a
+zero fallback when no full interval exists. The [prefix laws](../Theseus/Framework/ScalarWindow.lean)
+connect the rolling sum to these intervals. The proof checks each
+intermediate against the [expression range rule](https://eel.is/c++draft/expr.pre#4).
+It works with explicit loops. The library adaptor itself is outside
+this planner's scope.
+
+The [test](../tests/terminal/windows.py) sums each slice independently,
+checks both ways of spelling the subtraction, rejects an addition before
+removal and replays a reversed comparison on two negative window sums.
+A caller with an input range can [prove arithmetic safety once](QueryContracts.md#discharge-the-machine-bounds-from-a-sensor-range)
+for any stream length that fits the C++ interface.
 
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
 adds two extremal values, four extremum indices and four contiguous

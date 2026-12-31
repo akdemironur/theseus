@@ -12,6 +12,26 @@ from counterexample import check_regression
 from overflow import HI, LO
 
 
+# Compare a shared addition after the optional eviction with the same
+# operations in reverse order. Only the former meets the contract on
+# [INT_MAX, 1] at width one.
+COMPACT = """
+int compact_max(const int *p, int n, int width) {
+    int total = 0;
+    int best = 0;
+    for (int i = 0; i < n; ++i) {
+        if (i >= width) total -= p[i - width];
+        total += p[i];
+        if (i + 1 == width || (i + 1 > width && total > best)) best = total;
+    }
+    return best;
+}
+"""
+REVERSED = COMPACT.replace("compact_max", "add_first").replace(
+    "if (i >= width) total -= p[i - width];\n        total += p[i];",
+    "total += p[i];\n        if (i >= width) total -= p[i - width];")
+
+
 def windows(xs, key):
     """Enumerate slices directly, including the state between eviction and addition."""
     if not 1 <= key <= HI or len(xs) > HI or not all(LO <= x <= HI for x in xs):
@@ -173,6 +193,19 @@ example (xs : List Int) (length : xs.length ≤ 2147483647)
     failed = cli("check", "--target", "wrong", expect="lean_error", code=1)
     assert failed["module"] == "Proof" and failed["diagnostics"]
 
+    # Keep the example intact when producing the reviewed archive.
+    original = source.read_text()
+    source.write_text(original + COMPACT + REVERSED)
+    for function in ["compact_max", "add_first"]:
+        flags = ["--target", function]
+        cli("start", *flags, "--function", function, "--contract", "window-max", expect="generated")
+        if function == "compact_max":
+            cli("check", *flags, expect="checked")
+        else:
+            failure = cli("check", *flags, expect="unsupported_automation", code=1)
+            assert any("window addition precedes removal" in d["data"] for d in failure["diagnostics"])
+    source.write_text(original)
+
     target = ["--target", "window_max"]
     digest = cli("lock", *target, expect="locked")["lock"]
     approved = [*target, "--expect-lock", digest]
@@ -180,7 +213,6 @@ example (xs : List Int) (length : xs.length ≤ 2147483647)
     cli("pack-query", *approved, "--out", "window.json", expect="packed")
     # Reversing the comparison preserves initialization and every window
     # sum, but chooses the smaller of the two all-negative candidates.
-    original = source.read_text()
     assert original.count("if (total > best)") == 1
     edited = original.replace("if (total > best)", "if (total < best)")
     source.write_text(edited)
