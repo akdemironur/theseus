@@ -64,11 +64,20 @@ private def rejected (j : Json) : Bool := (Witness.read? j (.keyed .partition .l
 #guard !seen .sort012 ((without lost ["key"]).setObjVal! "xs" (toJson [0, 1, 0])
   |>.setObjVal! "value" (toJson 0))
 
+-- With key 0 no index belongs to the prefix. The observed first
+-- cell must equal the original value and no scalar result can be observed.
+private def changed := (row "cell" 0 (toJson [low])).setObjVal! "index" (toJson 0)
+#guard seen (.update .indexPrefix) changed
+#guard !seen (.update .indexPrefix) (without changed ["key"])
+#guard !seen (.update .indexPrefix) (changed.setObjVal! "key" (toJson 1))
+#guard !seen (.update .indexPrefix) lost
+#guard !seen (.update .indexPrefix) (row "boundary" 1 (toJson 0))
+
 private def answer (tested : Nat) (w : Json) : Json :=
   obj [("tested", toJson tested), ("witness", w)]
 
 private def scope : SearchScope := .examples [
-  ⟨xs, xs, some (2, 5)⟩, ⟨xs, xs, some (0, 3)⟩]
+  ⟨xs, xs, .boundary 2 5⟩, ⟨xs, xs, .boundary 0 3⟩]
 
 private def proposal (tested : Nat) (w : Json) :=
   scope.witness? (.keyed .partition .lt) (answer tested w)

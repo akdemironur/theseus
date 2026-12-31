@@ -19,10 +19,12 @@ private def discover (p : Project) (kind : Transform) (scope : SearchScope)
     | _ => (Query.CountWhere.Op.eq, false)
   let probe := (probeSource.replace "@COMPARISON@" (comparison op)).replace "@COMPACT@" (toString compact)
   let probe := (probe.replace "@KEYED@" (toString kind.isKeyed)).replace "@SORT@" (toString (kind == .sort012))
-  let unkeyed := match kind with
+  let probe := probe.replace "@BOUNDARY@" (toString kind.returnsBoundary)
+  let cells := match kind with
+    | .update op => s!"Observations.exactCells (UpdateOp.output {updateId op} xs k)"
     | .mapped _ => s!"Observations.exactCells ({kind.voidUpdate} xs)"
     | _ => "Observations.unkeyed xs sort012"
-  save (work/"TransformProbe.lean") (probe.replace "@UNKEYED@" unkeyed)
+  save (work/"TransformProbe.lean") (probe.replace "@CELLS@" cells)
   let (mode,items) := scope.args
   let r ← b.run b.rt.lean.toString #["--run","TransformProbe.lean",mode,toString fuel,items.compress]
   let .ok answer := Json.parse r.stdout
@@ -62,7 +64,7 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
   let total := scope.size kind
   if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 inputs"
   let answer ← discover live kind scope fuel timeout
-  let context := live.summary.mergeObj (obj (scope.fields ++ [("lock",js digest), ("originalTranslation",field lock "translation"),
+  let context := live.summary.mergeObj (obj (kind.metadata ++ scope.fields ++ [("lock",js digest), ("originalTranslation",field lock "translation"),
     ("operatorChanges",.arr (changes source live.decl)), ("roles",toJson roles),
     ("transform",js kind.name), ("tested",field answer "tested"),
     ("excluded",field answer "excluded"), ("pairs",toJson total),

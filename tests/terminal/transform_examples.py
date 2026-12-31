@@ -30,14 +30,35 @@ FUNCTIONS = {
     "rectify": "rectify",
     "number-rows": "number_rows",
     "reflect": "reflect",
+    "zero-prefix": "zero_prefix",
+    "zero-suffix": "zero_suffix",
+    "index-prefix": "index_prefix",
+    "index-suffix": "index_suffix",
+    "fill": "fill_all",
+    "zero-key": "redact",
+    "classify": "classify",
 }
 
 
-def row(xs, after, n=None, key=1):
+def row(xs, after, n=None, key=None):
     result = {"xs": xs, "after": after, "expected": n}
-    if n is not None:
-        result["key"] = key
+    if n is not None or key is not None:
+        result["key"] = 1 if key is None else key
     return result
+
+
+def updates(xs, k):
+    # A scalar argument and a void return describe a separate family.
+    outputs = {
+        "zero-prefix": [0 if j < k else x for j, x in enumerate(xs)],
+        "zero-suffix": [0 if j >= k else x for j, x in enumerate(xs)],
+        "index-prefix": [j if j < k else x for j, x in enumerate(xs)],
+        "index-suffix": [j if j >= k else x for j, x in enumerate(xs)],
+        "fill": [k] * len(xs),
+        "zero-key": [0 if x == k else x for x in xs],
+        "classify": [int(x >= k) for x in xs],
+    }
+    return {name: row(xs, after, key=k) for name, after in outputs.items()}
 
 
 def exercise(root, exe):
@@ -74,7 +95,9 @@ def exercise(root, exe):
         if name == "rectify":
             expected.append(row([-1, 0, 1], [0, 0, 1]))
         assert explicit["suggestedExamples"] == match["suggestedExamples"] == expected
-    assert len(question["answers"]) == len(probes) == 19 and probes.keys() == FUNCTIONS.keys()
+    assert len(question["answers"]) == len(probes) == 26 and probes.keys() == FUNCTIONS.keys()
+    for name, sample in updates(xs, 2).items():
+        assert probes[name] == sample, name
     assert probes["sort-012"] == row(xs, sorted(xs))
     assert probes["reverse"] == row(xs, xs[::-1])
     assert probes["delay"] == row(xs, [1, 1, 0, 2])
@@ -99,7 +122,7 @@ def exercise(root, exe):
                     match = cli("spec", *infer, *examples)
                     assert match["decision"] == "unique" and match["candidates"] == [split], sample
 
-    for sample, left in [(row([], []), 7), (row([], [], 0), 12),
+    for sample, left in [(row([], []), 7), (row([], [], 0), 12), (row([], [], key=0), 7),
                          (row([1], [1]), 7), (row([-1], [-1]), 4),
                          (row([0, 1], [0, 1], 1), 4)]:
         save([sample])
@@ -109,10 +132,22 @@ def exercise(root, exe):
         no = cli(*request, expect="ambiguous_contract", code=1)
         assert no["question"] == result["question"]
         assert len(no["question"]["answers"]) == left
-        assert no["question"].get("key") == sample.get("key")
+        if "key" in sample and sample["expected"] is None:
+            shorter = no["question"]
+            assert (shorter["xs"], shorter["key"], shorter["maxRemaining"]) == ([1, 2, 4], 2, 1)
+            answers = {a["contracts"][0]: a["example"] for a in shorter["answers"]}
+            assert answers == updates([1, 2, 4], 2)
+            for name, answer in answers.items():
+                save([sample, answer])
+                match = cli("spec", *infer, *examples)
+                assert match["decision"] == "unique" and match["candidates"] == [name]
+        else:
+            assert no["question"].get("key") == sample.get("key")
 
     for rows in [[], [None], [row([0], [])], [row([], [], 1)], [row([1], [1], -1)],
-                 [dict(row([], []), key=0)], [{"xs": [], "after": [], "expected": 0}],
+                 [dict(row([], []), key=None)], [row([], [], key="2")],
+                 [row([], [], key=2**31)], [row([], [], key=-2**31-1)],
+                 [{"xs": [], "after": [], "expected": 0}],
                  [{"xs": [], "after": []}], [dict(row([], []), extra=7)],
                  [row([2**31], [0])], [row([0], [-2**31-1])], [row([], [], 0, 2**31)],
                  [row([0]*17, [0]*17)], [row([], [])]*33]:
@@ -131,6 +166,20 @@ def exercise(root, exe):
             ("rectify", row([-2, 1], [2, 1]), "contents"),
             ("number-rows", row([5, 5], [0, 1]), "contents"),
             ("reflect", row([1, 2, 3], [1, 1, 1]), "contents"),
+            ("zero-prefix", row([3, 5], [0, 0], key=1), "outside_frame"),
+            ("zero-suffix", row([3, 5], [0, 0], key=1), "outside_frame"),
+            ("index-prefix", row([3, 5], [0, 1], key=1), "outside_frame"),
+            ("index-suffix", row([3, 5], [0, 1], key=1), "outside_frame"),
+            ("zero-key", row([3, 5, 3], [0, 0, 0], key=3), "outside_frame"),
+            ("zero-key", row([3, 5, 3], [0, 5, 3], key=3), "contents"),
+            ("zero-prefix", row([3, 5], [3, 5], key=1), "contents"),
+            ("index-suffix", row([3, 5], [3, 0], key=1), "contents"),
+            ("fill", row([3, 5], [1, 5], key=1), "contents"),
+            ("classify", row([3, 5], [0, 0], key=5), "contents"),
+            ("fill", row([3], [1], 1), "signature"),
+            ("index-prefix", row([3], [0]), "signature"),
+            ("reverse", row([3], [3], key=0), "signature"),
+            ("keep-key", row([3], [3], key=3), "signature"),
             ("remove-key", row([2, 1, 0], [0, 2, 0], 2), "stable_prefix"),
             ("remove-key", row([2, 1, 0], [2, 0, 1], 2), "unchanged_suffix"),
             ("keep-key", row([2, 1, 0], [1, 1, 0], 0), "boundary"),
@@ -147,6 +196,13 @@ def exercise(root, exe):
         assert result["index"] == 1 and result["sample"] == bad
         prediction, = result["predictions"]
         assert (prediction["name"], prediction["reason"]) == (name, reason), result
+        if name in updates([], 0) and reason in ("outside_frame", "contents"):
+            index = prediction["index"]
+            expected = updates(bad["xs"], bad["key"])[name]["after"]
+            assert prediction["observed"] == bad["after"][index] != expected[index]
+            assert prediction["expected"] == expected[index]
+            if reason == "outside_frame":
+                assert prediction["expected"] == bad["xs"][index]
         cli("start", "--target", "bad", "--function", "unknown", "--transform", name,
             *examples, expect="inconsistent", code=1)
     assert list(root.iterdir()) == [cases], "interview created project files"
@@ -174,6 +230,13 @@ def exercise(root, exe):
         "rectify": row([lo, -1, 0, hi, hi], [0, 0, 0, hi, hi]),
         "number-rows": row([lo, hi, hi, 0], [1, 2, 3, 4]),
         "reflect": row([lo, hi, 7, 0, 0], [lo, hi, 7, hi, lo]),
+        "zero-prefix": row([lo, 1, hi], [lo, 1, hi], key=-1),
+        "zero-suffix": row([lo, 1, hi], [0, 0, 0], key=lo),
+        "index-prefix": row([lo, 1, hi], [0, 1, 2], key=hi),
+        "index-suffix": row([lo, 1, hi], [0, 1, 2], key=-1),
+        "fill": row([lo, hi, hi, 0], [lo] * 4, key=lo),
+        "zero-key": row([lo, hi, lo, 0], [0, hi, 0, 0], key=lo),
+        "classify": row([lo, -1, 0, hi], [0, 1, 1, 1], key=-1),
     }
     sdk = exe.parents[1]
     if sdk.name == "build" and sdk.parent.name == ".lake":
@@ -187,7 +250,8 @@ def exercise(root, exe):
                     f"-DCMAKE_CXX_COMPILER={compiler}"], cwd=root, check=True)
     for name, fn in FUNCTIONS.items():
         sample = probes[name]
-        rows = [sample, more[name], row([], [], 0 if "key" in sample else None)]
+        empty = row([], [], 0 if sample["expected"] is not None else None, sample.get("key"))
+        rows = [sample, more[name], empty]
         if "key" not in sample:
             # A singleton has no neighbor to copy or swap.
             if name == "sort-012":
@@ -202,6 +266,14 @@ def exercise(root, exe):
         assert not (root / "verification" / name).exists()
         result = cli(*request, expect="generated")
         assert result["contract"]["name"] == name and result["contract"]["examples"] == len(rows)
+        if name in updates([], 0):
+            contract = result["contract"]
+            assert contract["returnsBoundary"] is False
+            assert contract["keyRole"] == ({"fill": "value", "zero-key": "comparison",
+                                            "classify": "comparison"}.get(name, "limit"))
+            frame = contract["modifies"]
+            assert (frame == "allCells") == (name in {"fill", "classify"})
+            assert f"outside {frame} xs k a" in preview["spec"]
         spec = root / "verification" / name / "Spec.lean"
         assert spec.read_text() == preview["spec"]
         assert preview["spec"].count("theorem Audit.sample") == len(rows)

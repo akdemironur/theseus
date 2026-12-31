@@ -18,50 +18,66 @@ def parseSample (row : Json) : Except String Sample := do
   unless xs.all fits && ys.all fits do throw "Every cell must be a signed 32-bit integer"
   unless keyed do
     unless value.isNull do throw "A void operation needs expected null. For an integer result include the key."
-    return ⟨xs,ys,none⟩
+    return ⟨xs,ys,.plain⟩
   let key ← (← row.getObjVal? "key").getInt?
   unless fits key do throw "The key must be a signed 32-bit integer"
-  let .ok n := value.getNat? | throw "Supply a nonnegative returned boundary with the key"
+  if value.isNull then return ⟨xs,ys,.write key⟩
+  let .ok n := value.getNat? | throw "Supply null or a nonnegative returned boundary with the key"
   unless n ≤ xs.length do throw "The returned boundary exceeds the buffer length"
-  return ⟨xs,ys,some (key,n)⟩
+  return ⟨xs,ys,.boundary key n⟩
 
 private def Sample.json (s : Sample) : Json :=
   let base := [("xs",toJson s.xs), ("after",toJson s.after)]
   match s.result with
-  | none => obj (("expected",.null) :: base)
-  | some (k,n) => obj (("key",toJson k) :: ("expected",toJson n) :: base)
+  | .write k => obj (("key",toJson k) :: ("expected",.null) :: base)
+  | .plain => obj (("expected",.null) :: base)
+  | .boundary k n => obj (("key",toJson k) :: ("expected",toJson n) :: base)
 
 /-- One possible answer for each operation. Stable partitions are convenient
     to display. Acceptance uses the full relation and allows other orders. -/
 def representative (kind : Transform) (xs : List Int) (k : Int) : Sample :=
   match kind with
-  | .reverse => ⟨xs,xs.reverse,none⟩
-  | .mapped op => ⟨xs,op.output xs,none⟩
-  | .sort012 => ⟨xs,xs.mergeSort (fun x y => decide (x ≤ y)),none⟩
+  | .reverse => ⟨xs,xs.reverse,.plain⟩
+  | .update op => ⟨xs,op.output xs k,.write k⟩
+  | .mapped op => ⟨xs,op.output xs,.plain⟩
+  | .sort012 => ⟨xs,xs.mergeSort (fun x y => decide (x ≤ y)),.plain⟩
   | .keyed mode op =>
     let p := selects op k
     let left := xs.filter p
     let right := if compacts mode then xs.drop left.length else xs.filter (!p ·)
-    ⟨xs,left ++ right,some (k,left.length)⟩
+    ⟨xs,left ++ right,.boundary k left.length⟩
+
+private def questionKey : Transform → Int
+  | .update _ => updateKey
+  | _ => probeKey
 
 private def question (choices : List Transform) : Json :=
+  let updates := choices.all fun kind => kind.isKeyed && !kind.returnsBoundary
+  let xs := if updates then updateProbe else probe
   let answers := choices.map fun kind =>
-    obj [("contracts",toJson [kind.name]), ("example",(kind.representative probe probeKey).json)]
-  let keyed := if choices.all isKeyed then [("key",toJson probeKey)] else []
-  obj ([("xs",toJson probe), ("answers",toJson answers), ("maxRemaining",toJson 1)] ++ keyed)
+    obj [("contracts",toJson [kind.name]), ("example",(kind.representative xs kind.questionKey).json)]
+  let keyed := if choices.all isKeyed then [("key",toJson (if updates then updateKey else probeKey))] else []
+  obj ([("xs",toJson xs), ("answers",toJson answers), ("maxRemaining",toJson 1)] ++ keyed)
 
 /-- Explain a rejection against the *remaining* candidates. A representative
     partition is never reported as the only possible output. -/
 private def mismatch (kind : Transform) (s : Sample) : Json := Id.run do
   let base := [("name",js kind.name)]
   let failure := fun msg => obj (("reason",js msg) :: base)
-  if kind.isKeyed != s.result.isSome then return failure "signature"
-  let k := (s.result.map Prod.fst).getD 0
+  if kind.isKeyed != s.result.key?.isSome || kind.returnsBoundary != s.result.hasBoundary then
+    return failure "signature"
+  let k := s.result.key?.getD 0
   let candidate := kind.representative s.xs k
   if !kind.accepts candidate then return failure "outside_domain"
   let detail := fun msg => obj (("reason",js msg) :: ("example",candidate.json) :: base)
+  if let .update op := kind then
+    let wrong := (s.after.zip candidate.after).zipIdx.filter fun ((x,y),_) => x != y
+    let outside := wrong.find? fun (_,j) => !(decide (op.writes s.xs k j))
+    if let some ((x,y),j) := outside.orElse (fun _ => wrong.head?) then
+      let reason := if outside.isSome then "outside_frame" else "contents"
+      return (detail reason).mergeObj (obj [("index",toJson j),("observed",toJson x),("expected",toJson y)])
   let .keyed mode _ := kind | return detail "contents"
-  let some (_,n) := s.result | return failure "signature"
+  let .boundary _ n := s.result | return failure "signature"
   if candidate.result != s.result then return detail "boundary"
   if compacts mode then
     if s.after.take n != candidate.after.take n then return detail "stable_prefix"
@@ -102,13 +118,13 @@ private def Interview.ask (a : Interview) : List (String × Json) :=
 
 def suggestedExamples (kind : Transform) : List Json :=
   let inputs := if kind == .mapped .rectify then [probe,kind.searchValues] else [probe]
-  inputs.map fun xs => (kind.representative xs probeKey).json
+  inputs.map fun xs => (kind.representative xs kind.questionKey).json
 
 def suggest (kind : Option Transform) (file : Option String) : IO Json := do
   let a ← matchSamples kind file
   let [chosen] := a.choices | return status "suggestions" a.ask
   let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
-  return status "suggestions" (a.fields ++ [
+  return status "suggestions" (a.fields ++ chosen.metadata ++ [
     ("name",js chosen.name), ("decision",js (if kind.isSome then "explicit" else "unique")),
     ("domain",js chosen.domain), ("objective",js chosen.description), ("arguments",toJson args),
     ("suggestedExamples",toJson chosen.suggestedExamples),

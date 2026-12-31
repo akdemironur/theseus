@@ -61,11 +61,12 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus spec --infer-transform [--examples FILE]   select a mutable contract by the before/after arrays
-    Supply xs, after and expected (null for void). For a returned boundary also supply key.
+    Supply xs, after and expected (null for void). Include key for any scalar argument.
     Use --infer-transform or --transform NAME with spec, start or generate and the same examples.
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
   theseus generate --transform NAME            verify an allocated mutable slice
     Void operations include reverse, sort-012, delay, rotate-left, rectify, number-rows and reflect.
+    Void calls with key include zero-prefix, zero-suffix, index-prefix, index-suffix, fill, zero-key and classify.
     Filters include remove-key, keep-key, keep-lt, keep-le, keep-gt and keep-ge.
     Use partition-lt, partition-le, partition-gt, partition-ge, partition-eq or partition-ne for splits.
     Use lock and verify for these in-place library contracts. Query replay and trust are unavailable.

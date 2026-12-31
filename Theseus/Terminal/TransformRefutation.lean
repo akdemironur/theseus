@@ -6,11 +6,14 @@ namespace Theseus.Terminal.Transform
 open Lean Framework.Buffer
 
 private def readExample (line : String) : Option Sample := do
-  let ["objective",xs,k,ys,"(.num",n,":=","by"] := line.trimAscii.toString.splitOn " " | none
+  let "objective" :: xs :: k :: ys :: tail := line.trimAscii.toString.splitOn " " | none
   let key ← (← (← k.dropPrefix? "(").toString.dropSuffix? ")").toString.toInt?
-  let result ← (← n.dropSuffix? ")").toString.toNat?
+  let result ← match tail with
+    | [".unit",":=","by"] => some Json.null
+    | ["(.num",n,":=","by"] => do pure (toJson (← (← n.dropSuffix? ")").toString.toNat?))
+    | _ => none
   let row := obj [("xs",← (Json.parse xs).toOption), ("key",toJson key),
-    ("after",← (Json.parse ys).toOption), ("expected",toJson result)]
+    ("after",← (Json.parse ys).toOption), ("expected",result)]
   (parseSample row).toOption
 
 private def readVoidExample (line : String) : Option Sample := do
@@ -24,13 +27,14 @@ private def readVoidExample (line : String) : Option Sample := do
     different parameter order or new local must not change a reviewed claim. -/
 def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List String × List Sample) := do
   let invalid := "Expected a generated transform with the same argument layout and slot count."
-  let keyed := str decl "result" == "int"
+  let keyed := (rows decl "parameters").size == 3
+  let returns := str decl "result" == "int"
   let marker := if keyed then "    objective " else "theorem Audit.sample"
   let lines := (source.splitOn "\n").filter (·.startsWith marker)
   unless lines.length ≤ 32 do reject "unsupported" invalid
   let some samples := lines.mapM (if keyed then readExample else readVoidExample) | reject "unsupported" invalid
   for kind in all do
-    unless keyed == kind.isKeyed do continue
+    unless keyed == kind.isKeyed && returns == kind.returnsBoundary do continue
     unless samples.all kind.accepts do continue
     let template ← kind.prepare samples decl fn
     if template.spec == source then
@@ -39,7 +43,7 @@ def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List
 
 /-- The reviewed examples retain full inputs, including scalar keys.
     Never treat a displayed partition ordering as the only legal output. -/
-def Sample.input (s : Sample) : List Int × Int := (s.xs, (s.result.map Prod.fst).getD 0)
+def Sample.input (s : Sample) : List Int × Int := (s.xs, s.result.key?.getD 0)
 
 inductive SearchScope where
   | bounded (limit : Nat) (values : List Int)
@@ -101,7 +105,7 @@ def Witness.regression (w : Witness) (kind : Transform) (roles : List String) : 
       s!"{call};\n    return {String.intercalate " || " cases};"
     | .multiplicity x n =>
       s!"{call};\n    int count = 0;\n    for (int item : xs) if (item == {x}) ++count;\n    return count == {n};"
-  let result := if kind.isKeyed then "int" else "void"
+  let result := if kind.returnsBoundary then "int" else "void"
   "inline bool theseus_regression(" ++ result ++ " (*transform)(" ++ String.intercalate ", " types ++ ")) {\n" ++
     "    int xs[] = {" ++ data ++ "};\n    " ++ check ++ "\n}\n"
 
@@ -116,6 +120,7 @@ private def Witness.decode? (row : Json) (kind : Transform) (admit : List Int �
   guard (kind != .sort012 || xs.all (fun x => 0 ≤ x && x ≤ 2))
   let obs := match kind with
     | .keyed mode op => Mutable.Observations.keyed xs (selects op k) (compacts mode)
+    | .update op => Mutable.Observations.exactCells (op.output xs k)
     | .mapped op => Mutable.Observations.exactCells (op.output xs)
     | .reverse => Mutable.Observations.unkeyed xs false
     | .sort012 => Mutable.Observations.unkeyed xs true
@@ -189,11 +194,14 @@ def Witness.sources (w : Witness) (kind : Transform) (source digest : String)
     | .boundary n => s!"v = .num {n}"
     | .cell j ns => s!"cell ys {j} ∈ {(toJson ns).compress}"
     | .multiplicity x n => s!"(ys.count ({x}) : Int) = {n}"
+  let (region, binder, premise) := match kind with
+    | .update _ => (s!"outside {kind.frame} {input} ys → ", "frame", "frame ")
+    | _ => ("", "_", "")
   let (suffix, result, extra, contradict, path) := match w.prediction with
     | .boundary _ => ("", s!"({w.observed})", "", "intro ys ok len
     exact absurd (Value.num.inj (prediction ys _ ok len)) (by decide)", ".2.2.2.2")
-    | .cell j _ => ("At", s!"{j} ({w.observed})", " ?_", "intro ys v _ ok len seen
-    have mem := prediction ys v ok len
+    | .cell j _ => ("At", s!"{j} ({w.observed})", " ?_", s!"intro ys v {binder} ok len seen
+    have mem := prediction ys v {premise}ok len
     rw [seen] at mem
     exact absurd mem (by decide)", ".2.2.2.2.2")
     | .multiplicity x _ => ("Count", s!"({x}) ({w.observed})", " ?_", "intro ys v ok len seen
@@ -213,10 +221,10 @@ open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic
 def selected : Definition program := cpp_select% (definition program symbol)
 {post}
 def Prediction : Prop :=
-  ∀ ys v, objective {input} ys v → ys.length = ({xs} : List Int).length → {observation}
+  ∀ ys v, {region}objective {input} ys v → ys.length = ({xs} : List Int).length → {observation}
 
 def Evidence : Prop :=
-  Concrete.Disproves{suffix} selected {pre} allCells objective {input} {result}
+  Concrete.Disproves{suffix} selected {pre} {kind.frame} objective {input} {result}
 
 def Claim (p : Program) : Prop :=
   ¬ Requested p ∧ Prediction ∧ Evidence
@@ -226,6 +234,11 @@ end App
   let plan := "((Flow.discover selected.fn).toOption.getD default)"
   let additional := if extra.isEmpty then "" else "  · decide\n"
   let predict := match kind with
+    | .update op =>
+      s!"  rintro ys v frame ⟨_,inside⟩ len
+  have eq := (UpdateOp.output_iff {updateId op} (k := ({w.key})) len).mp ⟨frame,inside⟩
+  rw [eq]
+  decide"
     | .keyed mode op => w.keyedProof mode op
     | .reverse | .mapped _ => "  rintro ys v ⟨_, rfl⟩ _\n  decide"
     | .sort012 =>

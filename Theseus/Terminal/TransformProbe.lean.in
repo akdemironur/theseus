@@ -2,6 +2,7 @@ import Imported
 import Theseus.Framework.CountObservation
 import Theseus.Framework.TransformCheck
 import Theseus.Framework.TransformMap
+import Theseus.Framework.TransformUpdate
 import Lean.Data.Json
 
 /-! Propose a disagreement with a mutable transform. The separate proof
@@ -15,6 +16,7 @@ private def selected : Definition App.program :=
 private def selects (k x : Int) : Bool := decide (@COMPARISON@)
 private def compact : Bool := @COMPACT@
 private def keyed : Bool := @KEYED@
+private def returnsBoundary : Bool := @BOUNDARY@
 private def sort012 : Bool := @SORT@
 
 /-- Discovery only. Stop before 'finish' so the return, individual loads
@@ -56,11 +58,11 @@ private def search (inputs : Array (List Int × Int)) (fuel : Nat) : Json := Id.
       continue
     tested := tested + 1
     -- Void calls on the empty slice have no return or borrowed cell to test.
-    if !keyed && xs.isEmpty then continue
+    if !returnsBoundary && xs.isEmpty then continue
     let some (remaining,v,m) := observe xs k fuel
       | return report "no_observation" tested excluded
-    let expected := if keyed then Observations.keyed xs (selects k) compact
-      else @UNKEYED@
+    let expected := if returnsBoundary then Observations.keyed xs (selects k) compact
+      else @CELLS@
     let scalar := if keyed then [("key", toJson k)] else []
     let candidate := fun fields => (report "candidate" tested excluded).setObjVal! "witness"
       (Json.mkObj ([("xs", toJson xs)] ++ scalar ++ fields))
@@ -80,7 +82,7 @@ private def search (inputs : Array (List Int × Int)) (fuel : Nat) : Json := Id.
       returned := returned.push cell
     -- An unordered partition can lose a value even if every individual
     -- cell is permitted. Re-run only a mismatching count continuation.
-    if keyed && !compact then
+    if returnsBoundary && !compact then
       let ys := returned.toList
       for x in xs.eraseDups do
         let n := xs.count x

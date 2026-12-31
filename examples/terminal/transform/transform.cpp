@@ -260,3 +260,67 @@ void reflect(int* data, int n) {
         ++left;
     }
 }
+
+void index_prefix(int limit, int* data, int length) {
+    int cursor = 0;
+    while (cursor < length) {
+        if (cursor < limit)
+            data[cursor] = cursor;
+        ++cursor;
+    }
+}
+
+void zero_prefix(int limit, int* data, int length) {
+    int cursor = 0;
+    while (cursor < length) {
+        if (cursor < limit)
+            data[cursor] = 0;
+        ++cursor;
+    }
+}
+
+void index_suffix(int limit, int* data, int length) {
+    int cursor = 0;
+    while (cursor < length) {
+        if (cursor >= limit)
+            data[cursor] = cursor;
+        ++cursor;
+    }
+}
+
+void zero_suffix(int limit, int* data, int length) {
+    int cursor = 0;
+    while (cursor < length) {
+        if (cursor >= limit)
+            data[cursor] = 0;
+        ++cursor;
+    }
+}
+
+void fill_all(int n, int* data, int value) {
+    int cursor = 0;
+    while (cursor != n) {
+        data[cursor] = value;
+        ++cursor;
+    }
+}
+
+void redact(int n, int* data, int key) {
+    int pos = 0;
+    while (pos < n) {
+        if (data[pos] == key)
+            data[pos] = 0;
+        ++pos;
+    }
+}
+
+void classify(int n, int* data, int key) {
+    int at = 0;
+    while (at < n) {
+        if (data[at] < key)
+            data[at] = 0;
+        else
+            data[at] = 1;
+        ++at;
+    }
+}

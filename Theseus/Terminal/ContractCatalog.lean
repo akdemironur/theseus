@@ -20,12 +20,11 @@ private def query (op : Query.Operation) : Json :=
     ("domain",js op.domain), ("objective",js op.objective), ("suggestedExamples",toJson samples)]
 
 private def transform (kind : Transform) : Json :=
-  let row := obj [
+  obj (kind.metadata ++ [
     ("name",js kind.name), ("family",js "transform"), ("profile",js "library"),
     ("arguments",toJson ["--transform",kind.name]), ("requiresKey",toJson kind.isKeyed),
     ("interview",js "--infer-transform"), ("domain",js kind.domain),
-    ("objective",js kind.description), ("suggestedExamples",toJson kind.suggestedExamples)]
-  if kind.isKeyed then row.setObjVal! "keyRole" (js "comparison") else row
+    ("objective",js kind.description), ("suggestedExamples",toJson kind.suggestedExamples)])
 
 def catalog : Thunk Json := Thunk.mk fun _ =>
   let queries := (Query.keyedModes ++ Query.sliceModes).map query

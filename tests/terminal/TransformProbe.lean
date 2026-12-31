@@ -8,7 +8,7 @@ open Framework.Buffer.Mutable Transform
 /-- The prefix recovers a predicate at every input value. For a
     partition, a matching element cannot occur in the suffix. -/
 theorem signature_eq (mode : TransformMode) (op : Query.CountWhere.Op) (xs ys : List Int) (key : Int) (n : Nat)
-    (h : (Transform.keyed mode op).accepts ⟨xs, ys, some (key,n)⟩ = true) :
+    (h : (Transform.keyed mode op).accepts ⟨xs, ys, .boundary key n⟩ = true) :
     xs.map (selects op key) = xs.map (ys.take n).contains := by
   simp only [accepts] at h
   split at h
@@ -41,7 +41,7 @@ private def signature (c : Choice) : List Bool × Bool :=
     therefore distinguishes the two policies for the same predicate. -/
 private theorem policy_eq (mode : TransformMode) (op : Query.CountWhere.Op)
     (ys : List Int) (n : Nat)
-    (h : (keyed mode op).accepts ⟨probe, ys, some (probeKey,n)⟩ = true) :
+    (h : (keyed mode op).accepts ⟨probe, ys, .boundary probeKey n⟩ = true) :
     (!compacts mode) = decide (ys.Perm probe) := by
   cases mode with
   | partition =>
@@ -61,16 +61,16 @@ private theorem policy_eq (mode : TransformMode) (op : Query.CountWhere.Op)
     cases op <;> decide
 
 private theorem keyedCount (xs ys : List Int) (key : Int) (n : Nat) :
-    (Transform.all.map (·.accepts ⟨xs, ys, some (key,n)⟩)).count true =
-      choices.countP (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩) := by
+    (Transform.all.map (·.accepts ⟨xs, ys, .boundary key n⟩)).count true =
+      choices.countP (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, .boundary key n⟩) := by
   change (false :: false ::
-    (choices.map (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, some (key,n)⟩)) ++
-    [false,false,false,false,false]).count true = _
+    (choices.map (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, .boundary key n⟩)) ++
+    (List.replicate 12 false)).count true = _
   simp [List.count_eq_countP, Function.comp_def]
 
-/-- Every keyed answer to the CLI probe selects at most one contract. -/
+/-- Every answer with a returned boundary selects at most one contract. -/
 theorem keyed_disjoint (ys : List Int) (n : Nat) :
-    (Transform.all.map (·.accepts ⟨probe, ys, some (probeKey,n)⟩)).count true ≤ 1 := by
+    (Transform.all.map (·.accepts ⟨probe, ys, .boundary probeKey n⟩)).count true ≤ 1 := by
   rw [keyedCount]
   have distinct : (choices.map signature).Nodup := by decide
   apply Nat.le_trans _ (List.nodup_iff_count.mp distinct
@@ -86,17 +86,17 @@ private theorem overlap (xs : List Int) (key : Int) (op : Query.CountWhere.Op) (
     (bound : n ≤ xs.length)
     (left : (xs.take n).all (selects op key) = true)
     (right : (xs.drop n).all (!selects op key ·) = true)
-    (unique : (Transform.all.map (·.accepts ⟨xs,xs,some (key,n)⟩)).count true ≤ 1) : False := by
+    (unique : (Transform.all.map (·.accepts ⟨xs,xs,.boundary key n⟩)).count true ≤ 1) : False := by
   have eq : xs.filter (selects op key) = xs.take n := by
     have tail : (xs.drop n).filter (selects op key) = [] := by
       simpa [List.filter_eq_nil_iff, List.all_eq_true] using right
     conv => lhs; rw [← List.take_append_drop n xs]
     rw [List.filter_append, tail, List.append_nil, List.filter_eq_self.mpr (List.all_eq_true.mp left)]
-  have kept : (keyed .compact op).accepts ⟨xs,xs,some (key,n)⟩ = true := by
+  have kept : (keyed .compact op).accepts ⟨xs,xs,.boundary key n⟩ = true := by
     change matchesCompact _ _ _ _ = true
     rw [matchesCompact, decide_eq_true_eq]
     exact ⟨rfl,bound,eq.symm,rfl⟩
-  have split : (keyed .partition op).accepts ⟨xs,xs,some (key,n)⟩ = true := by
+  have split : (keyed .partition op).accepts ⟨xs,xs,.boundary key n⟩ = true := by
     change matchesSplit _ _ _ _ = true
     rw [matchesSplit, decide_eq_true_eq]
     exact ⟨rfl,bound,List.Perm.refl _,left,right⟩
@@ -125,7 +125,7 @@ private theorem missing (xs : List Int) (key : Int) (short : xs.length < 3) :
     nothing. Either way both policies accept the unchanged buffer. -/
 theorem keyed_minimal (xs : List Int) (key : Int)
     (separatesAll : ∀ ys n,
-      (Transform.all.map (·.accepts ⟨xs, ys, some (key,n)⟩)).count true ≤ 1) :
+      (Transform.all.map (·.accepts ⟨xs, ys, .boundary key n⟩)).count true ≤ 1) :
     4 ≤ xs.length := by
   apply Nat.le_of_not_gt
   intro short
@@ -141,7 +141,7 @@ private theorem sorted : probe.mergeSort (fun x y => decide (x ≤ y)) = [0,1,1,
   simp [probe, List.mergeSort]
 
 theorem void_disjoint (ys : List Int) :
-    (Transform.all.map (·.accepts ⟨probe, ys, none⟩)).count true ≤ 1 := by
+    (Transform.all.map (·.accepts ⟨probe, ys, .plain⟩)).count true ≤ 1 := by
   have colors : probe.all (fun x => 0 ≤ x && x ≤ 2) = true := by decide
   have distinct : [probe.reverse, [0,1,1,2], MapOp.delay.output probe,
       MapOp.rotateLeft.output probe, MapOp.rectify.output probe,
@@ -150,15 +150,80 @@ theorem void_disjoint (ys : List Int) :
     List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
     BEq.comm (α := List Int)] using List.nodup_iff_count.mp distinct ys
 
+private def updateOutputs (xs : List Int) (k : Int) : List (List Int) :=
+  [UpdateOp.zeroPrefix.output xs k, UpdateOp.zeroSuffix.output xs k,
+   UpdateOp.indexPrefix.output xs k, UpdateOp.indexSuffix.output xs k,
+   UpdateOp.fill.output xs k, UpdateOp.zeroKey.output xs k, UpdateOp.classify.output xs k]
+
+private theorem separates_updates (xs : List Int) (k : Int) :
+    (∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) ↔
+    (updateOutputs xs k).Nodup := by
+  rw [List.nodup_iff_count]
+  simp only [Transform.all, List.map, Transform.accepts, updateOutputs,
+    List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
+    BEq.comm (α := List Int)]
+
+/-- All contracts can share the original four cells when the signature
+    determines which scalar to use. -/
+theorem shared_update_disjoint (ys : List Int) :
+    (Transform.all.map (·.accepts ⟨probe, ys, .write updateKey⟩)).count true ≤ 1 :=
+  (separates_updates probe updateKey).mpr (by decide) ys
+
+/-- For keyed writes with no returned boundary, three cells suffice. -/
+theorem update_disjoint (ys : List Int) :
+    (Transform.all.map (·.accepts ⟨updateProbe, ys, .write updateKey⟩)).count true ≤ 1 :=
+  (separates_updates updateProbe updateKey).mpr (by decide) ys
+
+/-- Zeroing and writing indices coincide on an empty suffix or a
+    prefix whose only possible member is index zero. -/
+theorem update_key_bounds (xs : List Int) (k : Int)
+    (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) :
+    2 ≤ k ∧ k < xs.length := by
+  have distinct := (separates_updates xs k).mp separatesAll
+  constructor <;> apply Decidable.byContradiction <;> intro bad
+  · have eq : UpdateOp.zeroPrefix.output xs k = UpdateOp.indexPrefix.output xs k := by
+      unfold UpdateOp.output
+      apply List.map_congr_left
+      intro j _
+      change (if (j : Int) < k then 0 else cell xs j) =
+        (if (j : Int) < k then (j : Int) else cell xs j)
+      split <;> omega
+    simp [updateOutputs, eq] at distinct
+  · have eq : UpdateOp.zeroSuffix.output xs k = UpdateOp.indexSuffix.output xs k := by
+      unfold UpdateOp.output
+      apply List.map_congr_left
+      intro j hj
+      rw [List.mem_range] at hj
+      change (if k ≤ (j : Int) then 0 else cell xs j) =
+        (if k ≤ (j : Int) then (j : Int) else cell xs j)
+      split <;> omega
+    simp [updateOutputs, eq] at distinct
+
+theorem update_minimal (xs : List Int) (k : Int)
+    (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) :
+    3 ≤ xs.length := by
+  have := update_key_bounds xs k separatesAll
+  omega
+
+/-- Every shortest separating input must use the same scalar. -/
+theorem update_shortest_key (xs : List Int) (k : Int) (short : xs.length = 3)
+    (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) :
+    k = 2 := by
+  have := update_key_bounds xs k separatesAll
+  omega
+
 /-- Every selector accepts at least one concrete response to the probe. -/
 theorem all_have_answers :
-    let void := fun ys => (⟨probe, ys, none⟩ : Transform.Sample)
-    let keyed := fun ys n => (⟨probe, ys, some (probeKey,n)⟩ : Transform.Sample)
+    let void := fun ys => (⟨probe, ys, .plain⟩ : Transform.Sample)
+    let keyed := fun ys n => (⟨probe, ys, .boundary probeKey n⟩ : Transform.Sample)
+    let write := fun ys => (⟨probe, ys, .write updateKey⟩ : Transform.Sample)
     let examples := [void [1,2,0,1], void [0,1,1,2], keyed [0,2,2,1] 2, keyed [1,1,2,1] 2,
       keyed [0,1,2,1] 1, keyed [1,0,1,2] 3, keyed [2,1,0,1] 1, keyed [1,2,1,0] 3,
       keyed [0,0,2,1] 1, keyed [1,0,1,1] 3, keyed [2,0,2,1] 1, keyed [1,2,1,1] 3,
       keyed [1,1,0,2] 2, keyed [0,2,1,1] 2, void [1,1,0,2], void [0,2,1,1],
-      void [1,0,2,1], void [1,2,3,4], void [1,0,0,1]]
+      void [1,0,2,1], void [1,2,3,4], void [1,0,0,1],
+      write [0,0,2,1], write [1,0,0,0], write [0,1,2,1], write [1,0,2,3],
+      write [2,2,2,2], write [1,0,0,1], write [0,0,1,0]]
     (Transform.all.zipWith Transform.accepts examples).count true = Transform.all.length := by
   simp only [Transform.all, List.zipWith, Transform.accepts, sorted]
   decide
