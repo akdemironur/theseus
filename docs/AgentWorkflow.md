@@ -76,3 +76,31 @@ exhibits an attaining pair. Dispatch, SIMD, partial coverage and compiled
 machine code are outside this statement. Omit `--op src_over` to run
 the proof check on all twelve. The script creates disposable test locks.
 For an application, keep the reviewed digest separately.
+
+## A regression that disproves a contract
+
+Run [the regression](../tests/terminal/regression.py) from the repository
+against a built or installed CLI.
+
+```sh
+python3 -B tests/terminal/regression.py .lake/build/bin/theseus
+```
+
+The test locks the generated lower-bound statement, changes
+`data[mid] < key` to `data[mid] <= key` in a temporary checkout of
+`search.cpp` and checks for a stale translation. A second target
+identifies the changed expression by comparing the two source receipts.
+Its generated spec must match the original byte for byte before the test
+names that proposition `Expected` and asks Lean to prove `¬ Expected p`.
+This second target has its own lock.
+
+The [proof](../tests/terminal/Regression.lean.in) constructs a call on
+`[2, 2]` at key 2, supplies all the agreed preconditions and checks
+an actual execution of the changed program in the model. The observed
+return is 2. Every run of a correct implementation has to reach the
+return state for 0. Extending the trace by repeating its final state
+gives a run that contradicts that obligation. The test independently
+replays the refutation, restores the original source, checks the old
+lock byte for byte and replays the positive theorem against its digest.
+The fixture supplies the counterexample. A proof timeout or open goal
+alone would leave the question unresolved.
