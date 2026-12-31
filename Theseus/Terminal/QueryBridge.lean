@@ -3,6 +3,28 @@ proof builds the automation's read-only view from the stated memory
 conditions, then projects its segment to all modeled executions. -/
 namespace Theseus.Terminal.QueryBridge
 
+private def claim := "def Claim (p : Program) : Prop :=
+  (∃ xs key, allowed xs key) ∧
+  (∀ xs key, allowed xs key → ∃ m a stack, callReady m a xs key [0, 1, 2] stack []) ∧
+  ∀ (m : Memory) (a : Addr) (xs : List Int) (key : Int)
+      (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
+      allowed xs key → callReady m a xs key order stack vs →
+      let answer : Int := objective xs key
+      (-2147483648 : Int) ≤ answer ∧ answer ≤ 2147483647 ∧
+      ∃ out : Memory, preservesCaller m out ∧
+        Behavior.MustReach p (.live (.invoke i symbol order :: k) stack m)
+          (.live k (.num answer :: vs) out) (fun x y => RollbackTrace.observe x y = [])
+"
+
+/-- Replace only the exact generated final predicate. Keep the definitions,
+    examples and parameter order preceding it byte for byte. -/
+def refutation? (original digest : String) : Option String := do
+  let suffix := claim ++ "\nend App\n"
+  let pre ← original.dropSuffix? suffix
+  return pre.toString ++ (claim.replace "def Claim (" "def Expected (") ++
+    "\n-- Refutation of reviewed query " ++ digest ++
+    "\ndef Claim (p : Program) := ¬ Expected p\n\nend App\n"
+
 /-- `values` lists the modeled arguments in declaration order. -/
 def spec (slots : Nat) (values : String) : String := s!"
 def privateSlots : Nat := {slots}
@@ -27,18 +49,7 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
   m.constantFloor = none ∧ a.block < m.blocks.size ∧ liveInput m a xs ∧
   m.blocks.size + privateSlots ≤ 2^31 ∧ gather order stack = (arguments a xs key, vs)
 
-def Claim (p : Program) : Prop :=
-  (∃ xs key, allowed xs key) ∧
-  (∀ xs key, allowed xs key → ∃ m a stack, callReady m a xs key [0, 1, 2] stack []) ∧
-  ∀ (m : Memory) (a : Addr) (xs : List Int) (key : Int)
-      (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
-      allowed xs key → callReady m a xs key order stack vs →
-      let answer : Int := objective xs key
-      (-2147483648 : Int) ≤ answer ∧ answer ≤ 2147483647 ∧
-      ∃ out : Memory, preservesCaller m out ∧
-        Behavior.MustReach p (.live (.invoke i symbol order :: k) stack m)
-          (.live k (.num answer :: vs) out) (fun x y => RollbackTrace.observe x y = [])
-"
+" ++ claim
 
 def proof : String := "
 theorem ready (xs : List Int) (key : Int) :
