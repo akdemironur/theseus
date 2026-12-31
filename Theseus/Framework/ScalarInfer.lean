@@ -6,6 +6,7 @@ import Theseus.Framework.ScalarSuffix
 import Theseus.Framework.ScalarRunLength
 import Theseus.Framework.ScalarExtrema
 import Theseus.Framework.ScalarSubarray
+import Theseus.Framework.ScalarExcursion
 import Theseus.Framework.ScalarFor
 
 /-! Infer read-only loop annotations from an imported definition and an
@@ -89,6 +90,13 @@ private structure SuffixSum where
   clamped : Bool
   deriving Inhabited
 
+private structure Excursion where
+  id : String
+  rise : Bool
+  deriving Inhabited
+
+private def Excursion.pick (e : Excursion) := if e.rise then "min" else "max"
+
 /-- Only the local slots representing independent coordinates survive in
     the induction state. The returned accumulator can be described by
     applying the postcondition to the consumed elements. A returned guard
@@ -103,6 +111,7 @@ private structure Candidate where
   previous : Option String
   balance : Option String
   subarray : Option SuffixSum
+  excursion : Option Excursion
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -145,7 +154,7 @@ private def Candidate.lastIndex (c : Candidate) : Bool :=
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
   | some (.returns _ signedFallback) => signedFallback
-  | _ => c.subarray.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
+  | _ => c.subarray.isSome || c.excursion.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
 
 /-- A flag starts at zero or one and can only keep its value or
     switch to the other constant. Check the requested prefix law on
@@ -223,6 +232,19 @@ private def subarray? (p : Plan) (fields : List String) : Option SuffixSum := do
   let negative := (a == added || a == .var id) == (op == "<" || op == "<=")
   return ⟨id, if negative == yes then "max" else "min", clamped⟩
 
+/-- The operand order suggests whether to remember the lowest or the
+    highest earlier reading. Every executed subtraction must fit. -/
+private def excursion? (p : Plan) (fields : List String) : Option Excursion := do
+  guard (p.hi == p.len && p.locals.lookup p.result == some (.lit 0))
+  let [id] := fields.erase p.lo | none
+  guard (p.locals.lookup id == some (.var p.arg))
+  let x := Val.op "[]" (.var p.ptr) (.var p.lo)
+  guard (p.paths.any fun q => q.values.lookup id == some x)
+  if p.paths.any (fun q => q.values.lookup p.result == some (.op "-" x (.var id))) then
+    return ⟨id, true⟩
+  guard (p.paths.any fun q => q.values.lookup p.result == some (.op "-" (.var id) x))
+  return ⟨id, false⟩
+
 private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
   let (p, scan, isFor) := input
   let ids := p.locals.map Prod.fst
@@ -235,9 +257,10 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let previous := if fold && streak.isNone then previous? p fields else none
   let balance := if fold && streak.isNone && previous.isNone then balance? p fields else none
   let subarray := if fold then subarray? p fields else none
+  let excursion := if fold && previous.isNone then excursion? p fields else none
   let coords := fields.filter fun id =>
-    ![streak, previous, balance, subarray.map SuffixSum.id].contains (some id)
-  return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray⟩
+    ![streak, previous, balance, subarray.map SuffixSum.id, excursion.map Excursion.id].contains (some id)
+  return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray, excursion⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -275,12 +298,13 @@ private def Candidate.record (c : Candidate) : Bool := Id.run do
 
 private def runningTotal (c : Candidate) (xs i : String) : String := Id.run do
   let fold := "((" ++ xs ++ ".take " ++ i ++ ").foldl "
+  if let some e := c.excursion then return fold ++ e.pick ++ " key)"
   let some s := c.subarray | return fold ++ "(· + ·) key)"
   let raw := fold ++ "(fun a x => " ++ s.pick ++ " 0 a + x) 0)"
   return if s.clamped then "(" ++ s.pick ++ " 0 " ++ raw ++ ")" else raw
 
 private def Candidate.running (c : Candidate) (id : String) : Bool :=
-  c.balance == some id || c.subarray.map SuffixSum.id == some id
+  c.balance == some id || c.subarray.map SuffixSum.id == some id || c.excursion.map Excursion.id == some id
 
 private def previousValue (c : Candidate) (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ (if c.record then ").foldl recordBest key)" else ").getLastD key)")
@@ -358,6 +382,9 @@ private def annotation (c : Candidate) : Except String String := do
 private def value (c : Candidate) : Val → Except String String
   | .lit n => return (if n < 0 then "(" else "(↑") ++ toString n ++ " : Int)"
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
+  | .op "-" a b => do
+    if c.excursion.isSome then return "(" ++ (← value c a) ++ " - " ++ (← value c b) ++ ")"
+    return "(↑" ++ (← number c "c.xs" (.op "-" a b)) ++ " : Int)"
   | .op "+" (.lit 0) (.op "[]" _ i) => do
     unless c.subarray.isSome do throw "expected a restarted sum"
     return "(0 + c.xs[" ++ (← number c "c.xs" i) ++ "])"
@@ -397,6 +424,19 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "  | (rw [Int.min_eq_left (by omega)]; rfl)",
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
       "  | fail \"running record or count disagrees with the path\""]
+  if let some e := c.excursion then
+    let some anchor := q.values.lookup e.id | throw "missing earlier reading"
+    let some best := q.values.lookup c.flow.result | throw "missing best change"
+    let prior := e.pick ++ " " ++ runningTotal c "c.xs" "w" ++ " c.xs[w]"
+    let gap := if e.rise then "c.xs[w] - " ++ prior else prior ++ " - c.xs[w]"
+    return [step,
+      "have nonneg : 0 ≤ objective (c.xs.take w) key := excursionNonneg _",
+      "have saved : max (objective (c.xs.take w) key) (" ++ gap ++ ") = " ++ (← value c best) ++
+        " := by scalar_arith \"ordered difference disagrees with the path\"",
+      "have earlier : " ++ prior ++ " = " ++ (← value c anchor) ++
+        " := by scalar_arith \"prior extremum disagrees with the path\"",
+      "unfold objective at *",
+      "rw [excursionStep _ _ _ _ inRange, foldStep _ _ _ inRange, saved, earlier]", "rfl"]
   if let some s := c.subarray then
     let current := runningTotal c "c.xs" "w"
     let base := if s.clamped then current else s.pick ++ " 0 " ++ current
@@ -548,6 +588,11 @@ private def propagate (c : Candidate) : Except String (List String) := do
         l ++ " + (c.xs.length - " ++ r ++ ") := by",
       "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
       "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.excursion.isSome then
+    lines := lines ++ [
+      "have inputAt := List.getElem?_eq_getElem inRange",
+      "have gapFits := excursionFits c.xs key _ _ domain.2.2 inRange",
+      "unfold Fits at gapFits"]
   else if c.subarray.isSome then
     if c.headFold then lines := lines ++ ["have positive : 1 ≤ w := valid.1"]
     lines := lines ++ [
@@ -686,6 +731,7 @@ private def proof (c : Candidate) : Except String String := do
     else if c.record then "  apply recordBound"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
+    else if c.excursion.isSome then "  exact foldMaxFits _ 0 (by unfold Fits; decide) domain.2.2"
     else if let some ⟨_, pick, _⟩ := c.subarray then
       "  exact " ++ (if pick == "max" then "foldMaxFits" else "foldMinFits") ++
         " _ _ (" ++ subarrayBound ++ ") (fun z hz => domain.2.2 z (List.mem_of_mem_tail hz))"
