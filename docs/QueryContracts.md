@@ -1097,7 +1097,7 @@ picks one winner when intervals tie. The C++ contract returns only a sum.
 
 The loop keeps the best sum ending at the previous position. A maximum
 discards negative suffixes. A minimum discards positive ones. Both
-[restart styles](../tests/terminal/subarray_variants.py) below work for
+restart styles below work for
 a maximum. The first works with either empty policy. The second uses
 zero-initialized sums and permits an empty interval.
 
