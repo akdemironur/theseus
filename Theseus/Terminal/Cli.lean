@@ -9,7 +9,8 @@ namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","match-query","profile","task","session","cancel","audit","playback","help"] ++
+  "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","match-query",
+  "replay-query","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
@@ -21,6 +22,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Accepts --compile-commands, --tu and --entry as for init.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
   theseus pack-query --target NAME --expect-lock DIGEST --out NEW_FILE
+  theseus replay-query --from-query FILE_OR_DIR --expect-lock DIGEST --bundle DIR --expect-bundle-lock DIGEST
+    Check archived model evidence without a checkout. A replayed refutation exits 1.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
@@ -71,27 +74,35 @@ structure Options where
   timeout : Nat := 240
   lock : String := "lock"
   expectedLock : Option String := none
+  bundleLock : Option String := none
   bundle : Option String := none
   repair : Repair.Options := {}
   search : Counterexample.Options := {}
   args : List String := []
 
+private def validDigest (v : String) : Bool :=
+  v.length == 64 && v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
+
 private def parse (op : String) (o : Options) : List String → IO Options
   | [] => pure o
   | "--target" :: v :: xs => parse op {o with target := v} xs
   | "--bundle" :: v :: xs => do
-    unless ["verify","replay","trust"].contains op && !v.isEmpty && !v.startsWith "--" do
-      reject "invalid_input" "Use verify, replay or trust --bundle DIRECTORY"
+    unless ["verify","replay","trust","replay-query"].contains op && !v.isEmpty && !v.startsWith "--" do
+      reject "invalid_input" "Use verify, replay, trust or replay-query --bundle DIRECTORY"
     parse op {o with bundle := some v} xs
   | "--from-query" :: v :: xs => do
-    unless ["start","check-query","match-query"].contains op && !v.isEmpty && !v.startsWith "--" do
+    unless ["start","check-query","match-query","replay-query"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use --from-query FILE_OR_DIR --expect-lock DIGEST"
     parse op {o with fromQuery := some v} xs
   | "--expect-lock" :: v :: xs => do
-    unless ["start","trust","verify","replay","pack-query","counterexample","check-change","check-query","match-query"].contains op && v.length == 64 &&
-        v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
+    unless ["start","trust","verify","replay","pack-query","counterexample","check-change","check-query",
+        "match-query","replay-query"].contains op && validDigest v do
       reject "invalid_input" "Expected --expect-lock followed by a lowercase SHA-256 digest"
     parse op {o with expectedLock := some v} xs
+  | "--expect-bundle-lock" :: v :: xs => do
+    unless op == "replay-query" && validDigest v do
+      reject "invalid_input" "Use replay-query --expect-bundle-lock with a lowercase SHA-256 digest"
+    parse op {o with bundleLock := some v} xs
   | "--detail" :: xs => parse op {o with detail := true} xs
   | "--timeout" :: v :: xs => do
     let some t := v.toNat? | reject "invalid_input" "Use --timeout SECONDS"
@@ -163,7 +174,7 @@ private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
       "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where",
-      "--proof","--proofs","--from-query","--infer-count"] do
+      "--proof","--proofs","--from-query","--infer-count","--expect-bundle-lock"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--proof" && args.contains "--proofs" then reject "invalid_input" "Choose --proof or --proofs"
   let lists := ["--from-examples","--from-boundaries"].filter args.contains
@@ -197,6 +208,13 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "install" then
     let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY [--with-model-laws]"
     return ← install rt dir o.modelLaws
+  if op == "replay-query" then
+    if o.target.isSome then reject "invalid_input" "Archived replay does not select a local target"
+    let some path := o.fromQuery | reject "invalid_input" "Supply --from-query FILE_OR_DIR"
+    let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
+    let some dir := o.bundle | reject "invalid_input" "Supply --bundle DIR"
+    let some approved := o.bundleLock | reject "invalid_input" "Supply --expect-bundle-lock DIGEST"
+    return ← Query.replayQuery rt path digest dir approved o.timeout
   if op == "match-query" then
     if o.target.isSome then reject "invalid_input" "Use --tu to select a local translation unit"
     let some archive := o.fromQuery | reject "invalid_input" "Supply --from-query FILE_OR_DIR"
@@ -292,7 +310,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   let boundary := field r "boundary"
   if !boundary.isNull then
     IO.println s!"Contract {str boundary "profile"}  lock {str r "lock"}"
-    if op == "trust" then
+    if op == "trust" || op == "replay-query" then
       IO.println s!"Model {str boundary "model"}  ({(rows boundary "modules").size} modules)"
       IO.println s!"Outside model {field boundary "outside"}  missing {field boundary "missing"}"
       if !(field r "trust").isNull then

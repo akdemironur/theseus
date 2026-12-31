@@ -160,10 +160,47 @@ To enforce continuity of the same build entry, use `check-change`.
 The [proof and search rules](#check-a-change-in-ci) apply here too.
 Only `verified` passes CI. A `refuted` answer carries a replayed witness
 and C++ regression predicate. The new `lock` identifies the resulting
-proof or refutation. Use [standalone replay](#keep-the-proof-with-a-review)
+proof or refutation. Use [replay-query](#check-archived-evidence-against-a-reviewed-query)
 for an archived bundle. If the outcome is inconclusive, edit the
 [returned proof script](#try-an-agent-proof-in-a-separate-file) and try
 `check-query` again with `--proof FILE`.
+
+### Check archived evidence against a reviewed query
+
+Suppose a teammate sends a proof directory after a build has disappeared.
+With the matching SDK, the original query and two independently approved
+digests, run the following in any directory. Both the package and proof
+must come from trusted sources. Lean elaboration can perform I/O.
+
+```sh
+theseus replay-query --from-query "$QUERY" --expect-lock "$DIGEST" \
+  --bundle evidence/hits --expect-bundle-lock "$BUNDLE_DIGEST" --json
+```
+
+Use the original **query** digest for `DIGEST`. For `BUNDLE_DIGEST`, use
+the **new statement** digest from the reviewed run, returned as `lock`
+by `check-query` or `check-change`, or as `refutationLock` by
+`counterexample`. Keep each approval separately from the files being
+checked. The lock binds the translation and statement. A replacement
+proof must still prove that same statement.
+
+| Result | Exit | Meaning for the archived model |
+| --- | --- | --- |
+| `verified` | 0 | The full reviewed spec is identical and its universal theorem replayed. |
+| `refuted` | 1 | A replayed theorem contradicts this query and establishes the returned witness. |
+| Any other status | Nonzero | No certified outcome. Inspect the error before using the bundle. |
+
+The checker verifies both locks and source receipts. For a refutation it
+reads the four literals from the locked Lean statement and regenerates
+the **entire** negative statement using the original spec and digest.
+It returns `witness` and `regression_cpp` only after independent replay.
+Previous JSON reports and project object files are ignored.
+
+Require `scope: "archived-model"`, `boundary.profile: "semantic"` and
+`trust.replay: "empty-kernel"`. Check `signature` and `translation`
+against the intended build. Replay does not consult a local CMake
+project or establish that any current source matches the archived model.
+Run `check-query` again for current source.
 
 ### Create a persistent local target
 
@@ -861,7 +898,8 @@ are refused. Inspect the five files together.
   to establish the same witness.
 
 The second command retranslates the live C++. After a fix, it should
-report `stale` for the old bundle. To check the archived model on its own,
+report `stale` for the old bundle. Use [replay-query](#check-archived-evidence-against-a-reviewed-query)
+to compare the archived result with the approved query. To check the archived model on its own,
 run the following from the matching installed SDK. Supply an absolute
 bundle path and the saved refutation digest.
 

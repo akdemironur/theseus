@@ -42,6 +42,22 @@ def Claim (p : Program) : Prop :=
 end App
 "
 
+/- Parse only the four generated literals. Accept them only if rebuilding
+   the entire negative theorem gives exactly the archived statement. -/
+def witness? (original digest statement : String) : Option (List Int × Int × Nat × Int) := do
+  let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
+  let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
+  guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
+  let items ← (← input.dropPrefix? "def input : List Int := [").dropSuffix? "]"
+  let xs ← if items.isEmpty then pure [] else (items.toString.splitOn ", ").mapM String.toInt?
+  let key ← (← key.dropPrefix? "def queryKey : Int := ").toString.toInt?
+  let expected ← (← expected.dropPrefix? "def expectedValue : Nat := ").toString.toNat?
+  let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
+  guard (xs.length ≤ 16 && (key :: xs).all (fun n => -2147483648 ≤ n && n ≤ 2147483647))
+  guard (expected ≤ xs.length && observed != (expected : Int))
+  guard (refutation? original digest xs key expected observed == some statement)
+  return (xs, key, expected, observed)
+
 /-- `values` lists the modeled arguments in declaration order. -/
 def spec (slots : Nat) (values : String) : String := s!"
 def privateSlots : Nat := {slots}
