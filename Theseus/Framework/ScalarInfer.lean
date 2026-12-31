@@ -102,6 +102,12 @@ private structure Excursion where
 
 private def Excursion.pick (e : Excursion) := if e.rise then "min" else "max"
 
+private structure Window where
+  total : String
+  /-- When the function returns an index, the best sum is a separate local. -/
+  best : Option String
+  deriving Inhabited
+
 /-- Only the local slots representing independent coordinates survive in
     the induction state. The returned accumulator can be described by
     applying the postcondition to the consumed elements. A returned guard
@@ -117,7 +123,7 @@ private structure Candidate where
   balance : Option String
   subarray : Option SuffixSum
   excursion : Option Excursion
-  window : Option String
+  window : Option Window
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -254,19 +260,29 @@ private def excursion? (p : Plan) (fields : List String) : Option Excursion := d
 /-- A fill path adds the current item. A slide first removes the item
     at distance key. The split, first winner and subsequent comparisons
     still have to establish the requested objective on every path. -/
-private def window? (p : Plan) (fields : List String) : OptionT (Except String) String := do
+private def window? (p : Plan) (fields : List String) : OptionT (Except String) Window := do
   guard (p.hi == p.len && !p.arg.isEmpty && p.locals.lookup p.lo == some (.lit 0))
-  let [id] := fields.erase p.lo | failure
-  guard (p.locals.lookup id == some (.lit 0) && p.locals.lookup p.result == some (.lit 0))
   let input := Val.op "[]" (.var p.ptr) (.var p.lo)
+  let aux := fields.erase p.lo
+  let some id := aux.find? (fun id => p.paths.any fun q =>
+    q.values.lookup id == some (.op "+" (.var id) input)) | failure
+  guard (p.locals.lookup id == some (.lit 0))
+  let best ← match aux.erase id with
+    | [] => do
+      guard (p.locals.lookup p.result == some (.lit 0))
+      pure none
+    | [best] => do
+      guard (p.locals.lookup p.result == some (.lit (-1)) && p.locals.lookup best == some (.lit 0))
+      guard (p.paths.any fun q => q.values.lookup best == q.values.lookup id)
+      pure (some best)
+    | _ => failure
   let old := Val.op "[]" (.var p.ptr) (.op "-" (.var p.lo) (.var p.arg))
   let added := Val.op "+" (.var id) input
-  guard (p.paths.any fun q => q.values.lookup id == some added)
   if p.paths.any (fun q => q.values.lookup id == some (.op "-" added old)) then
     throwThe String "window addition precedes removal. The intermediate sum can overflow even when both windows fit. Check the arithmetic order."
   guard (p.paths.any fun q => q.values.lookup id ==
     some (.op "+" (.op "-" (.var id) old) input))
-  return id
+  return ⟨id, best⟩
 
 private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
   let (p, scan, isFor) := input
@@ -283,7 +299,8 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let excursion := if fold && previous.isNone then excursion? p fields else none
   let window ← if fold then (window? p fields).run else pure none
   let coords := fields.filter fun id =>
-    ![streak, previous, balance, window, subarray.map SuffixSum.id, excursion.map Excursion.id].contains (some id)
+    ![streak, previous, balance, window.map Window.total, window.bind Window.best,
+      subarray.map SuffixSum.id, excursion.map Excursion.id].contains (some id)
   return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray, excursion, window⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
@@ -329,7 +346,11 @@ private def runningTotal (c : Candidate) (xs i : String) : String := Id.run do
   return if s.clamped then "(" ++ s.pick ++ " 0 " ++ raw ++ ")" else raw
 
 private def Candidate.running (c : Candidate) (id : String) : Bool :=
-  c.window == some id || c.balance == some id || c.subarray.map SuffixSum.id == some id || c.excursion.map Excursion.id == some id
+  c.window.map Window.total == some id || c.balance == some id || c.subarray.map SuffixSum.id == some id || c.excursion.map Excursion.id == some id
+
+private def Candidate.windowBest? (c : Candidate) := c.window.bind Window.best
+
+private def bestSum (xs i : String) := "(windowBest (" ++ xs ++ ".take " ++ i ++ ") key.toNat windowPick)"
 
 private def previousValue (c : Candidate) (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ (if c.record then ").foldl recordBest key)" else ").getLastD key)")
@@ -390,6 +411,7 @@ private def annotation (c : Candidate) : Except String String := do
     if id == p.arg then return "key"
     if c.previous == some id then return previousValue c "xs" l
     if c.running id then return runningTotal c "xs" l
+    if c.windowBest? == some id then return bestSum "xs" l
     if c.fold && id == p.result then
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
@@ -424,6 +446,7 @@ private def value (c : Candidate) : Val → Except String String
   | .var id => do
     if id == c.flow.arg then return "key"
     if c.running id then return runningTotal c "c.xs" (← coord c c.flow.lo)
+    if c.windowBest? == some id then return bestSum "c.xs" (← coord c c.flow.lo)
     if c.previous == some id then return previousValue c "c.xs" (← coord c c.flow.lo)
     if c.signed && id == c.flow.result then
       return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
@@ -453,6 +476,28 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "  | (rw [Int.min_eq_left (by omega)]; rfl)",
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
       "  | fail \"running record or count disagrees with the path\""]
+  if let some id := c.windowBest? then
+    let some best := q.values.lookup id | throw "missing best window sum"
+    let some start := q.values.lookup c.flow.result | throw "missing winning window index"
+    return [step,
+      "have saved : windowBest (c.xs.take (w+1)) key.toNat windowPick = " ++ (← value c best) ++ " := by",
+      "  rw [windowPrefixStep _ _ _ (by intro x; simp [windowPick, windowMaximum]) inRange, slide]",
+      "  simp only [windowPick, windowMaximum, ↓reduceIte, Bool.false_eq_true] at *",
+      "  split",
+      "  · have short : (c.xs.take w).length < key.toNat := by simp only [List.length_take]; omega",
+      "    first | (rw [windowShort _ _ _ short] <;> omega) | omega",
+      "  · split <;> scalar_arith \"best window sum disagrees with the path\"",
+      "have winner : objective (c.xs.take (w+1)) key = " ++ (← value c start) ++ " := by",
+      "  simp only [windowObjective]",
+      "  rw [windowIndexPrefixStep _ _ _ _ inRange, slide]",
+      "  simp only [windowPick, windowBetter, windowMaximum, windowLast, decide_eq_true_eq, ↓reduceIte, Bool.false_eq_true] at *",
+      "  split",
+      "  · have short : (c.xs.take w).length < key.toNat := by simp only [List.length_take]; omega",
+      "    first | (rw [windowIndexShort _ _ _ _ short] <;> omega) | omega",
+      "  · split",
+      "    · scalar_arith \"first full window must start at zero\"",
+      "    · split <;> scalar_arith \"winning window index or tie policy disagrees with the path\"",
+      "rw [winner, saved, slide]", "rfl"]
   if c.window.isSome then
     return [step,
       "simp only [objective, windowBest_eq] at *",
@@ -797,9 +842,11 @@ private def proof (c : Candidate) : Except String String := do
     if c.signed then "have bounded : Fits (objective c.xs key) := by"
     else if c.flag then "have bounded : objective c.xs key ≤ 1 := by"
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
-    if c.argIndex then "  rw [argObjective]"
+    if c.windowBest?.isSome then "  rw [windowObjective]"
+    else if c.argIndex then "  rw [argObjective]"
     else if c.record then "  rw [recordObjective]" else "  unfold objective",
-    if c.argIndex then "  apply argIndexBound"
+    if c.windowBest?.isSome then "  exact windowIndexFits _ _ _ _ domain.1"
+    else if c.argIndex then "  apply argIndexBound"
     else if c.record then "  apply recordBound"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
@@ -823,10 +870,15 @@ private def proof (c : Candidate) : Except String String := do
     (if c.headFold then ["have nonempty : 0 < c.xs.length := " ++
       (if c.subarray.isSome then "domain.2.1.1" else "domain.2.1"),
       "have firstRead := List.getElem?_eq_getElem nonempty"] else []) ++ [
-    if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
+    if c.lastIndex || c.windowBest?.isSome then "scalar_sweep" else "cpp_scalar_run",
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.argIndex then ["all_goals try solve | rw [argObjective, argIndexStart]; rfl"]
+     else if c.windowBest?.isSome then
+       ["case locals =>",
+        "  have short : (c.xs.take 0).length < key.toNat := by simp; omega",
+        "  rw [windowObjective, windowIndexShort _ _ _ _ short, windowShort _ _ _ short]",
+        "  simp only [rollingSum, List.take_zero, List.drop_nil, List.sum_nil]; rfl"]
      else if c.window.isSome then
        ["case locals =>",
         "  have initial : objective (c.xs.take 0) key = 0 := by",
