@@ -46,7 +46,7 @@ Review the statement, lock and run
 calls for semantic `trust`, report that the generated proof has a different
 boundary.
 
-For a changed keyed filter or partition, before refreshing the import run
+For any of the eight transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
 On `counterexample`, inspect the return or cell in `witness` and save
 `regression_cpp`. Replay with `verify --target NAME --bundle NEW_DIR --expect-lock REFUTATION_DIGEST`

@@ -13,19 +13,28 @@ private def readExample (line : String) : Option Sample := do
     ("after",← (Json.parse ys).toOption), ("expected",toJson result)]
   (parseSample row).toOption
 
+private def readVoidExample (line : String) : Option Sample := do
+  let "theorem" :: _ :: ":" :: "allowed" :: xs :: "∧" :: ys :: _ := line.splitOn " " | none
+  let after := (ys.dropPrefix "(").toString
+  let row := obj [("xs", ← (Json.parse xs).toOption), ("after", ← (Json.parse after).toOption),
+    ("expected",.null)]
+  (parseSample row).toOption
+
 /-- Re-render with the live layout and slot count. Even a custom suffix,
     different parameter order or new local must not change a reviewed claim. -/
-def reviewed (source : String) (decl : Json) (fn : Func) : IO (Query.CountWhere.Op × List String) := do
-  let invalid := "Expected a generated keyed transform with the same argument layout and slot count."
-  let lines := (source.splitOn "\n").filter (·.startsWith "    objective ")
+def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List String) := do
+  let invalid := "Expected a generated transform with the same argument layout and slot count."
+  let keyed := str decl "result" == "int"
+  let marker := if keyed then "    objective " else "theorem Audit.sample"
+  let lines := (source.splitOn "\n").filter (·.startsWith marker)
   unless lines.length ≤ 32 do reject "unsupported" invalid
-  let some samples := lines.mapM readExample | reject "unsupported" invalid
+  let some samples := lines.mapM (if keyed then readExample else readVoidExample) | reject "unsupported" invalid
   for kind in all do
-    let .keyed op := kind | continue
+    unless keyed == kind.isKeyed do continue
     unless samples.all kind.accepts do continue
     let template ← kind.prepare samples decl fn
     if template.spec == source then
-      return (op, ← IO.ofExcept (template.report.getObjValAs? (List String) "roles"))
+      return (kind, ← IO.ofExcept (template.report.getObjValAs? (List String) "roles"))
   reject "unsupported" invalid
 
 structure Witness where
@@ -34,52 +43,54 @@ structure Witness where
   observed : Int
   index : Option Nat
 
-private def Witness.prediction (w : Witness) (op : Query.CountWhere.Op) : Nat ⊕ List Int :=
-  let p := selects op w.key
-  let kept := w.xs.filter p
-  let n := kept.length
+private def Witness.prediction (w : Witness) (kind : Transform) : Nat ⊕ List Int :=
+  let obs := match kind with
+    | .keyed op => Mutable.Observations.keyed w.xs (selects op w.key) (compacts op)
+    | .reverse => Mutable.Observations.unkeyed w.xs false
+    | .sort012 => Mutable.Observations.unkeyed w.xs true
   match w.index with
-  | none => .inl n
-  | some j =>
-    let values := if compacts op then (kept ++ w.xs.drop n)[j]?.toList
-      else if j < n then kept else w.xs.filter (!p ·)
-    .inr values.eraseDups
+  | none => .inl (obs.boundary.getD 0)
+  | some j => .inr (obs.values j)
 
-def Witness.json (w : Witness) (op : Query.CountWhere.Op) : Json :=
-  let row := [("xs",toJson w.xs), ("key",toJson w.key), ("observed",toJson w.observed)]
-  match w.prediction op with
+def Witness.json (w : Witness) (kind : Transform) : Json :=
+  let key := if kind.isKeyed then [("key",toJson w.key)] else []
+  let row := [("xs",toJson w.xs), ("observed",toJson w.observed)] ++ key
+  match w.prediction kind with
   | .inl n => obj (row ++ [("kind",js "boundary"),("expected",toJson n)])
   | .inr ns => obj (row ++ [("kind",js "cell"),("expected",toJson ns),("index",toJson w.index)])
 
 /-- A single regression predicate for the caller's test runner. Only the
     witnessed projection is asserted. In particular a cell check must
     accept every value on the permitted side of an unordered partition. -/
-def Witness.regression (w : Witness) (op : Query.CountWhere.Op) (roles : List String) : String :=
+def Witness.regression (w : Witness) (kind : Transform) (roles : List String) : String :=
   let types := roles.map fun role => if role == "data" then "int*" else "int"
   let args := roles.map fun role =>
     if role == "data" then "xs" else if role == "length" then toString w.xs.length else toString w.key
   let data := if w.xs.isEmpty then "0" else String.intercalate ", " (w.xs.map toString)
   let call := s!"transform({String.intercalate ", " args})"
-  let check := match w.prediction op with
+  let check := match w.prediction kind with
     | .inl n => s!"return {call} == {n};"
     | .inr values =>
       let cases := values.map fun x => s!"xs[{w.index.getD 0}] == {x}"
       s!"{call};\n    return {String.intercalate " || " cases};"
-  "inline bool theseus_regression(int (*transform)(" ++ String.intercalate ", " types ++ ")) {\n" ++
+  let result := if kind.isKeyed then "int" else "void"
+  "inline bool theseus_regression(" ++ result ++ " (*transform)(" ++ String.intercalate ", " types ++ ")) {\n" ++
     "    int xs[] = {" ++ data ++ "};\n    " ++ check ++ "\n}\n"
 
-def Witness.read? (row : Json) (op : Query.CountWhere.Op) (limit : Nat) (values : List Int) :
+def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List Int) :
     Option Witness := do
   let xs ← (row.getObjValAs? (List Int) "xs").toOption
-  let k ← (row.getObjValAs? Int "key").toOption
+  let k ← if kind.isKeyed then (row.getObjValAs? Int "key").toOption else some 0
   let z ← (row.getObjValAs? Int "observed").toOption
   let index := (row.getObjValAs? Nat "index").toOption
-  guard (xs.length ≤ limit && (k :: xs).all values.contains && !index.any (· ≥ xs.length))
+  guard (xs.length ≤ limit && xs.all values.contains && !index.any (· ≥ xs.length))
+  guard (if kind.isKeyed then values.contains k else index.isSome)
+  guard (kind != .sort012 || xs.all (fun x => 0 ≤ x && x ≤ 2))
   let w : Witness := ⟨xs,k,z,index⟩
-  guard (w.json op == row)
+  guard (w.json kind == row)
   return w
 
-private def Witness.predictProof (w : Witness) (op : Query.CountWhere.Op) : String :=
+private def Witness.keyedProof (w : Witness) (op : Query.CountWhere.Op) : String :=
   let beginProof := "  rintro ys v ⟨n, eq, bound, "
   let p := s!"(fun x : Int => decide ({comparison op s!"({w.key} : Int)"}))"
   let norm := "by simpa only [Each, decide_eq_true_eq, decide_eq_false_iff_not, Int.not_lt, Int.not_le] using parts"
@@ -100,11 +111,11 @@ private def Witness.predictProof (w : Witness) (op : Query.CountWhere.Op) : Stri
 
 /-- Only the exact regenerated spec and typed numeric literals enter these
     sources. Keep both the expected and actual observations in the lock. -/
-def Witness.sources (w : Witness) (op : Query.CountWhere.Op) (source digest : String)
+def Witness.sources (w : Witness) (kind : Transform) (source digest : String)
     (fuel : Nat) : String × String :=
   let xs := (toJson w.xs).compress
   let input := s!"{xs} ({w.key})"
-  let observation := match w.prediction op with
+  let observation := match w.prediction kind with
     | .inl n => s!"v = .num {n}"
     | .inr ns => s!"cell ys {w.index.getD 0} ∈ {(toJson ns).compress}"
   let (atCell, result, extra, contradict, path) := match w.index with
@@ -114,6 +125,11 @@ def Witness.sources (w : Witness) (op : Query.CountWhere.Op) (source digest : St
     have mem := prediction ys v ok len
     rw [seen] at mem
     exact absurd mem (by decide)", ".2.2.2.2.2")
+  let update := if kind == .reverse then "List.reverse" else "arranged"
+  let pre := if kind.isKeyed then "allowed" else "(fun xs _ => allowed xs)"
+  let post := if kind.isKeyed then "" else s!"
+def objective : Mutable.Post := fun xs _ ys v => v = .unit ∧ ys = {update} xs
+"
   let spec := "import Theseus.Framework.DiscoverConcrete\n" ++
     source.replace "def Claim (p : Program)" "def Requested (p : Program)" ++ s!"
 -- Reviewed transform lock {digest}
@@ -121,12 +137,12 @@ namespace App
 open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic
 
 def selected : Definition program := cpp_select% (definition program symbol)
-
+{post}
 def Prediction : Prop :=
   ∀ ys v, objective {input} ys v → ys.length = ({xs} : List Int).length → {observation}
 
 def Evidence : Prop :=
-  Concrete.Disproves{atCell} selected allowed allCells objective {input} {result}
+  Concrete.Disproves{atCell} selected {pre} allCells objective {input} {result}
 
 def Claim (p : Program) : Prop :=
   ¬ Requested p ∧ Prediction ∧ Evidence
@@ -135,14 +151,28 @@ end App
 "
   let plan := "((Flow.discover selected.fn).toOption.getD default)"
   let cellBound := if w.index.isSome then "  · decide\n" else ""
+  let predict := match kind with
+    | .keyed op => w.keyedProof op
+    | .reverse => "  rintro ys v ⟨_, rfl⟩ _\n  decide"
+    | .sort012 =>
+      let sorted := (toJson ((representative kind w.xs 0).after)).compress
+      s!"  rintro ys v ⟨_, rfl⟩ _
+  have sorted : {sorted} = arranged {xs} := arranged_unique (by decide) (by decide)
+  rw [← sorted]
+  decide"
+  let permit := if kind == .sort012 then "simp [allowed, Mutable.Elements]" else "unfold allowed; decide"
+  let useClaim := if kind.isKeyed then "claim" else
+    let same := if kind == .reverse then "List.length_reverse" else "arranged_length xs"
+    s!"Buffer.Contract.relational claim (fun _ _ _ => rfl) (fun xs _ => {same})"
   let proof := s!"import Spec
 import Theseus.Framework.TransformBoundary
+import Theseus.Framework.TransformVoid
 
 namespace App
 open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic
 
 theorem prediction : Prediction := by
-{w.predictProof op}
+{predict}
 
 theorem evidence : Evidence := by
   refine Concrete.checked{atCell} {fuel} {plan} rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_{extra}
@@ -152,7 +182,7 @@ theorem evidence : Evidence := by
     | exact Eval.cast (Eval.var rfl) (by decide) rfl
     | exact Eval.lit
   · unfold Fits; decide
-  · unfold allowed; decide
+  · {permit}
   · decide
   · decide
   · decide
@@ -162,7 +192,7 @@ theorem evidence : Evidence := by
 theorem result : Claim program := by
   refine ⟨?_, prediction, evidence⟩
   intro claim
-  exact evidence{path} ⟨{plan}, rfl, claim⟩
+  exact evidence{path} ⟨{plan}, rfl, {useClaim}⟩
 
 end App
 "

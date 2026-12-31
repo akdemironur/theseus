@@ -1,8 +1,9 @@
 import Imported
 import Theseus.Framework.DiscoverConcrete
+import Theseus.Framework.TransformCheck
 import Lean.Data.Json
 
-/-! Propose a disagreement with a keyed transform. The separate proof
+/-! Propose a disagreement with a mutable transform. The separate proof
     must replay the call and rule out every legal output. -/
 open Lean (Json toJson)
 open Theseus Framework Framework.Buffer.Mutable
@@ -12,36 +13,42 @@ private def selected : Definition App.program :=
 
 private def selects (k x : Int) : Bool := decide (@COMPARISON@)
 private def compact : Bool := @COMPACT@
+private def keyed : Bool := @KEYED@
+private def sort012 : Bool := @SORT@
 
-private def report (reason : String) (tested : Nat) : Json :=
-  Json.mkObj [("reason", toJson reason), ("tested", toJson tested)]
+private def report (reason : String) (tested excluded : Nat) : Json :=
+  Json.mkObj [("reason", toJson reason), ("tested", toJson tested), ("excluded", toJson excluded)]
 
 private def search (limit fuel : Nat) (values : List Int) : Json := Id.run do
   let mut tested := 0
+  let mut excluded := 0
   let mut lists : List (List Int) := [[]]
   for length in [:limit+1] do
     for xs in lists do
-      for k in values do
+      if sort012 && xs.any (fun x => x < 0 || 2 < x) then
+        excluded := excluded + 1
+        continue
+      for k in (if keyed then values else [0]) do
         tested := tested + 1
-        let some observed := Concrete.sample selected xs k fuel
-          | return report "no_observation" tested
-        let kept := xs.filter (selects k)
-        let n := kept.length
-        let candidate := fun fields => (report "candidate" tested).setObjVal! "witness"
-          (Json.mkObj ([("xs", toJson xs), ("key", toJson k)] ++ fields))
-        if observed != (n : Int) then
-          return candidate [("kind", .str "boundary"), ("observed", toJson observed), ("expected", toJson n)]
-        let output := if compact then kept ++ xs.drop n else xs.filter (fun x => !selects k x)
+        let expected := if keyed then Observations.keyed xs (selects k) compact
+          else Observations.unkeyed xs sort012
+        let scalar := if keyed then [("key", toJson k)] else []
+        let candidate := fun fields => (report "candidate" tested excluded).setObjVal! "witness"
+          (Json.mkObj ([("xs", toJson xs)] ++ scalar ++ fields))
+        if let some n := expected.boundary then
+          let some observed := Concrete.sample selected xs k fuel
+            | return report "no_observation" tested excluded
+          if observed != (n : Int) then
+            return candidate [("kind", .str "boundary"), ("observed", toJson observed), ("expected", toJson n)]
         for j in [:length] do
           let some cell := Concrete.sample selected xs k fuel (some j)
-            | return report "no_observation" tested
-          -- A partition may reorder either side, including duplicates.
-          let allowed := if compact then output[j]?.toList else if j < n then kept else output
+            | return report "no_observation" tested excluded
+          let allowed := expected.values j
           unless allowed.contains cell do
             return candidate [("kind", .str "cell"), ("index", toJson j),
-              ("observed", toJson cell), ("expected", toJson allowed.eraseDups)]
+              ("observed", toJson cell), ("expected", toJson allowed)]
     if length < limit then lists := lists.flatMap fun xs => values.map (· :: xs)
-  return report "no_mismatch" tested
+  return report "no_mismatch" tested excluded
 
 def main (argv : List String) : IO Unit := do
   let [limit, fuel, items] := argv | throw (IO.userError "missing transform search bounds")

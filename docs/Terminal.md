@@ -41,7 +41,7 @@ in one pass. The default `theseus spec --json` still offers
 | `theseus generate` | Emit `Imported.lean` (the C++ model), plus starter `Spec.lean` and `Proof.lean` files. |
 | `theseus lock` | Hash and pin the reviewed C++ source and `Spec.lean` so later drift is detected. |
 | `theseus check-change --expect-lock DIGEST` | Prove a reviewed query against a fresh translation or try to refute it. [Run in CTest](QueryContracts.md#run-from-ctest). |
-| `theseus refute-transform --expect-lock DIGEST` | [Check the return and individual cells](#refute-a-changed-filter-or-partition) of a locked in-place filter or partition. |
+| `theseus refute-transform --expect-lock DIGEST` | [Check a return or cell](#refute-a-changed-transformation) against a locked in-place contract. |
 | `theseus counterexample --expect-lock DIGEST` | [Find a failing call](QueryContracts.md#find-a-counterexample-after-a-source-edit) and replay the proof of disagreement. |
 | `theseus session` | Open an interactive JSON-line session to test Lean tactics and probe concrete inputs. |
 | `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
@@ -141,7 +141,7 @@ and pass the reviewed digest to
 The `library` profile replays the project modules with `leanchecker`.
 The semantic `trust` command and query archives require a different profile.
 
-### Refute a changed filter or partition
+### Refute a changed transformation
 
 Keep the digest from the `compact` lock. In the example copy of
 `transform.cpp`, add an `else` branch after the increment of `kept`
@@ -178,6 +178,11 @@ Try a second edit from the original source by changing `!= code` to
 itself is wrong. For a partition the checker accepts any value belonging
 on the observed side. It can miss errors that require counting duplicates
 across several cells. An `inconclusive` search leaves correctness open.
+The same command works for `reverse` and `sort-012`. For instance, lock
+`colors` before changing `values[scan] < 2` to `values[scan] <= 2`.
+Then run `theseus refute-transform --target colors --expect-lock DIGEST --json`
+with that lock. On `[2,1]`, cell 0 holds `2` where the sorted result
+requires `1`. The search checks only inputs in the locked domain.
 See the [search bounds and replay fields](TerminalAPI.md#mutable-counterexamples).
 
 ## Quickstart

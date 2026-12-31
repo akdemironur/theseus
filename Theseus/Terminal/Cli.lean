@@ -83,7 +83,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Both checks can compare up to eight proof files with --proofs JSON_ARRAY.
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus refute-transform --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
-    Check a keyed transform for wrong returns and writes. Use --max-length, --values and --fuel 1..1024.
+    Check a transform for wrong returns and writes. Use --max-length, --values and --fuel 1..1024.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
     check-change and check-query try examples, comparison boundaries and short lists in order if the proof fails.
@@ -345,7 +345,8 @@ private def options (op : String) (args : List String) : IO Options := do
   if args.contains "--target" && ["doctor","install","spec"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
   let auto := ["check-change","check-query"].contains op && !args.contains "--max-length" && !args.contains "--values"
-  let initial : Options := if auto then {search := {inputs := .automatic}} else {}
+  let initial : Options := if auto then {search := {inputs := .automatic}}
+    else if op == "refute-transform" then {search := {values := Transform.probe}} else {}
   parse op initial args
 
 private def Options.intent (o : Options) : IO Selection := do

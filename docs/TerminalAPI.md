@@ -105,16 +105,18 @@ These statements do not support `trust`, `check-change` or query archives.
 
 ### Mutable counterexamples
 
-Run `refute-transform` against a locked, generated filter or partition.
-The six keyed templates support the original or changed body with the
-same build settings, tool installation, argument roles and private slot
-count. A custom statement, proof tasks or a void transform are unsupported.
+Run `refute-transform` against any of the eight generated, locked mutable
+contracts. Use the original or changed body with the same build settings,
+tool installation, argument roles and private slot count. Custom statements
+and proof tasks are unsupported.
 The command checks the locked import, reconstructs the statement including
 its examples and translates the live source. It ignores the working proof.
 
 - `--values` supplies 1 to 16 distinct signed 32-bit integers, default
-  `[0,-1,1]`. They supply both cells and keys. The search checks lengths
-  zero through `--max-length` (default 4, maximum 8) up to 10,000 pairs.
+  `[0,1,2]`. They supply cells and, where present, keys. The search checks
+  lengths zero through `--max-length` (default 4, maximum 8) up to 10,000
+  inputs. The `pairs` count includes each void input once. `sort-012`
+  skips arrays with any other values and reports their count in `excluded`.
   Each return or cell observation has its own `--fuel` (default 512, range
   1 to 1024). No normal observation, no mismatch or a failed proof yields
   `inconclusive` (exit 2). Inspect `reason` and any `failure`.
@@ -123,7 +125,8 @@ its examples and translates the live source. It ignores the working proof.
   `Requested`, the expected observation and the execution witness.
   `witness.kind` is `boundary` for a wrong integer return, or `cell` for
   a wrong value at a zero-based `index`. For a cell, `expected` lists
-  all permitted values. This projection cannot detect all multiset errors.
+  all permitted values. A void call has no `key` and always reports a
+  cell. A single cell cannot expose every multiset error in a partition.
 - Save `regression_cpp` to test that observation in the caller's own
   test harness. `roles` preserves argument order. `operatorChanges` lists
   matched source edits and may be empty. These fields are diagnostic aids.

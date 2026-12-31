@@ -22,7 +22,7 @@ import Theseus.Framework.Discover
 import Theseus.Framework.RegionDiscover
 import Theseus.Framework.TransformBoundary
 import Theseus.Framework.DiscoverConcrete
-import Theseus.Framework.MutableBridge
+import Theseus.Framework.TransformVoid
 import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.UnaryCall
 import Theseus.Framework.Playback

@@ -8,12 +8,15 @@ open Lean System Counterexample
 
 private def probeSource := include_str "TransformProbe.lean.in"
 
-private def discover (p : Project) (op : Query.CountWhere.Op) (opts : Counterexample.Options)
+private def discover (p : Project) (kind : Transform) (opts : Counterexample.Options)
     (fuel timeout : Nat) : IO Json := IO.FS.withTempDir fun work => do
   let b : Build := {rt := p.rt, dir := p.dir, work, tools := "", cache := none, timeout}
   let (b,ok) ← b.compile "Imported" p.code
   unless ok do reject "lean_error" "Failed to compile Imported" [("diagnostics",field b.messages "Imported")]
+  -- The scalar in the model is ignored by the two-argument layout.
+  let op := match kind with | .keyed op => op | _ => Query.CountWhere.Op.eq
   let probe := (probeSource.replace "@COMPARISON@" (comparison op)).replace "@COMPACT@" (toString (compacts op))
+  let probe := (probe.replace "@KEYED@" (toString kind.isKeyed)).replace "@SORT@" (toString (kind == .sort012))
   save (work/"TransformProbe.lean") probe
   let r ← b.run b.rt.lean.toString #["--run","TransformProbe.lean",toString opts.maxLength,
     toString fuel,(toJson opts.values).compress]
@@ -38,32 +41,35 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
   if let some dst := opts.out then requireNew dst
   let fuel := opts.fuel.getD 512
   unless fuel ≤ 1024 do reject "invalid_input" "Use --fuel 1..1024 for a mutable call"
-  let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + opts.values.length^(i+1)) 0
-  if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
   let snap ← p.snapshot
   let (lock,source,_,spec) ← Query.checkedInputs p.rt p.dir digest "Reviewed" (library := true)
   let (live,fn) ← p.reselect
   let settings := fun decl => without (field decl "build") ["dependencies","preprocessedHash"]
   unless field lock "selection" == field (field p.cfg "targets") p.target && settings source == settings live.decl do
     reject "stale" "Selected declaration or build settings changed since the transform was reviewed"
-  let (op,roles) ← reviewed spec live.decl fn
-  let answer ← discover live op opts fuel timeout
+  let (kind,roles) ← reviewed spec live.decl fn
+  let keys := if kind.isKeyed then opts.values.length else 1
+  let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + keys * opts.values.length^i) 0
+  if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 inputs"
+  let answer ← discover live kind opts fuel timeout
   let context := live.summary.mergeObj (obj [("lock",js digest), ("originalTranslation",field lock "translation"),
     ("operatorChanges",.arr (changes source live.decl)), ("roles",toJson roles),
-    ("transform",js (name (.keyed op))), ("tested",field answer "tested"), ("pairs",toJson total),
+    ("transform",js kind.name), ("tested",field answer "tested"),
+    ("excluded",field answer "excluded"), ("pairs",toJson total),
     ("values",toJson opts.values), ("maxLength",toJson opts.maxLength), ("fuel",toJson fuel)])
   let result ← try
     if str answer "reason" != "candidate" then pure (inconclusive (str answer "reason"))
     else
-      let some w := Witness.read? (field answer "witness") op opts.maxLength opts.values
+      let some w := Witness.read? (field answer "witness") kind opts.maxLength opts.values
         | reject "rejected" "Unexpected observation or input outside search bounds"
-      let (negative,proof) := w.sources op spec digest fuel
+      let (negative,proof) := w.sources kind spec digest fuel
       let certificate ← certify live negative proof dir timeout
-      let row := w.json op
+      let row := w.json kind
       let label := if let some j := w.index then s!"cell {j}" else "return"
-      let msg := s!"On {w.xs} with key {w.key}, the model produced {w.observed} at {label}. Expected {field row "expected"}."
+      let key := if kind.isKeyed then s!" with key {w.key}" else ""
+      let msg := s!"On {w.xs}{key}, the model produced {w.observed} at {label}. Expected {field row "expected"}."
       pure (certificate.mergeObj (status "counterexample" [("witness",row),
-        ("regression_cpp",js (w.regression op roles)), ("message",js msg)]))
+        ("regression_cpp",js (w.regression kind roles)), ("message",js msg)]))
   catch e => unconfirmed e
   unless (← live.snapshot) == snap && live.sameConfig (← read live.configPath) &&
       (← Database.evidence live.entry) == field live.decl "build" do
