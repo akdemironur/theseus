@@ -175,4 +175,69 @@ theorem excursionNonneg (zs : List Int) : 0 ≤ zs.foldl max 0 := by
   · exact Int.le_refl 0
   · intros; omega
 
+private theorem seriesCons (op : Int → Int → Int) (seed x : Int) (ds : List Int) :
+    ((x :: ds).scanl op seed).tail = op seed x :: (ds.scanl op (op seed x)).tail := by
+  cases ds <;> simp [List.scanl_cons]
+
+/-- The current balance minus its running extremum equals the suffix sum
+    after the restart decision. The winning interval may also be empty.
+    These two equalities synchronize the scans at every step. -/
+private theorem excursionFromChanges (pick gap best : Int → Int → Int) (value : Int → Int)
+    (step : ∀ balance record suffix peak x : Int,
+      balance - record = best 0 suffix → best 0 peak = peak →
+      let next := balance + x
+      let limit := pick record next
+      let raw := best 0 suffix + x
+      next - limit = best 0 raw ∧ best 0 (best peak raw) = best peak raw ∧
+      max (value peak) (gap next limit) = value (best peak raw))
+    (ds : List Int) (balance record suffix peak : Int)
+    (difference : balance - record = best 0 suffix) (initial : best 0 peak = peak) :
+    (List.zipWith gap (ds.scanl (· + ·) balance).tail
+      ((ds.scanl (· + ·) balance).tail.scanl pick record).tail).foldl max (value peak) =
+    value ((ds.scanl (fun acc x => best 0 acc + x) suffix).tail.foldl best peak) := by
+  induction ds generalizing balance record suffix peak with
+  | nil => rfl
+  | cons x ds ih =>
+    obtain ⟨diff, keep, move⟩ := step balance record suffix peak x difference initial
+    rw [seriesCons, seriesCons, List.zipWith_cons_cons, List.foldl_cons,
+      seriesCons, List.foldl_cons, move]
+    exact ih _ _ _ _ diff keep
+
+/-- The largest rise in cumulative balances is the largest contiguous
+    sum of changes, independently of the opening balance. -/
+theorem riseFromChanges (ds : List Int) (key : Int) :
+    (List.zipWith (fun x low => x - low) (ds.scanl (· + ·) key).tail
+      ((ds.scanl (· + ·) key).tail.scanl min key).tail).foldl max 0 =
+    (ds.scanl (fun acc x => max 0 acc + x) 0).tail.foldl max 0 :=
+  excursionFromChanges min (fun x low => x - low) max id
+    (by intros; dsimp; omega) ds key key 0 0 (by omega) (by decide)
+
+/-- The largest drop is the magnitude of the most negative contiguous
+    sum, with the empty interval contributing zero. -/
+theorem dropFromChanges (ds : List Int) (key : Int) :
+    (List.zipWith (fun x high => high - x) (ds.scanl (· + ·) key).tail
+      ((ds.scanl (· + ·) key).tail.scanl max key).tail).foldl max 0 =
+    -((ds.scanl (fun acc x => min 0 acc + x) 0).tail.foldl min 0) :=
+  excursionFromChanges max (fun x high => high - x) min (fun z => -z)
+    (by intros; omega) ds key key 0 0 (by omega) (by decide)
+
+/-- Consecutive differences followed by a scan recover the readings,
+    even if a difference would overflow in machine arithmetic. -/
+theorem readingsFromChanges (xs : List Int) (key : Int) :
+    (List.zipWith (· - ·) xs (key :: xs)).scanl (· + ·) key = key :: xs := by
+  induction xs generalizing key with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.zipWith_cons_cons, List.scanl_cons, show key + (x - key) = x by omega, ih]
+
+/-- Moving the origin preserves every consecutive change. -/
+theorem changes_translate (xs : List Int) (key offset : Int) :
+    List.zipWith (· - ·) (xs.map (· + offset)) ((key + offset) :: xs.map (· + offset)) =
+      List.zipWith (· - ·) xs (key :: xs) := by
+  induction xs generalizing key with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.map_cons, List.zipWith_cons_cons, List.zipWith_cons_cons,
+      show x + offset - (key + offset) = x - key by omega, ih]
+
 end Theseus.Framework.Buffer.Scalar
