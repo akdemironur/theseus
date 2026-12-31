@@ -32,14 +32,20 @@ choose the contract from intent. The eight names are `count-equal`,
 `count-ne`, `count-lt`, `count-le`, `count-gt`, `count-ge`, `lower-bound`
 and `upper-bound`. The two searches require sorted input. A conjunction
 such as `--count-where '[[">=",0],["<=","key"]]'` counts an inclusive range.
+For unsorted data, pass the same comparisons with `--find-where` for
+the first matching index or `--since-last-where` for the number of
+trailing misses. Both return the length when no element matches.
+`--last-end-where` returns one past the last hit or zero on a miss.
 
 When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the
 input. Try `theseus spec --examples cases.json --json`. For an unknown
 count predicate, add `--infer-count '[0,42]'` with the relevant constants.
-Answer distinguishing questions from the requirement. A unique filter
+Use `--infer-scan '[0,42]'` instead to infer the operation as well.
+Include mixed pairs in both orders. First index and trailing misses
+agree on every singleton. Answer questions from the requirement. A unique filter
 is unique within the proposed grammar. Check its meaning before using
-the returned arguments. For count filters, `coverage.accepted` is a
+the returned arguments. For explicit filters, `coverage.accepted` is a
 zero-based index into `suggestedExamples`. Zero selects the first row.
 A null index means the probe did not find a passing example.
 

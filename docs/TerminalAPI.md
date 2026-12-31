@@ -80,6 +80,13 @@ strings, and `question.answers[].remaining` counts each answer's group.
 For a unique result, review `countWhere` before passing `arguments` to
 `start`. No import or theorem is produced by inference.
 
+[`spec --infer-scan '[0]'`](QueryContracts.md#infer-both-the-operation-and-the-filter)
+uses the same literals and grammar across counts, first hits, trailing
+misses and last endpoints. Each entry in `scans` carries a `name` and
+a JSON string `filter`. A unique result provides `arguments` for review.
+For ambiguity, inspect `question` and each answer's `remaining`.
+For `inconsistent`, inspect the failing `index` and `possibleResults`.
+
 With [`--count-where`](QueryContracts.md#count-elements-matching-a-predicate),
 `spec` checks an explicit conjunction and returns `decision: explicit`
 and the Lean `objective`. Pass the same comparisons to `start` or

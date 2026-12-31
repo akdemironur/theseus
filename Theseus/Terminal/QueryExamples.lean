@@ -84,50 +84,73 @@ private def checkFilter (scan : Scan) (clauses : List CountWhere.Clause) (sample
         [("index",toJson i), ("expected",toJson row.expected),
          ("predictions",.arr #[obj [("name",js scan.name),("result",toJson predicted)]])]
 
-private def filterQuestion (values : List Int) (options : List (List CountWhere.Clause)) : Json := Id.run do
-  let size := options.length
-  let mut best := size
+private structure Hypothesis where
+  scan : Scan
+  clauses : List CountWhere.Clause
+
+private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) :=
+  CountWhere.answer h.scan h.clauses xs key
+
+/-- Compare hypotheses on signed boundary values. Trying both orders of
+    a mixed pair distinguishes searches that agree on every singleton.
+    The first question wins a tie, so prefer shorter inputs. -/
+private def filterQuestion (values : List Int) (options : List Hypothesis) (joint : Bool) : Json := Id.run do
+  let mut best := options.length
   let mut result := Json.null
   let edges := CountWhere.probes (values.map fun x => ⟨.eq, .literal x⟩)
-  for (x,key) in edges do
-    let yes := options.countP fun cs => CountWhere.count cs [x] key == 1
-    let no := size - yes
-    let worst := max no yes
+  let singles := edges.map fun (x,k) => ([x],k)
+  let pairs := if !joint then [] else edges.flatMap fun (x,k) =>
+    let others := ([k, k-1, k+1, x-1, x+1, 0, -2147483648, 2147483647] ++ values).eraseDups
+    let ys := others.filter fun y => y != x && -2147483648 ≤ y && y ≤ 2147483647
+    ys.flatMap fun y => [([x,y],k), ([y,x],k)]
+  for (xs,key) in singles ++ pairs do
+    let results := options.map (·.predict xs key)
+    let groups := (List.range (xs.length+1)).map fun n => (n,results.count n)
+    let worst := groups.foldl (fun m g => max m g.2) 0
     if worst ≥ best then continue
-    let answers := [obj [("expected",toJson 0),("remaining",toJson no)],
-                    obj [("expected",toJson 1),("remaining",toJson yes)]]
-    result := obj [("xs",toJson [x]),("key",toJson key),("answers",toJson answers),
+    let answers := groups.filterMap fun (n,size) =>
+      if size == 0 then none else some (obj [("expected",toJson n),("remaining",toJson size)])
+    result := obj [("xs",toJson xs),("key",toJson key),("answers",toJson answers),
                    ("maxRemaining",toJson worst)]
     best := worst
+    if best == 1 then break
   return result
 
-/-- Infer a candidate within an author-selected family. Only the explicit
-    --count-where path can subsequently turn it into a statement. -/
-def inferCount (text : String) (file : Option String) : IO Json := do
+/-- Inference never authorizes a statement. Return explicit arguments for
+    review even when only one combination of operation and filter remains. -/
+def inferFilters (text : String) (file : Option String) (joint : Bool) : IO Json := do
   let values ← match CountWhere.literals text with
     | .ok xs => pure xs
     | .error message => reject "invalid_input" message
   let samples ← readSamples file
-  let all := CountWhere.hypotheses values
+  let filters := CountWhere.hypotheses values
+  let modes := if joint then scans else [.count]
+  let all := modes.flatMap fun scan => filters.map (Hypothesis.mk scan)
   let mut left := all
   for (row,i) in samples.zipIdx do
-    let predictRow := fun cs => CountWhere.count cs row.xs row.key
-    let rest := left.filter fun cs => some (predictRow cs) == row.expected
+    let predictRow := fun (h : Hypothesis) => h.predict row.xs row.key
+    let rest := left.filter fun h => some (predictRow h) == row.expected
     if rest.isEmpty then
-      reject "inconsistent" s!"Example {i} rules out the remaining count filters. Check the examples or widen the family."
-        [("index",toJson i),("expected",toJson row.expected),("possibleCounts",toJson (left.map predictRow).eraseDups)]
+      let field := if joint then "possibleResults" else "possibleCounts"
+      reject "inconsistent" s!"Example {i} rules out every remaining candidate. Check the examples or widen the family."
+        [("index",toJson i),("expected",toJson row.expected),(field,toJson (left.map predictRow).eraseDups)]
     left := rest
+  let candidates := if joint then
+      ("scans",toJson (left.map fun h =>
+        obj [("name",js h.scan.name), ("filter",js (CountWhere.encode h.clauses))]))
+    else ("filters",toJson (left.map fun h => CountWhere.encode h.clauses))
   let base := status "suggestions" [("examples",toJson samples.length), ("literals",toJson values),
-    ("considered",toJson all.length),("filters",toJson (left.map CountWhere.encode))]
+    ("considered",toJson all.length),candidates]
   if let [chosen] := left then
-    let encoded := CountWhere.encode chosen
-    let args := ["--count-where",encoded] ++ file.toList.flatMap (fun f => ["--examples",f])
-    return (base.mergeObj (CountWhere.review chosen)).mergeObj (obj [
-      ("decision",js "unique"),("countWhere",js encoded),("arguments",toJson args),
-      ("objective",js (CountWhere.objective chosen)),
-      ("next",js "One filter remains in the requested family. Review it before using the arguments with start --preview.")])
-  let q := filterQuestion values left
-  let next := if q.isNull then "No separating probe found. Review the remaining filters explicitly."
+    let encoded := CountWhere.encode chosen.clauses
+    let args := [chosen.scan.flag,encoded] ++ file.toList.flatMap (fun f => ["--examples",f])
+    let extra := if joint then [] else [("countWhere",js encoded)]
+    return (base.mergeObj (CountWhere.review chosen.clauses chosen.scan)).mergeObj (obj (extra ++ [
+      ("decision",js "unique"),("arguments",toJson args),
+      ("objective",js (CountWhere.objective chosen.clauses chosen.scan)),
+      ("next",js "One candidate remains in the requested family. Review it before using the arguments with start --preview.")]))
+  let q := filterQuestion values left joint
+  let next := if q.isNull then "No separating probe found. Review the remaining candidates explicitly."
     else "Answer from the requirement and rerun with the updated examples."
   return base.mergeObj (obj [("decision",js "ambiguous"),("question",q),("next",js next)])
 

@@ -113,7 +113,7 @@ private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
     constants or choose the desired predicate. -/
 def literals (text : String) : Except String (List Int) := do
   let .ok xs := Json.parse text >>= Lean.fromJson? (α := List Int)
-    | throw "Use --infer-count with a JSON array of integer literals"
+    | throw "Use a JSON array of signed integer literals"
   unless xs.length ≤ 4 && xs.Nodup && xs.all inRange do
     throw "Supply at most four distinct signed 32-bit integer literals"
   return xs

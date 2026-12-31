@@ -366,6 +366,38 @@ Review the generated statement before [locking and replaying](#start-with-an-exi
 The default eight-way interview stays separate. Pass one explicit
 predicate flag to `start` or `generate`, including when using examples.
 
+## Infer both the operation and the filter
+
+For example, save these three calls as `age.json`. Each answer is
+the number of events since the latest valid reading.
+
+```json
+[
+  {"xs":[-1,0], "key":1, "expected":0},
+  {"xs":[1,-1], "key":1, "expected":1},
+  {"xs":[1,-1], "key":0, "expected":2}
+]
+```
+
+```sh
+theseus spec --infer-scan '[0]' --examples age.json --json
+```
+
+Among 312 combinations of an operation and a filter, only
+`--since-last-where '[[">=",0],["<=","key"]]'` remains. Inspect the
+returned `objective` and `suggestedExamples`. For example, verify that
+two invalid readings after a valid one should return 2. Pass the
+returned `arguments` as separate arguments to `start --preview` for
+the selected C++ function after review.
+
+If several candidates fit, `scans` lists them. The CLI asks about
+singletons and mixed pairs at comparison boundaries, choosing the
+question that minimizes the largest remaining group among the inputs
+tried. Answer from the requirement and rerun. A null question means
+these probes cannot separate the remaining candidates. Equivalent
+spellings of a predicate stay separate. No C++ is inspected during
+this interview.
+
 ## Infer a count filter from requirements
 
 Suppose the requirement is to count valid sensor readings up to the

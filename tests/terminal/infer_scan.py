@@ -1,0 +1,115 @@
+"""Cross-check the scan interview without a project, source or compiler."""
+from collections import Counter
+from itertools import combinations
+import json
+import operator
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+NAMES = ("count-where", "find-where", "since-last-where", "last-end-where")
+OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
+       "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+RANGE = '[[">=",0],["<=","key"]]'
+
+
+def candidates(values):
+    terms = [(op, rhs) for rhs in [*values, "key"] for op in OPS]
+    return [(name, clauses) for name in NAMES for n in (1, 2) for clauses in combinations(terms, n)]
+
+
+def predict(scan, xs, key):
+    name, clauses = scan
+    hits = [i for i, x in enumerate(xs)
+            if all(OPS[op](x, key if rhs == "key" else rhs) for op, rhs in clauses)]
+    end = hits[-1] + 1 if hits else 0
+    return {"count-where": len(hits), "find-where": hits[0] if hits else len(xs),
+            "since-last-where": len(xs) - end, "last-end-where": end}[name]
+
+
+def exercise(root, exe):
+    cases = root / "examples.json"
+
+    def cli(*args, expect="suggestions"):
+        run = subprocess.run([exe, "spec", *args, "--json"], cwd=root, text=True,
+                             capture_output=True, timeout=60)
+        assert run.stdout, (args, run.stderr)
+        data = json.loads(run.stdout)
+        assert (run.returncode, data["status"]) == (int(expect != "suggestions"), expect), (
+            args, str(data)[:1500])
+        return data
+
+    def interview(values, rows=()):
+        args = ["--infer-scan", json.dumps(values)]
+        if rows:
+            cases.write_text(json.dumps([dict(xs=xs, key=k, expected=n) for xs, k, n in rows]))
+            args += ["--examples", cases.name]
+        options = candidates(values)
+        total = len(options)
+        for i, (xs, key, expected) in enumerate(rows):
+            results = [predict(scan, xs, key) for scan in options]
+            options = [s for s, value in zip(options, results) if value == expected]
+            if not options:
+                error = cli(*args, expect="inconsistent")
+                assert error["index"] == i and error["expected"] == expected
+                assert sorted(error["possibleResults"]) == sorted(set(results))
+                return error
+        data = cli(*args)
+        assert data["considered"] == total and len(data["scans"]) == len(options)
+        assert {(s["name"], s["filter"]) for s in data["scans"]} == {
+            (name, json.dumps(clauses, separators=(",", ":"))) for name, clauses in options}
+        if len(options) == 1:
+            assert data["decision"] == "unique"
+            assert data["arguments"] == ["--" + options[0][0], data["scans"][0]["filter"], *args[2:]]
+            explicit = cli(*data["arguments"])
+            assert explicit["decision"] == "explicit" and explicit["objective"] == data["objective"]
+        else:
+            assert data["decision"] == "ambiguous" and "arguments" not in data
+            q = data["question"]
+            if q:
+                assert all(-2**31 <= x < 2**31 for x in [*q["xs"], q["key"]])
+                groups = Counter(predict(s, q["xs"], q["key"]) for s in options)
+                assert len(groups) > 1 and q["maxRemaining"] == max(groups.values())
+                assert sorted((g["expected"], g["remaining"]) for g in q["answers"]) == sorted(groups.items())
+        return data
+
+    for bad in ["[0,0]", "[2147483648]", "[0,1,2,3,4]", '["key"]']:
+        cli("--infer-scan", bad, expect="invalid_input")
+    for flag, value in [("--infer-count", "[]"), ("--infer-scan", "[]"), ("--find-where", RANGE)]:
+        cli("--infer-scan", "[0]", flag, value, expect="invalid_input")
+    initial = interview([-2**31, -1, 1, 2**31 - 1])
+    assert initial["considered"] == 1860 and initial["question"]
+    interview([-2**31, 2**31 - 1], [([-2**31, 2**31 - 1], 2**31 - 1, 1)])
+    for impossible in (None, 3):
+        interview([0], [([], 0, 0), ([-2**31, 2**31 - 1], 0, impossible)])
+
+    # These three calls suffice for any of the four scans over 0 <= x <= key.
+    calls = [([-1, 0], 1, (1, 1, 0, 2)), ([1, -1], 1, (1, 0, 1, 1)),
+             ([1, -1], 0, (0, 2, 2, 0))]
+    for i, name in enumerate(NAMES):
+        result = interview([0, 42], [(xs, k, answers[i]) for xs, k, answers in calls])
+        assert result["scans"] == [dict(name=name, filter=RANGE)]
+
+    # Singletons pin the filter but cannot distinguish first from since-last,
+    # or count from last-end. Answer the CLI's separating pair in both ways.
+    for invert in (False, True):
+        rows = [([x], k, int((0 <= x <= k) != invert))
+                for x, k in [(-1, 1), (0, 0), (0, -1), (1, 1), (0, 1)]]
+        q = interview([0], rows)["question"]
+        assert len(q["xs"]) == 2 and q["maxRemaining"] == 1
+        for answer in q["answers"]:
+            refined = interview([0], [*rows, (q["xs"], q["key"], answer["expected"])])
+            assert refined["decision"] == "unique"
+
+    # Equivalent spellings of equality remain distinct even after fixing the scan.
+    tied = interview([], [([-1], 0, 0), ([0], 0, 1), ([1], 0, 0), ([0, 1], 0, 1), ([1, 0], 0, 1)])
+    assert tied["decision"] == "ambiguous" and tied["question"] is None
+    assert {s["name"] for s in tied["scans"]} == {"count-where"}
+    assert set(root.iterdir()) == {cases}
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as root:
+        exercise(Path(root).resolve(), Path(sys.argv[1]).resolve(strict=True))

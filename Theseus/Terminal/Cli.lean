@@ -17,6 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--examples FILE]             narrow query contracts before import
+    Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
     Use the same comparisons with --find-where (first index), --since-last-where (trailing misses)
@@ -65,7 +66,7 @@ structure Options where
   query : Option String := none
   contract : Option Query.Operation := none
   examples : Option String := none
-  inferCount : Option String := none
+  inference : Option (String × Bool) := none
   fromQuery : Option FilePath := none
   packFile : Option FilePath := none
   preview : Bool := false
@@ -127,7 +128,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with contract := some (.named (← Query.parse v))} xs
   | "--infer-count" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-count '[0]' before choosing --count-where"
-    parse op {o with inferCount := some v} xs
+    parse op {o with inference := some (v,false)} xs
+  | "--infer-scan" :: v :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-scan '[0]' before choosing a scan"
+    parse op {o with inference := some (v,true)} xs
   | "--examples" :: v :: xs => do
     unless ["spec","start","generate"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use spec, start or generate --examples FILE"
@@ -193,7 +197,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  let contracts := args.filter fun a => ["--infer-count","--contract"].contains a ||
+  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--contract"].contains a ||
     Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
@@ -211,7 +215,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
     return ← Query.diffQuery a b
   if op == "spec" then
-    if let some values := o.inferCount then return ← Query.inferCount values o.examples
+    if let some (values,joint) := o.inference then return ← Query.inferFilters values o.examples joint
     return ← Query.suggest o.examples o.contract
   let rt ← runtime
   if op == "doctor" then
@@ -349,6 +353,10 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if op == "spec" && !(field r "filters").isNull then
     IO.println s!"{(rows r "filters").size} of {num r "considered"} count filters remain."
     if !(str r "countWhere").isEmpty then IO.println s!"--count-where '{str r "countWhere"}'"
+  if op == "spec" && !(field r "scans").isNull then
+    IO.println s!"{(rows r "scans").size} of {num r "considered"} scans remain."
+    if let #[chosen] := rows r "scans" then
+      IO.println s!"--{str chosen "name"} '{str chosen "filter"}'"
   if op == "spec" && str r "decision" == "explicit" then
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
       IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"

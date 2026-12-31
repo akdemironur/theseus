@@ -92,6 +92,7 @@ jobs:
           python3 -B tests/terminal/shrink.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/count_where.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/infer_count.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/infer_scan.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/search.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/boundaries.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/boundary_search.py "$RUNNER_TEMP/sdk/bin/theseus"
