@@ -282,4 +282,52 @@ theorem recordStep_iff (xs : List Int) (key : Int) (combine : Int → Int → In
   rw [recordStep xs key combine hit h, ← earlier]
   split <;> simp [*]
 
+/-- One more transaction adds exactly one balance to the scan. -/
+theorem balanceStep (xs : List Int) (key : Int) (combine : Int → Int → Int)
+    {i : Nat} (inside : i < xs.length) :
+    ((xs.take (i+1)).scanl (· + ·) key).foldl combine key =
+      combine (((xs.take i).scanl (· + ·) key).foldl combine key)
+        (((xs.take i).foldl (· + ·) key) + xs[i]) := by
+  rw [List.take_succ_eq_append_getElem inside, List.scanl_append, List.foldl_append]
+  rfl
+
+private theorem balanceHead (xs : List Int) (key : Int) :
+    (xs.scanl (· + ·) key).headD 0 = key := by
+  cases xs <;> simp [List.scanl_cons]
+
+theorem balanceMinFits (xs : List Int) (key : Int)
+    (safe : ∀ z ∈ xs.scanl (· + ·) key, Fits z) :
+    Fits ((xs.scanl (· + ·) key).foldl min key) := by
+  simpa only [balanceHead] using headMinFits _ (by simp) safe
+
+theorem balanceMaxFits (xs : List Int) (key : Int)
+    (safe : ∀ z ∈ xs.scanl (· + ·) key, Fits z) :
+    Fits ((xs.scanl (· + ·) key).foldl max key) := by
+  simpa only [balanceHead] using headMaxFits _ (by simp) safe
+
+/-- The opening balance is the value at prefix zero, even on an empty batch. -/
+private theorem balancePrefix (xs : List Int) (key best : Int) (R : Int → Int → Prop)
+    (spec : best ∈ xs.scanl (· + ·) key ∧ ∀ x ∈ xs.scanl (· + ·) key, R best x) :
+    (∃ i ≤ xs.length, best = (xs.take i).foldl (· + ·) key) ∧
+      ∀ j ≤ xs.length, R best ((xs.take j).foldl (· + ·) key) := by
+  obtain ⟨i, hi, eq⟩ := List.getElem_of_mem spec.1
+  rw [List.getElem_scanl] at eq
+  refine ⟨⟨i, by simpa [Nat.lt_succ_iff] using hi, eq.symm⟩, ?_⟩
+  intro j hj
+  apply spec.2
+  apply List.mem_of_getElem? (i := j)
+  rw [List.getElem?_scanl, ite_eq_left hj]
+
+theorem balanceMin_spec (xs : List Int) (key : Int) :
+    (∃ i ≤ xs.length, (xs.scanl (· + ·) key).foldl min key = (xs.take i).foldl (· + ·) key) ∧
+    ∀ j ≤ xs.length, (xs.scanl (· + ·) key).foldl min key ≤ (xs.take j).foldl (· + ·) key := by
+  apply balancePrefix xs key _ (· ≤ ·)
+  simpa only [balanceHead] using headMin_spec (xs.scanl (· + ·) key) (by simp)
+
+theorem balanceMax_spec (xs : List Int) (key : Int) :
+    (∃ i ≤ xs.length, (xs.scanl (· + ·) key).foldl max key = (xs.take i).foldl (· + ·) key) ∧
+    ∀ j ≤ xs.length, (xs.take j).foldl (· + ·) key ≤ (xs.scanl (· + ·) key).foldl max key := by
+  apply balancePrefix xs key _ (· ≥ ·)
+  simpa only [balanceHead] using headMax_spec (xs.scanl (· + ·) key) (by simp)
+
 end Theseus.Framework.Buffer.Scalar
