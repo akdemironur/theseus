@@ -123,15 +123,11 @@ def controls(folder, record, code, key, answer):
 def check_adapter(folder, record):
     # Check the frozen symbolic Entry separately from both native callers.
     lean(folder, record, "Adapter", (FIX / "RangeOpen.lean").read_text())
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- Coverage follows")]
     report = """import Adapter
-import Lean
-import Theseus.Logic
-open Lean Theseus Theseus.Logic
-""" + traversal + """
+import Theseus.ClientAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
-run_cmd Lean.Elab.Command.liftCoreM do
+private def checkAdapter : CoreM Unit := do
   clientBoundary [`Adapter]
   audit "frozen symbolic entry" [``checks.openClient]
     [``Library.Reverse.Client.caller,`Theseus.Library.Reverse.Client.Script,
@@ -140,6 +136,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Framework.Buffer.Caller.ClientPlan.call,``Framework.Buffer.Caller.ClientPlan.finish,
      ``Framework.Buffer.Caller.ClientPlan.guard,``Framework.Buffer.Caller.cleanup,
      ``Applications.Range.fromSpec,``Indexed.slice.split,``Indexed.slice.join]
+
+run_cmd Lean.Elab.Command.liftCoreM checkAdapter
 
 namespace checks
 #print axioms openClient
@@ -162,18 +160,14 @@ end Campaign
 """
     screen(source)
     lean(folder, record, "Linked", source)
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- Coverage follows")]
     requirements = ("[``Framework.Buffer.Caller.Pointer.first]" if static else
                     "[``Framework.Buffer.Caller.ClientPlan.bind,``Framework.Buffer.Caller.ClientPlan.guard]")
     if direct:
         requirements = "[``Framework.Buffer.Caller.Pointer.literal]"
-    report = """import Linked
+    report = f"""import Linked
 import Witness
-import Lean
-import Theseus.Logic
-open Lean Theseus Theseus.Logic
-""" + traversal + f"""
+import Theseus.ClientAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header

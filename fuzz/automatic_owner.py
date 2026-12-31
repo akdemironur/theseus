@@ -157,8 +157,6 @@ end Campaign
 
 
 def audit(library, answer, implementation, extra_rules=()):
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     op = ", ``Framework.Automatic.Observation.silent, ``Framework.Automatic.computeAdd" if implementation else ""
     body = f", ``Applications.Credit.{implementation}" if implementation else ""
     if isinstance(library, IntList):
@@ -177,8 +175,8 @@ def audit(library, answer, implementation, extra_rules=()):
     required += "".join(f", ``Framework.Automatic.{rule}" for rule in extra_rules)
     report = f"""import Link
 import Witness
-import Lean
-open Lean Theseus Theseus.Logic
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 namespace Campaign
 example : VerifiedMain program (· = {answer}) (fun _ => False) := verified
 example : OutcomeOf program (.normal {answer}) := witness
@@ -221,9 +219,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
 #print axioms disposal
 end Campaign
 """
-    # The existing audit traversal itself prints "unexpected axiom" on failure.
     screen(report)
-    return report.replace("namespace Campaign", traversal + "\nnamespace Campaign", 1)
+    return report
 
 
 def exercise(work, kind, point, case, variant, *, unmerged=False):

@@ -50,6 +50,8 @@ def exercise(app, exe):
         print(args[0], data["status"], flush=True)
         assert data["status"] == status, (run.stderr, str(data)[:1800])
         assert (run.returncode != 0) == (status in {"stale", "rejected", "invalid_input"})
+        if run.returncode:
+            assert "trust" not in data and "replayed" not in data
         return data
 
     def standalone(digest, failure=None, *, review=False):
@@ -58,6 +60,7 @@ def exercise(app, exe):
                              cwd="core", capture_output=True, text=True, timeout=360)
         if failure:
             assert run.returncode != 0 and failure in run.stderr, (run.stdout, run.stderr)
+            assert not run.stdout.strip(), run.stdout
         else:
             assert run.returncode == 0, (run.stdout, run.stderr)
             data = json.loads(run.stdout)
@@ -67,8 +70,9 @@ def exercise(app, exe):
             else:
                 assert data["replay"] == "empty-kernel"
 
-    cpp = app / "demo.cpp"
-    cpp.write_text("int demo() { return 17; }\n")
+    cpp, header = app / "demo.cpp", app / "demo.hpp"
+    header.write_text("int value() { return 17; }\n")
+    cpp.write_text('#include "demo.hpp"\nint demo() { return value(); }\nint demo(int x) { return x; }\n')
     compiler = shutil.which("clang++-22") or shutil.which("clang++")
     (app / "compile_commands.json").write_text(json.dumps([dict(
         directory=str(app), file=str(cpp), arguments=[compiler, "-std=c++20", "-c", str(cpp)])]))
@@ -114,10 +118,25 @@ def exercise(app, exe):
         assert other["lock"] == expected and other["trust"]["proof"] == report["proof"]
     standalone(expected)
     original = lock.read_text()
+    # Check both translation inputs and an actual sibling overload against
+    # the same approved digest, without refreshing the generated program.
+    for source, old, new in [(header, "17", "18"), (cpp, "return value()", "return 19")]:
+        text = source.read_text()
+        source.write_text(text.replace(old, new))
+        cli("trust", "--expect-lock", expected, status="stale")
+        source.write_text(text)
+    overload = cli("inspect", "--function", "demo(int)", "--target", "demo", status="selected")
+    cli("trust", "--expect-lock", expected, status="stale")
+    plain = subprocess.run([exe, "trust", "--expect-lock", expected], cwd=app, text=True,
+                           capture_output=True, timeout=360)
+    assert plain.returncode and plain.stdout.startswith("stale "), (plain.stdout, plain.stderr)
+    assert "verified" not in plain.stdout and "replay passed" not in plain.stdout
+    cli("inspect", "--function", "demo()", "--target", "demo", status="selected")
+    assert lock.read_text() == original
     # Even a matching digest cannot make the selected declaration disagree
     # with the symbol in the compiled translation.
     wrong = json.loads(original)
-    wrong["selection"]["key"] = "other"
+    wrong["selection"]["key"] = overload["key"]
     raw = json.dumps(wrong, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     lock.write_text(raw)
     standalone(sha256(raw.encode()).hexdigest(), "Imported symbol differs", review=True)
@@ -127,7 +146,8 @@ def exercise(app, exe):
     cli("replay", status="stale")
     standalone(expected, "differs from the supplied digest")
     lock.write_text(original)
-    spec.write_text(SPEC + "\n-- revised contract\n")
+    spec.write_text(SPEC.replace("observe x y = []", "observe x y ≠ []"))
+    cli("trust", "--expect-lock", expected, status="stale")
     cli("lock", "--update-source", status="stale")
     standalone(expected, "Spec.lean differs")
     standalone(expected, "Spec.lean differs", review=True)
@@ -137,9 +157,12 @@ axiom hidden : App.Claim App.program
 theorem App.result : App.Claim App.program := hidden
 """)
     standalone(expected, "Unapproved assumption hidden")
-    cli("trust", status="rejected")
+    bad = cli("trust", "--expect-lock", expected, status="rejected")
+    assert "unapproved assumption hidden" in str(bad["diagnostics"])
     proof.write_text("import Spec\ntheorem App.result : True := trivial\n")
     standalone(expected, "Expected App.result")
+    bad = cli("trust", "--expect-lock", expected, status="rejected")
+    assert "App.result" in str(bad["diagnostics"])
     spec.write_text(LIBRARY)
     proof.write_text(PROOF.replace("  intro", "  refine ⟨.mk .refl, ?_⟩\n  intro"))
     cli("replay", status="stale")
@@ -170,8 +193,31 @@ def Claim (p : Program) : Prop :=
     Step p .fixed (.live (.invoke i symbol [] :: k) vs m) (invoke p i symbol [] k vs m)
 end App
 """)
-    fixed = cli("lock", "--revision", status="locked")["boundary"]
-    assert fixed["profile"] == "library" and fixed["missing"] == ["Theseus.Policy.all"]
+    fixed = cli("lock", "--revision", status="locked")
+    assert fixed["boundary"]["profile"] == "library"
+    assert fixed["boundary"]["missing"] == ["Theseus.Policy.all"]
+    proof.write_text("""import Spec
+theorem App.result : App.Claim App.program := by
+  intro i k vs m
+  exact Theseus.Step.invoke rfl
+""")
+    bad = cli("trust", "--expect-lock", fixed["lock"], status="rejected")
+    assert bad["boundary"] == fixed["boundary"]
+    standalone(fixed["lock"], "does not meet the semantic boundary")
+
+    # Compose a real task and import it, then prove the original claim
+    # independently. Imports alone cannot satisfy a locked proof dependency.
+    spec.write_text(SPEC + "\ndef App.Direct : Prop := Theseus.isVirtual App.symbol = false\n")
+    (case / "tasks.json").write_text(json.dumps({
+        "version": 1, "tasks": {"Direct": {"needs": [], "site": "demo.cpp:2"}}}))
+    (case / "TaskDirect.lean").write_text("import Spec\ntheorem Answers.Direct : App.Direct := rfl\n")
+    task = cli("lock", "--revision", status="locked")
+    assert task["boundary"]["profile"] == "semantic"
+    cli("task", "compose", status="composed")
+    proof.write_text(PROOF.replace("import Spec", "import Tasks"))
+    bad = cli("trust", "--expect-lock", task["lock"], status="rejected")
+    assert "missing required dependency Answers.Direct" in str(bad["diagnostics"])
+    standalone(task["lock"], "Missing task dependency Answers.Direct")
 
 
 if __name__ == "__main__":

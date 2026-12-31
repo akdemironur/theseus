@@ -35,7 +35,7 @@ can require different evaluation orders.
 ## Derive the answers from C++
 
 Use a reference function already in the target's imported call graph. In
-[the three-pixel filter](../examples/order/README.md), direct application of
+[the three-pixel filter](https://github.com/akdemironur/theseus/tree/master/examples/order), direct application of
 the original `blur` defines the intended answer. The caller reads each value
 through a shared cursor. The same function is eligible for replacement
 inside the caller. The proof keeps the reference in the original program.

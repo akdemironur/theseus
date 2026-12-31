@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from tempfile import mkdtemp
 
-from source_views import ROOT, setup, translate, lean, run, write, digest, check_axioms
+from source_views import setup, translate, lean, run, write, digest, check_axioms
 from proof_campaign import draws, stream, Case, execute, BINARY, checked
 
 
@@ -223,13 +223,10 @@ end Campaign
 
 
 def audit():
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     return """import Link
 import Witness
-import Lean
-open Lean Theseus Theseus.Logic Theseus.Framework
-""" + traversal + """
+import Theseus.ProofAudit
+open Lean Theseus Theseus.Logic Theseus.Framework Theseus.ProofAudit
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let h := (← getEnv).header

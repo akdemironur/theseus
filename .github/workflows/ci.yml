@@ -13,21 +13,21 @@ concurrency:
   group: sdk-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  LEAN_NUM_THREADS: 2
+
 jobs:
-  sdk:
+  core:
     runs-on: ubuntu-26.04
-    timeout-minutes: 180
-    env:
-      LEAN_NUM_THREADS: 2
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
-      - name: Check the logic and CLI source manifest
-        run: sha256sum -c --quiet docs/LogicVersion.sha256
-
-      - name: Install the toolchain
+      - &toolchain
+        name: Install the toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-22 cmake ninja-build elan zstd unzip jq
@@ -35,18 +35,37 @@ jobs:
           lean --version
           clang++-22 --version
 
-      - name: Build the model without the SDK or third-party packages
-        working-directory: core
+      - &model
+        name: Build the model without SDK or third-party imports
         run: |
-          lake build
-          lake env lean --run ../scripts/Trust.lean --model
-          git diff --exit-code -- lake-manifest.json
+          (cd core && lake build)
+          python3 -B tests/boundary.py core
+          git diff --exit-code -- lean-toolchain core/lake-manifest.json
 
-      - name: Build the SDK
+  default:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *toolchain
+      - name: Check the logic and CLI source manifest
+        run: sha256sum -c --quiet docs/LogicVersion.sha256
+
+      - &build
+        name: Build only default roots
         run: |
           lake build
           git diff --exit-code -- lean-toolchain lake-manifest.json
-          .lake/build/bin/theseus install "$RUNNER_TEMP/sdk"
+
+      - name: Inventory clean SDK and CLI imports before adding test dependencies
+        run: |
+          python3 -B tests/boundary.py default
+          lake env lean -DwarningAsError=true tests/Behavior.lean
+
+      - name: Exercise supported translations and diagnostic refusals
+        run: |
+          lake build Theseus.RunTrace
+          CLANGXX=clang++-22 lake env lean --run tests/frontend.lean
 
       - name: Check N4861 clauses, imports, integral rules and argument orders
         run: PATH="/usr/lib/llvm-22/bin:$PATH" CLANGXX=clang++-22 python3 -B scripts/clauses.py --test
@@ -59,6 +78,20 @@ jobs:
           lake env lean --run tests/terminal/Database.lean
           SOURCE_DATE_EPOCH=1700000000 lake env lean --run tests/terminal/Database.lean
           lake env lean --run tests/terminal/Selection.lean
+
+  installed:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    steps:
+      - *checkout
+      - *toolchain
+      - *model
+      - *build
+      - name: Check installed sources, objects and independent search proofs
+        run: |
+          .lake/build/bin/theseus install "$RUNNER_TEMP/sdk"
+          python3 -B tests/boundary.py installed "$RUNNER_TEMP/sdk"
+          python3 -B tests/terminal/search_locks.py "$RUNNER_TEMP/sdk"
 
       - name: Exercise the installed CLI with a restricted PATH
         run: bash tests/terminal/installed.sh "$RUNNER_TEMP/sdk"
@@ -205,3 +238,12 @@ jobs:
           python3 tests/terminal/tasks.py "$sdk"
           python3 tests/terminal/audit.py "$sdk"
           PATH="$sdk/bin:$PATH" bash "$sdk/examples/terminal/playback/check.sh"
+
+  research:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - *toolchain
+      - name: Build the full Theseus target and run deterministic regressions
+        run: PATH="/usr/lib/llvm-22/bin:$PATH" CLANGXX=clang++-22 bash scripts/check.sh

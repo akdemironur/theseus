@@ -40,7 +40,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Applications.Seek.Session,`Theseus.Applications.Seek.Traversal,
     `Theseus.Library.Search.Model,`Theseus.Library.Search.Public,`Theseus.Library.Search.RangeLayout,
     `Theseus.Library.Search.Syntax,`Theseus.Library.Search.Library,`Theseus.Library.Search.Cost,
-    `Theseus.Library.Search.Window,`Theseus.Library.Search.CursorState]
+    `Theseus.Library.Search.Window,`Theseus.Library.Search.CursorState,`Theseus.Library.Search.Bindings]
   let physical := [`Theseus.Applications.ChainAccess,`Theseus.Library.IntList.Library,
     `Theseus.Library.IntList.Public,`Theseus.Library.IntList.Model,`Theseus.Library.IntList.Action,
     `Theseus.Library.IntList.Automatic,`Theseus.Library.IntList.Contract,`Theseus.Library.IntList.Layout,

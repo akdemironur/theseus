@@ -474,7 +474,8 @@ private def simulationClaims : List Name :=
 -- out of positive proofs, and check the execution evidence separately.
 private def concreteClients : List Name :=
   [`Theseus.Framework.CallRefutation, `Theseus.Framework.CallObservation,
-   `Theseus.Framework.DiscoverConcrete, `Theseus.Framework.Playback]
+   `Theseus.Framework.DiscoverConcrete, `Theseus.Framework.CountObservation,
+   `Theseus.Framework.Playback]
 
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
@@ -2193,6 +2194,10 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
   audit "All executions" [``To.sound] (bounded ++ executions)
     [``Segment.sound, ``Behavior.MustReach, ``Behavior.exists_run, ``Step] isolated
+  audit "Single-call count refutation" [``Framework.Buffer.Mutable.Concrete.checkedCount]
+    (bounded.erase ``Theseus.run)
+    [``Theseus.run_sound, ``Reaches, ``Framework.Buffer.Mutable.Concrete.consequenceCount,
+     ``Framework.Buffer.Mutable.Concrete.count_steps]
   for mod in header.moduleNames, data in header.moduleData do
     if shared.contains mod && !data.constants.isEmpty then
       let roots := (data.constants.toList.map (·.name)).filter (!simulationClaims.contains ·)

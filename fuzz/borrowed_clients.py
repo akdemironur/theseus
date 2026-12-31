@@ -70,17 +70,13 @@ theorem witness : OutcomeOf program (.normal {answer}) :=
   Library.Execution.witness 1400 (by decide +kernel)
 end Campaign
 """
-    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- Coverage follows")]
     extra = ("[``Framework.Borrowed.Effect.output,``Framework.Borrowed.Effect.pass,"
              "``Framework.Borrowed.Effect.equal,``Framework.Borrowed.Apart.both,"
              "``Framework.Borrowed.Finish.data]" if interleaved else "[]")
-    audit = """import Linked
+    audit = f"""import Linked
 import Witness
-import Lean
-import Theseus.Logic
-open Lean Theseus Theseus.Logic
-""" + traversal + f"""
+import Theseus.ClientAudit
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 run_cmd Lean.Elab.Command.liftCoreM do
   let mods := (← getEnv).header.moduleNames.toList
   let disallowed := mods.filter fun m =>
@@ -121,7 +117,7 @@ theorem wrong : ¬ VerifiedMain program (· = {answer + 1}) (fun _ => False) := 
 #print axioms wrong
 end Campaign
 """
-    screen(audit.replace(traversal, ""))
+    screen(audit)
     return linked, witness, audit
 
 

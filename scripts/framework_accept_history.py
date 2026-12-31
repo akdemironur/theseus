@@ -284,12 +284,15 @@ def diagnostics(folder, report):
 
 def replay_groups(folder, case, groups, src, skip=()):
     key = case["id"]
-    info = {"attempt": {"groups": {key: groups}}, "traversal": traversal(src)}
+    info = {"attempt": {"groups": {key: groups}}}
     same(sorted(p.name for p in (folder / key).iterdir()), sorted(set(groups) - set(skip)),
          f"{key} module inventory")
     jobs = {}
     for mod, group in groups.items():
         if mod not in skip:
+            # Only successful proof inputs have an archived Inspect.lean to reproduce.
+            if group["input"] and group["role"] != "control" and "traversal" not in info:
+                info["traversal"] = traversal(src)
             row = E.unit(folder / key / mod, mod, group, case, info, [], None)
             exit_codes(row["stages"], row)
             jobs[mod] = row

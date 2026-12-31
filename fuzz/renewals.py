@@ -117,15 +117,12 @@ end Campaign
 
 
 def audit():
-    checks = (ROOT / 'tests/LogicDependencies.lean').read_text()
-    traversal = checks[checks.index('private def dependencies'):checks.index('/-- A public tactic')]
     return """import Body
 import Repair
 import Witness
-import Lean
+import Theseus.ProofAudit
 
-open Lean Theseus Theseus.Logic
-""" + traversal + """
+open Lean Theseus Theseus.Logic Theseus.ProofAudit
 run_cmd Lean.Elab.Command.liftCoreM do
   let env ← getEnv
   let banned := [`Theseus.Library,`Theseus.Applications,`Theseus.Trial,`Theseus.Logic.Witnesses,

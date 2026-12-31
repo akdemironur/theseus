@@ -42,7 +42,8 @@ inline int untouched(int extra) { return extra; }
 
 def overlay(folder, project, docs):
     """Shadow only the selected library and its proof modules. Omit prior proofs."""
-    allowed = set(("Model Public RangeLayout Syntax Layout Cost Window CursorState Contract "
+    allowed = set(("Model Public RangeLayout Syntax Layout Cost Window CursorState Bindings Contract "
+                   "CursorSlots PointerSlots OperatorCall "
                    "Cleanup Aggregate RangeInit RangeOwnership RangeStorage RangeExit ClientSyntax ClientStorage").split())
 
     def mount(stem):

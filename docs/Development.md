@@ -71,33 +71,49 @@ project and its C++ dependencies are not part of this checkout.
 
 ## Check the semantic boundary
 
-After building the SDK, run these tests from the checkout.
+Start in a clean checkout. The default inventory checks the two public
+roots before extra tests or research targets populate the build directory.
 
 ```bash
-(cd core && lake build && lake env lean --run ../scripts/Trust.lean --model)
+(cd core && lake build)
+python3 -B tests/boundary.py core
+lake build
+python3 -B tests/boundary.py default
 lake env lean -DwarningAsError=true tests/Behavior.lean
-lake env lean -DwarningAsError=true tests/LedgerCall.lean
-python3 tests/terminal/trust.py "$sdk/bin/theseus"
+sdk=$(mktemp -d)/sdk
+.lake/build/bin/theseus install "$sdk"
+python3 -B tests/boundary.py installed "$sdk"
+python3 -B tests/terminal/search_locks.py "$sdk"
+python3 -B tests/terminal/trust.py "$sdk/bin/theseus"
 ```
 
-The behavior test checks the segment bridge, early faults and transition
-observations. The ledger test checks that only direct calls can run the
-`memcpy` builtin, that declared functions take precedence and that copies
-preserve the caller's scope while writing memory. The Python test reviews a
-statement before the proof exists, then checks the same lock in the SDK and
-build tree. It tests rejections for a changed symbol, replaced digest, changed
-spec, hidden axiom, unrelated theorem, indirect logic dependency and fixed-only claim.
-It also checks that importing the scalar scheduler leaves the claim semantic
-while using its enumeration in the claim selects the library profile.
+The first check pins the sorted SHA-256 inventory of the model sources,
+standalone package files, toolchain and independent checker. Review any
+change to those inputs separately from routine manifest updates. The
+installed check compares the model digest with the standalone build on
+the same toolchain and checks the installed objects against `Theseus.SDK`.
 
-After a full `lake build theseus Theseus`, run both dependency audits.
+The search test pins the translated body, symbol and spec for `lower_bound`
+and `count_equal`. The full lock includes local build paths and compiler
+evidence. The CLI and a separate Lean process replay the same full digest
+for each build. The test locks are regression evidence. For user projects
+obtain the approved digest from the reviewer.
+
+`tests/Behavior.lean` checks the segment bridge, early faults and transition
+observations. The trust regression rejects stale inputs, a sibling overload,
+a changed statement, an extra axiom, a missing task dependency, a fixed-only
+policy and an unrelated theorem. It also checks that importing the scalar
+scheduler leaves the claim semantic while using it selects the library profile.
+
+After a full `lake build theseus Theseus`, run both dependency audits and the ledger regression.
 
 ```bash
 lake env lean tests/LogicDependencies.lean
 lake env lean tests/LifetimeDependencies.lean
+lake env lean -DwarningAsError=true tests/LedgerCall.lean
 ```
 
-Both use [ProofAudit](../Theseus/ProofAudit.lean) to follow types, opaque
+The two audits use [ProofAudit](../Theseus/ProofAudit.lean) to follow types, opaque
 bodies and constructors and check the axiom policy. The logic audit also
 checks import boundaries and the proof of `To.sound`. The installed replay
 checker runs independently of these development tests.
