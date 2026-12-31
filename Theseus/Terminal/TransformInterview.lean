@@ -47,6 +47,25 @@ def representative (kind : Transform) (xs : List Int) (k : Int) : Sample :=
     let right := if compacts mode then xs.drop left.length else xs.filter (!p ·)
     ⟨xs,left ++ right,.boundary k left.length⟩
 
+/-- Compact, deterministic calls covering each contract's domain edges.
+    They depend only on the requested operation. In particular, partition
+    results below are examples, never a requirement on the order. -/
+def boundarySamples (kind : Transform) : List Sample :=
+  let lo : Int := -2147483648
+  let hi : Int := 2147483647
+  let cases : List (List Int × Int) := match kind with
+    | .sort012 => [[],[0],[1],[2],[2,1],[2,0,2,1]].map (·,0)
+    | .reverse | .mapped _ => [[],[0],[-1],[lo,hi],[1,0,1],[hi,-1,0,lo]].map (·,0)
+    | .update .zeroPrefix | .update .indexPrefix | .update .zeroSuffix | .update .indexSuffix =>
+      [([],0),([7],0),([7],1)] ++ [-1,0,1,2,3,4,lo,hi].map ([7,8,9],·)
+    | .update _ | .keyed .. =>
+      [([],0),([-1],0),([0],0),([1],0),([0,0],0),([1,0,-1,0],0),
+       ([lo,hi],lo),([hi,lo],hi),([lo,0,hi],-1)]
+  cases.map fun (xs,k) => kind.representative xs k
+
+def boundaryExamples (kind : Transform) : List Json :=
+  kind.boundarySamples.map Sample.json
+
 private def questionKey : Transform → Int
   | .update _ => updateKey
   | _ => probeKey
@@ -142,7 +161,7 @@ def suggest (kind : Option Transform) (file : Option String) : IO Json := do
   return status "suggestions" (a.fields ++ chosen.metadata ++ [
     ("name",js chosen.name), ("decision",js (if kind.isSome then "explicit" else "unique")),
     ("domain",js chosen.domain), ("objective",js chosen.description), ("arguments",toJson args),
-    ("suggestedExamples",toJson chosen.suggestedExamples),
+    ("suggestedExamples",toJson chosen.suggestedExamples), ("boundaryExamples",toJson chosen.boundaryExamples),
     ("next",js s!"Review --transform {chosen.name} with start --preview and the same examples.")])
 
 def resolve (kind : Option Transform) (file : Option String) : IO Selection := do

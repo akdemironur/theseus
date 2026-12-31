@@ -60,6 +60,19 @@ def exercise(root, exe):
                 assert entry["modifies"] == spec["modifies"]
             if keyed:
                 assert entry["keyRole"] == spec["keyRole"], name
+        if mutable:
+            edges = entry["boundaryExamples"]
+            assert edges == spec["boundaryExamples"] and 1 <= len(edges) <= 32, name
+            assert len({(tuple(row["xs"]), row.get("key")) for row in edges}) == len(edges)
+            assert any(not row["xs"] for row in edges) and any(len(row["xs"]) == 1 for row in edges)
+            if name == "sort-012":
+                assert all(set(row["xs"]) <= {0, 1, 2} for row in edges)
+            else:
+                values = {x for row in edges for x in row["xs"] + [row.get("key")]}
+                assert {-2**31, 2**31 - 1} <= values
+            cases.write_text(json.dumps(edges))
+            match = cli("spec", "--infer-transform", "--examples", cases.name)
+            assert match["examples"] == len(edges) and match["candidates"] == [name], name
     assert list(root.iterdir()) == [cases]
     print(len(contracts), "catalog contracts selected explicitly and by example")
 

@@ -253,6 +253,14 @@ shows how to catch the lost zero by counting occurrences after a single call.
 Its witness is `{"kind":"multiplicity","xs":[1,0],"key":0,"value":1,"observed":2,"expected":1}`.
 The generated C++ predicate accepts every ordering with the required count.
 
+To test edge cases without choosing a search alphabet, inspect
+`theseus spec --transform index-prefix --json` and run
+`theseus refute-transform --target stamp --expect-lock DIGEST --from-boundaries --json`
+on a locked `index-prefix` target named `stamp`. With limit 1, a function
+that writes zero everywhere in the prefix agrees with the requirement.
+The built-in case `[7,8,9]` with limit 2 exposes the mistake at index 1.
+Find that input in `boundaryExamples` at `origin.boundary`.
+
 For void operations the witness names a cell. With a scalar argument,
 `region` distinguishes a changed protected cell (`preserved`) from an
 incorrect result in the selected region (`updated`). For example,

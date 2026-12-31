@@ -67,6 +67,8 @@ For any of the 28 transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
 If the reviewed statement contains examples, add `--from-examples` to
 check those exact inputs. Use `origin.sample` to identify the row.
+For an independent search try `--from-boundaries` alone. Use
+`origin.boundary` to look up the input in the contract's `boundaryExamples`.
 On `counterexample`, inspect `witness.kind` and save `regression_cpp`. A
 `multiplicity` witness counts `value` in the partition after one call.
 `cell` lists every permitted value at `index`. For a scalar void call,

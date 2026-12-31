@@ -54,6 +54,16 @@ values on return. The [mutation test](../tests/terminal/refute_update.py)
 changes an index bound, a value inside the region, and a comparison
 that determines which readings are protected.
 
+This distinction matters when porting a specification. The
+[Dafny reference](https://dafny.org/v4.5.0/DafnyRef/DafnyRef#sec-modifies-clause)
+describes restrictions on individual writes. The
+[ACSL manual](https://www.frama-c.com/download/acsl.pdf#page=26)
+explains frame conditions in terms of values at return. In Theseus
+the [automation](../Theseus/Framework/MutableInfer.lean) asks for
+`Within` on each store. The generated public claim uses `outside` for
+the final contents. A rejected self-assignment alone gives no evidence
+of a wrong final value.
+
 ## Which writes can a caller disprove?
 
 A bad return or an impossible value at one index gives a short,

@@ -86,6 +86,18 @@ def exercise(root, exe):
     assert inside["witness"] == {"kind": "cell", "xs": [3, 3], "key": 3,
                                  "index": 1, "expected": [1], "observed": 0}
 
+    # The directed search finds a different failing input without
+    # borrowing a key or value from the reviewed row or the edited body.
+    directed = refute("--from-boundaries")
+    examples = cli("spec", "--transform", "index-prefix", expect="suggestions")["boundaryExamples"]
+    assert directed["search"] == "boundaries" and directed["pairs"] == len(examples) == 11
+    assert directed["origin"] == {"boundary": directed["tested"] - 1}
+    original = examples[directed["origin"]["boundary"]]
+    assert directed["region"] == "updated" and "values" not in directed
+    assert original == dict(xs=[7, 8, 9], key=2, after=[0, 1, 9], expected=None)
+    assert directed["witness"] == {"kind": "cell", "xs": original["xs"], "key": original["key"],
+                                   "index": 1, "expected": [1], "observed": 0}
+
     # This time the protected region depends on input values, and the
     # scalar comes last. A reversed comparison lowers a value above the floor.
     source.write_text(baseline)

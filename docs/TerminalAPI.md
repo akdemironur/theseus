@@ -161,6 +161,14 @@ its examples and translates the live source. It ignores the working proof.
   rows in `pairs` and, for a confirmed witness, the zero-based row number
   in `origin.sample`. This mode requires at least one reviewed example
   and cannot be combined with `--values` or `--max-length`.
+- `--from-boundaries` tests the ordered `boundaryExamples` listed by
+  `catalog` and `spec --transform NAME`. It works without locked examples.
+  Arrays and keys come from the reviewed contract type. The expected
+  output is checked against the full relation, including all legal partition
+  orderings. The response includes `search: "boundaries"`, the number
+  of inputs in `pairs` and, for a confirmed witness, the zero-based row
+  in `origin.boundary`. Use this mode separately from `--from-examples`,
+  `--values` and `--max-length`.
 - In the default `bounded` search, `--values` supplies 1 to 16 distinct
   signed 32-bit integers. Defaults are `[-1,0,1]` for `rectify` and
   `[0,1,2]` otherwise. They supply cells and, where present, keys. The search checks
@@ -168,7 +176,7 @@ its examples and translates the live source. It ignores the working proof.
   inputs. The `pairs` count includes each array once without a key
   and once per scalar value with a key. `sort-012`
   skips arrays with any other values and reports their count in `excluded`.
-- Both modes inspect a single returned buffer per input.
+- All three modes inspect a single returned buffer per input.
   Each proposed observation must fit within `--fuel` including the call
   (default 512, range 1 to 1024). A count needs another `5 * length + 3`
   steps after the call. No normal observation, no mismatch or a failed proof yields

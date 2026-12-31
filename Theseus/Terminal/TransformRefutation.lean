@@ -48,20 +48,22 @@ def Sample.input (s : Sample) : List Int × Int := (s.xs, s.result.key?.getD 0)
 inductive SearchScope where
   | bounded (limit : Nat) (values : List Int)
   | examples (samples : List Sample)
+  | boundaries (samples : List Sample)
 
 def SearchScope.size (scope : SearchScope) (kind : Transform) : Nat :=
   match scope with
-  | .examples samples => samples.length
+  | .examples samples | .boundaries samples => samples.length
   | .bounded limit values =>
     let keys := if kind.isKeyed then values.length else 1
     (List.range (limit+1)).foldl (fun n i => n + keys * values.length^i) 0
 
 def SearchScope.fields : SearchScope → List (String × Json)
   | .examples _ => [("search",js "examples")]
+  | .boundaries _ => [("search",js "boundaries")]
   | .bounded limit values => [("search",js "bounded"),("values",toJson values),("maxLength",toJson limit)]
 
 def SearchScope.args : SearchScope → String × Json
-  | .examples samples => ("examples",toJson (samples.map Sample.input))
+  | .examples samples | .boundaries samples => ("examples",toJson (samples.map Sample.input))
   | .bounded limit values => (toString limit,toJson values)
 
 inductive Prediction where
@@ -148,7 +150,7 @@ def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List I
   decode? row kind fun xs k =>
     xs.length ≤ limit && xs.all values.contains && (!kind.isKeyed || values.contains k)
 
-/-- Bind a proposal to its complete reviewed input at the recorded position.
+/-- Bind a proposal to its complete input at the recorded position.
     Checking only membership in the union of all sample values would allow
     a new input assembled from unrelated rows. -/
 def SearchScope.witness? (scope : SearchScope) (kind : Transform) (answer : Json) :
@@ -158,11 +160,12 @@ def SearchScope.witness? (scope : SearchScope) (kind : Transform) (answer : Json
   guard (0 < tested && tested ≤ scope.size kind)
   match scope with
   | .bounded limit values => return (← Witness.read? row kind limit values, [])
-  | .examples samples =>
+  | .examples samples | .boundaries samples =>
+    let label := if let .boundaries _ := scope then "boundary" else "sample"
     let i := tested - 1
     let sample ← samples[i]?
     let w ← Witness.decode? row kind fun xs k => (xs,k) == sample.input
-    return (w, [("origin",obj [("sample",toJson i)])])
+    return (w, [("origin",obj [(label,toJson i)])])
 
 private def Witness.keyedProof (w : Witness) (mode : TransformMode) (op : Query.CountWhere.Op) : String :=
   let beginProof := "  rintro ys v ⟨n, eq, bound, "

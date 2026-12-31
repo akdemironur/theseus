@@ -93,4 +93,42 @@ private def proposal (tested : Nat) (w : Json) :=
 #guard (proposal 2 (lost.setObjVal! "xs" (toJson (xs.take 2)))).isNone
 #guard (scope.witness? (.keyed .partition .lt) (obj [("witness",lost)])).isNone
 
+-- The search runs each complete input exactly once, within the same
+-- signed integer and buffer bounds as a user-supplied example.
+#guard Transform.all.all fun kind =>
+  let samples := kind.boundarySamples
+  let fits := fun x : Int => low ≤ x && x ≤ 2147483647
+  !samples.isEmpty && samples.length ≤ 32 &&
+    (samples.map Sample.input).eraseDups.length == samples.length &&
+    samples.all fun s =>
+      s.xs.length ≤ 16 && s.after.length == s.xs.length &&
+      s.xs.all fits && s.after.all fits && fits s.input.2 && kind.accepts s
+
+-- All three rows have the same multiplicity of low. A correct prediction
+-- alone cannot establish which input the search tested.
+private def boundaryKind : Transform := .keyed .partition .lt
+private def boundaryScope : SearchScope := .boundaries [
+  boundaryKind.representative xs 2,
+  boundaryKind.representative xs.reverse 0,
+  boundaryKind.representative xs 0]
+
+private def boundaryProposal (tested : Nat) (w : Json) :=
+  (boundaryScope.witness? boundaryKind (answer tested w)).map Prod.snd
+
+#guard boundaryScope.fields == [("search", js "boundaries")]
+#guard boundaryScope.size boundaryKind == 3
+#guard boundaryProposal 1 (lost.setObjVal! "key" (toJson 2)) ==
+  some [("origin", obj [("boundary", toJson 0)])]
+#guard boundaryProposal 2 (lost.setObjVal! "xs" (toJson xs.reverse)) ==
+  some [("origin", obj [("boundary", toJson 1)])]
+#guard boundaryProposal 3 lost == some [("origin", obj [("boundary", toJson 2)])]
+#guard (boundaryProposal 0 lost).isNone
+#guard (boundaryProposal 1 lost).isNone
+#guard (boundaryProposal 2 lost).isNone
+#guard (boundaryProposal 4 lost).isNone
+#guard (boundaryProposal 3 (lost.setObjVal! "key" (toJson 2))).isNone
+#guard (boundaryProposal 3 (lost.setObjVal! "xs" (toJson xs.reverse))).isNone
+#guard (boundaryProposal 3 (lost.setObjVal! "index" (toJson 0))).isNone
+#guard (boundaryProposal 3 (lost.setObjVal! "expected" (toJson 1))).isNone
+
 end Theseus.Terminal.TransformWitness

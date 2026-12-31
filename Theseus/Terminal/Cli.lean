@@ -90,7 +90,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus refute-transform --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Check a transform for wrong returns and writes. Use --fuel 1..1024.
-    Choose --from-examples to replay the locked inputs or enumerate with --max-length and --values.
+    Choose --from-examples for locked inputs or --from-boundaries for the contract's edge cases.
+    Otherwise enumerate with --max-length and --values.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
     check-change and check-query try examples, comparison boundaries and short lists in order if the proof fails.
@@ -284,7 +285,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
     unless ["counterexample","check-change","check-query","refute-transform"].contains op do reject "invalid_input" guide
     parse op {o with search := {o.search with inputs := .examples}} xs
   | "--from-boundaries" :: xs => do
-    unless ["counterexample","check-change","check-query"].contains op do reject "invalid_input" guide
+    unless ["counterexample","check-change","check-query","refute-transform"].contains op do reject "invalid_input" guide
     parse op {o with search := {o.search with inputs := .boundaries}} xs
   | a :: xs =>
     let scan := Query.scans.find? (·.flag == a)
@@ -518,7 +519,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     let origin := field r "origin"
     unless origin.isNull do
       let before := if (field origin "xs").isNull then "" else s!"{(field origin "xs").compress} → "
-      IO.println s!"Reviewed example {num origin "sample"}  {before}{(field (field r "witness") "xs").compress}"
+      let label := if (field origin "boundary").isNull then s!"Reviewed example {num origin "sample"}"
+        else s!"Boundary input {num origin "boundary"}"
+      IO.println s!"{label}  {before}{(field (field r "witness") "xs").compress}"
     for change in rows r "operatorChanges" do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
     if code == "counterexample" then

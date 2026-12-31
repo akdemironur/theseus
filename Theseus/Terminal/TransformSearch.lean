@@ -59,8 +59,9 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
     reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
   let scope : SearchScope := match opts.inputs with
     | .examples => .examples samples
+    | .boundaries => .boundaries kind.boundarySamples
     | .automatic => .bounded opts.maxLength kind.searchValues
-    | _ => .bounded opts.maxLength opts.values
+    | .bounded => .bounded opts.maxLength opts.values
   let total := scope.size kind
   if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 inputs"
   let answer ← discover live kind scope fuel timeout

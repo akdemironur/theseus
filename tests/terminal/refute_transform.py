@@ -74,7 +74,9 @@ def exercise(root, exe):
     cli(*compact[:-2], expect="invalid_input", code=1)
     for option in (["--fuel", "1025"], ["--values", "[0,0]"],
                    ["--max-length", "8"], ["--from-examples", "--values", "[0]"],
-                   ["--from-examples", "--max-length", "1"], ["--from-boundaries"], ["--proofs", '["a"]']):
+                   ["--from-examples", "--max-length", "1"], ["--from-boundaries", "--values", "[0]"],
+                   ["--from-boundaries", "--from-examples"], ["--from-boundaries", "--max-length", "3"],
+                   ["--from-boundaries", "--from-boundaries"], ["--proofs", '["a"]']):
         cli(*compact, *option, expect="invalid_input", code=1)
     cli(*compact[:-1], "0" * 64, expect="stale", code=1)
     spec.write_bytes(before[spec] + b"-- changed\n")
@@ -84,6 +86,9 @@ def exercise(root, exe):
     cli(*compact, expect="unsupported", code=1)
     source.write_text(baseline)
     inconclusive(compact, "--max-length", "1")
+    good = cli(*compact, "--from-boundaries", expect="inconclusive", code=2)
+    assert good["reason"] == "no_mismatch" and good["tested"] == good["pairs"] == 9
+    assert good["search"] == "boundaries" and "origin" not in good
 
     change("values[read] != code", "values[read] == code")
     inconclusive(compact, "--fuel", "1")
