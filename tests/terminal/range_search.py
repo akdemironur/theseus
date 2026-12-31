@@ -30,6 +30,50 @@ int count_band(const int *p, int n, int key) {
 """
 
 
+COLD = """int cold(const int *p, int n, int key) {
+    int i = 0;
+    while (i < n && (p[i] < -5 || p[i] > key)) ++i;
+    return i;
+}
+int cold_count(const int *p, int n, int key) {
+    int hits = 0;
+    for (int i=0; i<n; ++i) if (-5 <= p[i] && p[i] <= key) ++hits;
+    return hits;
+}
+int cold_min(const int *p, int n, int key) {
+    int i = 0;
+    for (; i < n; ++i) {
+        if (p[i] == (-2147483647 - 1)) break;
+    }
+    return i;
+}
+"""
+
+
+def signed_thresholds(cli, source, cases):
+    # Infer both the operation and the signed band without looking at the source.
+    calls = [([-6, -5], -4, 1), ([-4, -6], -4, 0), ([-4, -6], -5, 2), ([-4, -6, -4], -4, 0)]
+    cases.write_text(json.dumps([dict(xs=xs, key=k, expected=y) for xs, k, y in calls]))
+    answer = cli("spec", "--infer-scan", "[-5]", "--examples", cases.name, expect="suggestions")
+    band = '[[">=",-5],["<=","key"]]'
+    assert answer["decision"] == "unique"
+    assert answer["arguments"] == ["--find-where", band, "--examples", cases.name]
+    source.write_text(COLD)
+    end = '[["==",-2147483648]]'
+    for fn, args in [("cold", answer["arguments"]), ("cold_count", ["--count-where", band]),
+                     ("cold_min", ["--find-where", end])]:
+        cli("start", "--target", fn, "--function", fn, *args, expect="generated")
+        cli("check", "--target", fn, expect="checked")
+    cases.unlink()
+
+    # The constant has the same mathematical value but overflows before cancellation.
+    source.write_text(COLD.replace("(-2147483647 - 1)", "((-2147483647 - 1) - 1 + 1)"))
+    bad = cli("start", "--target", "overflow", "--function", "cold_min", "--find-where", end,
+              expect="unsupported", code=1)
+    assert "comparison constant overflows signed int" in bad["message"]
+    assert not (source.parent / "verification" / "overflow").exists()
+
+
 def exercise(root, exe):
     def cli(*args, expect, code=0):
         run = subprocess.run([exe, *args, "--json"], cwd=root, capture_output=True,
@@ -43,12 +87,13 @@ def exercise(root, exe):
     compiler = shutil.which(os.environ.get("CLANGXX", "clang++-22")) or shutil.which("clang++")
     assert compiler, "Clang 22 required"
     source = root / "range.cpp"
-    source.write_text(SOURCE)
     (root / "compile_commands.json").write_text(json.dumps([{
         "directory": str(root), "file": str(source),
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
 
+    signed_thresholds(cli, source, root / "negative.json")
+    source.write_text(SOURCE)
     # Put the upper bound first in the requirement, opposite to the C++ guards.
     clauses = '[["<=",5],[">=","key"]]'
     inputs = [([], -7), ([5], 4), ([3, 8, 1], 4), ([9, -7, -2], -2),

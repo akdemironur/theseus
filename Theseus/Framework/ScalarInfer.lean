@@ -46,6 +46,7 @@ macro "cpp_scalar_break " ann:term:arg start:term:arg : tactic =>
 
 macro "scalar_sweep" : tactic =>
   `(tactic| repeat' first
+    | apply Reads.negInt
     | apply Reads.negate
     | apply Reads.both
     | apply Reads.either
@@ -198,6 +199,7 @@ private def accesses : Val → List Val
   | _ => []
 
 private def value (c : Candidate) : Val → Except String String
+  | .lit n => return (if n < 0 then "(" else "(↑") ++ toString n ++ " : Int)"
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
   | .var id => do
     if id == c.flow.arg then return "key"

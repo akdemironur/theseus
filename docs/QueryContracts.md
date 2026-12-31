@@ -861,6 +861,37 @@ and a signed 32-bit integer or the string `"key"`. Operators are
 An inconsistent conjunction can count zero on every input. Include a
 case with a positive count if the requirement calls for one.
 
+### Use a negative threshold
+
+Suppose the first valid temperature must be at least −5 and at most
+the caller's limit. Save the following examples as `cold.json`.
+
+```json
+[
+  {"xs":[-6,-5], "key":-4, "expected":1},
+  {"xs":[-4,-6], "key":-4, "expected":0},
+  {"xs":[-4,-6], "key":-5, "expected":2},
+  {"xs":[-4,-6,-4], "key":-4, "expected":0}
+]
+```
+
+```sh
+theseus spec --infer-scan '[-5]' --examples cold.json --json
+```
+
+The four calls select `--find-where '[[">=",-5],["<=","key"]]'`.
+A loop with `while (i < n && (p[i] < -5 || p[i] > key)) ++i;`
+implements that contract when the cursor starts at zero and the
+function returns it. A count can use `if (-5 <= p[i] && p[i] <= key) ++hits;`
+with the same filter and `--count-where`.
+
+In a C++ comparison, the planner can evaluate signed `int` constants
+built from literals, unary minus, addition and subtraction. Each
+operation must fit, even if later arithmetic would cancel an overflow.
+For the minimum signed 32-bit value, use `(-2147483647 - 1)` in C++
+and `-2147483648` in the JSON filter. Wider C++ literals and conversions
+are outside this rule.
+
 ### Review the boundaries before importing C++
 
 `spec` also returns `suggestedExamples`. For this filter the three rows

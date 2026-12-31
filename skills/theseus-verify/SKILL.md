@@ -40,6 +40,8 @@ with `--find-where '[[">=","key"],["<=",5]]'`. Include an endpoint
 such as `[5]` with key 4 and expected index 0 in the examples.
 Use the same contract for a loop over `i < n` that starts its body
 with `if (p[i] >= key && p[i] <= 5) break;` and returns the cursor.
+For `-5 <= p[i] && p[i] <= key`, include `-5` in the literal list
+passed to `--infer-scan` or `--infer-sum`. Test both −6 and −5.
 `--last-end-where` returns one past the last hit or zero on a miss.
 For a maximum uninterrupted streak use `--longest-run-where`. Check
 two hits separated by a miss. The longest run is 1 and the count is 2.

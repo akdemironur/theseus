@@ -67,6 +67,26 @@ private def update (c : Context) (s : Store) (e : Expr) : Except String Store :=
   let value := subst s rhs
   return s.map fun (key,v) => (key, if key == id then value else v)
 
+/-- Propose the value of a constant threshold, including the common
+    spelling (-2147483647 - 1). The read proof checks the original
+    operations and the signed range of every intermediate result. -/
+private def constant? (e : Expr) : OptionT (Except String) Int := do
+  guard (e.info.ty == .int && e.info.cat == .prvalue)
+  let n ← match e with
+    | .lit _ n => pure n
+    | .unary _ "-" false a => pure (-(← constant? a))
+    | .binary _ "-" a b => pure ((← constant? a) - (← constant? b))
+    | .binary _ "+" a b => pure ((← constant? a) + (← constant? b))
+    | _ => failure
+  unless -2147483648 ≤ n && n ≤ 2147483647 do
+    throwThe String "comparison constant overflows signed int, check every intermediate operation"
+  return n
+
+private def threshold (e : Expr) : Except String Expr := do
+  match ← (constant? e).run with
+  | some n => return .lit e.info n
+  | none => return e
+
 /-- A body test may combine read-only comparisons. Keep the tree intact
     so that each short-circuit branch is executed in the source order. -/
 private def condition (c : Context) (s : Store) : Expr → Except String Val
@@ -74,11 +94,11 @@ private def condition (c : Context) (s : Store) : Expr → Except String Val
     shape i .bool .prvalue
     -- The right slot is unused for logical negation.
     return .op "!" (← condition c s inner) (.lit 0)
-  | e@(.binary i op left right) => do
+  | .binary i op left right => do
     if op == "&&" || op == "||" then
       shape i .bool .prvalue
       return .op op (← condition c s left) (← condition c s right)
-    test c s none e
+    test c s none (.binary i op (← threshold left) (← threshold right))
   | e => test c s none e
 
 private def fork (c : Context) (p : Path) (e : Expr) : Except String (Bool → Path) := do

@@ -55,6 +55,16 @@ theorem Reads.rephrase (same : P ↔ Q)
   rw [← decide_eq_decide.mpr same]
   exact read
 
+theorem Reads.negInt {x : Int} (ty : i.ty = .int)
+    (operand : Reads p c ρ l (.num x)) (fits : Fits (-x)) :
+    Reads p c ρ (.unary i "-" false l) (.num (-x)) := by
+  rintro _ cur _ frame ⟨rfl, _⟩ k vs
+  refine To.step (u := .live (.eval l :: .unary i "-" false :: k) vs cur) rfl rfl ?_
+  refine (operand.eval frame _ _).trans (Segment.one ?_ rfl)
+  change [applyUnary i "-" false k (.num x :: vs) cur] = _
+  simp [applyUnary, pop, unaryOp, ty, Theseus.checked, Bind.bind, Except.bind,
+    Pure.pure, Except.pure, arithmetic_int fits]
+
 theorem Reads.negate (test : Reads p c ρ l (boolean (decide P))) :
     Reads p c ρ (.unary i "!" false l) (boolean (decide (¬ P))) := by
   rintro _ cur _ frame ⟨rfl, _⟩ k vs

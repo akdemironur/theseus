@@ -107,7 +107,11 @@ element. Both this test and branch conditions can use `!`, `&&` and
 executes each right operand only on its short-circuit path. For first-hit
 search, the planner retains the source test and proves it equivalent to a
 miss under the index bound. See the [range search regression](../../terminal/range_search.py)
-for two different guards and an incorrect endpoint.
+for two different guards and an incorrect endpoint. The same test
+infers a negative threshold from examples and checks the minimum
+signed integer. Constant folding only proposes a comparison operand.
+Each unary minus, addition and subtraction in the source needs a
+checked integer read. Induction coordinates remain natural numbers.
 
 For a loop with just the index bound as its guard, a leading
 `if (hit) break;` supplies the positive test. [ScalarSearch](../../../Theseus/Framework/ScalarSearch.lean)
