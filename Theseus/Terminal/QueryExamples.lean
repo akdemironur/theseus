@@ -88,9 +88,10 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
   let samples ← readSamples file
   if let some (.countWhere clauses) := op then
     checkFilter clauses samples
-    return status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
+    return (status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
       ("objective",js (CountWhere.objective clauses)), ("candidates",toJson ["count-where"]),
-      ("next",js "Review the predicate and run start --preview with the same --count-where.")]
+      ("next",js "Compare suggestedExamples with the requirement before using them with --examples.")]).mergeObj
+        (CountWhere.review clauses)
   let options ← compatible kinds samples
   let fields := if let [kind] := options then
       [("decision",js "unique"),("candidates",toJson [kind.name]),("objective",js kind.objective),

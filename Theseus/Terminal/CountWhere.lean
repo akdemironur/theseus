@@ -60,17 +60,56 @@ def objective (clauses : List Clause) : String :=
   let pred := if terms.isEmpty then "True" else String.intercalate " ∧ " terms
   s!"xs.countP (fun x => decide ({pred}))"
 
+private def Clause.bound (c : Clause) (key : Int) : Int :=
+  match c.rhs with
+  | .key => key
+  | .literal n => n
+
+private def Clause.holds (c : Clause) (x key : Int) : Bool :=
+  let y := c.bound key
+  match c.op with
+  | .eq => x == y
+  | .ne => x != y
+  | .lt => x < y
+  | .le => x ≤ y
+  | .gt => x > y
+  | .ge => x ≥ y
+
 def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
-  xs.countP fun x => clauses.all fun c =>
-    let y := match c.rhs with
-      | .key => key
-      | .literal n => n
-    match c.op with
-    | .eq => x == y
-    | .ne => x != y
-    | .lt => x < y
-    | .le => x ≤ y
-    | .gt => x > y
-    | .ge => x ≥ y
+  xs.countP fun x => clauses.all (·.holds x key)
+
+private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
+
+/-- Small values first. Include both sides of literal and key boundaries
+    without crossing the signed 32-bit endpoints. -/
+private def probes (clauses : List Clause) : List (Int × Int) :=
+  let near := clauses.flatMap fun c => match c.rhs with
+    | .key => []
+    | .literal n => [n, n-1, n+1]
+  let values := ([0, -1, 1] ++ near ++ [-2147483648, 2147483647]).filter inRange
+  values.eraseDups.flatMap fun x =>
+    (([0, x, x-1, x+1].filter inRange).eraseDups).map fun k => (x,k)
+
+private def sampleJson (clauses : List Clause) (p : Int × Int) : Json :=
+  Json.mkObj [("xs",toJson [p.1]), ("key",toJson p.2), ("expected",toJson (count clauses [p.1] p.2))]
+
+/-- Suggest inputs for independent review. A missing witness describes
+    only this search and never certifies that a comparison is redundant. -/
+def review (clauses : List Clause) : Json :=
+  let pairs := probes clauses
+  let accepted := pairs.find? fun (x,k) => clauses.all (·.holds x k)
+  let checks := clauses.zipIdx.map fun (c,i) =>
+    let others := clauses.eraseIdx i
+    let eligible := pairs.filter fun (x,k) => others.all (·.holds x k)
+    let isolated := eligible.find? fun (x,k) => !c.holds x k
+    let boundary := eligible.find? fun (x,k) => x == c.bound k
+    (isolated, boundary)
+  let selected := (accepted.toList ++ checks.flatMap fun (a,b) => a.toList ++ b.toList).eraseDups
+  let index := fun (p : Option (Int × Int)) => toJson (p.map selected.idxOf)
+  let details := checks.zipIdx.map fun ((a,b), i) =>
+    Json.mkObj [("index",toJson i), ("isolatedFailure",index a), ("boundary",index b)]
+  Json.mkObj [("suggestedExamples",toJson (selected.map (sampleJson clauses))),
+    ("coverage",Json.mkObj [("probed",toJson pairs.length), ("accepted",index accepted),
+      ("clauses",toJson details)])]
 
 end Theseus.Terminal.Query.CountWhere

@@ -239,6 +239,14 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     IO.println (str r "spec")
     IO.println (str r "proof")
   if op == "spec" && !(str r "objective").isEmpty then IO.println (str r "objective")
+  if op == "spec" && str r "decision" == "explicit" then
+    for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
+      IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"
+    let coverage := field r "coverage"
+    if (field coverage "accepted").isNull then
+      IO.println "  No passing element found in these probes."
+    for c in rows coverage "clauses" do
+      IO.println s!"  Clause {num c "index"}  fails alone {field c "isolatedFailure"}  at equality {field c "boundary"}"
   let question := field r "question"
   if !question.isNull then
     IO.println s!"For {(field question "xs").compress} with key {field question "key"}, which answer fits?"

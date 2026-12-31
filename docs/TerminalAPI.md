@@ -71,7 +71,9 @@ With [`--count-where`](QueryContracts.md#count-elements-matching-a-predicate),
 `spec` checks an explicit conjunction and returns `decision: explicit`
 and the Lean `objective`. Pass the same comparisons to `start` or
 `generate` in place of `--contract`. An explicit predicate can be
-combined with `--examples` and checked after a change.
+combined with `--examples` and checked after a change. Use
+[`coverage` and `suggestedExamples`](QueryContracts.md#review-the-boundaries-before-importing-c)
+to inspect equality and single-comparison failures before import.
 
 [Repairability](Repairability.md) adds three queries after `generate`.
 All accept `--target`, repeated `--editable`, `--request FILE`, `--out NEW_DIRECTORY`

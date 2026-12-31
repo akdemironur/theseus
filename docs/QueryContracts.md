@@ -88,6 +88,37 @@ and a signed 32-bit integer or the string `"key"`. Operators are
 An inconsistent conjunction can count zero on every input. Include a
 case with a positive count if the requirement calls for one.
 
+### Review the boundaries before importing C++
+
+`spec` also returns `suggestedExamples`. For this filter the three rows
+give the reviewer distinct questions.
+
+| Index | Reading | Limit | Predicted count | Question |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 1 | Should zero count when it equals the limit? |
+| 1 | −1 | 0 | 0 | Should a negative error code be excluded? |
+| 2 | 0 | −1 | 0 | Should a valid reading above the limit be excluded? |
+
+Each index refers to an entry in `suggestedExamples`. Look up the first
+passing example in `coverage.accepted`. For each comparison,
+`coverage.clauses[i].isolatedFailure` identifies a row where only that
+comparison fails. Its `boundary` identifies equality with its operand
+while the other comparisons hold. Several checks can share a row.
+
+The search tries up to 68 singleton and key pairs near zero, signed
+32-bit endpoints, literal thresholds and equality with the key.
+`coverage.probed` records the number tried. A `null` index means that
+search found no example for the question. Check for redundant or
+contradictory comparisons before accepting a zero count on every case.
+This is a finite check. It does not prove redundancy or impossibility.
+
+Compare the predictions with the actual requirement. To include reviewed
+rows in the locked spec, add them to the original examples file and pass
+that file with `--examples`. Suggestions are never appended automatically.
+Theseus computes them from the requested comparisons alone.
+
+### Prove the implementation
+
 For a translation unit containing the following function, use the same
 filter and examples. This loop shape is covered by the read-only planner.
 
