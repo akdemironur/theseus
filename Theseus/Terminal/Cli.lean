@@ -57,6 +57,9 @@ def guide := "Theseus terminal (theseus.project/v1)
     Check archived model evidence without a checkout. A replayed refutation exits 1.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
+  theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
+  theseus generate --transform NAME            reverse, remove-key or partition-lt on an allocated slice
+    Use lock and verify for these in-place library contracts. Query replay and trust are unavailable.
   theseus generate [--apply]                   create or refresh Imported.lean
   theseus generate [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]  write a query spec and proof for review
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
@@ -100,6 +103,7 @@ structure Options where
   unit : Option String := none
   index : Option Nat := none
   query : Option String := none
+  transform : Option Transform := none
   contract : Option Query.Operation := none
   examples : Option String := none
   inference : Option Inference := none
@@ -159,6 +163,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
     if ["inspect","start","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
   | "--preview" :: xs =>
     if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
+  | "--transform" :: v :: xs => do
+    unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --transform NAME"
+    parse op {o with transform := some (← Transform.parse v)} xs
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
@@ -315,9 +322,11 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
     "--infer-index", "--index-where", "--last-index-where", "--infer-balance", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-excursion", "--infer-window", "--infer-distance", "--infer-crossing", "--infer-subarray", "--infer-extremum", "--infer-arg-extremum",
-    "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
+    "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract", "--transform"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
+  if args.contains "--transform" && (args.contains "--examples" || args.contains "--from-query") then
+    reject "invalid_input" "In-place contracts do not accept query examples or archives"
   if (!contracts.isEmpty || args.contains "--examples") &&
       args.contains "--apply" then
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
@@ -327,10 +336,12 @@ private def options (op : String) (args : List String) : IO Options := do
   let initial : Options := if auto then {search := {inputs := .automatic}} else {}
   parse op initial args
 
-private def Options.intent (o : Options) : IO (Option Query.Intent) :=
-  match o.inference with
-  | some (.interview kind) => kind.resolve o.examples
-  | _ => Query.resolve o.contract o.examples
+private def Options.intent (o : Options) : IO Selection := do
+  if let some kind := o.transform then return .transform kind
+  let intent ← match o.inference with
+    | some (.interview kind) => kind.resolve o.examples
+    | _ => Query.resolve o.contract o.examples
+  return (intent.map Selection.query).getD .draft
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."

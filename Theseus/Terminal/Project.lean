@@ -1,5 +1,6 @@
 import Theseus.Frontend.Project
 import Theseus.Terminal.Draft
+import Theseus.Terminal.Transform
 import Theseus.Terminal.Review
 import Theseus.Terminal.Tasks
 
@@ -177,10 +178,13 @@ def refresh (p : Project) : IO Project := do
   p.syncImport false false
   return p
 
-private def prepare (p : Project) (fn : Func) (contract : Option Query.Intent) : IO Query.Template := do
-  if let some intent := contract then return ← Query.prepare intent p.decl fn
-  let (spec, proof, choices) := draft p.decl
-  return ⟨spec, proof, .null, choices⟩
+private def prepare (p : Project) (fn : Func) (contract : Selection) : IO Query.Template := do
+  match contract with
+  | .transform kind => kind.prepare p.decl fn
+  | .query intent => Query.prepare intent p.decl fn
+  | .draft =>
+    let (spec, proof, choices) := draft p.decl
+    return ⟨spec, proof, .null, choices⟩
 
 private def materialize (p : Project) (template : Query.Template) (apply : Bool) : IO Json := do
   let files := [("Spec.lean",template.spec),("Proof.lean",template.proof)]
@@ -203,7 +207,7 @@ private def materialize (p : Project) (template : Query.Template) (apply : Bool)
     ("directory",js p.dir.toString),("choices",toJson template.review),
     ("next",js s!"theseus check --target {p.target} --json")]))
 
-def generate (p : Project) (apply : Bool) (contract : Option Query.Intent := none) : IO Json := do
+def generate (p : Project) (apply : Bool) (contract : Selection := .draft) : IO Json := do
   let (p, fn) ← p.reselect
   let template ← p.prepare fn contract
   withConfigLock do
@@ -279,7 +283,7 @@ def forQuery (rt : Runtime) (work : FilePath) (old : Query.Archive) (query : Str
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
-    (contract : Option Query.Intent) (preview : Bool) (archive : Option Query.Archive := none) : IO Json := do
+    (contract : Selection) (preview : Bool) (archive : Option Query.Archive := none) : IO Json := do
   checkTarget name
   let dir := (← IO.currentDir)/"verification"/name
   let before ← newTargetConfig name dir

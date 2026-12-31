@@ -119,6 +119,7 @@ jobs:
           python3 -B tests/terminal/records.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/balances.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/crossing.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/transform.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/distance.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/windows.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/window_indices.py "$RUNNER_TEMP/sdk/bin/theseus"
