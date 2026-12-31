@@ -8,7 +8,7 @@ namespace Theseus.Terminal.ContractCatalog
 open Lean
 
 private def query (op : Query.Operation) : Json :=
-  let inputs := if op.requiresKey then [Query.keyedFirst, Query.keyedSecond]
+  let inputs := if op.requiresKey then Query.keyedInputs
     else Query.sliceInputs.map fun xs => (xs, (0 : Int))
   let samples := inputs.map fun (xs,k) =>
     let row := obj [("xs",toJson xs), ("expected",toJson (op.answer xs k))]

@@ -434,6 +434,26 @@ theorem window_short :
     windows.map (·.answer [2147483647,1] 3) = List.replicate 6 none := by
   decide +kernel
 
+/-- The two width-one probes approach zero from opposite sides. -/
+theorem window_first_batch :
+    let answers := windowFirsts.map fun op => windowFirstInputs.map fun p => op.answer p.1 p.2
+    windowFirstInputs = [([-1,0],1), ([1,0],1)] ∧ answers.Nodup ∧
+      answers = [[some 1, some 0], [some (-1), some 0],
+        [some 0, some 1], [some 0, some (-1)], [some 1, some 1], [some 0, some 0]] := by
+  decide +kernel
+
+/-- Report the start of a full window. Only an early return can skip
+    an overflowing addition or eviction. All input cells must fit. -/
+theorem window_first_domain :
+    windowFirsts.map (·.answer [4,-4,1,3] 2) = [some 0, some 2, some 0, some 1, some 0, some 1] ∧
+    windowFirsts.map (·.answer [1] 2) = List.replicate 6 (some (-1)) ∧
+    windowFirsts.map (·.answer [1] 0) = List.replicate 6 none ∧
+    windowFirsts.map (·.answer [0,2147483648] 1) = List.replicate 6 none ∧
+    windowFirsts.map (·.answer [2147483647,1] 3) = List.replicate 6 none ∧
+    windowFirsts.map (·.answer [-1,1,2147483647] 2) = [some 0, none, some 0, none, some 0, none] ∧
+    windowFirsts.map (·.answer [-1,2147483647,1,-1] 3) = [some 0, some 0, none, none, none, some 0] := by
+  decide +kernel
+
 /-- Even excluded calls must agree with the mathematical domain.
     The initial reference is checked on empty inputs as well. -/
 theorem distance_answer_iff (mode : QueryBridge.Distance) (xs : List Int) (key z : Int) :
@@ -579,14 +599,19 @@ theorem crossing_stops_before_overflow :
     crossings.map (·.answer [-2147483648,-1] 0) = [none, none, some 0, some 0, none, some 0] := by
   decide +kernel
 
-/-- The unsorted probe has alternating tied windows. The sorted probe
-    separates the search bounds while excluding every window query.
-    Its repeated prefix distinguishes the first departure from a tie. -/
+/-- The first two probes still distinguish the original forty contracts.
+    The third separates new first hits from each other and from the
+    earliest optimal starts and the minimum sum. -/
 theorem keyed_batch :
     let answers := fun op : Operation =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)
-    keyedModes.length = 40 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
-    (keyedModes.map answers).Nodup ∧
+    let third := fun op : Operation => op.answer keyedThird.1 keyedThird.2
+    keyedModes.length = 46 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
+    keyedThird = ([0,1,-1,-2,2],1) ∧ ((keyedModes.take 40).map answers).Nodup ∧
+    (keyedModes.map fun op => (answers op, third op)).Nodup ∧
+    windowFirsts.map answers =
+      [(some 1,none), (some 1,none), (some 0,none), (some 0,none), (some (-1),none), (some 0,none)] ∧
+    windowFirsts.map third = [some 0, some 1, some 0, some 2, some 0, some 1] ∧
       crossings.map answers =
         [(some 4, some 0), (some 4, some 3), (some 0, some 0), (some 0, some (-1)),
          (some (-1), some 0), (some 0, some 3)] := by
@@ -617,11 +642,11 @@ theorem previous_keyed_batch :
       (legacyCrossings ++ ((none, none) :: (previous ++ distances).map answers)).Nodup ∧
       crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ++
         [(some (-1), some (-1)), (some 0, some 0)] ∧
-      windows.map answers = List.replicate 6 (none, none) := by
+      (windows ++ windowFirsts).map answers = List.replicate 12 (none, none) := by
   decide +kernel
 
 /-- The batch offered for 28 contracts still separates those 28.
-    The new start positions collide only within each pair of tie rules. -/
+    The positive sums split first hits into two groups of three. -/
 theorem previous_window_batch :
     let previous := keyedCore ++ recordModes ++ balances ++ excursions ++ windows.take 2
     let answers := fun op : Operation =>
@@ -632,7 +657,10 @@ theorem previous_window_batch :
       crossings.map answers = legacyCrossings.flatMap (fun p => [p,p]) ++
         [(some (-1), some (-1)), (some 0, some 0)] ∧
       (windows.drop 2).map answers =
-        [(none, some 1), (none, some 1), (none, some 2), (none, some 2)] := by
+        [(none, some 1), (none, some 1), (none, some 2), (none, some 2)] ∧
+      windowFirsts.map answers =
+        [(none,some 0), (none,some 0), (none,some (-1)), (none,some (-1)),
+         (none,some (-1)), (none,some 0)] := by
   decide +kernel
 
 private def keyedStep (target : Operation) (options : List Operation) :=
@@ -640,14 +668,16 @@ private def keyedStep (target : Operation) (options : List Operation) :=
   options.filter fun (op : Operation) => op.answer xs key == target.answer xs key
 
 /-- Replay the adaptive selector itself in addition to the fixed batch.
-    A singleton after one question stays a singleton on the next. -/
+    Every answer leaves at most eight, then three, then one candidate. -/
 theorem keyed_interview (target : Operation) (h : target ∈ keyedModes) :
-    (keyedStep target keyedModes).length ≤ 6 ∧
-    (keyedStep target (keyedStep target keyedModes)).length = 1 := by
+    let first := keyedStep target keyedModes
+    let second := keyedStep target first
+    first.length ≤ 8 ∧ second.length ≤ 3 ∧ (keyedStep target second).length = 1 := by
   have all : keyedModes.all fun op =>
-      (keyedStep op keyedModes).length ≤ 6 &&
-        (keyedStep op (keyedStep op keyedModes)).length == 1 := by rfl
-  simpa using List.all_eq_true.mp all target h
+      let first := keyedStep op keyedModes
+      let second := keyedStep op first
+      first.length ≤ 8 && second.length ≤ 3 && (keyedStep op second).length == 1 := by rfl
+  simpa [and_assoc] using List.all_eq_true.mp all target h
 
 theorem two_suffice :
     Function.Injective (fun k => (predict [0, -1, -1] 0 k, predict [0, 1] 0 k)) := by
@@ -671,7 +701,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 86
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 92
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

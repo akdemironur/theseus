@@ -3,6 +3,23 @@ import Theseus.Terminal.CountWhere
 /-! Keep the public query theorem on the execution model. The generated
 proof builds the automation's read-only view from the stated memory
 conditions, then projects its segment to all modeled executions. -/
+namespace Theseus.Terminal.QueryBridge
+
+inductive Crossing where
+  | ge | gt | le | lt | eq | ne
+  deriving BEq
+
+def Crossing.hit (op : Crossing) (key total : Int) : Bool :=
+  match op with
+  | .ge => total ≥ key
+  | .gt => total > key
+  | .le => total ≤ key
+  | .lt => total < key
+  | .eq => decide (total = key)
+  | .ne => decide (total ≠ key)
+
+end Theseus.Terminal.QueryBridge
+
 namespace Theseus.Terminal.Query
 open Lean (Json toJson)
 
@@ -59,15 +76,18 @@ def ArgExtremum.better (mode : ArgExtremum) := mode.kind.better mode.last
 inductive WindowMode where
   | minimum | maximum
   | index (position : ArgExtremum)
+  | first (comparison : QueryBridge.Crossing)
   deriving BEq
 
-def WindowMode.selection : WindowMode → ArgExtremum
-  | .minimum => ⟨.minimum, false⟩
-  | .maximum => ⟨.maximum, false⟩
-  | .index position => position
+private def WindowMode.improve (mode : WindowMode) (x y : Int) : Bool :=
+  match mode with
+  | .minimum => x < y
+  | .maximum => x > y
+  | .index position => position.better x y
+  | .first _ => false
 
 def WindowMode.indexed : WindowMode → Bool
-  | .index _ => true
+  | .index _ | .first _ => true
   | _ => false
 
 /-- A winning full window or the partial interval at the first failed
@@ -92,7 +112,6 @@ private inductive WindowScan where
 private def windowScan (mode : WindowMode) (xs : List Int) (key : Int) : WindowScan := Id.run do
   unless 1 ≤ key && key ≤ 2147483647 && xs.length ≤ 2147483647 &&
       xs.all (fun x => -2147483648 ≤ x && x ≤ 2147483647) do return .invalid
-  let selection := mode.selection
   let width := key.toNat
   let mut lag := xs
   let mut total : Int := 0
@@ -109,7 +128,10 @@ private def windowScan (mode : WindowMode) (xs : List Int) (key : Int) : WindowS
     if next.overflow then return .failed next i total x "+"
     total := next.sum
     if width ≤ i + 1 then
-      if best.all (fun w => selection.better total w.sum) then
+      if let .first comparison := mode then
+        if comparison.hit 0 total then return .winner next
+        continue
+      if best.all (fun w => mode.improve total w.sum) then
         best := some next
   let some w := best | return .short
   return .winner w
@@ -171,19 +193,6 @@ def Excursion.answer? (kind : Excursion) (xs : List Int) (key : Int) : Option In
     | .drop => List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail
   guard (gaps.all inRange)
   return gaps.foldl max 0
-
-inductive Crossing where
-  | ge | gt | le | lt | eq | ne
-  deriving BEq
-
-def Crossing.hit (op : Crossing) (key total : Int) : Bool :=
-  match op with
-  | .ge => total ≥ key
-  | .gt => total > key
-  | .le => total ≤ key
-  | .lt => total < key
-  | .eq => decide (total = key)
-  | .ne => decide (total ≠ key)
 
 /-- Only the additions through the first hit execute. Compute with
     mathematical integers first, then check that exact prefix. -/

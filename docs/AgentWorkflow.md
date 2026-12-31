@@ -9,9 +9,9 @@ Start with `theseus catalog --project --compile-commands build/compile_commands.
 Check `complete` and inspect failed entries in `units`. Select a task by
 signature and build, using `rank` for a first pass. To narrow discovery to
 one file, replace `--project` with `--tu src/readings.cpp`.
-The [CMake regression](../tests/terminal/catalog_source.py) compiles 17 SDK
+The [CMake regression](../tests/terminal/catalog_source.py) compiles 18 SDK
 translation units in one object library, then checks the project results
-against a separate scan of each file. It finds 53 read-only and 34 mutable layouts without
+against a separate scan of each file. It finds 59 read-only and 34 mutable layouts without
 writing a target. That measures discovery. To check a specific claim,
 review the input domain and effects with the owner, use `previewArguments`
 and verify the locked implementation.
@@ -249,15 +249,17 @@ justify keeping a single extremum. [A regression](../tests/terminal/records.py)
 moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
-For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 40 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
+For a scalar parameter, [three inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
+distinguish all 46 named queries, including [first matching windows](QueryContracts.md#find-the-first-matching-window),
+[window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
 records, balance extrema and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
 pair each reading with the best starting point available so far.
 The [test](../tests/terminal/excursions.py) independently enumerates all
 ordered pairs and replays a regression that forgets the earlier low.
-[Lean checks the selector](../tests/terminal/Interview.lean) and rules
-out any single probe. The first input leaves at most six options. The
-second resolves all remaining ambiguity. For the original 18
+[Lean checks the selector](../tests/terminal/Interview.lean). The adaptive
+questions leave at most eight, then three, then one candidate. In the
+worst case [three questions are necessary](../tests/terminal/WindowFirstOptimal.lean)
+even if the second input depends on the first answer. For the original 18
 queries, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
 The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
@@ -300,7 +302,14 @@ removal and replays a reversed comparison on two negative window sums.
 A caller with an input range can [prove arithmetic safety once](QueryContracts.md#discharge-the-machine-bounds-from-a-sensor-range)
 for any stream length that fits the C++ interface.
 
-For a function that returns the **start index**, the proof tracks
+For the [first matching window](QueryContracts.md#find-the-first-matching-window),
+the [proof](../Theseus/Framework/ScalarWindowSearch.lean) keeps the
+first hit stable when appending more readings. The [test](../tests/terminal/window_first.py)
+checks the six comparisons against direct sums and replays a regression
+where the implementation skips a zero sum. Only operations up to the
+first hit must fit, including the intermediate after eviction.
+
+For a function that returns the **optimal start index**, the proof tracks
 the rolling sum, the best full sum and the position together.
 On `[1,2,1]` with width 2, both windows total 3. The
 [first maximum rule](https://eel.is/c++draft/alg.min.max) chooses index

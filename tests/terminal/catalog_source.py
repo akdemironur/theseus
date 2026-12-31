@@ -71,7 +71,7 @@ def exercise(root, exe):
         "apply(int *, int)": ("reverse", ["data", "length"], 5, 13),
         "apply(int *, int, int)": ("remove-key", ["data", "length", "key"], 5, 12),
         "apply(int, int *, int)": ("index-prefix", ["key", "data", "length"], 4, 9),
-        "apply(const int *, int, int)": ("count-equal", ["data", "length", "key"], 5, 40),
+        "apply(const int *, int, int)": ("count-equal", ["data", "length", "key"], 5, 46),
         "apply(int, const int *)": ("adjacent-equal", ["length", "data"], 3, 46),
     }
     unsupported = {
@@ -135,7 +135,7 @@ def exercise(root, exe):
     units = ["adjacent", "adjustments", "balances", "crossing", "distance",
              "excursions", "extrema", "lookup", "readings", "records", "search",
              "streaks", "subarrays", "transform", "transitions", "windows"]
-    fixtures = [f"{name}/{name}.cpp" for name in units] + ["windows/indices.cpp"]
+    fixtures = [f"{name}/{name}.cpp" for name in units] + ["windows/indices.cpp", "windows/first.cpp"]
     for rel in fixtures:
         dest = root / rel
         dest.parent.mkdir(exist_ok=True)
@@ -169,14 +169,14 @@ def exercise(root, exe):
             definitions[entry["index"], row["signature"]] = (found["build"], row)
     cli("catalog", "--project", "--json", expect="ambiguous", code=1)
     project = cli("catalog", "--compile-commands", database, "--project", "--json", expect="candidates")
-    assert len(project["units"]) == 17 and project["complete"] and project["failed"] == 0
+    assert len(project["units"]) == 18 and project["complete"] and project["failed"] == 0
     assert project["count"] == project["compatible"] == len(project["tasks"]) == len(definitions)
     for rank, task in enumerate(project["tasks"], 1):
         assert task["rank"] == rank
         build, row = definitions.pop((task["entryIndex"], task["signature"]))
         assert task["build"] == build and all(task[k] == v for k, v in row.items())
     assert not definitions
-    assert totals == {"query": 53, "transform": 34}, totals
+    assert totals == {"query": 59, "transform": 34}, totals
     print(len(entries), "C++ files catalogued", totals)
 
 

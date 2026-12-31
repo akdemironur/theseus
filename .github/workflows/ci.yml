@@ -91,6 +91,7 @@ jobs:
           lake env lean -DwarningAsError=true tests/terminal/Slice.lean
           lake env lean -DwarningAsError=true tests/terminal/SliceOptimal.lean
           lake env lean -DwarningAsError=true tests/terminal/KeyedOptimal.lean
+          lake env lean -DwarningAsError=true tests/terminal/WindowFirstOptimal.lean
           lake env lean -DwarningAsError=true tests/terminal/TransformProbe.lean
           lake env lean -DwarningAsError=true tests/terminal/TransformObservation.lean
           lake env lean -DwarningAsError=true tests/terminal/TransformWitness.lean
@@ -141,6 +142,7 @@ jobs:
           python3 -B tests/terminal/distance.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/windows.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/window_indices.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/window_first.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/excursions.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/subarrays.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/subarray_variants.py "$RUNNER_TEMP/sdk/bin/theseus"

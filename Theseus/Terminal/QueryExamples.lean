@@ -171,11 +171,11 @@ private def compatible (options : List Kind) (samples : List Sample) : IO (List 
 private def worstGroup (predictions : List (Option Int)) : Nat :=
   predictions.eraseDups.foldl (fun n a => max n (predictions.count a)) 0
 
-private def bestProbe (options : List Operation) (inputs : List (List Int)) : List Int := Id.run do
+private def bestProbe (options : List Operation) (inputs : List (List Int)) (key : Int := 0) : List Int := Id.run do
   let mut best := options.length + 1
   let mut chosen := []
   for xs in inputs do
-    let worst := worstGroup (options.map (·.answer xs 0))
+    let worst := worstGroup (options.map (·.answer xs key))
     if worst ≥ best then continue
     chosen := xs
     best := worst
@@ -288,20 +288,27 @@ def keyedFirst : List Int × Int := ([-10,9,-2,1,6], 2)
     at the key for three steps, then departs. The negative width excludes windows. -/
 def keyedSecond : List Int × Int := ([-2,0,0,1], -2)
 
+/-- A width-one slide meets zero both after a rise and after a fall. -/
+def keyedThird : List Int × Int := ([0,1,-1,-2,2], 1)
+
+def keyedInputs := [keyedFirst, keyedSecond, keyedThird]
+
 def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))
-  if score keyedFirst ≤ score keyedSecond then keyedFirst else keyedSecond
+  let best := if score keyedFirst ≤ score keyedSecond then keyedFirst else keyedSecond
+  if score best ≤ score keyedThird then best else keyedThird
 
 def subarrayInputs : List (List Int) := [[-3,-1], [1]]
 
 inductive NamedInterview where
-  | slice | keyed | subarray | excursion | window | distance | crossing
+  | slice | keyed | subarray | excursion | window | windowFirst | distance | crossing
 
 private def NamedInterview.modes : NamedInterview → List Operation
   | .slice => sliceModes
   | .subarray => subarrayModes
   | .excursion => balances ++ excursions
   | .window => windows
+  | .windowFirst => windowFirsts
   | .distance => distances
   | .crossing => crossings
   | .keyed => keyedModes
@@ -312,11 +319,13 @@ private def NamedInterview.describe (kind : NamedInterview) (file : Option Strin
     | .crossing => ("--infer-crossing", fun left => (bestProbe left (crossingInputs.map Prod.fst), 0),
         toJson (crossingInputs.map fun p => obj [("xs",toJson p.1), ("key",toJson p.2)]))
     | .distance => ("--infer-distance", fun (_ : List Operation) => distanceProbe, Json.null)
+    | .windowFirst => ("--infer-window-first", fun left => (bestProbe left (windowFirstInputs.map Prod.fst) 1, 1),
+        toJson (windowFirstInputs.map fun p => obj [("xs",toJson p.1), ("key",toJson p.2)]))
     | .window => ("--infer-window", fun (_ : List Operation) => windowProbe, Json.null)
     | .excursion => ("--infer-excursion", fun (_ : List Operation) => excursionProbe, Json.null)
     | .subarray => ("--infer-subarray", fun left => (bestProbe left subarrayInputs, 0), toJson subarrayInputs)
     | .slice => ("--infer-slice", fun left => (sliceQuestion left, 0), toJson sliceInputs)
-    | .keyed => ("--infer-keyed", keyedQuestion, toJson ([keyedFirst, keyedSecond].map fun p =>
+    | .keyed => ("--infer-keyed", keyedQuestion, toJson (keyedInputs.map fun p =>
         obj [("xs",toJson p.1), ("key",toJson p.2)]))
   let report := describeNamed file flag kind.modes probe samples options
   if options.length == 1 || batch.isNull then return report

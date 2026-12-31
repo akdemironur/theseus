@@ -1,5 +1,5 @@
 """Distinguish a threshold, seed, previous reading, record and window width."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import os
 from pathlib import Path
@@ -16,6 +16,7 @@ import infer_fold
 import records
 import spec
 import transitions
+import window_first
 import window_indices
 import windows
 
@@ -24,6 +25,7 @@ def predict(xs, key):
     return {**spec.predict(xs, key), **balances.predictions(xs, key), **excursions.predictions(xs, key),
             **crossing.predictions(xs, key),
             **distance.predictions(xs, key), **windows.predictions(xs, key), **window_indices.predictions(xs, key),
+            **window_first.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
 
@@ -40,12 +42,20 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-10, 9, -2, 1, 6], key=2), dict(xs=[-2, 0, 0, 1], key=-2)]
+    batch = [dict(xs=[-10, 9, -2, 1, 6], key=2), dict(xs=[-2, 0, 0, 1], key=-2),
+             dict(xs=[0, 1, -1, -2, 2], key=1)]
+    predictions = [predict(**probe) for probe in batch]
     names = set(predict([], 0))
     crossings = set(crossing.predictions([], 0))
     indices = set(window_indices.predictions([], 0))
-    widths = indices | windows.predictions([], 0).keys()
-    assert len(names) == 40 and len(crossings) == 6 and len(widths) == 6 and len(indices) == 4
+    firsts = set(window_first.predictions([], 0))
+    widths = indices | firsts | windows.predictions([], 0).keys()
+    assert len(names) == 46 and len(crossings) == len(firsts) == 6 and len(widths) == 12 and len(indices) == 4
+
+    def cost(answers, options):
+        return max(Counter(answers[name] for name in options).values())
+
+    assert [cost(answers, names) for answers in predictions] == [9, 12, 8]
 
     def interview(rows, **kwargs):
         if rows:
@@ -66,20 +76,22 @@ def exercise(root, exe):
         assert reply["keyRole"] == roles[name]
         assert "batchInputs" not in reply and "question" not in reply
 
-    def visit(rows, options):
+    def visit(rows, options, budget=3):
         reply = interview(rows)
         assert reply["considered"] == len(names) and set(reply["candidates"]) == options
         if len(options) == 1:
             name, = options
             unique(reply, name)
             return
-        assert len(rows) < 2 and reply["decision"] == "ambiguous" and "arguments" not in reply
+        assert budget > 0 and reply["decision"] == "ambiguous" and "arguments" not in reply
         q = reply["question"]
         xs, key = q["xs"], q["key"]
-        assert len(xs) <= 5
+        # Recompute the minimax choice independently, including probe-order ties.
+        scores = [cost(answers, options) for answers in predictions]
+        assert dict(xs=xs, key=key) == batch[scores.index(min(scores))]
         if not rows:
-            assert reply["batchInputs"] == batch and dict(xs=xs, key=key) == batch[0]
-            assert q["maxRemaining"] == 6
+            assert reply["batchInputs"] == batch and dict(xs=xs, key=key) == batch[2]
+            assert q["maxRemaining"] == 8
         groups = defaultdict(set)
         answers = predict(xs, key)
         for name in options:
@@ -87,40 +99,33 @@ def exercise(root, exe):
         assert q["maxRemaining"] == max(map(len, groups.values()))
         assert {a["expected"]: set(a["contracts"]) for a in q["answers"]} == groups
         for expected, group in groups.items():
-            visit([*rows, dict(xs=xs, key=key, expected=expected)], group)
+            visit([*rows, dict(xs=xs, key=key, expected=expected)], group, budget - 1)
 
     visit([], names)
-    # Older two-row files still select all the original non-crossing
-    # contracts. Two of the 38-contract answers now require a follow-up.
+    # Replay old answer files. Some formerly unique window answers now
+    # need another observation to distinguish a first hit from an optimum.
     first = dict(xs=[-2, -2, -1, -1, -1], key=-1)
     batch26 = [first, dict(xs=[1, -1, 0, 3], key=-1)]
     batch28 = [first, dict(xs=[4, 2, 3, 6], key=2)]
     batch38 = [dict(xs=[-6, 5, -1, 0, 4], key=2), dict(xs=[-2, -2, -1, -1], key=-2)]
-    collisions = {"prefix-ge", "prefix-eq", "prefix-lt", "prefix-ne"}
-    for probes, choices in [(batch, names), (batch26, names - widths - crossings),
-                            (batch28, names - indices - crossings), (batch38, names - collisions)]:
-        for name in sorted(choices):
-            rows = [dict(row, expected=predict(**row)[name]) for row in probes]
-            unique(interview(rows), name)
-
-    # One more answer resolves each ambiguity in the older probes.
-    def resolve(probes, answers, choices, next_input):
-        rows = [dict(row, expected=v) for row, v in zip(probes, answers)]
-        pending = interview(rows)
-        assert set(pending["candidates"]) == choices
-        assert {k: pending["question"][k] for k in ["xs", "key"]} == next_input
-        assert pending["question"]["maxRemaining"] == 1
-        for name in choices:
-            unique(interview([*rows, dict(next_input, expected=predict(**next_input)[name])]), name)
-
-    resolve(batch26, (None, None), widths, batch[0])
-    resolve(batch28, (None, 1), {"window-argmin-first", "window-argmin-last"}, batch[0])
-    resolve(batch28, (None, 2), {"window-argmax-first", "window-argmax-last"}, batch[0])
-    for old in (batch26, batch28):
-        resolve(old, (-1, 0), {"prefix-ge", "prefix-gt"}, batch[1])
-        resolve(old, (0, -1), {"prefix-le", "prefix-lt"}, batch[1])
-    resolve(batch38, (4, 0), {"prefix-ge", "prefix-eq"}, batch[0])
-    resolve(batch38, (0, 1), {"prefix-lt", "prefix-ne"}, batch[1])
+    batch40 = batch[:2]
+    collisions = {
+        (-1, None): {"window-min", "window-first-eq"},
+        (0, None): {"window-argmin-first", "window-first-le", "window-first-lt", "window-first-ne"},
+        (1, None): {"window-argmax-first", "window-first-ge", "window-first-gt"},
+    }
+    for probes, distinct, followups in [(batch, 46, 0), (batch26, 33, 2), (batch28, 38, 2),
+                                        (batch38, 38, 1), (batch40, 40, 1)]:
+        answers = [predict(**probe) for probe in probes]
+        groups = defaultdict(set)
+        for name in sorted(names):
+            groups[tuple(row[name] for row in answers)].add(name)
+        assert len(groups) == distinct
+        if probes == batch40:
+            assert {v: g for v, g in groups.items() if len(g) > 1} == collisions
+        for values, group in groups.items():
+            rows = [dict(row, expected=v) for row, v in zip(probes, values)]
+            visit(rows, group, followups)
 
     # At equality, only predicates that reject a tie read the overflowing suffix.
     for name in crossings:
@@ -128,6 +133,15 @@ def exercise(root, exe):
         expected = None if name in {"prefix-gt", "prefix-lt", "prefix-ne"} else 0
         rows += [dict(xs=[key, step], key=key, expected=expected)
                  for key, step in [(infer_fold.HI, 1), (infer_fold.LO, -1)]]
+        unique(interview(rows), name)
+
+    # The first full window sums to zero. Only a miss reaches the
+    # overflowing second window. Nonpositive widths exclude all six.
+    for name in firsts:
+        rows = [dict(row, expected=answers[name]) for row, answers in zip(batch, predictions)]
+        assert rows[1]["expected"] is None
+        expected = 0 if name in {"window-first-ge", "window-first-le", "window-first-eq"} else None
+        rows.append(dict(xs=[-1, 1, infer_fold.HI], key=2, expected=expected))
         unique(interview(rows), name)
 
     # The dedicated distance prompt suffices in the wider interview as
@@ -141,7 +155,7 @@ def exercise(root, exe):
                           dict(xs=[-hi, -hi], key=0, expected=second_total)]), name)
 
     for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-window"], ["--infer-distance"],
-                  ["--infer-crossing"], ["--infer-fold"], ["--contract", "count-rises"]]:
+                  ["--infer-crossing"], ["--infer-window-first"], ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
     excluded = dict(batch[0], expected=None)
@@ -187,7 +201,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 40 keyed contracts identified within two questions. Saved examples and binary search checked.")
+    print("All 46 keyed contracts identified within three questions. Saved examples and binary search checked.")
 
 
 if __name__ == "__main__":

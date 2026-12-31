@@ -26,7 +26,7 @@ the parameters. The pointer and length can appear in either order.
 | Inputs | Interview | What it can select |
 | --- | --- | --- |
 | Array and length | [`theseus spec --infer-slice --json`](QueryContracts.md#infer-a-slice-query) | 46 contracts for positions, values, runs, order checks, counts and [contiguous sums](QueryContracts.md#find-the-best-contiguous-sum) |
-| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 40 contracts for [first crossings](QueryContracts.md#stop-at-the-first-threshold-crossing), [motion and deviation](QueryContracts.md#measure-motion-or-deviation-from-a-target), [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum), comparisons, searches, folds, transitions, records, [ordered changes](QueryContracts.md#find-the-largest-rise-or-drop) and [balances](QueryContracts.md#track-the-lowest-or-highest-balance) |
+| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 46 contracts for [first matching windows](QueryContracts.md#find-the-first-matching-window), [first crossings](QueryContracts.md#stop-at-the-first-threshold-crossing), [motion and deviation](QueryContracts.md#measure-motion-or-deviation-from-a-target), [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum), comparisons, searches, folds, transitions, records, [ordered changes](QueryContracts.md#find-the-largest-rise-or-drop) and [balances](QueryContracts.md#track-the-lowest-or-highest-balance) |
 | Array with a filter involving constants | [`theseus spec --infer-where '[0]' --json`](QueryContracts.md#infer-a-filtered-operation-from-examples) | A predicate and operation from the caller's thresholds |
 
 Use `question` to answer one input at a time. For the first two rows,
@@ -56,7 +56,7 @@ Start in a fresh directory with the SDK on PATH. The requirement is to
 count new highs, excluding ties. Given an initial high of zero, both
 `[0,0,1]` and `[4,1,2,4]` set exactly one record. These two answers in
 [`cases.json`](../examples/terminal/records/cases.json) select `record-high`
-from 40 possibilities. The project scan finds four matching layouts.
+from 46 possibilities. The project scan finds four matching layouts.
 Only `record_high` passes a temporary Lean check for that requirement.
 The other functions track lows or count ties.
 
@@ -106,8 +106,8 @@ inspect the signature and loop layout first. Theseus asks only the question
 for that signature. It reports the buffer, length and scalar argument
 positions without registering a target. Review those roles before answering.
 Each answer includes an example you can copy if it matches your requirement.
-For a partition you can choose a different legal ordering. Lean verifies
-that [four cells are necessary](../tests/terminal/TransformProbe.lean) for
+For a partition you can choose a different legal ordering. In `tests/terminal/TransformProbe.lean`, Lean verifies
+that four cells are necessary for
 the twelve boundary operations. Three suffice for each void signature.
 Among all triples in the domain of `sort-012`, only `[0,2,1]` separates
 all thirteen operations that take just a buffer and length.
@@ -197,7 +197,7 @@ A cursor can also be declared before `for (; i < n; i++)`. The proof
 runs the increment on each path through the body before checking progress.
 Use `i++` or `i--` only where the old value is discarded. Integer results
 need a final return outside the loop. Mutable `break` and `continue` are
-unsupported. The [loop tests](../tests/terminal/transform_for.py) include countdown,
+unsupported. The loop tests in `tests/terminal/transform_for.py` include countdown,
 compaction and both `i + 1 < n` and `n > 1 + i` for adjacent pairs.
 The planner tries signed bounds for arithmetic in the condition and
 checks them at entry and on every iteration. For `i + 1 <= n`, a loop
@@ -238,7 +238,7 @@ the `pair-rises` query on the original input.
 
 `pair-min` on `[3,2,1]` gives `[2,1,1]`. Traversing the same assignments
 backwards reads updated neighbors and produces `[1,1,1]`. The
-[regression test](../tests/terminal/refute_void.py) gets a counterexample at
+regression test in `tests/terminal/refute_void.py` gets a counterexample at
 index 0 and compiles the resulting C++ check. For a strict rise changed to
 a non-strict one, `refute-transform --from-boundaries` exercises the tie
 even if the reviewer only recorded the first example.
@@ -316,7 +316,7 @@ itself is wrong. An `inconclusive` search leaves correctness open.
 A partition may reorder elements on either side. Consider `split_below`
 with pivot `0` and input `[1,0]`. A broken loop returns the correct split
 of zero but overwrites the second value, leaving `[1,1]`. Each position
-can legally hold `1`. The [regression test](../tests/terminal/refute_multiplicity.py)
+can legally hold `1`. The regression test in `tests/terminal/refute_multiplicity.py`
 shows how to catch the lost zero by counting occurrences after a single call.
 Its witness is `{"kind":"multiplicity","xs":[1,0],"key":0,"value":1,"observed":2,"expected":1}`.
 The generated C++ predicate accepts every ordering with the required count.
@@ -334,7 +334,7 @@ For void operations the witness names a cell. With a scalar argument,
 incorrect result in the selected region (`updated`). For example,
 changing `cursor < limit` to `cursor <= limit` in `index_prefix` changes
 cell 1 of `[8,7,9]` at limit 1 from 7 to 1. The
-[regression test](../tests/terminal/refute_update.py) replays the
+regression test in `tests/terminal/refute_update.py` replays the
 counterexample and compiles the generated C++ check.
 
 For a void example without a scalar, lock

@@ -94,57 +94,75 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record, an initial balance or a window width.
-`theseus spec --infer-keyed --json` distinguishes **40 contracts with
-two questions**. Find the pair of required answers in the table.
-The first input is unsorted, so both binary searches exclude it.
-At width 2 its four sums alternate between −1 and 7. Starting at 2,
-there are three rises, one new high and a climb of 19 from −10 to 9.
-The second input is sorted. Its running total stays at the key for
-three readings, then rises above it. Its negative key excludes all
-window queries.
+`theseus spec --infer-keyed --json` distinguishes **46 contracts in
+at most three questions**. For a batch, use all three `{xs,key}`
+objects in `batchInputs` and look up the three answers in the table.
 
-| Intended result | `[-10,9,-2,1,6]`, key 2 | `[-2,0,0,1]`, key −2 | Contract | `keyRole` |
-| --- | ---: | ---: | --- | --- |
-| Count values equal to the key | 0 | 1 | `count-equal` | `comparison` |
-| Count values different from the key | 5 | 3 | `count-ne` | `comparison` |
-| Count values < key | 3 | 0 | `count-lt` | `comparison` |
-| Count values ≤ key | 3 | 1 | `count-le` | `comparison` |
-| Count values > key | 2 | 3 | `count-gt` | `comparison` |
-| Count values ≥ key | 2 | 4 | `count-ge` | `comparison` |
-| First index with value ≥ key on sorted data | `null` | 0 | `lower-bound` | `comparison` |
-| First index with value > key on sorted data | `null` | 1 | `upper-bound` | `comparison` |
-| Count rises since the previous reading | 3 | 2 | `count-rises` | `previous` |
-| Count falls | 2 | 0 | `count-falls` | `previous` |
-| Count repeats | 0 | 2 | `count-repeats` | `previous` |
-| Count changes | 5 | 2 | `count-changes` | `previous` |
-| Count rises and repeats | 3 | 4 | `count-nondecreasing` | `previous` |
-| Count falls and repeats | 2 | 2 | `count-nonincreasing` | `previous` |
-| Largest rise over any ordered pair | 19 | 3 | `max-rise` | `previous` |
-| Largest drop over any ordered pair | 12 | 0 | `max-drop` | `previous` |
-| Total distance from the target | 28 | 7 | `sum-abs-deviation` | `comparison` |
-| Total motion from the previous reading | 50 | 3 | `total-variation` | `previous` |
-| First index with running sum ≥ key | 4 | 0 | `prefix-ge` | `comparison` |
-| First index with running sum > key | 4 | 3 | `prefix-gt` | `comparison` |
-| First index with running sum ≤ key | 0 | 0 | `prefix-le` | `comparison` |
-| First index with running sum < key | 0 | −1 | `prefix-lt` | `comparison` |
-| First index with running sum = key | −1 | 0 | `prefix-eq` | `comparison` |
-| First index with running sum ≠ key | 0 | 3 | `prefix-ne` | `comparison` |
-| Count new highs above the prior record | 1 | 2 | `record-high` | `record` |
-| Count new lows below the prior record | 1 | 0 | `record-low` | `record` |
-| Count new highs and ties | 1 | 4 | `record-high-or-tie` | `record` |
-| Count new lows and ties | 1 | 1 | `record-low-or-tie` | `record` |
-| Minimum including the seed | −10 | −2 | `seeded-min` | `seed` |
-| Maximum including the seed | 9 | 1 | `seeded-max` | `seed` |
-| Add the readings to an initial balance | 6 | −3 | `seeded-sum` | `seed` |
-| Multiply the seed by every reading | 2160 | 0 | `seeded-product` | `seed` |
-| Lowest balance reached | −8 | −4 | `balance-min` | `seed` |
-| Highest balance reached | 6 | −2 | `balance-max` | `seed` |
-| Lowest full window sum | −1 | `null` | `window-min` | `width` |
-| Highest full window sum | 7 | `null` | `window-max` | `width` |
-| First start with lowest sum | 0 | `null` | `window-argmin-first` | `width` |
-| Last start with lowest sum | 2 | `null` | `window-argmin-last` | `width` |
-| First start with highest sum | 1 | `null` | `window-argmax-first` | `width` |
-| Last start with highest sum | 3 | `null` | `window-argmax-last` | `width` |
+- **A** uses `[-10,9,-2,1,6]` with key 2. At width 2 the four sums
+  alternate between −1 and 7. Both binary searches exclude this unsorted input.
+- **B** uses `[-2,0,0,1]` with key −2. The sorted readings start at the
+  key. The negative key excludes every window query.
+- **C** uses `[0,1,-1,-2,2]` with key 1. At width 1 each reading is a full
+  window. The first sum is zero, the next is positive and the third is negative.
+
+For an interactive interview, answer `question` each time. It starts
+with **C** and chooses the next input to minimize `maxRemaining`, the
+largest number of candidates any answer could leave. In the repository,
+`tests/terminal/Interview.lean` bounds this number by 8, then 3, then 1.
+The lower bound in
+`tests/terminal/WindowFirstOptimal.lean` shows that no strategy can
+always identify the intended contract in two questions. For example,
+answer 0 on C, `null` on B and 1 on A to select
+[`window-first-ge`](#find-the-first-matching-window).
+
+| Intended result | A | B | C | Contract | `keyRole` |
+| --- | ---: | ---: | ---: | --- | --- |
+| Count values equal to the key | 0 | 1 | 1 | `count-equal` | `comparison` |
+| Count values different from the key | 5 | 3 | 4 | `count-ne` | `comparison` |
+| Count values < key | 3 | 0 | 3 | `count-lt` | `comparison` |
+| Count values ≤ key | 3 | 1 | 4 | `count-le` | `comparison` |
+| Count values > key | 2 | 3 | 1 | `count-gt` | `comparison` |
+| Count values ≥ key | 2 | 4 | 2 | `count-ge` | `comparison` |
+| First index with value ≥ key on sorted data | `null` | 0 | `null` | `lower-bound` | `comparison` |
+| First index with value > key on sorted data | `null` | 1 | `null` | `upper-bound` | `comparison` |
+| Count rises since the previous reading | 3 | 2 | 2 | `count-rises` | `previous` |
+| Count falls | 2 | 0 | 3 | `count-falls` | `previous` |
+| Count repeats | 0 | 2 | 0 | `count-repeats` | `previous` |
+| Count changes | 5 | 2 | 5 | `count-changes` | `previous` |
+| Count rises and repeats | 3 | 4 | 2 | `count-nondecreasing` | `previous` |
+| Count falls and repeats | 2 | 2 | 3 | `count-nonincreasing` | `previous` |
+| Largest rise over any ordered pair | 19 | 3 | 4 | `max-rise` | `previous` |
+| Largest drop over any ordered pair | 12 | 0 | 3 | `max-drop` | `previous` |
+| Total distance from the target | 28 | 7 | 7 | `sum-abs-deviation` | `comparison` |
+| Total motion from the previous reading | 50 | 3 | 9 | `total-variation` | `previous` |
+| First index with running sum ≥ key | 4 | 0 | 1 | `prefix-ge` | `comparison` |
+| First index with running sum > key | 4 | 3 | −1 | `prefix-gt` | `comparison` |
+| First index with running sum ≤ key | 0 | 0 | 0 | `prefix-le` | `comparison` |
+| First index with running sum < key | 0 | −1 | 0 | `prefix-lt` | `comparison` |
+| First index with running sum = key | −1 | 0 | 1 | `prefix-eq` | `comparison` |
+| First index with running sum ≠ key | 0 | 3 | 0 | `prefix-ne` | `comparison` |
+| Count new highs above the prior record | 1 | 2 | 1 | `record-high` | `record` |
+| Count new lows below the prior record | 1 | 0 | 3 | `record-low` | `record` |
+| Count new highs and ties | 1 | 4 | 2 | `record-high-or-tie` | `record` |
+| Count new lows and ties | 1 | 1 | 3 | `record-low-or-tie` | `record` |
+| Minimum including the seed | −10 | −2 | −2 | `seeded-min` | `seed` |
+| Maximum including the seed | 9 | 1 | 2 | `seeded-max` | `seed` |
+| Add the readings to an initial balance | 6 | −3 | 1 | `seeded-sum` | `seed` |
+| Multiply the seed by every reading | 2160 | 0 | 0 | `seeded-product` | `seed` |
+| Lowest balance reached | −8 | −4 | −1 | `balance-min` | `seed` |
+| Highest balance reached | 6 | −2 | 2 | `balance-max` | `seed` |
+| Lowest full window sum | −1 | `null` | −2 | `window-min` | `width` |
+| Highest full window sum | 7 | `null` | 2 | `window-max` | `width` |
+| First start with lowest sum | 0 | `null` | 3 | `window-argmin-first` | `width` |
+| Last start with lowest sum | 2 | `null` | 3 | `window-argmin-last` | `width` |
+| First start with highest sum | 1 | `null` | 4 | `window-argmax-first` | `width` |
+| Last start with highest sum | 3 | `null` | 4 | `window-argmax-last` | `width` |
+| First start with full window sum ≥ 0 | 1 | `null` | 0 | `window-first-ge` | `width` |
+| First start with full window sum > 0 | 1 | `null` | 1 | `window-first-gt` | `width` |
+| First start with full window sum ≤ 0 | 0 | `null` | 0 | `window-first-le` | `width` |
+| First start with full window sum < 0 | 0 | `null` | 2 | `window-first-lt` | `width` |
+| First start with full window sum = 0 | −1 | `null` | 0 | `window-first-eq` | `width` |
+| First start with full window sum ≠ 0 | 0 | `null` | 1 | `window-first-ne` | `width` |
 
 For example, count a rise on the first reading if it exceeds the
 previous reading from the last batch. Compare each later reading
@@ -156,7 +174,8 @@ cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
 [{"xs":[-10,9,-2,1,6],"key":2,"expected":3},
- {"xs":[-2,0,0,1],"key":-2,"expected":2}]
+ {"xs":[-2,0,0,1],"key":-2,"expected":2},
+ {"xs":[0,1,-1,-2,2],"key":1,"expected":2}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
@@ -166,15 +185,14 @@ theseus start --target sensor --function rises --infer-keyed --examples rises.js
 theseus check --target sensor
 ```
 
-For an agent, `question` supplies the next input and `batchInputs`
-contains both `{xs,key}` objects. Fill in `expected` from an independent
-requirement. A `null` answer excludes a call. Check the reason carefully,
-since a nonpositive width, unsorted search input or arithmetic overflow
-can exclude calls. Keep each answer with its original input and key
-when reusing examples across releases. The previous 38-contract batch
-leaves two pairs ambiguous in the expanded interview. Answer the next
-question to separate `prefix-ge` from `prefix-eq` or `prefix-lt` from
-`prefix-ne`. The default eight-contract interview is unchanged.
+Fill in `expected` from an independent requirement. Use `null` for
+an excluded call, such as a nonpositive width, unsorted search input
+or arithmetic overflow. Keep each answer with its original input and
+key when reusing examples across releases. If you saved the previous
+40-contract batch, A and B, one more answer on C resolves any new
+ambiguity. For instance, `window-argmax-first`, `window-first-ge` and
+`window-first-gt` all return 1 on A and exclude B. On C they return
+4, 0 and 1 respectively. The default eight-contract interview is unchanged.
 
 ## Infer a filtered operation from examples
 
@@ -1100,7 +1118,7 @@ With a target of 7 and entries `[9,-2]`, `prefix-ge` returns 0 and
 Ask `theseus spec --infer-crossing --json`. The two inputs approach
 zero from opposite sides. With a key of zero, the pair of answers
 identifies one of six stopping rules. Both two-element inputs are
-[as short as possible for a fixed pair](../tests/terminal/Interview.lean).
+as short as possible for a fixed pair (`tests/terminal/Interview.lean`).
 On any first element, three comparisons stop together. A second input
 with one element can separate at most two of those answers. This applies
 in either order, even when the two examples use different keys.
@@ -1171,7 +1189,7 @@ comparison stops before the overflowing addition.
 
 Changing `>=` to `>` loses an admitted call. `diff-query` reports
 `narrower` and shows a domain witness as well as a changed return
-on a shared input. The [regression test](../tests/terminal/crossing.py)
+on a shared input. The regression test in `tests/terminal/crossing.py`
 isolates the return change on `[0]` at threshold 0.
 
 After a hit, append any valid array elements without proving bounds
@@ -1248,9 +1266,66 @@ example (xs : List Int) (key : Int) (length : xs.length ≤ 32768)
 
 The bound is sufficient. For a longer batch with little movement,
 `Audit.allCalls` still accepts a proof of the exact domain.
-The [regression test](../tests/terminal/distance.py) removes the
+The regression test in `tests/terminal/distance.py` removes the
 assignment to `previous`. It checks and replays a return of 4 on
 the original two-reading example where 5 was required.
+
+## Find the first matching window
+
+A service tracks how many requests it finishes each minute minus how
+many arrive. Find the first two-minute interval in which it keeps up.
+On `[-4,1,-1,3]` the full sums are −3, 0 and 2. The first nonnegative
+interval is `[1,-1]`, so return its **zero-based start 1**. Requiring
+a strictly positive total moves the answer to 2.
+
+Here `key` is the **window width**. Each full sum is compared with
+zero. Return −1 if no complete window matches, including on a short
+input whose partial sums fit. A width of zero or less excludes the
+call. For a running sum from the beginning of the array with `key` as
+the threshold, use [prefix search](#stop-at-the-first-threshold-crossing).
+
+`theseus spec --infer-window-first --json` asks about two inputs at
+width 1. The answers distinguish all six tests.
+
+| Full window sum | Answer on `[-1,0]` | Answer on `[1,0]` | Contract |
+| --- | ---: | ---: | --- |
+| ≥ 0 | 1 | 0 | `window-first-ge` |
+| > 0 | −1 | 0 | `window-first-gt` |
+| ≤ 0 | 0 | 1 | `window-first-le` |
+| < 0 | 0 | −1 | `window-first-lt` |
+| = 0 | 1 | 1 | `window-first-eq` |
+| ≠ 0 | 0 | 0 | `window-first-ne` |
+
+Try the [C++ search loops](../examples/terminal/windows/first.cpp)
+with the two answers for `window-first-ge` and the service example.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/windows" my-queue
+cd my-queue
+cat > queue.json <<'JSON'
+[{"xs":[-1,0],"key":1,"expected":1},
+ {"xs":[1,0],"key":1,"expected":0},
+ {"xs":[-4,1,-1,3],"key":2,"expected":1}]
+JSON
+theseus spec --infer-window-first --examples queue.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target catchup --tu first.cpp --function window_first_ge --infer-window-first --examples queue.json
+theseus check --target catchup
+```
+
+For sample 2, the `windows` entry has role `hit`, start 1 and
+exclusive end 3. In `verification/catchup/Proof.lean`, `Audit.first`
+rules out every earlier start. `Audit.missing` characterizes a return
+of −1. `Audit.appendCall` preserves a successful result when appending
+readings that satisfy the element and length bounds.
+
+Only arithmetic through the first match must fit a signed 32-bit
+integer. At width 2, `[-1,1,2147483647]` starts with a zero sum.
+`window-first-ge` returns 0. With `window-first-gt`, removing −1
+leaves 1, then adding 2147483647 overflows. The required answer is
+`null`. The regression test in `tests/terminal/window_first.py` also
+covers overflow during removal, before the next addition.
 
 ## Find the best fixed-width sum
 
@@ -1348,7 +1423,7 @@ For the first example, `Audit.window0` links the result 2 to the slice
 `[0,4]` with sum 4. The interval is half-open, from 2 to 4.
 
 Changing `>` to `>=` changes the result even though every sum stays the
-same. The [regression test](../tests/terminal/window_indices.py) locks
+same. The regression test in `tests/terminal/window_indices.py` locks
 the first-start contract, makes this edit and runs `check-change
 --from-examples`. At width 2 on `[0,4,0]`, it expects 0 and observes 1.
 The test replays the refutation without the source file and runs the
@@ -2869,8 +2944,8 @@ It applies `allowed` first, counting skipped inputs in `excluded`. For a
 sorted query, a full pass tests 105 inputs and excludes 258. Customize
 the search with `--values '[-3,4]'` (both elements and keys), `--max-length 3`
 and `--fuel 512` (model steps per call). The defaults are `[0,-1,1]`,
-length 0 through 4 and 512 steps per call. Window start contracts
-default to 1024 steps to cover their five-item probe. An explicit
+length 0 through 4 and 512 steps per call. Window searches and queries
+for the start of an optimal window default to 1024 steps. An explicit
 `--fuel` overrides either default. Use 1–16 distinct signed 32-bit values,
 a maximum length of 0–8, at most 10,000 pairs and 1–2,048 steps.
 

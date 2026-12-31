@@ -7,7 +7,7 @@ families. The existing interpreter and `theseus import` keep their own syntax.
 ## Discover named contracts
 
 Run `theseus catalog --json` in any directory. It returns `suggestions`,
-a `count` and a `contracts` array. The list covers 40 keyed queries, 46
+a `count` and a `contracts` array. The list covers 46 keyed queries, 46
 queries without a key and 34 in-place transforms. Filters parameterized
 by user-supplied constants are separate. No compilation database is needed.
 
@@ -21,7 +21,7 @@ theseus catalog --json | jq -e '.contracts[] | select(.name == "rotate-left") | 
 theseus spec --infer-transform --examples turn.json --json
 ```
 
-The [round-trip test](../tests/terminal/catalog.py) checks that each batch
+The round-trip test in `tests/terminal/catalog.py` checks that each batch
 uniquely selects its own contract. These examples illustrate the contract.
 Review the domain and outputs against the independent requirement before
 accepting them. A query's null answer excludes that input. A void
@@ -56,7 +56,7 @@ The scan writes no targets and returns `status: "candidates"` with
   then remove only `--preview` to register it and run `theseus check --target NAME`.
   The name is a suggestion, with no reservation until registration.
 
-The [multi-configuration regression](../tests/terminal/catalog_project.py)
+The multi-configuration regression in `tests/terminal/catalog_project.py`
 takes a header definition through this workflow, including a Lean check.
 
 ### Start with examples instead of a function name
@@ -81,7 +81,7 @@ and repeat the scan. Inconsistent examples fail before the scan.
 On a unique choice, each task includes `trialArgv`, an argument vector for
 `start --preview --check` with the explicit contract, example path and build
 pin. Run it in the same directory and recheck the displayed examples. The
-[regression](../tests/terminal/catalog_examples.py) gives the misleading
+regression in `tests/terminal/catalog_examples.py` gives the misleading
 name `count_equal` to an implementation that counts smaller values. Its
 proof fails while the same requirement checks for a function named `hits`.
 
@@ -126,7 +126,7 @@ with Clang, checks each concrete definition and creates no target. It returns
   `theseus start --target NAME --examples FILE --json` and append the
   row's `previewArguments` as separate arguments. These include `--preview`,
   the interview selector, the full signature and the build selection.
-  The [mixed-unit test](../tests/terminal/catalog_source.py) exercises this
+  The mixed-unit test in `tests/terminal/catalog_source.py` exercises this
   even when five functions share a name.
 
 Keep the generated `--expect-build DIGEST` in source-bound commands, including
@@ -423,10 +423,10 @@ passes. The refutation itself certifies the expected and observed values.
 on `spec`, `start` and `generate` covers the eight default contracts,
 four signed folds, six transition counts, four record counts, two
 running balance extrema, two ordered differences, two full window sums
-and four window start policies, plus two absolute distance sums and six
-first crossings of a running sum.
+and four window start policies, six first matching windows, two absolute
+distance sums and six first crossings of a running sum.
 Supply `key` in every row.
-The two `batchInputs` are objects with `xs` and `key`. On a unique
+The three `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
 generation result. It is `comparison` for a fixed comparator, `seed` for
 an initial accumulator, `previous` for the preceding reading, `record`
@@ -446,6 +446,15 @@ selects `sum-abs-deviation` (`keyRole` of `comparison`) or `total-variation`
 `accumulator` and the smaller as `operand`. An addition uses the running
 sum and the next absolute difference. Both contracts return 0 for an
 empty slice with an in-range reference.
+
+[`--infer-window-first`](QueryContracts.md#find-the-first-matching-window)
+uses width 1 on `[-1,0]` and `[1,0]` to separate `window-first-ge`,
+`window-first-gt`, `window-first-le`, `window-first-lt`, `window-first-eq`
+and `window-first-ne`. The `keyRole` is `width`. Compare each full sum
+with zero and return the earliest zero-based start, or −1 on a miss.
+A match has role `hit` in `windows`. Exclude nonpositive widths and
+any overflow while filling, subtracting or adding through the first
+hit. The remaining elements must fit signed integers even when unread.
 
 [`--infer-window`](QueryContracts.md#find-the-best-fixed-width-sum)
 separates six operations in one question. The sums are `window-min`

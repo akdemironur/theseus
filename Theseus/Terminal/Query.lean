@@ -206,6 +206,12 @@ def Operation.name : Operation → String
   | .crossing .lt => "prefix-lt"
   | .crossing .eq => "prefix-eq"
   | .crossing .ne => "prefix-ne"
+  | .window (.first .ge) => "window-first-ge"
+  | .window (.first .gt) => "window-first-gt"
+  | .window (.first .le) => "window-first-le"
+  | .window (.first .lt) => "window-first-lt"
+  | .window (.first .eq) => "window-first-eq"
+  | .window (.first .ne) => "window-first-ne"
   | .window .minimum => "window-min"
   | .window .maximum => "window-max"
   | .window (.index mode) => "window-" ++ mode.name
@@ -236,6 +242,12 @@ def windows : List Operation :=
 
 /-- The sums are -1, -1, 4, 4. Each of the six answers is distinct. -/
 def windowProbe : List Int × Int := ([0,-1,0,4,0], 2)
+
+def windowFirsts : List Operation :=
+  [.window (.first .ge), .window (.first .gt), .window (.first .le),
+   .window (.first .lt), .window (.first .eq), .window (.first .ne)]
+
+def windowFirstInputs : List (List Int × Int) := [([-1,0],1), ([1,0],1)]
 
 def excursions : List Operation := [.excursion .rise, .excursion .drop]
 
@@ -301,7 +313,7 @@ def subarrayModes : List Operation :=
 def sliceModes := neighborModes ++ extrema ++ subarrayModes
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
-def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows ++ distances ++ crossings
+def keyedModes := keyedCore ++ recordModes ++ balances ++ excursions ++ windows ++ distances ++ crossings ++ windowFirsts
 
 private def contracts : List Operation := keyedModes ++ sliceModes
 
@@ -370,7 +382,7 @@ private def excursionGaps : QueryBridge.Excursion → String
   | .rise => "List.zipWith (fun x low => x - low) xs (xs.scanl min key).tail"
   | .drop => "List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail"
 
-private def crossingPredicate (mode : QueryBridge.Crossing) : String :=
+private def crossingPredicate (mode : QueryBridge.Crossing) (reference := "key") : String :=
   let op := match mode with
     | .ge => "≥"
     | .gt => ">"
@@ -378,7 +390,11 @@ private def crossingPredicate (mode : QueryBridge.Crossing) : String :=
     | .lt => "<"
     | .eq => "="
     | .ne => "≠"
-  s!"(fun total => decide (total {op} key))"
+  s!"(fun total => decide (total {op} {reference}))"
+
+private def firstWindowStop (mode : QueryBridge.Crossing) : String :=
+  "let stop := (List.range xs.length).findIdx (fun i => decide (key.toNat ≤ i+1) && " ++
+    crossingPredicate mode "(0 : Int)" ++ " (((xs.take (i+1)).drop (i+1-key.toNat)).sum)); "
 
 private def crossingIndex (mode : QueryBridge.Crossing) : String :=
   s!"let sums := (xs.scanl (· + ·) 0).tail; let i := sums.findIdx {crossingPredicate mode}; "
@@ -415,7 +431,10 @@ def Operation.objective : Operation → String
     s!"({kind.sums}).tail.foldl {kind.pick} {seed}"
   | .window (.index mode) =>
     windowSums ++ s!"if xs.length < key.toNat then -1 else Int.ofNat (sums.zipIdx.foldl (fun best entry => if decide (entry.1 {mode.comparison} best.1) then entry else best) (sums.headD 0, 0)).2"
-  | .window mode => windowSums ++ s!"sums.foldl {mode.selection.kind.pick} (sums.headD 0)"
+  | .window .maximum => windowSums ++ "sums.foldl max (sums.headD 0)"
+  | .window .minimum => windowSums ++ "sums.foldl min (sums.headD 0)"
+  | .window (.first mode) => firstWindowStop mode ++
+    "if stop < xs.length then (stop : Int) + 1 - (key.toNat : Int) else -1"
   | .crossing mode => crossingIndex mode ++ "if i < sums.length then (i : Int) else -1"
   | .distance mode => distanceObjective mode
   | .excursion kind => s!"({excursionGaps kind}).foldl max 0"
@@ -495,7 +514,7 @@ def Operation.orderProbes : Operation → List (List Int × Int)
      ([2147483647,1,-1],0), ([-2147483648,-1,1],0)]
   | .extremum _ => extremumProbes
   | .window _ =>
-    [windowProbe, ([2,-3,1],2), ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
+    windowFirstInputs ++ [windowProbe, ([2,-3,1],2), ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
       ([2147483647,1],3), ([-1,2147483647,1,-1],3), ([2147483647,1],1)]
   | .crossing _ => crossingInputs ++
     [([],0), ([-1],0), ([4,-3,6],7), ([2147483647,1],2147483647), ([-2147483648,-1],-2147483648),
@@ -630,6 +649,11 @@ private def windowInterval? (kind : WindowMode) (xs : List Int) (key : Int) : Op
   let w ← kind.windowWitness? xs key
   return ⟨w.start, (xs.drop w.start).take (w.endExclusive - w.start)⟩
 
+private def Interval.windowDetail (v : Interval) (mode : WindowMode) : Json :=
+  match mode with
+  | .first _ => if v.overflow then v.sumDetail else v.sumDetail.setObjVal! "role" (js "hit")
+  | _ => v.sumDetail
+
 private def windowName (i : Nat) := s!"Audit.window{i}"
 
 private def sumName (i : Nat) := s!"Audit.sumInterval{i}"
@@ -652,7 +676,7 @@ private def Interval.sumLemma (v : Interval) (row : Sample) (i : Nat)
   let evidence := if v.overflow then
       if v.values.sum > 2147483647 then s!"2147483647 < {term}" else s!"{term} < -2147483648"
     else match mode with
-      | .window (.index _) => s!"objective {xs} ({row.key}) = ({v.start} : Int)"
+      | .window (.index _) | .window (.first _) => s!"objective {xs} ({row.key}) = ({v.start} : Int)"
       | _ => s!"objective {xs} ({row.key}) = {term}"
   let proof := if v.overflow then "decide" else s!"rw [Audit.sample{i}.2]; decide"
   s!"
@@ -683,7 +707,7 @@ theorem {intervalName sample} :
 def Operation.explainInput (op : Operation) (xs : List Int) (key : Int) (base : Json) : Json := Id.run do
   if let .window kind := op then
     let some v := windowInterval? kind xs key | return base
-    return base.setObjVal! "window" v.sumDetail
+    return base.setObjVal! "window" (v.windowDetail kind)
   if let .excursion kind := op then
     return base.setObjVal! "orderedPair" (readingPair kind xs key).detail
   if let .subarray kind nonempty := op then
@@ -765,11 +789,54 @@ theorem Audit.optimal (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) 
   exact (windowRank xs key.toNat windowMaximum windowLast h).2
 "
 
-private def windowProof (mode : WindowMode) : String :=
-  let ranking := match mode with
-    | .index position => windowIndexProof position
-    | _ => windowSumProof mode.selection.kind
-  ranking ++ "
+private def windowFirstProof := "
+theorem Audit.first (xs : List Int) (key : Int) (positive : 0 < key) :
+    (objective xs key = -1 ∧ ∀ j : Nat, j + key.toNat ≤ xs.length →
+      windowTest (windowSum xs key.toNat j) = false) ∨
+    ∃ i : Nat, i + key.toNat ≤ xs.length ∧ objective xs key = i ∧
+      windowTest (windowSum xs key.toNat i) = true ∧
+      ∀ j < i, windowTest (windowSum xs key.toNat j) = false :=
+  windowAnswer_spec xs key.toNat windowTest (by omega)
+
+theorem Audit.missing (xs : List Int) (key : Int) (positive : 0 < key) :
+    objective xs key = -1 ↔ ∀ j : Nat, j + key.toNat ≤ xs.length →
+      windowTest (windowSum xs key.toNat j) = false :=
+  windowAnswer_miss_iff xs key.toNat windowTest (by omega)
+
+theorem Audit.appendCall (xs ys : List Int) (key : Int)
+    (valid : allowed xs key) (found : objective xs key ≠ -1)
+    (length : (xs ++ ys).length ≤ 2147483647)
+    (items : ∀ y ∈ ys, -2147483648 ≤ y ∧ y ≤ 2147483647) :
+    ReturnsOn (xs ++ ys) key (objective xs key) := by
+  have inside := windowStop_lt xs key.toNat windowTest found
+  have more := windowExtend xs ys key.toNat windowTest found
+  have same : objective (xs ++ ys) key = objective xs key := more.1
+  rw [← same]
+  apply Audit.allCalls
+  refine ⟨length, valid.2.1, ?_, ?_⟩
+  · intro x hx
+    exact (List.mem_append.mp hx).elim (valid.2.2.1 x) (items x)
+  · change ∀ j ∈ List.range (min (xs ++ ys).length (windowStop (xs ++ ys) key.toNat windowTest + 1)),
+      Fits (rollingSum (xs ++ ys) key.toNat (j+1)) ∧
+      (key.toNat ≤ j → Fits ((((xs ++ ys).take j).drop (j+1-key.toNat)).sum))
+    rw [more.2]
+    intro j hj
+    have used := List.mem_range.mp hj
+    have early : j < xs.length := by omega
+    have old : j ∈ List.range (min xs.length (windowStop xs key.toNat windowTest + 1)) :=
+      List.mem_range.mpr (by omega)
+    rw [rollingSum, List.take_append_of_le_length early,
+      List.take_append_of_le_length (Nat.le_of_lt early)]
+    exact valid.2.2.2 j old
+"
+
+private def windowProof (mode : WindowMode) : String := Id.run do
+  let ranking ← match mode with
+    | .index position => pure (windowIndexProof position)
+    | .first _ => return windowFirstProof
+    | .maximum => pure (windowSumProof .maximum)
+    | .minimum => pure (windowSumProof .minimum)
+  return ranking ++ "
 theorem Audit.bounded (xs : List Int) (key lo hi : Int)
     (length : xs.length ≤ 2147483647) (width : 0 < key ∧ key ≤ 2147483647)
     (items : ∀ x ∈ xs, lo ≤ x ∧ x ≤ hi)
@@ -964,7 +1031,7 @@ def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
   if let .window kind := intent.op then
     let rows := intent.samples.zipIdx.filterMap fun (row,i) => do
       let v ← windowInterval? kind row.xs row.key
-      return v.sumDetail.mergeObj (obj [("sample",toJson i), ("lemma",js (windowName i))])
+      return (v.windowDetail kind).mergeObj (obj [("sample",toJson i), ("lemma",js (windowName i))])
     return base.setObjVal! "windows" (toJson rows)
   if let .subarray kind nonempty := intent.op then
     let rows := intent.samples.zipIdx.filterMap fun (row, i) => do
@@ -1011,6 +1078,11 @@ def Operation.domain (op : Operation) : String :=
     | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .window (.first mode) =>
+      " ∧ (0 < key ∧ key ≤ 2147483647) ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧ " ++
+      firstWindowStop mode ++ "∀ j ∈ List.range (min xs.length (stop+1)), " ++
+      "(let z := ((xs.take (j+1)).drop (j+1-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647)" ++
+      " ∧ (key.toNat ≤ j → let z := ((xs.take j).drop (j+1-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647)"
     | .window _ =>
       " ∧ (0 < key ∧ key ≤ 2147483647) ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
       " ∧ (∀ j ∈ List.range (xs.length+1), let z := ((xs.take j).drop (j-key.toNat)).sum; -2147483648 ≤ z ∧ z ≤ 2147483647)" ++
@@ -1067,6 +1139,7 @@ private def renderProof (intent : Intent) (slots : Nat) (values : List String) :
   let bridge := match intent.op with
     | .argExtremum mode => mode.bridge
     | .window (.index mode) => mode.windowBridge
+    | .window (.first mode) => "abbrev windowTest : Int → Bool := " ++ crossingPredicate mode "(0 : Int)" ++ "\n\n"
     | .records mode => mode.bridge
     | _ => ""
   s!"import Spec

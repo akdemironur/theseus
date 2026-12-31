@@ -137,7 +137,7 @@ Use `sumIntervals` to show a winning or overflowing interval for an example.
 The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 40 contracts. Add `expected` to each
+asks at most three questions across 46 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
 `comparison`, a `previous` reading, a prior `record`, a window `width` and a fold
@@ -159,7 +159,14 @@ overflow in either subtraction or addition. With bounded readings,
 `Audit.boundedCall` needs a bound on length times the reading range.
 See [the motion example](../../docs/QueryContracts.md#measure-motion-or-deviation-from-a-target).
 
-For a fixed number of consecutive items, try `--infer-window`. On
+For the [first matching window](../../docs/QueryContracts.md#find-the-first-matching-window),
+use `--infer-window-first`. Check that `key` is the positive width,
+the full sum is compared with zero and the answer is the earliest
+start or −1. Check the outgoing subtraction separately from the incoming
+addition. Arithmetic after a hit is irrelevant. Inspect `Audit.first`
+and `Audit.appendCall` for minimality and stability under extension.
+
+For a minimum or maximum over fixed-width windows, try `--infer-window`. On
 `[0,-1,0,4,0]` with width 2, the four sums are −1, −1, 4, 4.
 Returning −1 or 4 selects the minimum or maximum sum. Returning 0, 1,
 2 or 3 selects the first minimum, last minimum, first maximum or last

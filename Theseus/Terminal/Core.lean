@@ -199,7 +199,7 @@ private def sdkFiles : List String :=
   sample "transform" ["transform.cpp", "cases.json"] ++
   sample "crossing" ["crossing.cpp", "cases.json"] ++
   sample "distance" ["distance.cpp", "cases.json"] ++
-  sample "windows" ["windows.cpp", "cases.json", "indices.cpp", "indices.json"] ++
+  sample "windows" ["windows.cpp", "cases.json", "indices.cpp", "indices.json", "first.cpp"] ++
   sample "excursions" ["excursions.cpp", "cases.json"] ++
   sample "records" ["records.cpp", "cases.json"] ++
   sample "extrema" ["extrema.cpp", "cases.json"] ++
