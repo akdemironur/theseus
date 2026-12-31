@@ -114,11 +114,13 @@ must be transitive to obtain a global pairwise guarantee. For equality,
 `[7,7,-1]` has a constant prefix of length 2. In contrast, distinct
 neighbors in `[1,2,1]` cannot establish that all elements differ.
 
-Agents can [choose among all 24 contracts](QueryContracts.md#infer-a-query-about-neighbors)
-without knowing whether the result is a position or an integer flag.
+Agents can [choose among all 30 contracts](QueryContracts.md#infer-a-query-about-neighbors)
+without knowing whether the result is a position, count or integer flag.
 [The combined interview](../tests/terminal/neighbors.py) replays every
-possible choice from an independent predictor. The four inputs are
-empty, a tie, a rise and a fall. The twelve flag contracts alone require
+possible choice from an independent predictor. It asks about an empty
+slice and three triples containing two ties, two rises or two falls.
+[Shorter inputs](../tests/terminal/OrderFlags.lean) cannot distinguish
+a rise count from its flag. The twelve flag contracts alone require
 at least four binary answers in the worst case.
 
 [Unseeded pair counts](QueryContracts.md#count-pairs-within-a-slice)

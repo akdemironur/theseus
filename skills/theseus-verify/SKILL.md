@@ -74,9 +74,9 @@ For just a pointer and length, a literal filter such as
 `--find-where '[["<",0]]'` works without a key. Confirm the two roles
 in declaration order. A comparison with `"key"` requires a third parameter.
 
-If the result might be an index or an integer flag, start with
+If the result might be an index, count or integer flag, start with
 `theseus spec --infer-neighbors --json`. The intended results on
-`[]`, `[0,0]`, `[0,1]` and `[1,0]` distinguish all 24 contracts.
+`[]`, `[0,0,0]`, `[0,1,2]` and `[2,1,0]` distinguish all 30 contracts.
 For example, 1, 1, 1, 0 selects `is-sorted`. Review the returned
 `arguments` before using them with `start --preview`.
 

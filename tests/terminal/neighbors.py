@@ -1,4 +1,4 @@
-"""Select a pair position or order flag without assuming the return convention."""
+"""Select a pair position, count or order flag without assuming the return convention."""
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -8,13 +8,14 @@ import tempfile
 
 import adjacent
 import order_flags
+import pair_counts
 
 
 def exercise(root, exe):
     cases = root / "cases.json"
     examples = ["--examples", cases.name]
-    modes = {name: family.predict for family in [adjacent, order_flags] for name in family.OPS}
-    assert len(modes) == 24
+    modes = {name: family.predict for family in [adjacent, order_flags, pair_counts] for name in family.OPS}
+    assert len(modes) == 30
     resolved = set()
 
     def spec(*args, error=None):
@@ -28,7 +29,7 @@ def exercise(root, exe):
         if rows:
             cases.write_text(json.dumps(rows))
         reply = spec(*(examples if rows else []))
-        assert reply["considered"] == 24 and sorted(reply["candidates"]) == sorted(options)
+        assert reply["considered"] == 30 and sorted(reply["candidates"]) == sorted(options)
         if len(options) == 1:
             name, = options
             assert reply["decision"] == "unique"
@@ -38,7 +39,7 @@ def exercise(root, exe):
         assert len(rows) < 4 and reply["decision"] == "ambiguous" and "arguments" not in reply
         q = reply["question"]
         xs = q["xs"]
-        assert len(xs) <= 2 and "key" not in q
+        assert len(xs) <= 3 and "key" not in q
         groups = defaultdict(list)
         for name in options:
             groups[modes[name](name, xs)].append(name)
@@ -52,6 +53,7 @@ def exercise(root, exe):
     assert resolved == modes.keys()
     spec("--infer-order", error="invalid_input")
     spec("--infer-adjacent", error="invalid_input")
+    spec("--infer-pair-count", error="invalid_input")
     cases.write_text('[{"xs":[0,0],"expected":3}]')
     assert spec(*examples, error="inconsistent")["index"] == 0
 

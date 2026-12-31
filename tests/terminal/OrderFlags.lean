@@ -70,18 +70,31 @@ theorem three_insufficient (choose : List Operation → List Int) :
 
 #guard orderModes.length == 12 && separates orderQuestion 4 orderModes
 
-/-- The combined interview also admits the miss sentinel 2. Replay the
+/-- The combined interview also admits counts and positions. Replay the
     actual policy for each intended operation, including nonbinary answers. -/
 private def selects (target : Operation) : Nat → List Operation → Bool
   | 0, options => options.length == 1
   | n+1, options =>
     if options.length == 1 then true else
-    let xs := orderQuestion options
+    let xs := neighborQuestion options
     let answer := target.answer xs 0
     selects target n (options.filter (fun op => op.answer xs 0 == answer))
 
-#guard neighborModes.length == 24 && neighborModes.all fun op => selects op 4 neighborModes
+#guard neighborModes.length == 30 && neighborModes.all fun op => selects op 4 neighborModes
 #guard (neighborModes.map fun op =>
-    [[], [0,0], [0,1], [1,0]].map (fun xs => op.answer xs 0)).eraseDups.length == 24
+    [[], [0,0,0], [0,1,2], [2,1,0]].map (fun xs => op.answer xs 0)).eraseDups.length == 30
+
+/-- Every input with at most two elements has at most one pair.
+    Such examples can never separate a rise count from a rise flag. -/
+theorem two_elements_insufficient (xs : List Int) (key : Int) (short : xs.length ≤ 2) :
+    (Operation.pairCount .gt).answer xs key = (Operation.order .lt false).answer xs key := by
+  match xs with
+  | [] | [_] => rfl
+  | [a,b] =>
+    simp [Operation.answer, CountWhere.pairCount, CountWhere.orderFlag, CountWhere.matches]
+    have bit (q : Bool) : ((if q then 1 else 0 : Nat) : Int) = (q.toNat : Int) := by
+      cases q <;> rfl
+    exact bit (decide (a < b))
+  | _ :: _ :: _ :: _ => simp at short
 
 end Theseus.Terminal.Query.OrderFlags

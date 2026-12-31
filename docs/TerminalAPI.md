@@ -81,9 +81,10 @@ These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
 [`spec --infer-neighbors`](QueryContracts.md#infer-a-query-about-neighbors)
-combines the two families below. It considers 24 contracts and asks
-at most four questions of length zero or two. `question.answers`
-can include 2 for a search that returns the length on a miss.
+combines position, flag and count queries. It considers 30 contracts
+and asks at most four questions of length zero or three.
+On a triple, `question.answers` can include 2 for a count and 3
+for a search that returns the length on a miss.
 Use `arguments` only when `decision` is `unique`.
 
 [`spec --infer-order`](QueryContracts.md#check-ordering-across-the-whole-slice)

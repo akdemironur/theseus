@@ -397,32 +397,33 @@ theseus spec --infer-neighbors --json
 ```
 
 This combines 12 [endpoint searches](#find-the-first-matching-pair)
-and 12 [integer flags](#check-ordering-across-the-whole-slice). No
-implementation, key or prior choice of return convention is needed.
-The first question is about `[0,0]`. A result of 0 might mean that
-a pair was found at the start or that a test failed. A result of 1
-might be an index or a successful test. A result of 2 rules out all
-flags. Answer the next `question.xs` from the requirement.
+with 12 [integer flags](#check-ordering-across-the-whole-slice) and
+six [counts](#count-pairs-within-a-slice). No implementation, key
+or prior choice of return convention is needed. The first question
+uses `[0,0,0]`. An answer of 2 identifies a count of matching pairs.
+An answer of 3 identifies an index search that missed. Answers 0 and 1
+can have several meanings. Answer the next `question.xs` from the
+requirement.
 
 If the answers are already known, use this complete set of inputs.
-Here are four possible requirements for a timestamp reader.
+Here are five possible requirements for a timestamp reader.
 
-| Input | First drop starts | Sorted prefix ends | Is sorted | Has adjacent repeat |
-| --- | ---: | ---: | ---: | ---: |
-| `[]` | 0 | 0 | 1 | 0 |
-| `[0,0]` | 2 | 2 | 1 | 1 |
-| `[0,1]` | 2 | 2 | 1 | 0 |
-| `[1,0]` | 0 | 1 | 0 | 0 |
+| Input | First drop starts | Sorted prefix ends | Is sorted | Has repeat | Repeat count |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `[]` | 0 | 0 | 1 | 0 | 0 |
+| `[0,0,0]` | 3 | 3 | 1 | 1 | 2 |
+| `[0,1,2]` | 3 | 3 | 1 | 0 | 0 |
+| `[2,1,0]` | 0 | 1 | 0 | 0 | 0 |
 
-For the third column of results, save the four examples in
-[`order.json`](#check-ordering-across-the-whole-slice) and run
+For the last column, use the three nonempty rows.
 
 ```sh
-theseus spec --infer-neighbors --examples order.json --json
+printf '%s\n' '[{"xs":[0,0,0],"expected":2},{"xs":[0,1,2],"expected":0},{"xs":[2,1,0],"expected":0}]' > repeats.json
+theseus spec --infer-neighbors --examples repeats.json --json
 ```
 
-The returned `arguments` select `--contract is-sorted`. The four
-inputs distinguish all 24 contracts. The adaptive interview stops
+The returned `arguments` select `--contract pair-repeats`. The four
+inputs in the table distinguish all 30 contracts. The adaptive interview stops
 as soon as only one remains. Review the domain and predicate before
 using `start`. Uniqueness is relative to this set of contracts.
 

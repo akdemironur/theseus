@@ -17,7 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
-    Use --infer-neighbors to choose between an adjacent pair position and a 0/1 order check.
+    Use --infer-neighbors to choose a pair position, count or 0/1 order check.
     Use --infer-order for 0/1 checks of ordering, repeats or changes between neighbors.
     Use --infer-adjacent for the first matching pair or the first element that breaks sorted order.
     Use --infer-pair-count to count comparisons between neighbors within the slice.
