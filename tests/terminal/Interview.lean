@@ -40,7 +40,8 @@ theorem two_suffice :
   let n := ".num xs.length"
   let k := ".num key"
   [[a,n,k], [a,k,n], [n,a,k], [n,k,a], [k,a,n], [k,n,a]].all fun order =>
-    generatedSpec (renderSpec ⟨kind, []⟩ 5 (String.intercalate ", " order))
+    let spec := renderSpec ⟨kind, []⟩ 5 (String.intercalate ", " order)
+    generatedSpec spec && (generatedProof? spec).isSome
 
 private def sampled : String :=
   let rows : List Sample := [⟨[], 0, some 0⟩, ⟨[-3,-3,1], -3, some 0⟩, ⟨[1,0], 0, none⟩]
@@ -53,5 +54,15 @@ private def sampled : String :=
 #guard !generatedSpec (sampled.replace "privateSlots : Nat := 6" "privateSlots : Nat := 3")
 #guard !generatedSpec (sampled.replace "Audit.sample1" "Audit.sample4")
 #guard !generatedSpec (sampled ++ "\n")
+
+-- Rebuild the proof with the reviewed layout and cost. A domain exclusion
+-- is an example about the spec and must not become a return guarantee.
+#guard (generatedProof? sampled).any fun proof =>
+  proof.contains "fun a n x => [.int x, .ptr a, .int n]" &&
+  proof.contains "layout allowed (fun _ => 6)" &&
+  proof.contains "Audit.call0 : ReturnsOn [] (0) 0" &&
+  proof.contains "Audit.call1 : ReturnsOn [-3,-3,1] (-3) 0" &&
+  !proof.contains "Audit.call2"
+#guard (generatedProof? (sampled.replace "xs.findIdx" "program.funcs.length + xs.findIdx")).isNone
 
 end Theseus.Terminal.Query.Interview

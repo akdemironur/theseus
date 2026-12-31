@@ -94,6 +94,25 @@ def renderSpec (intent : Intent) (slots : Nat) (values : String) : String :=
   header intent.kind ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
     QueryBridge.spec slots values ++ "\nend App\n"
 
+private def renderProof (intent : Intent) (slots : Nat) (values : List String) : String :=
+  let args := LoopSyntax.layoutArgs values ".ptr a" ".num xs.length"
+  s!"import Spec
+import Theseus.Framework.ScalarInfer
+import Theseus.Framework.ScalarWitness
+import Theseus.Logic.SegmentSound
+
+namespace App
+open Theseus Framework Framework.Buffer.Scalar Logic
+
+def selected := cpp_select% (definition program symbol)
+def layout : Layout Int := layoutOf selected fun a n x => [{args}]
+abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs k => objective xs k)
+
+cpp_readonly_plan selected
+cpp_readonly_prove selected
+" ++ QueryBridge.proof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
+    "\nend App\n"
+
 -- Recover only literal arguments. The final round trip checks the theorem
 -- names, both occurrences of the arguments and the entire proof text.
 private def readLemma (line : String) : Option Sample := do
@@ -109,7 +128,7 @@ private def readLemma (line : String) : Option Sample := do
   guard (xs.length ≤ 16 && (key :: xs).all (fun n => -2147483648 ≤ n && n ≤ 2147483647))
   return ⟨xs, key, expected⟩
 
-private def reconstruct (source : String) : Option String := do
+private def reconstruct (source : String) : Option (Intent × Nat × List String) := do
   let kind ← kinds.find? fun k => source.startsWith (header k)
   let tail ← source.dropPrefix? (header kind)
   let [examples, body] := tail.toString.splitOn "\ndef privateSlots : Nat := " | none
@@ -123,12 +142,20 @@ private def reconstruct (source : String) : Option String := do
   let lines := (examples.splitOn "\n").dropLast
   guard (lines.length ≤ 32)
   let samples ← lines.mapM readLemma
-  return renderSpec ⟨kind, samples⟩ slots (String.intercalate ", " values)
+  let intent : Intent := ⟨kind, samples⟩
+  guard (renderSpec intent slots (String.intercalate ", " values) == source)
+  return (intent, slots, values)
 
 /-- Refuse arbitrary Lean prefixes. A custom objective can read App.program,
     so unchanged source alone need not preserve its meaning after an edit. -/
 def generatedSpec (source : String) : Bool :=
-  reconstruct source == some source
+  (reconstruct source).isSome
+
+/-- Recover the positive proof from the reviewed specification alone. A changed
+    body must satisfy the original argument order, examples and slot budget. -/
+def generatedProof? (source : String) : Option String := do
+  let (intent, slots, values) ← reconstruct source
+  return renderProof intent slots values
 
 def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let kind := intent.kind
@@ -143,27 +170,11 @@ def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
     reject "unsupported" "The read-only planner needs a local induction variable and a returned local."
   let roles := plan.params.map fun id =>
     if id == plan.ptr then "data" else if id == plan.len then "length" else "key"
-  let values := String.intercalate ", " <| plan.params.map fun id =>
+  let values := plan.params.map fun id =>
     if id == plan.ptr then ".ptr a" else if id == plan.len then ".num xs.length" else ".num key"
-  let args := LoopSyntax.layoutArgs plan.params plan.ptr plan.len
   let domain := kind.domain
-  let spec := renderSpec intent plan.slots values
-  let proof := s!"import Spec
-import Theseus.Framework.ScalarInfer
-import Theseus.Framework.ScalarWitness
-import Theseus.Logic.SegmentSound
-
-namespace App
-open Theseus Framework Framework.Buffer.Scalar Logic
-
-def selected := cpp_select% (definition program symbol)
-def layout : Layout Int := layoutOf selected fun a n x => [{args}]
-abbrev spec := Contract program symbol layout allowed (fun _ => {plan.slots}) (fun xs k => objective xs k)
-
-cpp_readonly_plan selected
-cpp_readonly_prove selected
-" ++ QueryBridge.proof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
-    "\nend App\n"
+  let spec := renderSpec intent plan.slots (String.intercalate ", " values)
+  let proof := renderProof intent plan.slots values
   let report := obj [("name", js kind.name), ("roles", toJson roles), ("slots", toJson plan.slots),
     ("parameters", field decl "parameters"), ("domain", js domain), ("objective", js kind.objective),
     ("examples", toJson intent.samples.length)]
