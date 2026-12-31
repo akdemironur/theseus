@@ -75,6 +75,7 @@ jobs:
           lake env lean --run tests/terminal/BuildControl.lean "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/target_entries.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/start.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/parallel_targets.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/query.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/transfer_query.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/pack_query.py "$RUNNER_TEMP/sdk/bin/theseus"

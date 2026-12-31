@@ -22,7 +22,7 @@ structure Context where
 
 private def deps (p : Project) : IO String := do
   let files := (← p.projectFiles).filter fun f => f.fileName != some "Proof.lean"
-  hashFiles (files.push configFile)
+  p.hashInputs files
 
 private def observe (p : Project) (b : Build) (s : Server.Live) (text snap : String) : IO State := do
   let start ← IO.monoMsNow
@@ -350,7 +350,7 @@ def run (p : Project) (timeout : Nat) (fresh : Bool) : IO Unit := do
         if let some c := ctx then close c
         ctx := none
         let updated ← (← load p.rt (some p.target)).refresh
-        let c ← start updated timeout fresh
+        let c ← start {updated with explicitTarget := p.explicitTarget} timeout fresh
         ctx := some c
         emit (if compact then concise c.root.report else c.root.report)
       else

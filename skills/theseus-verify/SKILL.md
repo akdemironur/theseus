@@ -26,6 +26,9 @@ CMake build export it with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`, preserving
 the project's flags, defines and include paths. Run from the project root.
 Use `theseus doctor --json` for missing dependencies. Pass
 `--compile-commands PATH`, `--tu FILE` and `--entry INDEX` as needed.
+When several agents share a project, use a separate `start --target NAME`
+per job. Keep passing that name to `check`, `session`, `lock` and verification
+commands. An explicit, pinned target stays live when a sibling is added.
 
 For a writable int array, [preview an in-place contract](../../docs/Terminal.md#verify-an-in-place-transformation)
 using `start --transform NAME`. Choose `reverse`, `sort-012` (only zeros,

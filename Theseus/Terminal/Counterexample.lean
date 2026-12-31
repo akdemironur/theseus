@@ -302,7 +302,7 @@ private def evaluate (live : Project) (old : Query.Archive) (snap : String) (mod
       unless (← file.pathExists) && (← IO.FS.readFile file) == item.script do
         reject "stale" s!"Proof proposal {file} changed during verification"
   if let some path := archive then old.checkCurrent path
-  unless (← live.snapshot) == snap && (← read live.configPath) == live.cfg &&
+  unless (← live.snapshot) == snap && live.sameConfig (← read live.configPath) &&
       (← Database.evidence live.entry) == field live.decl "build" do
     reject "stale" "Project or source changed during counterexample search"
   let report := (context.mergeObj answer).mergeObj (obj details)

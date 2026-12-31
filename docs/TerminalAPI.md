@@ -383,6 +383,16 @@ with its own build entry. Subsequent changes to the default leave that
 target's selection intact. See the
 [flag profile](CompilationDatabase.md) and [provenance fields](Selection.md).
 
+For parallel jobs, pass `--target NAME` on **every** command. A named
+target with a pinned build entry and a selected declaration can keep
+its snapshot across a sibling's registration or an active-name change.
+An open `session --target NAME` can keep its branches too. Changes to the
+selected declaration, its build pin, shared settings, source evidence,
+target files or SDK still participate in freshness checks. A target
+using the shared build entry, or a command relying on the active name,
+continues to track the whole project file. Reloading an implicit session
+retains that behavior. Use separate names for concurrent writers.
+
 ## Invariant diagnostics
 
 Import `Theseus.Interface.Induction` and use named definitions for the

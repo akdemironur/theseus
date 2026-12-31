@@ -77,6 +77,7 @@ structure Project where
   decl : Json := obj []
   code : String := ""
   configPath : FilePath := configFile
+  explicitTarget : Bool := false
 
 def load (rt : Runtime) (target : Option String) : IO Project := do
   unless ← configFile.pathExists do reject "missing_input" "Run theseus init from the application root"
@@ -100,7 +101,9 @@ def load (rt : Runtime) (target : Option String) : IO Project := do
       reject "stale" s!"Build entry changed for {name}. Review choices and run init --target {name} --compile-commands PATH --entry INDEX"
         [("target",js name),("database",field binding "database"),("choices",field err "choices")]
     throw e
-  return {rt, cfg, target := name, dir := (← IO.currentDir)/"verification"/name, entry}
+  return {
+    rt, cfg, target := name, dir := (← IO.currentDir)/"verification"/name, entry,
+    explicitTarget := target.isSome}
 
 namespace Project
 
@@ -132,14 +135,33 @@ private def selectedConfig (p : Project) : Json :=
   let targets := (field p.cfg "targets").setObjVal! p.target (selection p.decl)
   p.cfg.mergeObj (obj [("active",js p.target),("targets",targets)])
 
+/-- Only a named target with its own build pin and declaration can be
+    independent of the active name and the rest of the registry. Keep
+    shared settings and unknown project fields in the fingerprint. -/
+private def scope? (p : Project) (cfg : Json) : Option Json := do
+  guard p.explicitTarget
+  guard (!(cfg.getObjVal? "active").isOk || !(str cfg "active").isEmpty)
+  let decl ← ((field cfg "targets").getObjVal? p.target).toOption
+  let pin ← ((field cfg "targetEntries").getObjVal? p.target).toOption
+  guard (decl.getObj?.isOk && validEntry pin)
+  return obj [("settings",without cfg ["active","targets","targetEntries"]),
+    ("target",js p.target), ("selection",decl), ("binding",pin)]
+
+def sameConfig (p : Project) (cfg : Json) : Bool :=
+  match p.scope? p.cfg with
+  | some selected => p.scope? cfg == some selected
+  | none => cfg == p.cfg
+
 def inspect (p : Project) (query : Option String) : IO Json := do
   let some q := query | do
     discard <| Database.evidence p.entry
     return (status "candidates" [("entry",p.entry)]).mergeObj (← Frontend.Project.select p.entry none)
   let (s, _) ← p.translate q
   withConfigLock do
-    unless (← currentConfig) == some p.cfg do reject "stale" "Selection changed. Repeat inspect."
-    write configFile s.selectedConfig
+    let some cfg ← currentConfig | reject "stale" "Selection changed. Repeat inspect."
+    unless p.sameConfig cfg do reject "stale" "Selection changed. Repeat inspect."
+    -- Preserve sibling registrations made while translating.
+    write configFile {s with cfg}.selectedConfig
   return ((status "selected" [("next",js s!"theseus generate --target {p.target}")]).mergeObj
     s.summary).mergeObj s.decl
 
@@ -211,7 +233,7 @@ def generate (p : Project) (apply : Bool) (contract : Selection := .draft) : IO 
   let (p, fn) ← p.reselect
   let template ← p.prepare fn contract
   withConfigLock do
-    unless (← currentConfig) == some p.cfg do reject "stale" "Selection changed. Repeat generate."
+    unless (← currentConfig).any p.sameConfig do reject "stale" "Selection changed. Repeat generate."
     p.materialize template apply
 
 private def newTargetConfig (name : String) (dir : FilePath) : IO (Option Json) := do
@@ -315,8 +337,17 @@ def projectFiles (p : Project) : IO (Array FilePath) := do
   return (files.filter (fun f => ["lean","json"].contains (f.extension.getD ""))).qsort
     (fun a b => a.toString < b.toString)
 
+/-- Hash the live selection, including during a long-lived session.
+    Implicit and unpinned requests retain the full configuration file. -/
+def hashInputs (p : Project) (files : Array FilePath) : IO String := do
+  if (p.scope? p.cfg).isSome then
+    let some selected := p.scope? (← read p.configPath)
+      | reject "stale" "Target selection or build pin changed. Reload the target."
+    return ← sha ((← hashFiles files) ++ selected.compress)
+  hashFiles (files.push p.configPath)
+
 def snapshotWith (p : Project) (tools : String) : IO String := do
-  let files ← hashFiles ((← p.projectFiles).push p.configPath)
+  let files ← p.hashInputs (← p.projectFiles)
   sha (files ++ tools)
 
 def snapshot (p : Project) : IO String := do
@@ -324,7 +355,7 @@ def snapshot (p : Project) : IO String := do
 
 def current (p : Project) (snap : String) : IO Unit := do
   if (← Database.evidence p.entry) != field p.decl "build" || (← p.snapshot) != snap ||
-      (← read p.configPath) != p.cfg || (← read (p.dir/"source.json")) != p.decl ||
+      !p.sameConfig (← read p.configPath) || (← read (p.dir/"source.json")) != p.decl ||
       (← IO.FS.readFile (p.dir/"Imported.lean")) != p.code then
     reject "stale" "Project changed during the request. Retry on the latest version."
 
