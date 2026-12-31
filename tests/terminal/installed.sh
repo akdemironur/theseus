@@ -21,7 +21,7 @@ for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean
             examples/terminal/streaks/{CMakeLists.txt,cases.json,singletons.json,streaks.cpp} \
             skills/theseus-verify/{SKILL.md,agents/openai.yaml} \
             lib/cmake/Theseus/{TheseusConfig,TheseusTests}.cmake \
-            lib/lean/Theseus/{KernelEq,Framework/ScalarWitness,Framework/TransformBoundary,Framework/TransformVoid,Framework/DiscoverConcrete}.olean \
+            lib/lean/Theseus/{KernelEq,Framework/ScalarWitness,Framework/TransformBoundary,Framework/TransformVoid,Framework/DiscoverConcrete,Framework/CountObservation}.olean \
             docs/{Terminal,TerminalAPI,TerminalProof,TerminalTroubleshooting,CompilationDatabase,Selection,Calendar,Tasks,ContractAudit,Playback}.md; do
     test -s "$sdk/$file"
 done

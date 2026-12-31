@@ -21,7 +21,7 @@ import Theseus.Framework.InvokePlan
 import Theseus.Framework.Discover
 import Theseus.Framework.RegionDiscover
 import Theseus.Framework.TransformBoundary
-import Theseus.Framework.DiscoverConcrete
+import Theseus.Framework.CountObservation
 import Theseus.Framework.TransformVoid
 import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.UnaryCall
