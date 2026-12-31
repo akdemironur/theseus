@@ -191,8 +191,8 @@ class Selection(unittest.TestCase):
         plan = selected["result"]
         case = plan["cases"]["scalar-infer"]
         self.assertEqual(case["root"], "AuditInference")
-        self.assertEqual(len(case["order"]), 31)
-        self.assertEqual(case["order"][9:20], ["Theseus.Framework.ScalarSearch",
+        self.assertEqual(len(case["order"]), 32)
+        self.assertEqual(case["order"][9:21], ["Theseus.Framework.ScalarSearch",
                                                "Theseus.Framework.ScalarStops",
                                                "Theseus.Framework.ScalarSuffix",
                                                "Theseus.Framework.ScalarRunLength",
@@ -200,6 +200,7 @@ class Selection(unittest.TestCase):
                                                "Theseus.Framework.ScalarSubarray",
                                                "Theseus.Framework.ScalarExcursion",
                                                "Theseus.Framework.ScalarWindow",
+                                               "Theseus.Framework.ScalarWindowSearch",
                                                "Theseus.Framework.ScalarDistance",
                                                "Theseus.Framework.ScalarFor",
                                                "Theseus.Framework.ScalarInfer"])
@@ -246,7 +247,7 @@ class Selection(unittest.TestCase):
                        "Theseus.Framework.ScalarSearch", "Theseus.Framework.ScalarSuffix",
                        "Theseus.Framework.ScalarRunLength", "Theseus.Framework.ScalarExtrema",
                        "Theseus.Framework.ScalarSubarray", "Theseus.Framework.ScalarExcursion",
-                       "Theseus.Framework.ScalarWindow",
+                       "Theseus.Framework.ScalarWindow", "Theseus.Framework.ScalarWindowSearch",
                        "Theseus.Framework.ScalarDistance",
                        "Theseus.Framework.ScalarFor", "Theseus.Framework.ScalarStops", "AuditInference", "native", "order", "prebuilt"]:
             with self.subTest(target=target):

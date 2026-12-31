@@ -190,6 +190,13 @@ at the comparison. The addition must fit on both hits and misses. After
 a hit, `prefixExtend` proves that appending more readings preserves the
 answer and the list of totals checked for overflow.
 
+[First-window search](../../terminal/window_first.py) runs the fill or slide
+before the return test. [ScalarWindowSearch](../../../Theseus/Framework/ScalarWindowSearch.lean)
+connects a hit at cursor `i` with the first matching start `i+1-width`.
+Every executed eviction and addition has its own signed bound, including
+the update that triggers a return. After a hit, `windowExtend` proves that
+both the returned start and the last visited index survive any extension.
+
 [Adjacent search](../../terminal/adjacent.py) starts the cursor at one.
 `AdjacentStops.run` instantiates the same induction on `xs.zip xs.tail`.
 At logical position `j` the cursor equals `j+1`. The proof checks both
@@ -247,7 +254,7 @@ and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
 bash verify-auto.sh /absolute/path/to/theseus
 ```
 
-[verify-auto.sh](verify-auto.sh) checks [eighteen source hashes](inference.sha256),
+[verify-auto.sh](verify-auto.sh) checks [the source hashes](inference.sha256),
 builds the modules once, checks the same object hashes around each consumer
 and compares three translations using the native importer. Lean tracing in
 `Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,

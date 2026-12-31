@@ -16,6 +16,13 @@ def windowAnswer (xs : List Int) (k : Nat) (hit : Int → Bool) : Int :=
   let i := windowStop xs k hit
   if i < xs.length then (i : Int) + 1 - (k : Int) else -1
 
+/-- The cursor counts readings. A successful result counts window starts. -/
+theorem Finishes.windowIndex {p : Program} {c : View} {ρ : Env} {n cost : Nat} {code : Code}
+    (k : Nat) (hit : Int → Bool)
+    (run : StopsOn p c ρ n cost code (List.range c.xs.length) (windowHit c.xs k hit)
+      (fun j => if j < c.xs.length then (j : Int) + 1 - (k : Int) else -1)) :
+    Finishes p c ρ n cost code (windowAnswer c.xs k hit) := run
+
 theorem windowStop_lt (xs : List Int) (k : Nat) (hit : Int → Bool)
     (found : windowAnswer xs k hit ≠ -1) : windowStop xs k hit < xs.length := by
   simp only [windowAnswer] at found

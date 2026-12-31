@@ -133,6 +133,7 @@ inductive Scan where
   | breaks (test : Val)
   | returns (test : Val) (signedFallback : Bool)
   | crossing (test : Val) (total : String)
+  | windowFirst (fill : Val) (test : Val) (total : String)
   deriving Inhabited
 
 def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan × Bool) := do
@@ -167,6 +168,16 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
       discard (scalar c locals none value)
       let fallback ← scalar c outer none (← threshold ret)
       pure (guard, some (Scan.returns (← condition c locals hit) (fallback == .lit (-1))), Stmt.block rest)
+    | _, .block (phase@(.branch fill _ _) :: .branch hit (.block [.ret (some value)]) .skip :: rest) => do
+      discard (scalar c locals none value)
+      unless (← scalar c outer none (← threshold ret)) == .lit (-1) do
+        throw "a first-window search requires a -1 fallback"
+      let .op _ (.var cursor) _ ← test c locals none guard
+        | throw "expected the cursor on the left of the loop guard"
+      let [total] := (locals.map Prod.fst).erase cursor
+        | throw "expected one cursor and one rolling sum"
+      let scan := Scan.windowFirst (← condition c locals fill) (← condition c locals hit) total
+      pure (guard, some scan, Stmt.block (phase :: rest))
     | _, .block (.eval add :: .branch hit (.block [.ret (some value)]) .skip :: rest) => do
       discard (scalar c locals none value)
       unless (← scalar c outer none (← threshold ret)) == .lit (-1) do
@@ -190,10 +201,10 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
   unless ints.contains len do throw "unknown length argument"
   let arg := (ints.erase len).headD ""
   let result ← match scan with
-    | some (.crossing _ total) => do
+    | some (.crossing _ total) | some (.windowFirst _ _ total) => do
       unless hi == len && !arg.isEmpty && locals.length == 2 && total != lo &&
           locals.lookup lo == some (.lit 0) && locals.lookup total == some (.lit 0) do
-        throw "expected a zero-based prefix sum before the return test"
+        throw "expected a zero-based running sum before the return test"
       pure lo
     | some (.returns ..) => do
       -- Track the stopping index. Both actual return expressions stay

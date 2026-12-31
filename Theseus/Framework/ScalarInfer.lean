@@ -7,7 +7,7 @@ import Theseus.Framework.ScalarRunLength
 import Theseus.Framework.ScalarExtrema
 import Theseus.Framework.ScalarSubarray
 import Theseus.Framework.ScalarExcursion
-import Theseus.Framework.ScalarWindow
+import Theseus.Framework.ScalarWindowSearch
 import Theseus.Framework.ScalarDistance
 import Theseus.Framework.ScalarFor
 
@@ -35,6 +35,9 @@ private def readScan (e : Lean.Expr) : MetaM Scan := do
   let a ← whnf e
   if a.isAppOfArity ``Scan.continues 1 then return .continues (← readVal a.appArg!)
   if a.isAppOfArity ``Scan.breaks 1 then return .breaks (← readVal a.appArg!)
+  if a.isAppOfArity ``Scan.windowFirst 3 then
+    let args := a.getAppArgs
+    return .windowFirst (← readVal args[0]!) (← readVal args[1]!) (← evalStringExpr args[2]!)
   if a.isAppOfArity ``Scan.crossing 2 then
     return .crossing (← readVal a.appFn!.appArg!) (← evalStringExpr a.appArg!)
   let fields ← fields e ``Scan.returns 2
@@ -182,7 +185,7 @@ private def Candidate.distance (c : Candidate) : Bool :=
 
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
-  | some (.crossing ..) => true
+  | some (.crossing ..) | some (.windowFirst ..) => true
   | some (.returns _ signedFallback) => signedFallback
   | _ => c.distance || c.window.isSome || c.subarray.isSome || c.excursion.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
 
@@ -315,7 +318,12 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let balance := if fold && streak.isNone && previous.isNone then balance? p fields else none
   let subarray := if fold then subarray? p fields else none
   let excursion := if fold && previous.isNone then excursion? p fields else none
-  let window ← if fold then (window? p fields).run else pure none
+  let window ← match scan with
+    | some (.windowFirst _ _ total) => do
+      let some slide ← (window? p fields).run | throw "expected a fill and a remove-before-add slide"
+      unless slide.total == total do throw "expected a rolling sum before the return test"
+      pure (some slide)
+    | _ => if fold then (window? p fields).run else pure none
   let sum := match scan with | some (.crossing _ id) => some id | _ => none
   let coords := fields.filter fun id =>
     ![sum, streak, previous, balance, window.map Window.total, window.bind Window.best,
@@ -426,9 +434,13 @@ private def annotation (c : Candidate) : Except String String := do
   let ty := String.intercalate " × " (c.coordinates.map fun _ => "Nat")
   let ints := p.locals.map Prod.fst -- local bindings precede the parameters
   let order := ints.reverse ++ (p.params.erase p.ptr).reverse
-  if let some (.crossing _ total) := c.scan then
+  let update := match c.scan with
+    | some (.crossing _ total) => some (total,"(xs.take j).foldl (· + ·) 0")
+    | some (.windowFirst _ _ total) => some (total,"rollingSum xs key.toNat j")
+    | _ => none
+  if let some (total,term) := update then
     let slots := order.map fun id =>
-      if id == total then "(xs.take j).foldl (· + ·) 0"
+      if id == total then term
       else if id == p.arg then "key" else if id == p.len then "xs.length" else "w"
     return "def inferred (xs : List Int) (key : Int) (after : Bool) (w : Nat) : List Int :=\n" ++
       "  let j := if after then w+1 else w\n  [" ++ String.intercalate ", " slots ++ "]"
@@ -909,10 +921,96 @@ private def crossingProof (c : Candidate) (cond : Val) (total : String) : Except
   return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
     "theorem correct : spec := by"] ++ indent actions)
 
+/-- The induction cursor is the inclusive end. A hit returns the start.
+    Eviction and addition have separate signed bounds through the hit. -/
+private def windowFirstProof (c : Candidate) (phase hit : Val) (total : String) :
+    Except String String := do
+  let cursor := Val.var c.flow.lo
+  let width := Val.var c.flow.arg
+  let filling := phase == .op "<" cursor width || phase == .op ">" width cursor
+  unless filling || phase == .op ">=" cursor width || phase == .op "<=" width cursor do
+    throw "expected to split on cursor < width before testing a window"
+  let .op "&&" ready matchesSum := hit | throw "expected a full-window guard and a sum comparison"
+  let render := fun (v : Val) => do
+    if v == .var total then return "(rollingSum c.xs key.toNat (w+1))"
+    if v == cursor then return "(w : Int)"
+    if v == .op "+" cursor (.lit 1) then return "((w : Int) + 1)"
+    if v == .op "-" width (.lit 1) then return "(key - 1)"
+    value c v
+  let phaseTest ← predicate render phase
+  let test := "(" ++ (← predicate render ready) ++ " ∧ " ++ (← predicate render matchesSum) ++ ")"
+  let fill := [
+    "intro early",
+    "have slide := rollingFillStep c.xs key.toNat (j := w) (by omega) inRange",
+    "rw [slide] at nextFits"]
+  let shift := [
+    "intro later",
+    "have full : key.toNat ≤ w := by omega",
+    "have outgoing := List.getElem?_eq_getElem (show w - key.toNat < c.xs.length by omega)",
+    "have indexEq : (↑w : Int) - key = ↑(w - key.toNat) := by omega",
+    "have removed : Fits (((c.xs.take w).drop (w+1-key.toNat)).sum) := safe.2 full",
+    "rw [← rollingRemove _ _ positive full inRange] at removed",
+    "have slide := rollingShiftStep _ _ full inRange",
+    "rw [slide] at nextFits"]
+  let close := [
+    "scalar_sweep",
+    "simp only [inferred, ↓reduceIte, slide]",
+    "exact ⟨rfl, trivial⟩"]
+  let (left,right) := if filling then (fill,shift) else (shift,fill)
+  let actions := [
+    "apply implementReturns selected (by rfl) (by decide)",
+    "intro c key domain room",
+    "unfold allowed at domain",
+    "have positive : 0 < key.toNat := by omega",
+    "have bounded : Fits (objective c.xs key) := windowAnswerFits c.xs key.toNat windowTest domain.1",
+    "have arity : (layout c.base c.xs.length key).length = 3 := rfl",
+    "cpp_scalar_body",
+    "repeat first | apply Finishes.block | (apply Finishes.setup (s := .seq _); cpp_scalar_run) | (apply Finishes.setup (s := .skip); cpp_scalar_run)",
+    "apply Finishes.windowIndex key.toNat windowTest",
+    "apply Stops.after (inferred c.xs key false) (inferred c.xs key true)",
+    "· simp only [inferred, Bool.false_eq_true, ↓reduceIte, rollingSum, List.take_zero, List.drop_nil, List.sum_nil]",
+    "  rfl",
+    "· intro w before",
+    "  rw [List.length_range]",
+    "  scalar_sweep",
+    "· intro w before inRange",
+    "  rw [List.length_range] at inRange",
+    "  have visited : w < min c.xs.length (windowStop c.xs key.toNat windowTest + 1) := by",
+    "    unfold windowStop; omega",
+    "  have safe := domain.2.2.2 w (List.mem_range.mpr visited)",
+    "  have inputAt := List.getElem?_eq_getElem inRange",
+    "  have nextFits : Fits (rollingSum c.xs key.toNat (w+1)) := safe.1",
+    "  unfold Fits at nextFits",
+    "  scalar_sweep",
+    "  apply Run.branch " ++ phaseTest,
+    "  case guard => scalar_sweep",
+    "  case positive =>"] ++ indent (indent (left ++ close)) ++
+    ["  case negative =>"] ++ indent (indent (right ++ close)) ++ [
+    "· intro w before inside",
+    "  simp only [List.getElem_range, windowHit, windowTest, Bool.and_eq_true, decide_eq_true_eq]",
+    "  rw [List.length_range] at inside",
+    "  apply Reads.rephrase (P := " ++ test ++ ")",
+    "  · scalar_arith \"test disagrees with the requested first full window\"",
+    "  · scalar_sweep",
+    "· intro w inside",
+    "  rw [List.length_range] at inside",
+    "  rw [ite_eq_left inside]",
+    "  scalar_return",
+    "· intro w progress",
+    "  have inside := Nat.lt_of_lt_of_le progress List.findIdx_le_length",
+    "  rw [List.length_range] at inside",
+    "  scalar_sweep",
+    "  first | exact ⟨rfl, rfl⟩ | fail \"a miss must advance and preserve the rolling sum\"",
+    "· rw [List.length_range, ite_eq_right (Nat.lt_irrefl _)]",
+    "  scalar_return"]
+  return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
+    "theorem correct : spec := by"] ++ indent actions)
+
 private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
   let (test, breaks) ← match c.scan with
+    | some (.windowFirst phase hit total) => return ← windowFirstProof c phase hit total
     | some (.crossing cond total) => return ← crossingProof c cond total
     | some (.returns cond _) => return ← earlyProof c cond
     | some (.breaks cond) => pure (some (← conditionText c cond), true)
