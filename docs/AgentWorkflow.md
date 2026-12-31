@@ -149,3 +149,20 @@ The [example test](../tests/terminal/shrink.py) deletes the original
 examples file after locking. The default search misses a change that
 only affects key 42. [Searching the reviewed examples](QueryContracts.md#shrink-a-reviewed-example)
 reduces a five-element case to one element and checks the smaller claim.
+
+## Beyond the eight named queries
+
+The [sensor example](../tests/terminal/count_where.py) counts readings
+between zero and the caller's limit. Negative values encode errors.
+Counting every value below the limit would accept errors, and counting
+only positive readings would drop zero. State the two comparisons with
+[`--count-where`](QueryContracts.md#count-elements-matching-a-predicate).
+The explicit filter retains the same caller construction and frame.
+The proof uses the existing count invariant with no edits to the script.
+Review the generated conjunction, especially its boundary values.
+
+The automatic interview still distinguishes exactly eight named contracts.
+Filter comparisons are provided by the author. Only typed operators,
+the key and integer literals enter the generated Lean. The regression
+checker reads the normalized comparisons and regenerates the complete
+spec, including the objective and sample theorems, before accepting it.

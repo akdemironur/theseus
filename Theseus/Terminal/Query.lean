@@ -1,6 +1,7 @@
 import Theseus.Framework.ScalarFlow
 import Theseus.Terminal.Core
 import Theseus.Terminal.QueryBridge
+import Theseus.Terminal.CountWhere
 
 /-! The author chooses the mathematical operation. Only argument roles and
     the private slot budget come from the selected C++ definition. -/
@@ -45,8 +46,22 @@ structure Sample where
   key : Int
   expected : Option Nat
 
+/-- The interview distinguishes eight named queries. An explicit filter
+    belongs to a separate, open family and is never inferred from examples. -/
+inductive Operation where
+  | named (kind : Kind)
+  | countWhere (clauses : List CountWhere.Clause)
+
+def Operation.name : Operation → String
+  | .named k => k.name
+  | .countWhere _ => "count-where"
+
+def Operation.objective : Operation → String
+  | .named k => k.objective
+  | .countWhere clauses => CountWhere.objective clauses
+
 structure Intent where
-  kind : Kind
+  op : Operation
   samples : List Sample := []
 
 /-- Record the author's examples as checked facts about this exact spec.
@@ -73,17 +88,28 @@ structure Template where
   report : Json
   review : List String
 
-private def Kind.domain (kind : Kind) : String :=
-  "xs.length ≤ 2147483647" ++ if kind.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
+private def Operation.domain (op : Operation) : String :=
+  let ordered := match op with
+    | .named k => k.sorted
+    | .countWhere _ => false
+  "xs.length ≤ 2147483647" ++ if ordered then " ∧ xs.Pairwise (· ≤ ·)" else ""
 
-private def header (kind : Kind) : String := s!"import Imported
+private def marker := "-- Theseus count-where "
+
+private def header (op : Operation) : String :=
+  let (metadata, binder) := match op with
+    | .named _ => ("", "key")
+    | .countWhere clauses =>
+      (marker ++ CountWhere.encode clauses ++ "\n",
+        if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")
+  metadata ++ s!"import Imported
 import Theseus.Behavior
 
 namespace App
 open Theseus
 
-def allowed (xs : List Int) (_ : Int) : Prop := {kind.domain}
-def objective (xs : List Int) (key : Int) : Nat := {kind.objective}
+def allowed (xs : List Int) (_ : Int) : Prop := {op.domain}
+def objective (xs : List Int) ({binder} : Int) : Nat := {op.objective}
 
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide
 "
@@ -91,7 +117,7 @@ theorem nonempty : allowed [1] 2 := by unfold allowed; decide
 /-- Render a query for a checked layout. The caller supplies the three Lean
     argument expressions in declaration order, separated by comma and space. -/
 def renderSpec (intent : Intent) (slots : Nat) (values : String) : String :=
-  header intent.kind ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
+  header intent.op ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
     QueryBridge.spec slots values ++ "\nend App\n"
 
 private def renderProof (intent : Intent) (slots : Nat) (values : List String) : String :=
@@ -129,8 +155,11 @@ private def readLemma (line : String) : Option Sample := do
   return ⟨xs, key, expected⟩
 
 private def reconstruct (source : String) : Option (Intent × Nat × List String) := do
-  let kind ← kinds.find? fun k => source.startsWith (header k)
-  let tail ← source.dropPrefix? (header kind)
+  let op ← if let some marked := source.dropPrefix? marker then do
+      let data := (marked.toString.splitOn "\n").headD ""
+      pure (Operation.countWhere (← (CountWhere.parse data).toOption))
+    else Operation.named <$> kinds.find? (fun k => source.startsWith (header (.named k)))
+  let tail ← source.dropPrefix? (header op)
   let [examples, body] := tail.toString.splitOn "\ndef privateSlots : Nat := " | none
   let digits :: _ :: arguments :: _ := body.splitOn "\n" | none
   guard (digits.length ≤ 10)
@@ -142,7 +171,7 @@ private def reconstruct (source : String) : Option (Intent × Nat × List String
   let lines := (examples.splitOn "\n").dropLast
   guard (lines.length ≤ 32)
   let samples ← lines.mapM readLemma
-  let intent : Intent := ⟨kind, samples⟩
+  let intent : Intent := ⟨op, samples⟩
   guard (renderSpec intent slots (String.intercalate ", " values) == source)
   return (intent, slots, values)
 
@@ -161,7 +190,7 @@ def generatedProof? (source : String) : Option String :=
   (reviewed? source).map Prod.fst
 
 def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
-  let kind := intent.kind
+  let kind := intent.op
   let types := (rows decl "parameters").toList.map fun p => str p "type"
   unless (field decl "receiver").isNull && str decl "result" == "int" &&
       types.count "int" == 2 && (types.filter (· != "int")) == ["const int *"] do

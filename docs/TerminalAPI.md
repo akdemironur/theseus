@@ -58,14 +58,20 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
 | `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
 
-`spec` accepts zero or one `--examples FILE`. A successful response has
-`decision: unique` or `ambiguous`. For ambiguity, `question.answers` maps
+`spec` accepts zero or one `--examples FILE`. The automatic interview
+returns `decision: unique` or `ambiguous`. For ambiguity, `question.answers` maps
 each possible `expected` to its remaining `contracts`. The largest group
 has `question.maxRemaining` entries. The suggestions do not inspect C++.
 Both `start` and `generate` accept the same file. With multiple matches,
 they report `ambiguous_contract` unless a matching `--contract` was supplied.
 `inconsistent` identifies the first zero-based `index` eliminating the
 remaining candidates and their `predictions`. Both errors exit 1.
+
+With [`--count-where`](QueryContracts.md#count-elements-matching-a-predicate),
+`spec` checks an explicit conjunction and returns `decision: explicit`
+and the Lean `objective`. Pass the same comparisons to `start` or
+`generate` in place of `--contract`. An explicit predicate can be
+combined with `--examples` and checked after a change.
 
 [Repairability](Repairability.md) adds three queries after `generate`.
 All accept `--target`, repeated `--editable`, `--request FILE`, `--out NEW_DIRECTORY`

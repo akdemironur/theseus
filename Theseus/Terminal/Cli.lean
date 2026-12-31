@@ -15,6 +15,7 @@ def commands := ["doctor","install","spec","start","init","inspect","generate","
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus spec [--examples FILE]             narrow query contracts before import
+    Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
@@ -48,7 +49,7 @@ structure Options where
   unit : Option String := none
   index : Option Nat := none
   query : Option String := none
-  contract : Option Query.Kind := none
+  contract : Option Query.Operation := none
   examples : Option String := none
   preview : Bool := false
   apply : Bool := false
@@ -94,7 +95,13 @@ private def parse (op : String) (o : Options) : List String → IO Options
     if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
   | "--contract" :: v :: xs => do
     unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --contract NAME"
-    parse op {o with contract := some (← Query.parse v)} xs
+    parse op {o with contract := some (.named (← Query.parse v))} xs
+  | "--count-where" :: v :: xs => do
+    unless ["spec","start","generate"].contains op do
+      reject "invalid_input" "Use --count-where with spec, start or generate"
+    match Query.CountWhere.parse v with
+    | .error why => reject "invalid_input" why
+    | .ok clauses => parse op {o with contract := some (.countWhere clauses)} xs
   | "--examples" :: v :: xs => do
     unless ["spec","start","generate"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use spec, start or generate --examples FILE"
@@ -125,13 +132,16 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples"] do
+      "--max-length","--values","--fuel","--from-examples","--count-where"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--from-examples" && (args.contains "--max-length" || args.contains "--values") then
     reject "invalid_input" "Choose --from-examples or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  if (args.contains "--contract" || args.contains "--examples") && args.contains "--apply" then
+  if args.contains "--count-where" && args.contains "--contract" then
+    reject "invalid_input" "Choose --count-where or --contract"
+  if (args.contains "--contract" || args.contains "--examples" || args.contains "--count-where") &&
+      args.contains "--apply" then
     reject "invalid_input" "Use generate --apply separately to accept changes to Imported.lean"
   if args.contains "--target" && ["doctor","install","spec"].contains op then
     reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
@@ -139,7 +149,7 @@ private def options (op : String) (args : List String) : IO Options := do
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
-  if op == "spec" then return ← Query.suggest o.examples
+  if op == "spec" then return ← Query.suggest o.examples o.contract
   let rt ← runtime
   if op == "doctor" then
     return (← rt.doctor).mergeObj (obj [("commands",toJson commands),("session",toJson
@@ -214,7 +224,6 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
     if code == "counterexample" then IO.println s!"Empty-kernel replay passed. Refutation lock {str r "refutationLock"}"
     if code == "refuted" then IO.println "Empty-kernel replay confirmed the counterexample."
-    if !(str r "directory").isEmpty then IO.println s!"Verified bundle {str r "directory"}"
   let boundary := field r "boundary"
   if !boundary.isNull then
     IO.println s!"Contract {str boundary "profile"}  lock {str r "lock"}"
@@ -229,6 +238,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if code == "preview" then
     IO.println (str r "spec")
     IO.println (str r "proof")
+  if op == "spec" && !(str r "objective").isEmpty then IO.println (str r "objective")
   let question := field r "question"
   if !question.isNull then
     IO.println s!"For {(field question "xs").compress} with key {field question "key"}, which answer fits?"

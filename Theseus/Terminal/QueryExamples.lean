@@ -76,8 +76,21 @@ private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),
    ("next",js "Add the intended answer (replace a redundant example at the 32-row limit) or choose --contract when generating. Null excludes this input from the domain.")]
 
-def suggest (file : Option String) : IO Json := do
+private def checkFilter (clauses : List CountWhere.Clause) (samples : List Sample) : IO Unit := do
+  for (row, i) in samples.zipIdx do
+    let predicted := CountWhere.count clauses row.xs row.key
+    if row.expected != some predicted then
+      reject "inconsistent" s!"Example {i} disagrees with the requested count"
+        [("index",toJson i), ("expected",toJson row.expected),
+         ("predictions",.arr #[obj [("name",js "count-where"),("result",toJson predicted)]])]
+
+def suggest (file : Option String) (op : Option Operation := none) : IO Json := do
   let samples ← readSamples file
+  if let some (.countWhere clauses) := op then
+    checkFilter clauses samples
+    return status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
+      ("objective",js (CountWhere.objective clauses)), ("candidates",toJson ["count-where"]),
+      ("next",js "Review the predicate and run start --preview with the same --count-where.")]
   let options ← compatible kinds samples
   let fields := if let [kind] := options then
       [("decision",js "unique"),("candidates",toJson [kind.name]),("objective",js kind.objective),
@@ -85,12 +98,15 @@ def suggest (file : Option String) : IO Json := do
     else ("decision",js "ambiguous") :: choices options
   return status "suggestions" (("examples",toJson samples.length) :: fields)
 
-def resolve (kind : Option Kind) (file : Option String) : IO (Option Intent) := do
-  if kind.isNone && file.isNone then return none
+def resolve (op : Option Operation) (file : Option String) : IO (Option Intent) := do
+  if op.isNone && file.isNone then return none
   let samples ← readSamples file
-  let options ← compatible (if let some k := kind then [k] else kinds) samples
+  if let some (.countWhere clauses) := op then
+    checkFilter clauses samples
+    return some ⟨.countWhere clauses, samples⟩
+  let options ← compatible (if let some (.named k) := op then [k] else kinds) samples
   let [chosen] := options
     | reject "ambiguous_contract" "Several contracts match. No files generated." (choices options)
-  return some ⟨chosen,samples⟩
+  return some ⟨.named chosen,samples⟩
 
 end Theseus.Terminal.Query

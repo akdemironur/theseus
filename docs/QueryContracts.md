@@ -55,6 +55,74 @@ On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
 
+## Count elements matching a predicate
+
+Suppose a sensor reports negative error codes. Count every valid reading
+up to and including the caller's limit. Duplicates count separately.
+For instance, on `[-1, 0, 5, 5, 6]` with limit 5 the answer is 3.
+The named `count-le` query would also count the error code, returning 4.
+
+Save the requirement as `readings.json`.
+
+```json
+[
+  {"xs":[-1,0,5,5,6],"key":5,"expected":3},
+  {"xs":[-1,0,5,5,6],"key":-1,"expected":0},
+  {"xs":[],"key":5,"expected":0}
+]
+```
+
+State the predicate before importing any C++.
+
+```sh
+filter='[[">=",0],["<=","key"]]'
+theseus spec --count-where "$filter" --examples readings.json --json
+```
+
+The response has `decision: explicit`. Review the generated Lean
+expression `xs.countP (fun x => decide (x ≥ (0 : Int) ∧ x ≤ key))`.
+The filter applies to each element. All input orders remain admissible.
+Choose one to four distinct comparisons, each written as an operator
+and a signed 32-bit integer or the string `"key"`. Operators are
+`==`, `!=`, `<`, `<=`, `>` and `>=`. Every comparison must hold.
+An inconsistent conjunction can count zero on every input. Include a
+case with a positive count if the requirement calls for one.
+
+For a translation unit containing the following function, use the same
+filter and examples. This loop shape is covered by the read-only planner.
+
+```cpp
+int accepted(const int *p, int n, int limit) {
+    int i = 0;
+    int hits = 0;
+    while (i < n) {
+        if (p[i] >= 0)
+            if (p[i] <= limit)
+                ++hits;
+        ++i;
+    }
+    return hits;
+}
+```
+
+```sh
+theseus start --target readings --function accepted --count-where "$filter" --examples readings.json
+# Review the argument roles, statement and examples before accepting a digest.
+theseus lock --target readings --json
+theseus trust --target readings --expect-lock DIGEST --json
+```
+
+Use `--count-where` with `spec`, `start` or `generate`. It replaces
+`--contract` and never expands the eight candidates of the automatic
+interview. The checker reconstructs the filter from typed data and
+requires the full generated spec to match. No user expression is run.
+Proof automation can still leave goals open for unfamiliar loop shapes.
+
+To reproduce a boundary regression, change `<= limit` to `< limit`.
+Before refreshing the import, run `theseus check-change --target readings
+--expect-lock DIGEST --from-examples --json`. The shrunk input is `[5]`
+with limit 5. The correct count is 1 and the changed code returns 0.
+
 ## Choose from examples
 
 Run `theseus spec --json` anywhere. It starts with the eight contracts

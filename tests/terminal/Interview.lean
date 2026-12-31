@@ -40,12 +40,12 @@ theorem two_suffice :
   let n := ".num xs.length"
   let k := ".num key"
   [[a,n,k], [a,k,n], [n,a,k], [n,k,a], [k,a,n], [k,n,a]].all fun order =>
-    let spec := renderSpec ⟨kind, []⟩ 5 (String.intercalate ", " order)
+    let spec := renderSpec ⟨.named kind, []⟩ 5 (String.intercalate ", " order)
     generatedSpec spec && (generatedProof? spec).isSome
 
 private def sampled : String :=
   let rows : List Sample := [⟨[], 0, some 0⟩, ⟨[-3,-3,1], -3, some 0⟩, ⟨[1,0], 0, none⟩]
-  renderSpec ⟨.lower, rows⟩ 6 ".num key, .ptr a, .num xs.length"
+  renderSpec ⟨.named .lower, rows⟩ 6 ".num key, .ptr a, .num xs.length"
 
 #guard generatedSpec sampled
 #guard !generatedSpec (sampled.replace "xs.findIdx" "program.funcs.length + xs.findIdx")
@@ -64,5 +64,21 @@ private def sampled : String :=
   proof.contains "Audit.call1 : ReturnsOn [-3,-3,1] (-3) 0" &&
   !proof.contains "Audit.call2"
 #guard (generatedProof? (sampled.replace "xs.findIdx" "program.funcs.length + xs.findIdx")).isNone
+
+-- A custom count must round trip through the typed input, including the
+-- numeric endpoints. Metadata alone cannot authorize a changed objective.
+private def readings : List CountWhere.Clause := [⟨.ge, .literal 0⟩, ⟨.le, .key⟩]
+private def filtered : String :=
+  renderSpec ⟨.countWhere readings, [⟨[-1,0,5,5,6], 5, some 3⟩]⟩ 5 ".ptr a, .num xs.length, .num key"
+
+#guard generatedSpec filtered
+#guard !generatedSpec (filtered.replace "x ≤ key" "x < key")
+#guard !generatedSpec (filtered.replace "\"<=\"" "\"<\"")
+#guard CountWhere.count readings [-1,0,5,5,6] 5 == 3
+#guard CountWhere.count readings [-1,0,5,5,6] (-1) == 0
+#guard [CountWhere.Op.eq, .ne, .lt, .le, .gt, .ge].all fun op =>
+  [CountWhere.Operand.key, .literal (-2147483648), .literal 2147483647].all fun rhs =>
+    let clauses : List CountWhere.Clause := [⟨op, rhs⟩]
+    (CountWhere.parse (CountWhere.encode clauses)).toOption == some clauses
 
 end Theseus.Terminal.Query.Interview
