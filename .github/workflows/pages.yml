@@ -3,14 +3,8 @@ name: Theseus Pages
 on:
   push:
     branches: [master]
-    paths:
-      - .github/workflows/pages.yml
-      - site/**
-      - tests/alpha.cjs
-      - examples/frame/**
-      - README.md
-      - docs/InvariantDiscovery.md
-      - docs/Repairability.md
+  pull_request:
+    branches: [master]
   workflow_dispatch:
     inputs:
       publish:
@@ -29,18 +23,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0  # Verify historical links and downloads against their original revision.
       - name: Check and stage the site
-        run: |
-          node --check site/app.js
-          node --check site/alpha/alpha.js
-          node tests/alpha.cjs
-          node --check site/order/order.js
-          node --check site/parentheses/parentheses.js
-          for file in index.html style.css app.js alpha/index.html alpha/alpha.css alpha/alpha.js catalog/index.html order/index.html order/order.css order/order.js parentheses/index.html parentheses/parentheses.css parentheses/parentheses.js parentheses/orbit.gif parentheses/proofs.zip; do
-            test "$(realpath "site/$file")" = "$PWD/site/$file"
-            test -s "site/$file"
-            install -Dm644 "site/$file" "$RUNNER_TEMP/pages/$file"
-          done
+        run: python3 tests/pages.py "$RUNNER_TEMP/pages"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name == 'workflow_dispatch'
         with:

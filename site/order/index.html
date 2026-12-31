@@ -6,7 +6,7 @@
 <meta name="description" content="GCC and Clang passed all 16,777,216 inputs. Theseus found a legal C++20 execution they missed and proved that every argument-only rewrite of blur fails.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>I tested every input. Theseus still found a bug.</title>
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../article.css">
 <link rel="stylesheet" href="order.css">
 <script defer src="order.js"></script>
 </head>
@@ -77,7 +77,7 @@ int filter(int a, int b, int c) {
     </tbody></table>
     <div id="score" aria-live="polite">1 of 3 can pass.</div>
   </div>
-  <p>A test can reject a particular implementation. Theseus rules out <strong>every replacement body of any length</strong> under its <a href="https://github.com/akdemironur/theseus/blob/master/docs/Repairability.md">edit contract</a>. The caller and signature stay fixed. The callee must be able to give a common normal answer for identical arguments without a hidden channel back to the caller.</p>
+  <p>A test can reject a particular implementation. Theseus rules out <strong>every replacement body of any length</strong> under its <a href="https://github.com/akdemironur/theseus/blob/fe4cee39cd5c8c4568048d37e15b8c733781ac5e/docs/Repairability.md">edit contract</a>. The caller and signature stay fixed. The callee must be able to give a common normal answer for identical arguments without a hidden channel back to the caller.</p>
   <details>
     <summary>Read the actual generated Lean claim</summary>
     <p>The quantifier <code>∀ body</code> ranges over replacement statement trees. The result holds even if the replacement is much larger than the source. These excerpts come directly from <code>blur/repairability/Spec.lean</code>.</p>
@@ -104,17 +104,20 @@ int center = next(p);
 int right = next(p);
 return blur(left, center, right);</code></pre></div>
   <p>Now Theseus proves that the original calculation is correct for all six inputs in every permitted order. The extra information needed drops from <strong>two bits to zero</strong>. The exhaustive native test has exactly the same output before and after the fix.</p>
-  <p>The same question comes up in numerical libraries. In a <a href="https://github.com/akdemironur/theseus/tree/master/examples/bfloat">reduction of a historical PyTorch conversion</a>, Theseus proves that two adjacent doubles become indistinguishable to the last rounding function. <a href="https://github.com/pytorch/pytorch/pull/204075">PyTorch’s fix</a> changed the earlier conversion.</p>
+  <p>The same question comes up in numerical libraries. In a <a href="https://github.com/akdemironur/theseus/tree/fe4cee39cd5c8c4568048d37e15b8c733781ac5e/examples/bfloat">reduction of a historical PyTorch conversion</a>, Theseus proves that two adjacent doubles become indistinguishable to the last rounding function. <a href="https://github.com/pytorch/pytorch/pull/204075">PyTorch’s fix</a> changed the earlier conversion.</p>
 </section>
 <section id="run">
   <span class="sec-num">Reproduce it</span>
   <h2>One seed. No handwritten proof.</h2>
   <p>Theseus imports the C++ through Clang and generates Lean proofs. The request contains no expected outputs.</p>
   <div class="block"><pre><code>{"reference":"blur","permutations":[0,100,200]}</code></pre></div>
-  <p>From a <a href="https://github.com/akdemironur/theseus#build-the-sdk">built checkout</a>, run the native sweep and the three proof checks separately.</p>
-  <div class="block"><pre><code>bash examples/order/native.sh clang++ g++
+  <p>Install the <a href="https://github.com/akdemironur/theseus/blob/fe4cee39cd5c8c4568048d37e15b8c733781ac5e/README.md#build-the-sdk">build requirements</a> for this experiment. In a Theseus clone, create a separate checkout, then run the native sweep and the three proof checks.</p>
+  <div class="block"><pre><code>git worktree add --detach ../theseus-order fe4cee39cd5c8c4568048d37e15b8c733781ac5e
+cd ../theseus-order
+lake build
+bash examples/order/native.sh clang++ g++
 python3 examples/order/check.py --out proof-bundles</code></pre></div>
-  <p><a href="https://github.com/akdemironur/theseus/tree/master/examples/order">Source and reproduction notes ↗</a></p>
+  <p><a href="https://github.com/akdemironur/theseus/tree/fe4cee39cd5c8c4568048d37e15b8c733781ac5e/examples/order">Source and reproduction notes ↗</a></p>
   <p class="scope">Native measurements used Clang 22.1.4 and GCC 15.2.0 on macOS arm64. The formal claims cover the six permutations in Theseus’s C++20 model, independently replayed in Lean. One failing execution is enough to refute portability over the full byte domain. The interactive examples illustrate the proof. The command above runs the checker.</p>
 </section>
 </main>

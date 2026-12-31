@@ -6,7 +6,7 @@
 <meta name="description" content="Can a better rounding rule make 8-bit source-over alpha associative? Theseus found a rule for 26 identical layers and proved why no rule makes it through 27.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Can 8-bit alpha blending be associative? · Theseus</title>
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../article.css">
 <link rel="stylesheet" href="alpha.css">
 <script defer src="alpha.js"></script>
 </head>
@@ -98,8 +98,10 @@ for byte in candidates:
 <section id="run">
   <span class="sec-num">03 · Reproduce it</span>
   <h2>Give Theseus the formula and a search limit</h2>
-  <p>The request supplies <code>{"seed":3,"scale":255,"limit":40}</code>. The search discovers both 26 and 27. With the <a href="https://github.com/akdemironur/theseus">Theseus</a> source and build prerequisites installed, run this from the repository root.</p>
-  <div class="block"><pre><code>lake build
+  <p>The request supplies <code>{"seed":3,"scale":255,"limit":40}</code>. The search discovers both 26 and 27. Use the <a href="https://github.com/akdemironur/theseus/tree/fe4cee39cd5c8c4568048d37e15b8c733781ac5e/examples/alpha">archived experiment</a> and its <a href="https://github.com/akdemironur/theseus/blob/fe4cee39cd5c8c4568048d37e15b8c733781ac5e/README.md#build-the-sdk">build requirements</a>. In a Theseus clone, create a separate checkout for the experiment.</p>
+  <div class="block"><pre><code>git worktree add --detach ../theseus-alpha fe4cee39cd5c8c4568048d37e15b8c733781ac5e
+cd ../theseus-alpha
+lake build
 python3 -B examples/alpha/check.py --out alpha-run</code></pre></div>
   <div class="block"><div class="block-bar"><span>Output · excerpt</span><span>Lean 4</span></div>
 <pre><code>One rounding rule works through 26 leaves. No rule works through 27.
