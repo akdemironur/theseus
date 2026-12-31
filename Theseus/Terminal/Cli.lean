@@ -35,6 +35,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus check-query --function SIGNATURE --from-query FILE_OR_DIR --expect-lock DIGEST [--out NEW_DIRECTORY]
     Check a local implementation without registering a project target.
   theseus check-change --target NAME --expect-lock DIGEST [--proof FILE] [--out NEW_DIRECTORY]
+    Both checks can compare up to eight proof files with --proofs JSON_ARRAY.
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
@@ -146,6 +147,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
       if value.isEmpty || value.startsWith "--" then reject "invalid_input" "Use --out NEW_FILE"
       parse op {o with packFile := some value} rest
     else if ["counterexample","check-change","check-query"].contains op then do
+      if a == "--proofs" && op == "counterexample" then reject "invalid_input" "Use check-change or check-query --proofs"
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
       parse op {o with search := ← o.search.set a value} rest
     else if Repair.commands.contains op then do
@@ -160,8 +162,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where","--proof","--from-query","--infer-count"] do
+      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where",
+      "--proof","--proofs","--from-query","--infer-count"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
+  if args.contains "--proof" && args.contains "--proofs" then reject "invalid_input" "Choose --proof or --proofs"
   let lists := ["--from-examples","--from-boundaries"].filter args.contains
   if lists.length > 1 || (!lists.isEmpty && (args.contains "--max-length" || args.contains "--values")) then
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
@@ -275,6 +279,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
   if Repair.commands.contains op then Repair.display r
   if ["counterexample","check-change","check-query"].contains op then
+    for trial in rows r "proofAttempts" do
+      let tag := if field trial "index" == field r "selectedProof" then " (selected)" else ""
+      IO.println s!"  {str trial "file"}  {str trial "status"}  {num trial "elapsedMs"} ms{tag}"
     let origin := field r "origin"
     unless origin.isNull do
       IO.println s!"Reviewed example {num origin "sample"}  {(field origin "xs").compress} → {(field (field r "witness") "xs").compress}"

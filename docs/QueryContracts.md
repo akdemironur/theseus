@@ -525,6 +525,36 @@ mismatch. The failed positive script and its feedback stay under
 Audit diagnostics refer to the generated checker. Fix the declaration in
 the proposal. Treat this feedback as editing guidance only.
 
+### Compare several proof candidates
+
+To try multiple approaches to the same open theorem, supply the paths
+of one to eight trusted scripts as a JSON array. Use `--proofs` in place
+of `--proof` on either `check-change` or `check-query`.
+
+```sh
+theseus check-change --target bounds --expect-lock "$DIGEST" \
+  --proofs '["first.lean","second attempt.lean","manual.lean"]' \
+  --out evidence/attempts --json
+```
+
+Paths are relative to the command's working directory unless absolute.
+The checker reads all scripts first. A missing file stops the run. Trials
+share the initial translation and statement compilation. Each runs in a
+fresh module directory with copies of only that import and spec. This
+keeps failed proof objects out of other attempts. Lean code can still
+perform I/O. Use the same trust precautions as for a single script.
+
+The checker tries every script in order. Inspect `proofAttempts` for the
+file name, script, SHA-256, diagnostics, phase, and `elapsedMs` of each
+trial. A `checked` trial has passed a local audit. The first passing
+candidate is rebuilt and replayed independently. On `verified`, the
+zero-based `selectedProof` identifies that row and the exported
+`Proof.lean` contains that script. A replay failure stays inconclusive.
+
+If all candidates fail, Theseus runs one counterexample search. A
+`refuted` response carries a separate negative proof and no selected
+positive script. A file change detected during the run prevents export.
+
 ## Run from CTest
 
 The installed SDK provides two CMake functions. Both register tests

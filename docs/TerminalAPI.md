@@ -503,6 +503,10 @@ selects a separate positive proof for this run. Track it by `proofSource`
 and `proofHash`. Read failed elaboration feedback under `proofAttempt`
 (`script`, `diagnostics`, `goals`, `proposals`, `attempts`, `obligations`, `steps`).
 Only the top-level `proof` belongs to the replayed statement.
+For [multiple candidates](QueryContracts.md#compare-several-proof-candidates)
+use `--proofs '["a.lean","b.lean"]'` on `check-change` or `check-query`.
+Read `proofAttempts` for per-file feedback and timing. On `verified`,
+`selectedProof` is a zero-based index into that array.
 The [default `check-change` search](QueryContracts.md#check-a-change-in-ci)
 reports `search: "auto"` and the `phases` reached after an unsuccessful
 proof. It tries reviewed examples when available, comparison boundaries

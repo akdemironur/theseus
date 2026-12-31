@@ -43,6 +43,10 @@ own translation unit. Check the model assumptions before replaying the proof.
    [try the candidate](QueryContracts.md#try-an-agent-proof-in-a-separate-file)
    with `check-change --proof proposal.lean`. Keep the reviewed lock.
    If the result is `refuted`, inspect the witness before further proof work.
+   To [compare alternative proofs](QueryContracts.md#compare-several-proof-candidates),
+   submit the files together. The [candidate test](../tests/terminal/proof_candidates.py)
+   compares a file with an unrelated theorem and two valid scripts. The
+   first valid script must be the one present in the replayed bundle.
 
 For an independent implementation or a fresh checkout, [reuse a reviewed
 query](QueryContracts.md#reuse-a-reviewed-query-in-another-project).

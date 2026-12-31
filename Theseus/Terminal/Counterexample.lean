@@ -25,9 +25,17 @@ structure Options where
   out : Option FilePath := none
   inputs : Inputs := .bounded
   proof : Option FilePath := none
+  proofs : List FilePath := []
 
 def Options.set (o : Options) (flag value : String) : IO Options := do
   match flag with
+  | "--proofs" =>
+    let .ok paths := Json.parse value >>= fromJson? (α := List String)
+      | reject "invalid_input" "Use --proofs with a JSON array of file paths"
+    unless !paths.isEmpty && paths.length ≤ 8 && paths.Nodup &&
+        paths.all (fun s => !s.trimAscii.isEmpty && !s.contains '\x00') do
+      reject "invalid_input" "Supply one to eight distinct proof file paths"
+    return {o with proofs := paths.map FilePath.mk}
   | "--out" =>
     if value.isEmpty || value.startsWith "--" then reject "invalid_input" "Use --out NEW_DIRECTORY"
     return {o with out := some value}
@@ -84,9 +92,60 @@ private def plan (query : Query.Reviewed) (opts : Options) (total : Nat) : List 
   | .examples => [examples]
   | .boundaries => [boundaries]
 
+private structure Proposal where
+  file : Option FilePath
+  script : String
+  hash : String
+
+private def proposals (mode : Mode) (opts : Options) (old : Query.Archive) : IO (List Proposal) := do
+  let paths := opts.proof.toList ++ opts.proofs
+  if mode == .find then
+    unless paths.isEmpty do reject "invalid_input" "Use check-change or check-query to try a proof"
+    return []
+  if paths.isEmpty then return [⟨none,old.query.proof,← sha old.query.proof⟩]
+  paths.mapM fun path => do
+    unless ← path.pathExists do reject "missing_input" s!"Missing proof proposal {path}"
+    if ← path.isDir then reject "invalid_input" "Supply a Lean file for each proof"
+    let script ← IO.FS.readFile path
+    return ⟨some path,script,← sha script⟩
+
+/-- Start each trial in a private module directory. Reuse only the fresh
+    import and statement, never another candidate's objects or messages. -/
+private def tryProof (p : Project) (old : Query.Archive) (base : Build) (item : Proposal)
+    (index : Nat) : IO (Bool × Json) := do
+  let start ← IO.monoMsNow
+  let (ok, info) ← try
+    IO.FS.withTempDir fun work => do
+      for name in ["Imported.lean","Imported.olean","Spec.lean","Spec.olean"] do
+        IO.FS.writeBinFile (work/name) (← IO.FS.readBinFile (base.work/name))
+      let b := {base with work}
+      let (trial, compiled) ← b.compile "Proof" (some item.script)
+      let (trial, ok) ← if compiled && item.file.isSome then
+          trial.compileAudit ["Imported","Spec","Proof"] []
+        else pure (trial, compiled)
+      let snap ← sha (toJson [old.digest,p.revision,item.script]).compress
+      let messages := rows trial.messages "Proof" ++ rows trial.messages "TerminalAudit"
+      let info ← feedback p "Proof" item.script snap messages ok
+      return (ok, info.setObjVal! "phase" (js (if compiled then "audit" else "elaboration")))
+  catch e =>
+    let error := diagnostic e
+    unless str error "status" == "budget_exhausted" do throw e
+    pure (false, error.mergeObj (obj [("phase",js "timeout"),("diagnostics",.arr #[error])]))
+  return (ok, info.mergeObj (obj [("index",toJson index), ("file",toJson (item.file.map (·.toString))),
+    ("proofHash",js item.hash), ("script",js item.script), ("elapsedMs",toJson ((← IO.monoMsNow)-start))]))
+
+private def inconclusive (reason : String) (data : List (String × Json) := []) : Json :=
+  status "inconclusive" ([("reason",js reason),
+    ("message",js s!"{reason}. No verified counterexample. This does not establish correctness.")] ++ data)
+
+private def unconfirmed (e : IO.Error) : IO Json := do
+  let error := diagnostic e
+  if str error "status" == "stale" then throw e
+  return inconclusive (str error "status") [("failure",error)]
+
 /-- Evaluate the actual locked predicates and argument order. The edited
     implementation need not match the loop shape used to author the query. -/
-private def discover (p : Project) (old : Query.Archive) (positive : Option String)
+private def discover (p : Project) (old : Query.Archive) (items : List Proposal)
     (opts : Options) (batches : List Json) (timeout : Nat) : IO Json :=
     IO.FS.withTempDir fun work => do
   let mut b : Build := {rt := p.rt, dir := p.dir, work, tools := "", cache := none, timeout}
@@ -94,28 +153,26 @@ private def discover (p : Project) (old : Query.Archive) (positive : Option Stri
     let (next, ok) ← b.compile name (some source)
     unless ok do reject "lean_error" s!"Failed to compile {name}" [("diagnostics",field next.messages name)]
     b := next
-  let mut attempt := obj []
-  if let some script := positive then
-    -- A trial can save a full lock and replay on an open proof. Its result
-    -- only selects which statement to certify in a second, clean directory.
-    let (trial, compiled) ← b.compile "Proof" (some script)
-    -- A file with an unrelated theorem can elaborate without proving the
-    -- claim. Give the author the audit error and still try to refute it.
-    let (trial, ok) ← if compiled && opts.proof.isSome then
-        trial.compileAudit ["Imported","Spec","Proof"] []
-      else pure (trial, compiled)
-    if ok then return obj [("reason",js "prove")]
-    let snap ← sha (toJson [old.digest,p.revision,script]).compress
-    let messages := rows trial.messages "Proof" ++ rows trial.messages "TerminalAudit"
-    let info ← feedback p "Proof" script snap messages false
-    attempt := obj [("proofAttempt",info.mergeObj (obj [("script",js script),
-      ("phase",js (if compiled then "audit" else "elaboration"))]))]
-  save (work/"Probe.lean") probeSource
-  let r ← b.run b.rt.lean.toString #["--run","Probe.lean",toString opts.fuel,(toJson batches).compress]
-  let .ok report := Json.parse r.stdout
-    | reject "lean_error" "Could not run query search" [("log",js (r.stdout ++ r.stderr))]
-  unless r.exitCode == 0 do reject "lean_error" "Query search failed"
-  return report.mergeObj attempt
+  let mut attempts := #[]
+  let mut selected := none
+  for (item,index) in items.zipIdx do
+    let (ok, info) ← tryProof p old b item index
+    attempts := attempts.push info
+    if ok && selected.isNone then selected := some index
+  let attempt := if !opts.proofs.isEmpty then obj [("proofAttempts",.arr attempts)]
+    else if selected.isSome then obj []
+    else if let some failed := attempts.back? then obj [("proofAttempt",failed)] else obj []
+  if let some index := selected then
+    return attempt.mergeObj (obj [("reason",js "prove"),("selectedProof",toJson index)])
+  -- Preserve the trial diagnostics even when evaluation runs out of time.
+  try
+    save (work/"Probe.lean") probeSource
+    let r ← b.run b.rt.lean.toString #["--run","Probe.lean",toString opts.fuel,(toJson batches).compress]
+    let .ok report := Json.parse r.stdout
+      | reject "lean_error" "Could not run query search" [("log",js (r.stdout ++ r.stderr))]
+    unless r.exitCode == 0 do reject "lean_error" "Query search failed"
+    return report.mergeObj attempt
+  catch e => return (← unconfirmed e).mergeObj attempt
 
 /-- Use the same source checks and empty-kernel replay for both outcomes. -/
 private def certify (p : Project) (spec proof : String) (timeout : Nat) (dir : FilePath) : IO Json := do
@@ -174,10 +231,6 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
     ("regression_cpp",js (old.query.regression xs key expected)),
     ("message",js s!"On {xs} with key {key}, the model returned {observed}. Expected {expected}.")])
 
-private def inconclusive (reason : String) (data : List (String × Json) := []) : Json :=
-  status "inconclusive" ([("reason",js reason),
-    ("message",js s!"{reason}. No verified counterexample. This does not establish correctness.")] ++ data)
-
 private def requireNew (dir : FilePath) : IO Unit := do
   if ← dir.pathExists then reject "invalid_input" s!"Choose a new --out directory. {dir} already exists."
 
@@ -202,14 +255,7 @@ private def evaluate (live : Project) (old : Query.Archive) (snap : String) (mod
     reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
   -- A separate proposal is opt-in. Never pick up an unfinished working proof
   -- implicitly. Retain the same bytes for both trial and independent replay.
-  let positive ← match mode, opts.proof with
-    | .find, none => pure none
-    | .find, some _ => reject "invalid_input" "Use check-change --proof FILE"
-    | .checkChange, none => pure (some old.query.proof)
-    | .checkChange, some file => do
-      unless ← file.pathExists do reject "missing_input" s!"Missing proof proposal {file}"
-      if ← file.isDir then reject "invalid_input" "Supply a Lean file as --proof FILE"
-      pure (some (← IO.FS.readFile file))
+  let items ← proposals mode opts old
   let inputKey := if mode == .find then "lock" else "reviewedLock"
   let batches := plan old.query opts total
   let bounds := match batches with
@@ -218,42 +264,46 @@ private def evaluate (live : Project) (old : Query.Archive) (snap : String) (mod
         ("maxLength",toJson opts.maxLength)]
   let bounds := if opts.inputs == .bounded || opts.inputs == .automatic then
       ("values",toJson opts.values) :: bounds else bounds
-  let proposal ← match positive with
-    | some script => pure [("proofSource",js (if opts.proof.isSome then "file" else "generated")),
-                           ("proofHash",js (← sha script))]
-    | none => pure []
+  let proposal := if opts.proofs.isEmpty then
+      items.flatMap fun item => [("proofSource",js (if item.file.isSome then "file" else "generated")),
+        ("proofHash",js item.hash)]
+    else []
   let comparison := if archive.isSome then
       [("originalSelection",old.selection),("selectionMode",js "local")]
     else [("operatorChanges",.arr (changes old.source live.decl))]
   let context := live.summary.mergeObj (obj ([(inputKey,js old.digest), ("originalTranslation",js old.translation),
     ("fuel",toJson opts.fuel)] ++ comparison ++ bounds ++ proposal))
+  let report ← try discover live old items opts batches timeout
+    catch e => unconfirmed e
+  let details := (pairs report).filter fun (k,_) =>
+    ["tested","excluded","proofAttempt","proofAttempts","origin","phases"].contains k
   let answer ← try
-    let report ← discover live old positive opts batches timeout
-    if str report "reason" == "prove" then
-      let some script := positive | reject "rejected" "Unexpected proof result during search"
-      let certificate ← certify live old.spec script timeout dir
-      pure (certificate.mergeObj (status "verified" [
-        ("message",js "The current translation satisfies the reviewed query. Independent replay passed.")]))
+    if str report "status" == "inconclusive" then pure report
+    else if str report "reason" == "prove" then
+      let index ← IO.ofExcept (report.getObjValAs? Nat "selectedProof")
+      let some item := items[index]? | reject "rejected" "Unexpected proof result during search"
+      let certificate ← certify live old.spec item.script timeout dir
+      let selection := if opts.proofs.isEmpty then [] else
+        [("selectedProof",toJson index), ("proofSource",js "file"), ("proofHash",js item.hash)]
+      pure (certificate.mergeObj (status "verified" (selection ++ [
+        ("message",js "The current translation satisfies the reviewed query. Independent replay passed.")])))
     else
       let mut result ← if str report "reason" == "candidate" then refute live old report opts timeout dir
         else pure (inconclusive (str report "reason"))
       if mode == .find && str result "status" == "refuted" then
         result := (without result ["lock","boundary"]).mergeObj
           (status "counterexample" [("refutationLock",field result "lock")])
-      let details := (pairs report).filter fun (k,_) => ["tested","excluded","proofAttempt","origin","phases"].contains k
-      pure (result.mergeObj (obj details))
-  catch e =>
-    let error := diagnostic e
-    if str error "status" == "stale" then throw e
-    pure (inconclusive (str error "status") [("failure",error)])
-  if let some file := opts.proof then
-    unless (← file.pathExists) && some (← IO.FS.readFile file) == positive do
-      reject "stale" "Proof proposal changed during verification"
+      pure result
+  catch e => unconfirmed e
+  for item in items do
+    if let some file := item.file then
+      unless (← file.pathExists) && (← IO.FS.readFile file) == item.script do
+        reject "stale" s!"Proof proposal {file} changed during verification"
   if let some path := archive then old.checkCurrent path
   unless (← live.snapshot) == snap && (← read live.configPath) == live.cfg &&
       (← Database.evidence live.entry) == field live.decl "build" do
     reject "stale" "Project or source changed during counterexample search"
-  let report := context.mergeObj answer
+  let report := (context.mergeObj answer).mergeObj (obj details)
   if let some dst := opts.out then
     if ["verified","refuted","counterexample"].contains (str report "status") then
       return report.setObjVal! "directory" (js (← publish dir dst))

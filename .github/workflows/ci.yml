@@ -79,6 +79,7 @@ jobs:
           python3 -B tests/terminal/counterexample.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/refutation.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/check_change.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/proof_candidates.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/shrink.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/count_where.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/infer_count.py "$RUNNER_TEMP/sdk/bin/theseus"
