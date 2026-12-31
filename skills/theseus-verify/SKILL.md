@@ -56,7 +56,11 @@ The previous reading and `[2]` give four answers when the key is −1.
 Returning 3 means `max-rise`, 0 means `max-drop`, −1 means `balance-min`
 and 1 means `balance-max`. In `orderedPairs` the opening key is reading
 zero. Both endpoints are inclusive. Inspect `Audit.orderedPairN` and
-`Audit.optimal` after checking the proof.
+`Audit.optimal` after checking the proof. For a requirement expressed in
+changes, use `Audit.changeCall` to prove the C++ call on reconstructed
+readings. Discharge `Audit.changeDomain` for the length, every cumulative
+reading including the key, and the best change. The conversion itself
+uses mathematical integers. See [the worked example](../../docs/QueryContracts.md#prove-a-requirement-stated-in-changes).
 
 For an array query returning int with a const int pointer, length and key,
 choose the contract from intent. The default interview covers `count-equal`,

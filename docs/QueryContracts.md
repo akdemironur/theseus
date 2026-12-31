@@ -1092,6 +1092,38 @@ For example, a change from −2147483648 to 2147483647 excludes
 safe here. The C++ loop updates its running high and skips subtraction.
 Check `orderedPairs` for the endpoints and `exclusions` for the arithmetic.
 
+### Prove a requirement stated in changes
+
+Suppose a logger sends changes `[-2,-6,4,5]` relative to 10. The C++
+function still receives the reconstructed readings `[8,2,6,11]`. A
+rise of 9 is the largest contiguous sum of changes, from `[4,5]`.
+A drop of 8 is the negative of the smallest sum, from `[-2,-6]`.
+Both allow an empty interval. Append this to the generated
+`verification/climb/Proof.lean` and run `theseus check --target climb`.
+
+```lean
+open App
+
+example : ReturnsOn [8,2,6,11] 10 9 := by
+  have call := Audit.changeCall [-2,-6,4,5] 10 (by decide) (by decide) (by decide)
+  rw [show Audit.bestChange [-2,-6,4,5] = 9 by decide] at call
+  simpa only [List.scanl_cons, List.scanl_nil, List.tail_cons, Int.reduceAdd] using call
+```
+
+For an arbitrary list of changes, `Audit.fromChanges` identifies the
+objective on cumulative readings with `Audit.bestChange`. Use
+`Audit.toChanges` in the other direction, starting with the readings.
+`Audit.shifted` proves that adding the same offset to every reading and
+the opening key leaves the mathematical answer unchanged.
+
+`Audit.changeDomain` gives the exact three premises of `Audit.changeCall`.
+The length, all cumulative readings including the key, and the optimum
+must fit. For instance, adding 1 to an opening reading of 2147483647
+puts the next reading out of range. A single change of −2147483648 from
+zero keeps the reading in range but the drop of 2147483648 is too large.
+Conversion takes place in Lean integers. If the application computes
+changes or reconstructs readings in C++, verify that code separately.
+
 ## Find the best contiguous sum
 
 A telemetry service records a positive or negative change each minute.

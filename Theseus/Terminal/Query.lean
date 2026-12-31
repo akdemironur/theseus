@@ -652,6 +652,8 @@ theorem Audit.safe (xs : List Int) (items : ∀ x ∈ xs, -2147483648 ≤ x ∧ 
 
 private def excursionProof (kind : QueryBridge.Excursion) : String :=
   let base := if kind == .rise then "rise" else "drop"
+  let changeSum := (Operation.subarray (if kind == .rise then .maximum else .minimum) false).objective
+  let rhs := if kind == .rise then changeSum else s!"-({changeSum})"
   let gap := if kind == .rise then "mid.getLastD 0 - mid.headD 0" else "mid.headD 0 - mid.getLastD 0"
   s!"
 theorem Audit.attained (xs : List Int) (key : Int) :
@@ -666,6 +668,40 @@ theorem Audit.safe (xs : List Int) (key : Int) :
     (∀ z ∈ {excursionGaps kind}, -2147483648 ≤ z ∧ z ≤ 2147483647) ↔
     objective xs key ≤ 2147483647 :=
   {base}Safe_iff xs key
+
+def Audit.bestChange (xs : List Int) : Int := {rhs}
+
+theorem Audit.fromChanges (xs : List Int) (key : Int) :
+    objective (xs.scanl (· + ·) key).tail key = Audit.bestChange xs :=
+  {base}FromChanges xs key
+
+theorem Audit.toChanges (xs : List Int) (key : Int) :
+    objective xs key = Audit.bestChange (List.zipWith (· - ·) xs (key :: xs)) := by
+  have h := Audit.fromChanges (List.zipWith (· - ·) xs (key :: xs)) key
+  rw [readingsFromChanges, List.tail_cons] at h
+  exact h
+
+theorem Audit.shifted (xs : List Int) (key offset : Int) :
+    objective (xs.map (· + offset)) (key + offset) = objective xs key := by
+  rw [Audit.toChanges, changes_translate, ← Audit.toChanges]
+
+theorem Audit.changeDomain (xs : List Int) (key : Int) :
+    allowed (xs.scanl (· + ·) key).tail key ↔
+      xs.length ≤ 2147483647 ∧
+      (∀ z ∈ xs.scanl (· + ·) key, -2147483648 ≤ z ∧ z ≤ 2147483647) ∧
+      Audit.bestChange xs ≤ 2147483647 := by
+  have same : key :: (xs.scanl (· + ·) key).tail = xs.scanl (· + ·) key := by
+    cases xs <;> simp [List.scanl_cons]
+  unfold allowed
+  rw [Audit.safe, Audit.fromChanges, same, List.length_tail, List.length_scanl, Nat.add_sub_cancel]
+
+theorem Audit.changeCall (xs : List Int) (key : Int)
+    (length : xs.length ≤ 2147483647)
+    (levels : ∀ z ∈ xs.scanl (· + ·) key, -2147483648 ≤ z ∧ z ≤ 2147483647)
+    (bound : Audit.bestChange xs ≤ 2147483647) :
+    ReturnsOn (xs.scanl (· + ·) key).tail key (Audit.bestChange xs) := by
+  rw [← Audit.fromChanges]
+  exact Audit.allCalls _ _ ((Audit.changeDomain xs key).2 ⟨length, levels, bound⟩)
 "
 
 private def Intent.orderProof (intent : Intent) : String := Id.run do

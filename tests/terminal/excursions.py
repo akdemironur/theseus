@@ -137,7 +137,35 @@ def exercise(root, exe):
             assert (f"theorem Audit.sample{i} : ¬ allowed" in spec) == (row["expected"] is None)
             assert f"theorem Audit.orderedPair{i} " in proof
             assert (f"theorem Audit.call{i} " in proof) == (row["expected"] is not None)
+        # Exercise the API a downstream agent uses, including distinct reasons
+        # to reject a call. The deltas are mathematical integers. Only the
+        # reconstructed readings and the answer must fit the C++ ABI.
+        best = 9 if name == "max-rise" else 8
+        invalid = 2147483648 if name == "max-rise" else -2147483648
+        initial = -1 if name == "max-rise" else 0
+        with (folder / "Proof.lean").open("a") as stream:
+            stream.write(f"""
+open App
+
+example : ReturnsOn [8,2,6,11] 10 {best} := by
+  have call := Audit.changeCall [-2,-6,4,5] 10 (by decide) (by decide) (by decide)
+  rw [show Audit.bestChange [-2,-6,4,5] = {best} by decide] at call
+  simpa only [List.scanl_cons, List.scanl_nil, List.tail_cons, Int.reduceAdd] using call
+
+example : objective [5,-1,3,8] 7 = objective [8,2,6,11] 10 := by
+  simpa only [List.map_cons, List.map_nil, Int.reduceAdd] using
+    Audit.shifted [8,2,6,11] 10 (-3)
+
+example : ¬ allowed [2147483648] 2147483647 := by
+  apply mt (Audit.changeDomain [1] 2147483647).mp
+  decide
+
+example : ¬ allowed [{invalid + initial}] ({initial}) := by
+  apply mt (Audit.changeDomain [{invalid}] ({initial})).mp
+  decide
+""")
         cli("check", *target, expect="checked")
+        (folder / "Proof.lean").write_text(proof)
 
     delta = cli("diff-query", "--before", root / "verification/max_rise/Spec.lean",
                 "--after", root / "verification/max_drop/Spec.lean", expect="query_changed", code=1)
