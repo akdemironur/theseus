@@ -26,6 +26,14 @@ infer the selector independently, use its `interview` flag and examples
 from the requirement. The supplied `suggestedExamples` illustrate the
 candidate's own predictions.
 
+When the project is available, use `theseus catalog --tu FILE --json`
+to find supported definitions without registering a target. Check
+`entry`, `signature` and `roles`. Run the row's `argv` as an argument
+vector, answer from independent requirements and append its
+`previewArguments` to `theseus start --target NAME --examples FILE --json`.
+Here `supported` means the planner found a layout. Verification is separate.
+For unsupported rows, read `reason` and `message` before trying a manual spec.
+
 ## Make the first statement reviewable
 
 Use the application's actual Clang 22 compilation database. For a fresh

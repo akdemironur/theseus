@@ -18,6 +18,7 @@ def commands := ["doctor","install","catalog","spec","diff-query","start","init"
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus catalog [--json]   list named queries and transforms with their interview examples
+  theseus catalog --tu FILE [--compile-commands PATH] [--entry INDEX]   find eligible array loops
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]             narrow query contracts before import
     Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 38 contracts.
@@ -171,11 +172,11 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with timeout := t} xs
   | "--entry" :: v :: xs => do
     let some n := v.toNat? | reject "invalid_input" "Use a numeric --entry"
-    unless ["init","start","spec","check-query","match-query"].contains op do reject "invalid_input" "Use init, start, spec --infer-transform --function, match-query or check-query --entry INDEX"
+    unless ["init","start","spec","catalog","check-query","match-query"].contains op do reject "invalid_input" "Use init, start, spec --infer-transform --function, match-query or check-query --entry INDEX"
     parse op {o with index := n} xs
-  | "--tu" :: v :: xs => if ["init","start","spec","check-query","match-query"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
+  | "--tu" :: v :: xs => if ["init","start","spec","catalog","check-query","match-query"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
   | "--compile-commands" :: v :: xs =>
-    if ["init","start","spec","check-query","match-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
+    if ["init","start","spec","catalog","check-query","match-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
   | "--function" :: v :: xs =>
     if ["inspect","start","spec","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
   | "--preview" :: xs =>
@@ -323,7 +324,13 @@ private def parse (op : String) (o : Options) : List String → IO Options
     else reject "invalid_input" s!"Unexpected argument {a}. Run theseus help."
 
 private def options (op : String) (args : List String) : IO Options := do
-  if op == "catalog" && !args.isEmpty then reject "invalid_input" "Use catalog [--json]"
+  if op == "catalog" && !args.isEmpty then
+    let usage := "Use catalog [--tu FILE [--compile-commands PATH] [--entry INDEX]] [--json]"
+    unless args.contains "--tu" && args.length % 2 == 0 do reject "invalid_input" usage
+    for (arg,i) in args.zipIdx do
+      let valid := if i % 2 == 0 then ["--tu","--compile-commands","--entry"].contains arg
+        else !arg.isEmpty && !arg.startsWith "--"
+      unless valid do reject "invalid_input" usage
   if op == "diff-query" then
     let usage := "Use diff-query --before FILE --after FILE"
     let (a,b) ← match args with
@@ -374,7 +381,9 @@ private def Options.intent (o : Options) : IO Selection := do
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
-  if op == "catalog" then return ContractCatalog.catalog.get
+  if op == "catalog" then
+    if let some unit := o.unit then return ← ContractCatalog.forUnit o.file unit o.index
+    return ContractCatalog.catalog.get
   if op == "diff-query" then
     let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
     return ← Query.diffQuery a b

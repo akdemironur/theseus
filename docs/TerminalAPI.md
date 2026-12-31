@@ -28,6 +28,33 @@ accepting them. A query's null answer excludes that input. A void
 transform's null answer indicates a normal return with the buffer in
 `after`. Only verification checks a concrete implementation.
 
+### Find a starting point in a C++ file
+
+In a project with a compilation database, run
+`theseus catalog --tu src/readings.cpp --json`. Use `--compile-commands PATH`
+and `--entry INDEX` to disambiguate the build. The command reads the unit once
+with Clang, checks each concrete definition and creates no target. It returns
+`status: "candidates"`, the selected `entry`, total `count`, number
+`compatible` and a `candidates` array. A declaration with no body is skipped.
+
+- Each row identifies the function by `signature`, `file` and `line`.
+  When `supported` is false, inspect `reason` (`signature` or `layout`)
+  and `message`. A skipped definition may still admit a manual proof.
+- Supported rows include `family`, `profile`, `roles`, `slots` and the names of
+  `contracts` in the interview for this signature. Read `argv` as an argument
+  vector for `theseus spec`. Answer from the requirement. Choose between
+  alternatives by their domain, return convention and effects.
+- To preview one candidate, start with
+  `theseus start --target NAME --examples FILE --json` and append the
+  row's `previewArguments` as separate arguments. These include `--preview`,
+  the interview selector, the full signature and the build selection.
+  The [mixed-unit test](../tests/terminal/catalog_source.py) exercises this
+  even when five functions share a name.
+
+Compatibility covers translation and loop layout. It says nothing about
+whether a function implements a particular contract. Recheck the selected
+build and review the generated statement before locking.
+
 ## Commands and decisions
 
 For a machine response, add `--json` to a project command. `--detail` also

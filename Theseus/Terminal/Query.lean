@@ -1181,24 +1181,32 @@ def Reviewed.refuted (query : Reviewed) (xs : List Int) (key expected observed :
     ("regression_cpp",js (query.regression xs key expected)),
     ("message",js s!"On {input}, the {model} returned {observed}. Expected {expected}.")]
 
-def checkSignature (decl : Json) : IO Unit := do
+def fitsSignature (decl : Json) : Bool :=
   let types := (rows decl "parameters").toList.map fun p => str p "type"
-  unless (field decl "receiver").isNull && str decl "result" == "int" &&
-      [1,2].contains (types.count "int") && (types.filter (· != "int")) == ["const int *"] do
+  (field decl "receiver").isNull && str decl "result" == "int" &&
+    [1,2].contains (types.count "int") && (types.filter (· != "int")) == ["const int *"]
+
+def checkSignature (decl : Json) : IO Unit := do
+  unless fitsSignature decl do
     reject "unsupported" "Query contracts require an int return, one const int* and one or two int parameters."
 
-def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
-  let kind := intent.op
-  checkSignature decl
+def discoverLayout (fn : Func) (op : Option Operation := none) : IO (Scalar.Flow.Plan × List String) := do
   let plan ← match Scalar.Flow.infer fn with
     | .ok plan => pure plan
     | .error why => reject "unsupported" s!"Cannot infer a read-only query layout. {why}"
-  if plan.arg.isEmpty && kind.requiresKey then
-    reject "unsupported" s!"{kind.name} needs a key or seed parameter in addition to the length."
+  if let some kind := op then
+    if plan.arg.isEmpty && kind.requiresKey then
+      reject "unsupported" s!"{kind.name} needs a key or seed parameter in addition to the length."
   unless (plan.locals.lookup plan.lo).isSome && (plan.locals.lookup plan.result).isSome do
     reject "unsupported" "The read-only planner needs a local induction variable and a returned local."
   let roles := plan.params.map fun id =>
     if id == plan.ptr then "data" else if id == plan.len then "length" else "key"
+  return (plan,roles)
+
+def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
+  let kind := intent.op
+  checkSignature decl
+  let (plan,roles) ← discoverLayout fn (some kind)
   let values := plan.params.map fun id =>
     if id == plan.ptr then ".ptr a" else if id == plan.len then ".num xs.length" else ".num key"
   let domain := kind.domain

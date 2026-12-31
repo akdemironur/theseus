@@ -133,6 +133,10 @@ private def translate (p : Project) (query : String) : IO (Project × Func) := d
     "\ndef App.symbol : String := " ++ reprStr (str raw "key") ++ "\n"
   return ({p with code, decl := decl.setObjVal! "translation" (js (← sha code))}, fn)
 
+def selectionArguments (entry decl : Json) : List String :=
+  ["--function",str decl "signature","--compile-commands",str entry "database",
+   "--entry",toString (num entry "index"),"--tu",str entry "file"]
+
 /-- Narrow an interview without opening or registering a target. Inspect the
     layout, never use the current function's outputs as specification answers. -/
 def suggestTransform (query : String) (path unit : Option String) (index : Option Nat)
@@ -148,8 +152,7 @@ def suggestTransform (query : String) (path unit : Option String) (index : Optio
     ["signature","file","line","result","parameters"].map fun k => (k,field decl k))
   let report := report.setObjVal! "source" source
   let .ok args := report.getObjValAs? (List String) "arguments" | return report
-  let preview := ["--preview","--function",str decl "signature","--compile-commands",str entry "database",
-    "--entry",toString (num entry "index"),"--tu",str entry "file"] ++ args
+  let preview := ["--preview"] ++ selectionArguments entry decl ++ args
   return report.setObjVal! "previewArguments" (toJson preview)
 
 private def selection (d : Json) := obj (["signature","key","result","file"].map fun k => (k,field d k))
