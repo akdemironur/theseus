@@ -35,6 +35,8 @@ private def readScan (e : Lean.Expr) : MetaM Scan := do
   let a ← whnf e
   if a.isAppOfArity ``Scan.continues 1 then return .continues (← readVal a.appArg!)
   if a.isAppOfArity ``Scan.breaks 1 then return .breaks (← readVal a.appArg!)
+  if a.isAppOfArity ``Scan.crossing 2 then
+    return .crossing (← readVal a.appFn!.appArg!) (← evalStringExpr a.appArg!)
   let fields ← fields e ``Scan.returns 2
   return .returns (← readVal fields[0]!) (← evalBoolExpr fields[1]!)
 
@@ -180,6 +182,7 @@ private def Candidate.distance (c : Candidate) : Bool :=
 
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
+  | some (.crossing ..) => true
   | some (.returns _ signedFallback) => signedFallback
   | _ => c.distance || c.window.isSome || c.subarray.isSome || c.excursion.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
 
@@ -313,8 +316,9 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let subarray := if fold then subarray? p fields else none
   let excursion := if fold && previous.isNone then excursion? p fields else none
   let window ← if fold then (window? p fields).run else pure none
+  let sum := match scan with | some (.crossing _ id) => some id | _ => none
   let coords := fields.filter fun id =>
-    ![streak, previous, balance, window.map Window.total, window.bind Window.best,
+    ![sum, streak, previous, balance, window.map Window.total, window.bind Window.best,
       subarray.map SuffixSum.id, excursion.map Excursion.id].contains (some id)
   return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray, excursion, window⟩
 
@@ -422,6 +426,12 @@ private def annotation (c : Candidate) : Except String String := do
   let ty := String.intercalate " × " (c.coordinates.map fun _ => "Nat")
   let ints := p.locals.map Prod.fst -- local bindings precede the parameters
   let order := ints.reverse ++ (p.params.erase p.ptr).reverse
+  if let some (.crossing _ total) := c.scan then
+    let slots := order.map fun id =>
+      if id == total then "(xs.take j).foldl (· + ·) 0"
+      else if id == p.arg then "key" else if id == p.len then "xs.length" else "w"
+    return "def inferred (xs : List Int) (key : Int) (after : Bool) (w : Nat) : List Int :=\n" ++
+      "  let j := if after then w+1 else w\n  [" ++ String.intercalate ", " slots ++ "]"
   let slots ← order.mapM fun id => do
     if id == p.arg then return "key"
     if c.previous == some id then return previousValue c "xs" l
@@ -852,10 +862,58 @@ private def earlyProof (c : Candidate) (cond : Val) : Except String String := do
   return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
     "theorem correct : spec := by"] ++ indent actions)
 
+/-- Execute the addition before testing the inclusive prefix. The hit
+    and miss paths use the same updated accumulator. -/
+private def crossingProof (c : Candidate) (cond : Val) (total : String) : Except String String := do
+  let test ← predicate (fun v => if v == .var total then
+    pure "((c.xs.take (w+1)).foldl (· + ·) 0)" else value c v) cond
+  let actions := [
+    "apply implementReturns selected (by rfl) (by decide)",
+    "intro c key domain room",
+    "unfold allowed at domain",
+    "have bounded : Fits (objective c.xs key) := by",
+    "  unfold objective",
+    "  apply indexFits",
+    "  simpa using domain.1",
+    "have arity : (layout c.base c.xs.length key).length = 3 := rfl",
+    "cpp_scalar_body",
+    "repeat first | apply Finishes.block | (apply Finishes.setup (s := .seq _); cpp_scalar_run) | (apply Finishes.setup (s := .skip); cpp_scalar_run)",
+    "unfold objective",
+    "apply Finishes.prefixIndex",
+    "apply Stops.after (inferred c.xs key false) (inferred c.xs key true)",
+    "· rfl",
+    "· intro w before",
+    "  rw [prefixCount]",
+    "  scalar_sweep",
+    "· intro w before inside",
+    "  have add := prefixFits c.xs _ domain.2.2 before inside",
+    "  rw [prefixCount] at inside",
+    "  rw [prefixStep _ inside] at add",
+    "  have inputAt := List.getElem?_eq_getElem inside",
+    "  scalar_sweep",
+    "  simp only [inferred, ↓reduceIte, prefixStep _ inside]",
+    "  exact ⟨rfl, trivial⟩",
+    "· intro w before inside",
+    "  rw [prefixRead _ inside]",
+    "  simp only [decide_eq_true_eq]",
+    "  apply Reads.rephrase (P := " ++ test ++ ")",
+    "  · scalar_arith \"return test disagrees with the prefix threshold\"",
+    "  · scalar_sweep",
+    "· intro w inside",
+    "  scalar_return",
+    "· intro w progress",
+    "  have inside : w < c.xs.length := by rw [← prefixCount]; exact Nat.lt_of_lt_of_le progress List.findIdx_le_length",
+    "  scalar_sweep",
+    "  first | exact ⟨rfl, rfl⟩ | fail \"a miss must preserve the sum and advance the cursor\"",
+    "· scalar_return"]
+  return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
+    "theorem correct : spec := by"] ++ indent actions)
+
 private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
   let (test, breaks) ← match c.scan with
+    | some (.crossing cond total) => return ← crossingProof c cond total
     | some (.returns cond _) => return ← earlyProof c cond
     | some (.breaks cond) => pure (some (← conditionText c cond), true)
     | some (.continues cond) => pure (some (← conditionText c cond), false)

@@ -132,6 +132,7 @@ inductive Scan where
   | continues (test : Val)
   | breaks (test : Val)
   | returns (test : Val) (signedFallback : Bool)
+  | crossing (test : Val) (total : String)
   deriving Inhabited
 
 def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan × Bool) := do
@@ -153,6 +154,7 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
     | _ => throw "expected one while or for loop"
   let outer ← initializeLocals c before.dropLast
   let locals ← initializeLocals c setup outer
+  let values := locals.map fun (id,_) => (id, Val.var id)
   -- Analyze only the work after a miss. The proof still executes the
   -- original branch and unwinds both blocks on a hit.
   let (bound, scan, work) ← match guard, body with
@@ -165,6 +167,19 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
       discard (scalar c locals none value)
       let fallback ← scalar c outer none (← threshold ret)
       pure (guard, some (Scan.returns (← condition c locals hit) (fallback == .lit (-1))), Stmt.block rest)
+    | _, .block (.eval add :: .branch hit (.block [.ret (some value)]) .skip :: rest) => do
+      discard (scalar c locals none value)
+      unless (← scalar c outer none (← threshold ret)) == .lit (-1) do
+        throw "a prefix crossing requires a -1 fallback"
+      let state ← update c values add
+      let some (total, rhs) := state.find? (fun (id,v) => v != .var id)
+        | throw "expected a running sum before the return test"
+      let [cursor] := (locals.map Prod.fst).erase total
+        | throw "expected a cursor and a sum before the return test"
+      let input := Val.op "[]" (.var c.ptr) (.var cursor)
+      unless rhs == .op "+" (.var total) input do
+        throw "expected to add the current element before the return test"
+      pure (guard, some (Scan.crossing (← condition c locals hit) total), Stmt.block rest)
     | _, _ => pure (guard, none, body)
   let iteration := if isFor then Stmt.seq [work, incr] else work
   let (lo, hi) ← match ← test c locals none bound with
@@ -175,6 +190,11 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
   unless ints.contains len do throw "unknown length argument"
   let arg := (ints.erase len).headD ""
   let result ← match scan with
+    | some (.crossing _ total) => do
+      unless hi == len && !arg.isEmpty && locals.length == 2 && total != lo &&
+          locals.lookup lo == some (.lit 0) && locals.lookup total == some (.lit 0) do
+        throw "expected a zero-based prefix sum before the return test"
+      pure lo
     | some (.returns ..) => do
       -- Track the stopping index. Both actual return expressions stay
       -- in the selected body and must independently prove their answers.
@@ -184,7 +204,6 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
     | _ => do
       let .var id ← scalar c outer none ret | throw "expected a return variable"
       pure id
-  let values := locals.map fun (id,_) => (id, Val.var id)
   let write := fun (p : Path) e => do return {p with values := ← update c p.values e}
   let paths ← step write (fork c) 128 iteration ⟨[],values,[]⟩
   return (⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩, scan, isFor)
