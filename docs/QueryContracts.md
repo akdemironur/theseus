@@ -658,6 +658,19 @@ Open `verification/run/Proof.lean`. For each length `n`,
 a contiguous slice of that length satisfies every adjacent comparison.
 For `longest-changing` the values can repeat after an intervening element.
 
+For each example, `longestIntervals` reports the leftmost maximum.
+Here is the second row for the command above.
+
+```json
+{"sample":1,"start":1,"endExclusive":4,"values":[1,2,2],"lemma":"Audit.interval1"}
+```
+
+`Audit.interval1` checks the result length, the slice at that offset,
+every comparison in it and the absence of an earlier match of that length.
+The C++ function returns only the length. The interval explains that result.
+If the expected answer is inconsistent, inspect `predictions[].longestInterval`
+for a concrete interval under each remaining candidate.
+
 The planner handles the loop shape in `longest_nondecreasing` and
 `longest_constant`. Start both lengths and the cursor at zero. Initialize
 both lengths to one on the first iteration, then extend and update the

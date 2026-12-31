@@ -250,9 +250,39 @@ private def violations (op : CountWhere.Op) (samples : List Sample) : List Viola
 private def Violation.detail (v : Violation) : Json :=
   obj [("index",toJson v.index), ("previous",toJson v.previous), ("current",toJson v.current)]
 
+private structure Interval where
+  start : Nat
+  values : List Int
+
+private def interval (op : CountWhere.Op) (xs : List Int) : Interval :=
+  let n := CountWhere.pairRun op xs
+  let start := CountWhere.firstWindow op xs n
+  ⟨start, (xs.drop start).take n⟩
+
+private def Interval.detail (v : Interval) : Json :=
+  obj [("start",toJson v.start), ("endExclusive",toJson (v.start + v.values.length)),
+    ("values",toJson v.values)]
+
+private def intervalName (sample : Nat) := s!"Audit.interval{sample}"
+
+/-- Check both maximality and the tie break. An earlier start cannot
+    produce a matching interval of the same length. -/
+private def Interval.lemmaText (v : Interval) (row : Sample) (sample : Nat) : String :=
+  let xs := (toJson row.xs).compress
+  let n := v.values.length
+  s!"
+theorem {intervalName sample} :
+    objective {xs} ({row.key}) = {n} ∧
+    (({xs} : List Int).drop {v.start}).take {n} = {(toJson v.values).compress} ∧
+    Audit.window {xs} {n} {v.start} = true ∧
+    (List.range {v.start}).any (Audit.window {xs} {n}) = false := by decide
+"
+
 /-- Diagnostics describe the contract on the given input. Only a
     generated example gets a sample number and a named proof. -/
 def Operation.explainInput (op : Operation) (xs : List Int) (base : Json) : Json := Id.run do
+  if let .pairRun relation := op then
+    return base.setObjVal! "longestInterval" (interval relation xs).detail
   let some (relation, _) := op.orderAudit? | return base
   let some v := violation? relation xs 0 | return base
   return base.setObjVal! "firstViolation" v.detail
@@ -269,11 +299,17 @@ theorem {v.name} :
 "
 
 private def Intent.orderProof (intent : Intent) : String := Id.run do
-  if let .pairRun op := intent.op then return CountWhere.pairRunProof op
+  if let .pairRun op := intent.op then
+    return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
+      (interval op row.xs).lemmaText row i)
   let some (op, flag) := intent.op.orderAudit? | return ""
   return CountWhere.prefixProof op flag ++ String.join ((violations op intent.samples).map (·.lemmaText))
 
 def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
+  if let .pairRun op := intent.op then
+    let rows := intent.samples.zipIdx.map fun (row, i) =>
+      (interval op row.xs).detail.mergeObj (obj [("sample",toJson i), ("lemma",js (intervalName i))])
+    return base.setObjVal! "longestIntervals" (toJson rows)
   let some (op, _) := intent.op.orderAudit? | return base
   let rows := (violations op intent.samples).map fun v =>
     v.detail.mergeObj (obj [("sample",toJson v.sample), ("lemma",js v.name)])

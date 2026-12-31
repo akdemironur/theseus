@@ -127,6 +127,12 @@ measures the longest contiguous interval in elements. The question
 omits `key`. Six answers from 2 through 7 each select one contract.
 All six return 0 on empty input and 1 on a singleton. The generated
 `Audit.contiguous` theorem describes the result using `List.IsInfix`.
+The unique suggestion and the generated contract contain
+`longestIntervals` with one row per sample. Each row names a lemma
+checking the leftmost maximum and records `sample`, `start`,
+`endExclusive` and `values`. An empty input yields the empty interval
+at zero. Inconsistent predictions and refutations use the singular
+`longestInterval` without a sample number or lemma.
 
 [`spec --infer-transition`](QueryContracts.md#count-transitions-between-readings)
 uses `key` as the immediate predecessor of the first element. The

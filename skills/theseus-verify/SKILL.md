@@ -106,7 +106,9 @@ starts at index 1. See `pair_rises` and `pair_repeats` in the adjacent example.
 To measure the longest contiguous interval, use
 `theseus spec --infer-pair-run --json`. On `[3,1,2,2]` the sorted prefix
 has length 1, the nondecreasing pair count is 2 and the longest
-nondecreasing run has length 3. Check `Audit.contiguous` in the proof.
+nondecreasing run has length 3. Read `longestIntervals` to locate the
+leftmost maximum and check its named lemma and `Audit.contiguous`.
+For an inconsistent example inspect `predictions[].longestInterval`.
 See `longest_nondecreasing` for initialization before any predecessor read.
 
 When the caller supplies the previous reading for the first element, use

@@ -168,6 +168,13 @@ def pairRun (op : Op) (xs : List Int) : Nat :=
     ((List.range (pairs.length + 1)).map fun i =>
       (pairs.take i).reverse.findIdx (fun pair => !(«matches» [⟨op,.key⟩] pair.2 pair.1))).foldl max 0 + 1
 
+/-- Locate the leftmost interval of a given length. Callers supply the
+    maximal length computed by the independent prefix specification. -/
+def firstWindow (op : Op) (xs : List Int) (n : Nat) : Nat :=
+  (List.range (xs.length + 1 - n)).findIdx fun i =>
+    let ys := (xs.drop i).take n
+    (ys.zip ys.tail).all fun pair => «matches» [⟨op,.key⟩] pair.2 pair.1
+
 def pairRunObjective (op : Op) : String :=
   "if xs.isEmpty then 0 else ((List.range ((xs.zip xs.tail).length + 1)).map fun i => " ++
     s!"((xs.zip xs.tail).take i).reverse.findIdx (fun pair => !(decide (pair.2 {op.spelling.2} pair.1)))).foldl max 0 + 1"
@@ -179,6 +186,11 @@ theorem Audit.contiguous (xs : List Int) (key : Int) (n : Nat) :
   change n ≤ longestPairRun xs (fun pair => decide (pair.2 {op.spelling.2} pair.1)) ↔ _
   rw [longestPairRun_spec]
   simp only [decide_eq_true_eq]
+
+def Audit.window (xs : List Int) (n start : Nat) : Bool :=
+  let ys := (xs.drop start).take n
+  decide (start + n ≤ xs.length) &&
+    (ys.zip ys.tail).all fun pair => decide (pair.2 {op.spelling.2} pair.1)
 "
 
 /-- The left endpoint is the pair index. A miss returns the original
