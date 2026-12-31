@@ -20,12 +20,17 @@ inductive Inputs where
 
 structure Options where
   maxLength : Nat := 4
-  fuel : Nat := 512
+  fuel : Option Nat := none
   values : List Int := [0, -1, 1]
   out : Option FilePath := none
   inputs : Inputs := .bounded
   proof : Option FilePath := none
   proofs : List FilePath := []
+
+/-- The five-element window-position probe takes more than 512 model
+    steps. Keep discovery and replay on the same explicit call budget. -/
+def Options.fuelFor (o : Options) (op : Query.Operation) : Nat :=
+  o.fuel.getD (if op.window?.any Query.WindowMode.indexed then 1024 else 512)
 
 def Options.set (o : Options) (flag value : String) : IO Options := do
   match flag with
@@ -46,7 +51,7 @@ def Options.set (o : Options) (flag value : String) : IO Options := do
   | "--fuel" =>
     let some n := value.toNat? | reject "invalid_input" "Use --fuel 1..2048"
     unless 0 < n && n ≤ 2048 do reject "invalid_input" "Use --fuel 1..2048"
-    return {o with fuel := n}
+    return {o with fuel := some n}
   | "--values" =>
     let .ok xs := Json.parse value >>= fromJson? (α := List Int)
       | reject "invalid_input" "Use --values '[0,-1,1]'"
@@ -166,7 +171,7 @@ private def discover (p : Project) (old : Query.Archive) (items : List Proposal)
   -- Preserve the trial diagnostics even when evaluation runs out of time.
   try
     save (work/"Probe.lean") probeSource
-    let r ← b.run b.rt.lean.toString #["--run","Probe.lean",toString opts.fuel,(toJson batches).compress]
+    let r ← b.run b.rt.lean.toString #["--run","Probe.lean",toString (opts.fuelFor old.query.op),(toJson batches).compress]
     let .ok report := Json.parse r.stdout
       | reject "lean_error" "Could not run query search" [("log",js (r.stdout ++ r.stderr))]
     unless r.exitCode == 0 do reject "lean_error" "Query search failed"
@@ -225,7 +230,7 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
       old.query.op.indexWhere? old.query.keyed old.query.op.unseeded? old.query.op.subarray?
       old.query.op.excursion? old.query.op.window?
     | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
-  let certificate ← certify p negative (Refutation.proof opts.fuel old.query.keyed) timeout dir
+  let certificate ← certify p negative (Refutation.proof (opts.fuelFor old.query.op) old.query.keyed) timeout dir
   return certificate.mergeObj (old.query.refuted xs key expected observed)
 
 private def requireNew (dir : FilePath) : IO Unit := do
@@ -269,7 +274,7 @@ private def evaluate (live : Project) (old : Query.Archive) (snap : String) (mod
       [("originalSelection",old.selection),("selectionMode",js "local")]
     else [("operatorChanges",.arr (changes old.source live.decl))]
   let context := live.summary.mergeObj (obj ([(inputKey,js old.digest), ("originalTranslation",js old.translation),
-    ("fuel",toJson opts.fuel)] ++ comparison ++ bounds ++ proposal))
+    ("fuel",toJson (opts.fuelFor old.query.op))] ++ comparison ++ bounds ++ proposal))
   let report ← try discover live old items opts batches timeout
     catch e => unconfirmed e
   let details := (pairs report).filter fun (k,_) =>

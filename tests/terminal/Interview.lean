@@ -421,28 +421,46 @@ theorem excursion_question_separates :
     let answers := (balances ++ excursions).map fun op => op.answer excursionProbe.1 excursionProbe.2
     answers.Nodup ∧ answers = [some (-1), some 1, some 3, some 0] := by decide
 
-/-- Both full windows have negative sums. The initial one wins for
-    maximum, the shifted one for minimum. -/
+/-- Both extrema occur twice and neither sum is a valid start. -/
 theorem window_question_separates :
     let answers := windows.map fun op => op.answer windowProbe.1 windowProbe.2
-    answers.Nodup ∧ answers = [some (-2), some (-1)] := by decide +kernel
+    answers.Nodup ∧ answers = [some (-1), some 4, some 0, some 1, some 2, some 3] := by
+  decide +kernel
 
-/-- Translating the second probe to a positive key exposes a real
-    width without changing the equality and order comparisons. -/
+/-- A missing full window has a signed sentinel for positions.
+    A short call is excluded if its partial sum overflows. -/
+theorem window_short :
+    windows.map (·.answer [1] 2) = [some 0, some 0, some (-1), some (-1), some (-1), some (-1)] ∧
+    windows.map (·.answer [2147483647,1] 3) = List.replicate 6 none := by
+  decide +kernel
+
+/-- The unsorted probe has alternating tied windows. The sorted probe
+    separates the search bounds while excluding every window query. -/
 theorem keyed_batch :
-    keyedModes.length = 28 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
+    keyedModes.length = 32 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 4 ∧
     (keyedModes.map fun op =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
   decide +kernel
 
 /-- The previous batch still identifies each of the 26 original
-    targets. Only the new contracts exclude both negative widths. -/
+    targets. Only window contracts exclude both negative widths. -/
 theorem previous_keyed_batch :
     let previous := keyedCore ++ recordModes ++ balances ++ excursions
     let answers := fun op : Operation =>
       (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [1,-1,0,3] (-1))
     previous.length = 26 ∧ ((none, none) :: previous.map answers).Nodup ∧
-      windows.map answers = [(none, none), (none, none)] := by
+      windows.map answers = List.replicate 6 (none, none) := by
+  decide +kernel
+
+/-- The batch offered for 28 contracts still separates those 28.
+    The new start positions collide only within each pair of tie rules. -/
+theorem previous_window_batch :
+    let previous := keyedCore ++ recordModes ++ balances ++ excursions ++ windows.take 2
+    let answers := fun op : Operation =>
+      (op.answer [-2,-2,-1,-1,-1] (-1), op.answer [4,2,3,6] 2)
+    previous.length = 28 ∧ ((none, some 1) :: (none, some 2) :: previous.map answers).Nodup ∧
+      (windows.drop 2).map answers =
+        [(none, some 1), (none, some 1), (none, some 2), (none, some 2)] := by
   decide +kernel
 
 private def keyedStep (target : Operation) (options : List Operation) :=
@@ -472,6 +490,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
   let key : Int := if op.requiresKey then -1 else 0
   let width : Int := if op.requiresKey then 2 else 0
   let rows : List Sample := [⟨[], key, op.answer [] key⟩,
+    ⟨[1], width, op.answer [1] width⟩,
     ⟨[3,-1,4], width, op.answer [3,-1,4] width⟩]
   let source := renderSpec ⟨op, rows⟩ 6 (String.intercalate ", " args)
   let some q := reviewed? source | return false
@@ -480,7 +499,7 @@ private def roundTripNamed (op : Operation) : Bool := Id.run do
     (q.samples.zip rows).all fun (a,b) => a.xs == b.xs && a.key == b.key && a.expected == b.expected
 
 #guard keyedModes.all (·.requiresKey) && sliceModes.all (!·.requiresKey)
-#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 74
+#guard ((keyedModes ++ sliceModes).map Operation.name).eraseDups.length == 78
 #guard (keyedModes ++ sliceModes).all roundTripNamed
 
 -- The claim suffix alone cannot pin a query across a change of App.program.

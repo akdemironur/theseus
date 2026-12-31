@@ -9,7 +9,7 @@ for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean
             examples/terminal/lookup/{CMakeLists.txt,cases.json,intent.json,lookup.cpp} \
             examples/terminal/adjacent/{CMakeLists.txt,cases.json,adjacent.cpp} \
             examples/terminal/balances/{CMakeLists.txt,cases.json,balances.cpp} \
-            examples/terminal/windows/{CMakeLists.txt,cases.json,windows.cpp} \
+            examples/terminal/windows/{CMakeLists.txt,cases.json,windows.cpp,indices.json,indices.cpp} \
             examples/terminal/excursions/{CMakeLists.txt,cases.json,excursions.cpp} \
             examples/terminal/subarrays/{CMakeLists.txt,cases.json,subarrays.cpp} \
             examples/terminal/records/{CMakeLists.txt,cases.json,records.cpp} \

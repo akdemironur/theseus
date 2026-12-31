@@ -188,7 +188,7 @@ private def sdkFiles : List String :=
   sample "adjacent" ["adjacent.cpp", "cases.json"] ++
   sample "balances" ["balances.cpp", "cases.json"] ++
   sample "subarrays" ["subarrays.cpp", "cases.json"] ++
-  sample "windows" ["windows.cpp", "cases.json"] ++
+  sample "windows" ["windows.cpp", "cases.json", "indices.cpp", "indices.json"] ++
   sample "excursions" ["excursions.cpp", "cases.json"] ++
   sample "records" ["records.cpp", "cases.json"] ++
   sample "extrema" ["extrema.cpp", "cases.json"] ++

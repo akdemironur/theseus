@@ -88,10 +88,12 @@ def exercise(root, exe):
     examples = ["--examples", cases.name]
     infer = "--infer-window"
     initial = cli("spec", infer)
-    assert initial["decision"] == "ambiguous" and initial["considered"] == 2
+    assert initial["decision"] == "ambiguous" and initial["considered"] == 6
     q = initial["question"]
-    assert (q["xs"], q["key"], q["maxRemaining"]) == ([2, -3, 1], 2, 1)
-    answers = predictions(q["xs"], q["key"])
+    assert (q["xs"], q["key"], q["maxRemaining"]) == ([0, -1, 0, 4, 0], 2, 1)
+    totals = predictions(q["xs"], q["key"])
+    answers = {**totals, "window-argmin-first": 0, "window-argmin-last": 1,
+               "window-argmax-first": 2, "window-argmax-last": 3}
     assert set(initial["candidates"]) == answers.keys() and "arguments" not in initial
     assert {a["expected"]: a["contracts"] for a in q["answers"]} == {
         answer: [name] for name, answer in answers.items()}
@@ -121,7 +123,7 @@ def exercise(root, exe):
               ([-2, -2, -1, -1, -1], -1), ([4, 2, 3, 6], 2), ([1, 2, 1], 2),
               ([1, 2, 4], 3), ([0, LO, -1], 2), ([LO], 1)]
     faults = {i: fault for i, (xs, key) in enumerate(inputs) if (fault := windows(xs, key)[1])}
-    for name in answers:
+    for name in totals:
         rows = [dict(xs=xs, key=key, expected=predictions(xs, key)[name]) for xs, key in inputs]
         if name == "window-max":
             assert json.loads((project / cases.name).read_text()) == rows[:12]

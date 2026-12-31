@@ -34,6 +34,42 @@ def Extremum.subarray? (kind : Extremum) (nonempty : Bool) (xs : List Int) : Opt
   guard (sums.all fits)
   return sums.tail.foldl pick (if nonempty then xs.headD 0 else 0)
 
+/-- A position, including the tie rule. Zero is the past-the-end
+    position on an empty slice, never a license to read the first cell. -/
+structure ArgExtremum where
+  kind : Extremum
+  last : Bool
+  deriving BEq
+
+def ArgExtremum.name (mode : ArgExtremum) : String :=
+  (if mode.kind == .minimum then "argmin-" else "argmax-") ++
+    (if mode.last then "last" else "first")
+
+def Extremum.better (kind : Extremum) (ties : Bool) (x y : Int) : Bool :=
+  match kind, ties with
+  | .minimum, false => x < y
+  | .minimum, true => x ≤ y
+  | .maximum, false => x > y
+  | .maximum, true => x ≥ y
+
+def ArgExtremum.better (mode : ArgExtremum) := mode.kind.better mode.last
+
+/-- Sum queries expose the earliest optimal window as evidence. Only
+    position queries distinguish a later window with the same score. -/
+inductive WindowMode where
+  | minimum | maximum
+  | index (position : ArgExtremum)
+  deriving BEq
+
+def WindowMode.selection : WindowMode → ArgExtremum
+  | .minimum => ⟨.minimum, false⟩
+  | .maximum => ⟨.maximum, false⟩
+  | .index position => position
+
+def WindowMode.indexed : WindowMode → Bool
+  | .index _ => true
+  | _ => false
+
 /-- A winning full window or the partial interval at the first failed
     arithmetic operation. The right endpoint is exclusive. -/
 structure WindowWitness where
@@ -53,9 +89,10 @@ private inductive WindowScan where
 /-- Evict before adding. A subtraction can overflow even when the
     completed sums on either side fit. A short input still evaluates
     every prefix. The lagging cursor advances only on eviction. -/
-private def windowScan (kind : Extremum) (xs : List Int) (key : Int) : WindowScan := Id.run do
+private def windowScan (mode : WindowMode) (xs : List Int) (key : Int) : WindowScan := Id.run do
   unless 1 ≤ key && key ≤ 2147483647 && xs.length ≤ 2147483647 &&
       xs.all (fun x => -2147483648 ≤ x && x ≤ 2147483647) do return .invalid
+  let selection := mode.selection
   let width := key.toNat
   let mut lag := xs
   let mut total : Int := 0
@@ -72,24 +109,24 @@ private def windowScan (kind : Extremum) (xs : List Int) (key : Int) : WindowSca
     if next.overflow then return .failed next i total x "+"
     total := next.sum
     if width ≤ i + 1 then
-      if best.all (fun w => if kind == .maximum then decide (w.sum < total) else decide (total < w.sum)) then
+      if best.all (fun w => selection.better total w.sum) then
         best := some next
   let some w := best | return .short
   return .winner w
 
-def Extremum.window? (kind : Extremum) (xs : List Int) (key : Int) : Option Int :=
-  match windowScan kind xs key with
-  | .short => some 0
-  | .winner w => some w.sum
+def WindowMode.answer? (mode : WindowMode) (xs : List Int) (key : Int) : Option Int :=
+  match windowScan mode xs key with
+  | .short => some (if mode.indexed then -1 else 0)
+  | .winner w => some (if mode.indexed then Int.ofNat w.start else w.sum)
   | .invalid | .failed .. => none
 
-def Extremum.windowWitness? (kind : Extremum) (xs : List Int) (key : Int) : Option WindowWitness :=
-  match windowScan kind xs key with
+def WindowMode.windowWitness? (mode : WindowMode) (xs : List Int) (key : Int) : Option WindowWitness :=
+  match windowScan mode xs key with
   | .winner w | .failed w .. => some w
   | .invalid | .short => none
 
-def Extremum.windowOverflow? (kind : Extremum) (xs : List Int) (key : Int) : Option Json := do
-  let .failed w i acc operand op := windowScan kind xs key | none
+def WindowMode.windowOverflow? (mode : WindowMode) (xs : List Int) (key : Int) : Option Json := do
+  let .failed w i acc operand op := windowScan mode xs key | none
   return Json.mkObj [("index",toJson i), ("accumulator",toJson acc), ("operand",toJson operand),
     ("operator",toJson op), ("exactResult",toJson (toString w.sum)), ("prefix",toJson (xs.take (i+1)))]
 
@@ -177,11 +214,11 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (indexWhere : Option Index := none) (keyed : Bool := true)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
-    (excursion : Option Excursion := none) (window : Option Query.Extremum := none) : Option String := do
+    (excursion : Option Excursion := none) (window : Option Query.WindowMode := none) : Option String := do
   if let some kind := window then
     guard (signed && keyed && excursion.isNone && unseeded.isNone && subarray.isNone &&
       arithmetic.isNone && sumWhere.isNone && flag.isNone && indexWhere.isNone)
-    guard (kind.window? xs key == some expected)
+    guard (kind.answer? xs key == some expected)
   else if let some kind := excursion then
     guard (signed && keyed && unseeded.isNone && subarray.isNone && arithmetic.isNone &&
       sumWhere.isNone && flag.isNone && indexWhere.isNone)
@@ -240,7 +277,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
     (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true)
     (unseeded : Option Query.Extremum := none)
     (subarray : Option (Query.Extremum × Bool) := none)
-    (excursion : Option Excursion := none) (window : Option Query.Extremum := none) :
+    (excursion : Option Excursion := none) (window : Option Query.WindowMode := none) :
     Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
@@ -285,12 +322,12 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 
 def proof (signed : Bool := false) (flag : Option Flag := none)
     (indexWhere : Option Index := none) (keyed : Bool := true)
-    (requiresNonempty : Bool := false) (window : Bool := false) : String :=
-  let emptyKey := if window then "1" else "0"
+    (requiresNonempty : Bool := false) (window : Option Query.WindowMode := none) : String :=
+  let emptyKey := if window.isSome then "1" else "0"
   let empty := match indexWhere, flag with
     | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
     | none, some mode => toString (mode.answer [] 0)
-    | none, none => "0"
+    | none, none => if window.any Query.WindowMode.indexed then "(-1)" else "0"
   let emptyProof := if requiresNonempty then
       "theorem Audit.emptyExcluded (key : Int) : ¬ allowed [] key := by unfold allowed; decide"
     else s!"theorem Audit.empty : ReturnsOn [] {emptyKey} {empty} :=

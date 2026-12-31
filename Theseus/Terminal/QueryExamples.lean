@@ -64,7 +64,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
     return kind.value xs key
   | .arithmetic kind => kind.answer? xs key
   | .excursion kind => kind.answer? xs key
-  | .window kind => kind.window? xs key
+  | .window mode => mode.answer? xs key
 
 private def probes : Nat → List (List Int)
   | 0 => [[]]
@@ -260,14 +260,13 @@ def sliceQuestion := tripleQuestion sliceUniform
 def sliceInputs : List (List Int) :=
   sliceUniform ++ [[0,0,1], [0,1,0], [1,0,0]]
 
-/-- Two values below the key followed by three ties separate both
-    search bounds and expose how often a running record is tied. -/
-def keyedFirst : List Int × Int := ([-2,-2,-1,-1,-1], -1)
+/-- Four alternating sums (-1, 4, -1, 4) separate every window answer.
+    This input also distinguishes a new record from a local rise. -/
+def keyedFirst : List Int × Int := ([-6,5,-1,0,4], 2)
 
-/-- Returning to three is a rise but no record. The final high
-    separates a four-unit rise from a two-unit drop. The positive
-    key also selects windows with sums six, five and nine. -/
-def keyedSecond : List Int × Int := ([4,2,3,6], 2)
+/-- Two initial ties on sorted data separate the search bounds and
+    distinguish inclusive comparisons. The negative width excludes windows. -/
+def keyedSecond : List Int × Int := ([-2,-2,-1,-1], -2)
 
 def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))

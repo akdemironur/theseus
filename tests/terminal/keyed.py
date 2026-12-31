@@ -14,12 +14,13 @@ import infer_fold
 import records
 import spec
 import transitions
+import window_indices
 import windows
 
 
 def predict(xs, key):
     return {**spec.predict(xs, key), **balances.predictions(xs, key), **excursions.predictions(xs, key),
-            **windows.predictions(xs, key),
+            **windows.predictions(xs, key), **window_indices.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
 
@@ -36,9 +37,11 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[4, 2, 3, 6], key=2)]
+    batch = [dict(xs=[-6, 5, -1, 0, 4], key=2), dict(xs=[-2, -2, -1, -1], key=-2)]
     names = set(predict([], 0))
-    assert len(names) == 28
+    indices = set(window_indices.predictions([], 0))
+    widths = indices | windows.predictions([], 0).keys()
+    assert len(names) == 32 and len(widths) == 6 and len(indices) == 4
 
     def interview(rows, **kwargs):
         if rows:
@@ -52,7 +55,7 @@ def exercise(root, exe):
                  **dict.fromkeys(balances.predictions([], 0), "seed"),
                  **dict.fromkeys(transitions.OPS, "previous"),
                  **dict.fromkeys(excursions.predictions([], 0), "previous"),
-                 **dict.fromkeys(windows.predictions([], 0), "width"),
+                 **dict.fromkeys(widths, "width"),
                  **dict.fromkeys(records.OPS, "record")}
         assert reply["keyRole"] == roles[name]
         assert "batchInputs" not in reply and "question" not in reply
@@ -81,30 +84,40 @@ def exercise(root, exe):
             visit([*rows, dict(xs=xs, key=key, expected=expected)], group)
 
     visit([], names)
-    for name in sorted(names):
-        rows = [dict(row, expected=predict(**row)[name]) for row in batch]
-        unique(interview(rows), name)
+    # Files labeled using the earlier interviews still select each
+    # original contract, even though the suggested probes have changed.
+    first = dict(xs=[-2, -2, -1, -1, -1], key=-1)
+    batch26 = [first, dict(xs=[1, -1, 0, 3], key=-1)]
+    batch28 = [first, dict(xs=[4, 2, 3, 6], key=2)]
+    for probes, choices in [(batch, names), (batch26, names - widths), (batch28, names - indices)]:
+        for name in sorted(choices):
+            rows = [dict(row, expected=predict(**row)[name]) for row in probes]
+            unique(interview(rows), name)
 
-    # A saved two-row file still selects its original contract. With
-    # both keys negative, only window queries reject both inputs.
-    old_batch = [batch[0], dict(xs=[1, -1, 0, 3], key=-1)]
-    for name in sorted(names - windows.predictions([], 0).keys()):
-        rows = [dict(row, expected=predict(**row)[name]) for row in old_batch]
-        unique(interview(rows), name)
-    pending = interview([dict(row, expected=None) for row in old_batch])
-    assert set(pending["candidates"]) == {"window-min", "window-max"}
-    assert {k: pending["question"][k] for k in ["xs", "key"]} == batch[1]
-    assert pending["question"]["maxRemaining"] == 1
+    # The old probes cannot settle every tie policy. One new answer
+    # suffices even for the six-way ambiguity of two negative widths.
+    for probes, answer, choices in [
+        (batch26, None, widths),
+        (batch28, 1, {"window-argmin-first", "window-argmin-last"}),
+        (batch28, 2, {"window-argmax-first", "window-argmax-last"}),
+    ]:
+        rows = [dict(first, expected=None), dict(probes[1], expected=answer)]
+        pending = interview(rows)
+        assert set(pending["candidates"]) == choices
+        assert {k: pending["question"][k] for k in ["xs", "key"]} == batch[0]
+        assert pending["question"]["maxRemaining"] == 1
+        for name in choices:
+            unique(interview([*rows, dict(batch[0], expected=predict(**batch[0])[name])]), name)
 
     for extra in [[infer], ["--infer-slice"], ["--infer-excursion"], ["--infer-window"],
                   ["--infer-fold"], ["--contract", "count-rises"]]:
         cli("spec", infer, *extra, expect="invalid_input", code=1)
     interview([dict(xs=[], expected=0)], expect="invalid_input", code=1)
-    excluded = dict(batch[1], expected=None)
+    excluded = dict(batch[0], expected=None)
     bounds = interview([excluded])
     assert set(bounds["candidates"]) == {"lower-bound", "upper-bound"}
-    conflict = interview([excluded, dict(batch[0], expected=0)], expect="inconsistent", code=1)
-    assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {2, 5}
+    conflict = interview([excluded, dict(batch[1], expected=1)], expect="inconsistent", code=1)
+    assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {0, 2}
 
     # A prefix overflow excludes every balance query as well as the final sum.
     for name, key, x, op in [("seeded-sum", infer_fold.HI, 1, "+"),
@@ -133,7 +146,7 @@ def exercise(root, exe):
         "directory": str(root), "file": str(source),
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
-    cases.write_text(json.dumps([excluded, dict(batch[0], expected=2)]))
+    cases.write_text(json.dumps([excluded, dict(batch[1], expected=0)]))
     preview = cli(*start, "--preview", expect="preview")
     assert preview["contract"]["name"] == "lower-bound" and not (root / "verification").exists()
     assert preview["contract"]["keyRole"] == "comparison"
@@ -143,7 +156,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 28 keyed contracts identified within two questions. Saved examples and binary search checked.")
+    print("All 32 keyed contracts identified within two questions. Saved examples and binary search checked.")
 
 
 if __name__ == "__main__":

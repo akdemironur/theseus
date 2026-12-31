@@ -34,7 +34,7 @@ private inductive ReturnClass where
   | extremum (kind : Extremum)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
-  | window (kind : Extremum)
+  | window (mode : WindowMode)
   | sumWhere
   | indexWhere
   | transition

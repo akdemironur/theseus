@@ -17,8 +17,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window] [--examples FILE]             narrow query contracts before import
-    Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 28 contracts.
-    Use --infer-window for the minimum or maximum sum over all full windows of a given width.
+    Use --infer-keyed for a threshold, seed, previous reading, prior record or width. Two examples distinguish 32 contracts.
+    Use --infer-window for the minimum or maximum full-window sum or its first or last start.
     Use --infer-excursion for a maximum rise, maximum drop or running balance extremum.
     Use --infer-slice for a read-only array with no key. Ask up to four questions or label six inputs at once.
     Use --infer-subarray for minimum or maximum sums over a contiguous interval, with or without empty intervals.

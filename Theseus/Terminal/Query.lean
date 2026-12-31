@@ -57,25 +57,6 @@ theorem Audit.atIndex (xs : List Int) (key : Int) (h : 0 < xs.length) (last : Bo
   head{mode}_argIndex xs h last
 "
 
-/-- A position, including the tie rule. Zero is the past-the-end
-    position on an empty slice, never a license to read the first cell. -/
-structure ArgExtremum where
-  kind : Extremum
-  last : Bool
-
-def ArgExtremum.name (mode : ArgExtremum) : String :=
-  (if mode.kind == .minimum then "argmin-" else "argmax-") ++
-    (if mode.last then "last" else "first")
-
-private def Extremum.better (kind : Extremum) (ties : Bool) (x y : Int) : Bool :=
-  match kind, ties with
-  | .minimum, false => x < y
-  | .minimum, true => x ≤ y
-  | .maximum, false => x > y
-  | .maximum, true => x ≥ y
-
-def ArgExtremum.better (mode : ArgExtremum) := mode.kind.better mode.last
-
 def ArgExtremum.index (mode : ArgExtremum) (xs : List Int) : Nat :=
   (xs.zipIdx.foldl (fun best entry =>
     if mode.better entry.1 best.1 then entry else best) (xs.headD 0, 0)).2
@@ -189,7 +170,7 @@ inductive Operation where
   | subarray (kind : Extremum) (nonempty : Bool)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | excursion (kind : QueryBridge.Excursion)
-  | window (kind : Extremum)
+  | window (mode : WindowMode)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
   | indexWhere (clauses : List CountWhere.Clause)
@@ -217,6 +198,7 @@ def Operation.name : Operation → String
   | .excursion .drop => "max-drop"
   | .window .minimum => "window-min"
   | .window .maximum => "window-max"
+  | .window (.index mode) => "window-" ++ mode.name
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
   | .arithmetic .balanceMin => "balance-min"
@@ -237,9 +219,13 @@ def folds : List Operation :=
 
 def balances : List Operation := [.arithmetic .balanceMin, .arithmetic .balanceMax]
 
-def windows : List Operation := [.window .minimum, .window .maximum]
+def windows : List Operation :=
+  [.window .minimum, .window .maximum,
+   .window (.index ⟨.minimum,false⟩), .window (.index ⟨.minimum,true⟩),
+   .window (.index ⟨.maximum,false⟩), .window (.index ⟨.maximum,true⟩)]
 
-def windowProbe : List Int × Int := ([2,-3,1], 2)
+/-- The sums are -1, -1, 4, 4. Each of the six answers is distinct. -/
+def windowProbe : List Int × Int := ([0,-1,0,4,0], 2)
 
 def excursions : List Operation := [.excursion .rise, .excursion .drop]
 
@@ -319,7 +305,7 @@ def Operation.requiresNonempty : Operation → Bool
   | .unseeded _ | .subarray _ true => true
   | _ => false
 
-def Operation.window? : Operation → Option Extremum
+def Operation.window? : Operation → Option WindowMode
   | .window kind => some kind
   | _ => none
 
@@ -355,6 +341,20 @@ private def excursionGaps : QueryBridge.Excursion → String
   | .rise => "List.zipWith (fun x low => x - low) xs (xs.scanl min key).tail"
   | .drop => "List.zipWith (fun x high => high - x) xs (xs.scanl max key).tail"
 
+private def windowSums :=
+  "let sums := (List.range (xs.length + 1 - key.toNat)).map fun i => ((xs.drop i).take key.toNat).sum; "
+
+private def ArgExtremum.windowBridge (mode : ArgExtremum) : String :=
+  let maximum := mode.kind == .maximum
+  s!"abbrev windowMaximum := {maximum}
+abbrev windowLast := {mode.last}
+abbrev windowPick : Int → Int → Int := if windowMaximum then max else min
+
+theorem windowObjective (xs : List Int) (key : Int) :
+    objective xs key = windowIndex xs key.toNat windowMaximum windowLast := rfl
+
+"
+
 def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
@@ -365,9 +365,9 @@ def Operation.objective : Operation → String
   | .subarray kind nonempty =>
     let seed := if nonempty then "(xs.headD 0)" else "0"
     s!"({kind.sums}).tail.foldl {kind.pick} {seed}"
-  | .window kind =>
-    "let sums := (List.range (xs.length + 1 - key.toNat)).map fun i => ((xs.drop i).take key.toNat).sum; " ++
-      s!"sums.foldl {kind.pick} (sums.headD 0)"
+  | .window (.index mode) =>
+    windowSums ++ s!"if xs.length < key.toNat then -1 else Int.ofNat (sums.zipIdx.foldl (fun best entry => if decide (entry.1 {mode.comparison} best.1) then entry else best) (sums.headD 0, 0)).2"
+  | .window mode => windowSums ++ s!"sums.foldl {mode.selection.kind.pick} (sums.headD 0)"
   | .excursion kind => s!"({excursionGaps kind}).foldl max 0"
   | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
   | .arithmetic .balanceMax => "(xs.scanl (· + ·) key).foldl max key"
@@ -445,7 +445,7 @@ def Operation.orderProbes : Operation → List (List Int × Int)
      ([2147483647,1,-1],0), ([-2147483648,-1,1],0)]
   | .extremum _ => extremumProbes
   | .window _ =>
-    [windowProbe, ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
+    [windowProbe, ([2,-3,1],2), ([],1), ([1],0), ([-2,-3],1), ([3,2],1), ([1],2),
       ([2147483647,1],3), ([-1,2147483647,1,-1],3), ([2147483647,1],1)]
   | .excursion _ =>
     [excursionProbe, ([],1), ([2,-3,1],0), ([-2,3,-1],0),
@@ -571,7 +571,7 @@ private def Interval.sumDetail (v : Interval) : Json :=
   v.detail.mergeObj (obj [("sum",toJson v.values.sum),
     ("role",js (if v.overflow then "overflow" else "optimum"))])
 
-private def windowInterval? (kind : Extremum) (xs : List Int) (key : Int) : Option Interval := do
+private def windowInterval? (kind : WindowMode) (xs : List Int) (key : Int) : Option Interval := do
   let w ← kind.windowWitness? xs key
   return ⟨w.start, (xs.drop w.start).take (w.endExclusive - w.start)⟩
 
@@ -579,20 +579,26 @@ private def windowName (i : Nat) := s!"Audit.window{i}"
 
 private def sumName (i : Nat) := s!"Audit.sumInterval{i}"
 
+private inductive IntervalProof where
+  | subarray (nonempty : Bool)
+  | window (mode : WindowMode)
+
 private def Interval.sumLemma (v : Interval) (row : Sample) (i : Nat)
-    (mode : Option Bool) : String :=
+    (mode : IntervalProof) : String :=
   let xs := (toJson row.xs).compress
   let n := v.values.length
   let values := (toJson v.values).compress
   let term := s!"({values} : List Int).sum"
   let (name, size) := match mode with
-    | some nonempty => (sumName i, if nonempty then s!"0 < {n} ∧ " else "")
-    | none =>
+    | .subarray nonempty => (sumName i, if nonempty then s!"0 < {n} ∧ " else "")
+    | .window _ =>
       let op := if v.overflow then "≤" else "="
       (windowName i, s!"{n} {op} ({row.key} : Int).toNat ∧ ")
   let evidence := if v.overflow then
       if v.values.sum > 2147483647 then s!"2147483647 < {term}" else s!"{term} < -2147483648"
-    else s!"objective {xs} ({row.key}) = {term}"
+    else match mode with
+      | .window (.index _) => s!"objective {xs} ({row.key}) = ({v.start} : Int)"
+      | _ => s!"objective {xs} ({row.key}) = {term}"
   let proof := if v.overflow then "decide" else s!"rw [Audit.sample{i}.2]; decide"
   s!"
 theorem {name} :
@@ -658,7 +664,7 @@ theorem Audit.optimal (xs : List Int) (key : Int) :
   ({lemma} xs key).2
 "
 
-private def windowProof (kind : Extremum) : String :=
+private def windowSumProof (kind : Extremum) : String :=
   let lemma := if kind == .minimum then "windowMin_spec" else "windowMax_spec"
   let order := if kind == .minimum then "≥" else "≤"
   s!"
@@ -673,7 +679,42 @@ theorem Audit.attained (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length)
 theorem Audit.optimal (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) :
     ∀ i : Nat, i + key.toNat ≤ xs.length → ((xs.drop i).take key.toNat).sum {order} objective xs key :=
   ({lemma} xs key.toNat h).2
+"
 
+private def windowIndexProof (mode : ArgExtremum) : String :=
+  let order := if mode.kind == .minimum then "≥" else "≤"
+  let tie := if mode.last then "≤" else "≥"
+  s!"
+theorem Audit.missing (xs : List Int) (key : Int) :
+    objective xs key = -1 ↔ xs.length < key.toNat :=
+  windowIndexMissing_iff xs key.toNat windowMaximum windowLast
+
+theorem Audit.short (xs : List Int) (key : Int) (h : xs.length < key.toNat) :
+    objective xs key = -1 :=
+  (Audit.missing xs key).2 h
+
+theorem Audit.attained (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) :
+    let i := (objective xs key).toNat
+    0 ≤ objective xs key ∧ i + key.toNat ≤ xs.length ∧
+      windowBest xs key.toNat windowPick = ((xs.drop i).take key.toNat).sum := by
+  rw [windowObjective, windowIndexFull _ _ _ _ h, Int.toNat_natCast]
+  exact ⟨Int.natCast_nonneg _, (windowRank xs key.toNat windowMaximum windowLast h).1,
+    windowStartBest xs key.toNat windowMaximum windowLast h⟩
+
+theorem Audit.optimal (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) :
+    let i := (objective xs key).toNat
+    ∀ j : Nat, j + key.toNat ≤ xs.length →
+      ((xs.drop j).take key.toNat).sum {order} ((xs.drop i).take key.toNat).sum ∧
+      (((xs.drop j).take key.toNat).sum = ((xs.drop i).take key.toNat).sum → j {tie} i) := by
+  rw [windowObjective, windowIndexFull _ _ _ _ h, Int.toNat_natCast]
+  exact (windowRank xs key.toNat windowMaximum windowLast h).2
+"
+
+private def windowProof (mode : WindowMode) : String :=
+  let ranking := match mode with
+    | .index position => windowIndexProof position
+    | _ => windowSumProof mode.selection.kind
+  ranking ++ "
 theorem Audit.bounded (xs : List Int) (key lo hi : Int)
     (length : xs.length ≤ 2147483647) (width : 0 < key ∧ key ≤ 2147483647)
     (items : ∀ x ∈ xs, lo ≤ x ∧ x ≤ hi)
@@ -779,10 +820,10 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .unseeded kind := intent.op then return kind.proof
   if let .window kind := intent.op then
     return windowProof kind ++ String.join (intent.samples.zipIdx.filterMap fun (row,i) =>
-      (windowInterval? kind row.xs row.key).map (·.sumLemma row i none))
+      (windowInterval? kind row.xs row.key).map (·.sumLemma row i (.window kind)))
   if let .subarray kind nonempty := intent.op then
     return subarrayProof kind nonempty ++ String.join (intent.samples.zipIdx.filterMap fun (row,i) =>
-      (sumInterval? kind nonempty row.xs).map (·.sumLemma row i (some nonempty)))
+      (sumInterval? kind nonempty row.xs).map (·.sumLemma row i (.subarray nonempty)))
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (interval op row.xs).lemmaText row i)
@@ -895,6 +936,7 @@ private def renderProof (intent : Intent) (slots : Nat) (values : List String) :
   let args := LoopSyntax.layoutArgs values ".ptr a" ".num xs.length"
   let bridge := match intent.op with
     | .argExtremum mode => mode.bridge
+    | .window (.index mode) => mode.windowBridge
     | .records mode => mode.bridge
     | _ => ""
   s!"import Spec
@@ -911,7 +953,7 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 {bridge}cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty intent.op.window?.isSome ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed intent.op.requiresNonempty intent.op.window? ++
     intent.orderProof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 

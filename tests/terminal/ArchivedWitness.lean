@@ -99,6 +99,23 @@ private def peakStatement (xs : List Int) (width expected observed : Int) :=
     (window := some .minimum) == none
 #guard !Query.generatedSpec (Query.renderSpec ⟨.window .maximum, []⟩ 6 ".ptr a, .num xs.length")
 
+private def firstPeak := Query.WindowMode.index ⟨.maximum, false⟩
+private def indexPeak := Query.renderSpec ⟨.window firstPeak, []⟩ 7 ".ptr a, .num xs.length, .num key"
+
+private def peakStart (xs : List Int) (width expected observed : Int) :=
+  refutation? indexPeak "first" xs width expected observed true (window := some firstPeak)
+
+#guard (peakStart [] 1 (-1) 0).isSome
+#guard (peakStart [1] 2 0 1).isNone
+#guard (peakStart [1] 0 (-1) 0).isNone
+#guard (peakStart [2147483647,1] 3 (-1) 0).isNone
+#guard (peakStart [0,4,0] 2 1 0).isNone
+#guard witness? indexPeak "first" ((peakStart [0,4,0] 2 0 1).getD "") true
+    (window := some firstPeak) == some ([0,4,0],2,0,1)
+#guard witness? indexPeak "first" ((peakStart [0,4,0] 2 0 1).getD "") true
+    (window := some (.index ⟨.maximum,true⟩)) == none
+#guard (proof true (window := some firstPeak)).contains "theorem Audit.empty : ReturnsOn [] 1 (-1)"
+
 private def rise := Query.renderSpec ⟨.excursion .rise, []⟩ 6 ".num key, .ptr a, .num xs.length"
 
 private def riseStatement (xs : List Int) (key expected observed : Int) :=
