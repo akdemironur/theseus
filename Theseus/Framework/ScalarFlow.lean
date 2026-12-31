@@ -98,9 +98,14 @@ private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []
     store := store ++ [(d.id,value)]
   return store
 
-/-- Preserve the right side of the loop guard for a separate proof
-    that it continues exactly on misses, under an in-bounds hypothesis. -/
-def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Val × Bool) := do
+/-- A guard continues on a miss. A leading break stops on a hit.
+    In either case, the read requires a separate bounds proof. -/
+structure Scan where
+  condition : Val
+  breaks : Bool
+  deriving Inhabited
+
+def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan × Bool) := do
   let params := f.params.map Param.id
   unless f.result == .int && params.length == 3 && params.eraseDups == params &&
       f.params.all (fun d => !d.id.isEmpty && !d.isRef) do
@@ -112,21 +117,24 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Val ×
   let .block body := f.body | throw "expected a function block"
   let some (.ret (some ret)) := body.getLast? | throw "expected a final return"
   let before ← sequence 128 body.dropLast
-  let (setup, guard, iteration, isFor) ← match before.getLast? with
-    | some (.loop guard body .skip true) => pure ([], guard, body, false)
+  let (setup, guard, body, incr, isFor) ← match before.getLast? with
+    | some (.loop guard body .skip true) => pure ([], guard, body, Stmt.skip, false)
     | some (.block [pre, .loop guard body incr true]) => do
-      -- Only the proposal visits these as a sequence. The proof executes
-      -- the original block, body and increment in their actual scopes.
-      pure (← sequence 128 [pre], guard, Stmt.seq [body, incr], true)
+      pure (← sequence 128 [pre], guard, body, incr, true)
     | _ => throw "expected one while or for loop"
   let outer ← initializeLocals c before.dropLast
   let .var result ← scalar c outer none ret | throw "expected a return variable"
   let locals ← initializeLocals c setup outer
-  let (bound, scan) ← match guard with
-    | .binary i "&&" left right => do
+  -- Analyze only the work after a miss. The proof still executes the
+  -- original branch and unwinds both blocks on a hit.
+  let (bound, scan, work) ← match guard, body with
+    | .binary i "&&" left right, _ => do
       shape i .bool .prvalue
-      pure (left, some (← condition c locals right))
-    | _ => pure (guard, none)
+      pure (left, some (Scan.mk (← condition c locals right) false), body)
+    | _, .block (.branch hit (.block [.brk]) .skip :: rest) => do
+      pure (guard, some (Scan.mk (← condition c locals hit) true), Stmt.block rest)
+    | _, _ => pure (guard, none, body)
+  let iteration := if isFor then Stmt.seq [work, incr] else work
   let (lo, hi) ← match ← test c locals none bound with
     | .op "<" (.var a) (.var b) => pure (a,b)
     | .op ">" (.var a) (.var b) => pure (b,a)
@@ -139,8 +147,8 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Val ×
   return (⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩, scan, isFor)
 
 def inferWithControl (f : Theseus.Func) : Except String (Plan × Bool × Bool) := do
-  let (plan, miss, isFor) ← inferWithCondition f
-  return (plan, miss.isSome, isFor)
+  let (plan, scan, isFor) ← inferWithCondition f
+  return (plan, scan.isSome, isFor)
 
 def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
   let (plan, scan, _) ← inferWithControl f

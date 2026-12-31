@@ -108,6 +108,15 @@ executes each right operand only on its short-circuit path. For first-hit
 search, the planner retains the source test and proves it equivalent to a
 miss under the index bound. See the [range search regression](../../terminal/range_search.py)
 for two different guards and an incorrect endpoint.
+
+For a loop with just the index bound as its guard, a leading
+`if (hit) break;` supplies the positive test. [ScalarSearch](../../../Theseus/Framework/ScalarSearch.lean)
+checks the bounds before reading, executes the machine's two scope exits
+on a hit and runs the rest of the body and the increment on a miss.
+The [break regression](../../terminal/break_search.py) covers both loop forms
+and an inverted exit condition. The rule requires a single break in the
+first branch and no `else`.
+
 The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
 partition laws are deliberately limited. The syntax analysis uses fuel

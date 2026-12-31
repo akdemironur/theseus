@@ -26,13 +26,22 @@ private def readPlan (e : Lean.Expr) : MetaM Plan := do
     ← evalStringExpr a[6]!, ← evalStringExpr a[7]!, ← evalListExpr readPath a[8]!,
     ← evalNatExpr a[9]!⟩
 
-private def analyze (d : Ident) : CommandElabM (Plan × Option Val × Bool) := do
+private def readScan (e : Lean.Expr) : MetaM Scan := do
+  let a ← fields e ``Scan.mk 2
+  return ⟨← readVal a[0]!, ← evalBoolExpr a[1]!⟩
+
+private def analyze (d : Ident) : CommandElabM (Plan × Option Scan × Bool) := do
   analyzePlanTerm "scalar" "scalar" (← `(inferWithCondition (Definition.fn $d)))
-    (pair readPlan (pair (evalOptionExpr readVal) evalBoolExpr))
+    (pair readPlan (pair (evalOptionExpr readScan) evalBoolExpr))
 
 macro "cpp_scalar_for " ann:term:arg start:term:arg : tactic =>
   `(tactic| (
     apply Run.forLoop $ann $start
+    all_goals try rfl))
+
+macro "cpp_scalar_break " ann:term:arg start:term:arg : tactic =>
+  `(tactic| (
+    apply Run.breakScan $ann $start
     all_goals try rfl))
 
 macro "scalar_sweep" : tactic =>
@@ -73,7 +82,7 @@ private structure Candidate where
   flow : Plan
   coordinates : List String
   fold : Bool
-  miss : Option Val
+  scan : Option Scan
   isFor : Bool
   streak : Option String
   deriving Inhabited
@@ -117,16 +126,16 @@ private def streak? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.any fun q => q.values.lookup id == next && q.values.lookup p.result == next)
   return id
 
-private def propose (input : Plan × Option Val × Bool) : Except String Candidate := do
-  let (p, miss, isFor) := input
+private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
+  let (p, scan, isFor) := input
   let ids := p.locals.map Prod.fst
   unless ids.contains p.lo && ids.contains p.result do
     throw "need local induction variable and returned local"
-  if miss.isSome && p.result != p.lo then throw "a short-circuit scan must return the lower bound"
+  if scan.isSome && p.result != p.lo then throw "a short-circuit scan must return the lower bound"
   let fold := p.result != p.lo && p.result != p.hi
   let fields := if fold then ids.erase p.result else ids
   let streak := if fold then streak? p fields else none
-  return ⟨p, fields.filter (fun id => some id != streak), fold, miss, isFor, streak⟩
+  return ⟨p, fields.filter (fun id => some id != streak), fold, scan, isFor, streak⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -181,7 +190,7 @@ private def annotation (c : Candidate) : Except String String := do
     "  valid w := " ++ valid,
     "  slots _ := " ++ toString p.slots,
     "  locals w := [" ++ String.intercalate ", " slots ++ "]",
-    "  rank w := " ++ (if c.miss.isSome then "objective xs key" else r) ++ " - " ++ l]
+    "  rank w := " ++ (if c.scan.isSome then "objective xs key" else r) ++ " - " ++ l]
 
 private def accesses : Val → List Val
   | .op "[]" _ i => [i]
@@ -342,7 +351,9 @@ private def propagate (c : Candidate) : Except String (List String) := do
 private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
-  let miss ← c.miss.mapM (conditionText c)
+  let breaks := c.scan.any (·.breaks)
+  let loop := if breaks then "cpp_scalar_break " else if c.isFor then "cpp_scalar_for " else "cpp_scalar_loop "
+  let test ← c.scan.mapM fun s => conditionText c s.condition
   let mut exit := ["intro w valid done"]
   if c.twoEnds then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = " ++ (← coord c p.hi) ++ " := by omega",
@@ -365,17 +376,19 @@ private def proof (c : Candidate) : Except String String := do
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "cpp_scalar_body", "cpp_scalar_run",
-    (if c.isFor then "cpp_scalar_for " else "cpp_scalar_loop ") ++ "(inferred c.xs key) " ++ start,
+    loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
     "· intro w valid"] ++
-    (if let some cond := miss then ["  unfold objective at valid ⊢", "  apply Reads.scan",
+    (if let some cond := test then ["  unfold objective at valid ⊢",
+      if breaks then "  apply BreakTest.first" else "  apply Reads.scan",
       "  · omega", "  · scalar_sweep", "  · intro inside", "    have hit := List.getElem?_eq_getElem inside",
-      "    simp only [decide_eq_false_iff_not]",
+      if breaks then "    simp only [decide_eq_true_eq]" else "    simp only [decide_eq_false_iff_not]",
       "    apply Reads.rephrase (P := " ++ cond ++ ")",
-      "    · scalar_arith \"short-circuit test must continue exactly on a miss\"",
-      "    · first | (solve | scalar_sweep) | fail \"short-circuit test must read the current index\""]
+      if breaks then "    · scalar_arith \"break must exit exactly on a hit\""
+      else "    · scalar_arith \"short-circuit test must continue exactly on a miss\"",
+      "    · first | (solve | scalar_sweep) | fail \"scan test must read the current index\""]
       else ["  scalar_sweep"]) ++
     ["·"] ++ indent (← propagate c) ++ ["·"] ++ indent exit
   return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",

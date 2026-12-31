@@ -680,6 +680,29 @@ misses the band. Changing `> 5` to `>= 5` skips a hit on `[5]` with key
 The repository test `tests/terminal/range_search.py` replays both the
 proof and the refutation.
 
+### Stop at the first hit with `break`
+
+The same `--find-where` contract also works when the body starts with
+`if (hit) break;`. The loop guard checks the index bound. The body tests
+the positive condition directly.
+
+```cpp
+int first_in_band(const int *p, int n, int key) {
+    int i = 0;
+    for (; i < n; i++) {
+        if (p[i] >= key && p[i] <= 5) break;
+    }
+    return i;
+}
+```
+
+For `[9,5,4,5]` and key 4, the loop stops at index 1. Lean checks that
+the hit exits both blocks and skips the increment. Every miss advances
+toward the first hit or the end of the array. With a `while` loop, put the
+increment after the conditional break. The rule covers a leading
+`if` with a single `break` and no `else`. It does not cover a break after
+an update, a nested break or an early `return`.
+
 Review the generated statement before [locking and replaying](#start-with-an-existing-project).
 The default eight-way interview stays separate. Pass one explicit
 predicate flag to `start` or `generate`, including when using examples.
@@ -1485,7 +1508,7 @@ int count_equal(const int *p, int n, int key) {
 
 The five private slots include the three arguments, `count` and the
 loop-local `i`. The proof closes the body scope, executes the increment
-on every path and checks progress before retesting the guard. Returning
+on each continuing path and checks progress before retesting the guard. Returning
 the cursor instead requires an outer declaration, as in
 `int i = 0; for (; i < n && p[i] != key; ++i) {} return i;` with
 `--find-where '[["==","key"]]'`. That case uses four slots.
