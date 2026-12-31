@@ -21,15 +21,15 @@ private def parseSample (j : Json) (signed optionalKey : Bool) : Except String S
     throw "Elements and key must be signed 32-bit integers"
   return ⟨xs, key, expected⟩
 
-private def readSamples (file : Option String) (signed : Bool := false)
-    (optionalKey : Bool := false) : IO (List Sample) := do
-  let some path := file | return []
-  let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
-  unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
+private def parseSamples (data : Array Json) (signed optionalKey : Bool) : IO (List Sample) := do
   data.toList.zipIdx.mapM fun (j,i) => do
     match parseSample j signed optionalKey with
     | .ok row => return row
     | .error why => reject "invalid_input" s!"Example {i}. {why}" [("index",toJson i)]
+
+private def readSamples (file : Option String) (signed : Bool := false)
+    (optionalKey : Bool := false) : IO (List Sample) := do
+  parseSamples (← readExampleRows file) signed optionalKey
 
 def predict (xs : List Int) (key : Int) (kind : Kind) : Option Nat := do
   if kind.sorted then guard (xs.Pairwise (· ≤ ·))
@@ -192,9 +192,9 @@ def adjacentQuestion (options : List Operation) : List Int :=
 def orderQuestion (options : List Operation) : List Int :=
   bestProbe options [[], [0,0], [0,1], [1,0]]
 
-private def narrowNamed (file : Option String) (modes : List Operation) :
+private def narrowNamed (data : Array Json) (modes : List Operation) :
     IO (List Sample × List Operation) := do
-  let samples ← readSamples file (modes.any (·.signed)) (!(modes.any (·.requiresKey)))
+  let samples ← parseSamples data (modes.any (·.signed)) (!(modes.any (·.requiresKey)))
   let options ← matching Operation.name Operation.answer modes samples explainPrediction
   return (samples, options)
 
@@ -220,7 +220,7 @@ private def describeNamed (file : Option String) (flag : String) (modes : List O
 
 private def inferNamed (file : Option String) (flag : String) (modes : List Operation)
     (probe : List Operation → List Int × Int) : IO Json := do
-  let (samples, options) ← narrowNamed file modes
+  let (samples, options) ← narrowNamed (← readExampleRows file) modes
   return describeNamed file flag modes probe samples options
 
 def inferBalance (file : Option String) : IO Json :=
@@ -322,14 +322,17 @@ private def NamedInterview.describe (kind : NamedInterview) (file : Option Strin
   if options.length == 1 || batch.isNull then return report
   return report.setObjVal! "batchInputs" batch
 
-def NamedInterview.infer (kind : NamedInterview) (file : Option String) : IO Json := do
-  let (samples, options) ← narrowNamed file kind.modes
+def NamedInterview.inferRows (kind : NamedInterview) (file : Option String) (data : Array Json) : IO Json := do
+  let (samples, options) ← narrowNamed data kind.modes
   return kind.describe file samples options
+
+def NamedInterview.infer (kind : NamedInterview) (file : Option String) : IO Json := do
+  kind.inferRows file (← readExampleRows file)
 
 /-- Resolve from the requirements before inspecting a C++ implementation.
     On ambiguity, return the same question as spec without writing a project. -/
 def NamedInterview.resolve (kind : NamedInterview) (file : Option String) : IO (Option Intent) := do
-  let (samples, options) ← narrowNamed file kind.modes
+  let (samples, options) ← narrowNamed (← readExampleRows file) kind.modes
   let [chosen] := options
     | reject "ambiguous_contract" "Several contracts match. No files generated."
         (pairs (without (kind.describe file samples options) ["status"]))

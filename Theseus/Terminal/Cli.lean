@@ -18,7 +18,7 @@ def commands := ["doctor","install","catalog","spec","diff-query","start","init"
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus catalog [--json]   list named queries and transforms with their interview examples
-  theseus catalog --project [--compile-commands PATH]   rank proof candidates across all build entries
+  theseus catalog --project [--examples FILE] [--compile-commands PATH]   rank proof candidates across all build entries
   theseus catalog --tu FILE [--compile-commands PATH] [--entry INDEX]   find eligible array loops
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE]             narrow query contracts before import
@@ -337,14 +337,21 @@ private def parse (op : String) (o : Options) : List String → IO Options
 
 private def options (op : String) (args : List String) : IO Options := do
   if op == "catalog" && !args.isEmpty then
-    let usage := "Use catalog [--project | --tu FILE [--entry INDEX]] [--compile-commands PATH] [--json]"
+    let usage := "Use catalog [--project [--examples FILE] | --tu FILE [--entry INDEX]] [--compile-commands PATH] [--json]"
     if args.contains "--project" then
-      match args with
-      | ["--project"] => return {project := true}
-      | ["--project","--compile-commands",db] | ["--compile-commands",db,"--project"] =>
-        if db.isEmpty || db.startsWith "--" then reject "invalid_input" usage
-        return {project := true, file := some db}
-      | _ => reject "invalid_input" usage
+      let mut opts : Options := {project := true}
+      let mut pending := ""
+      for arg in args do
+        if !pending.isEmpty then
+          if arg.isEmpty || arg.startsWith "--" then reject "invalid_input" usage
+          opts := if pending == "--examples" then {opts with examples := arg} else {opts with file := arg}
+          pending := ""
+        else
+          unless ["--project","--compile-commands","--examples"].contains arg && args.count arg == 1 do
+            reject "invalid_input" usage
+          if arg != "--project" then pending := arg
+      unless pending.isEmpty do reject "invalid_input" usage
+      return opts
     unless args.contains "--tu" && args.length % 2 == 0 do reject "invalid_input" usage
     for (arg,i) in args.zipIdx do
       let valid := if i % 2 == 0 then ["--tu","--compile-commands","--entry"].contains arg
@@ -402,7 +409,7 @@ private def Options.intent (o : Options) : IO Selection := do
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
   if op == "catalog" then
-    if o.project then return ← ContractCatalog.forProject o.file
+    if o.project then return ← ContractCatalog.forProject o.file o.examples
     if let some unit := o.unit then return ← ContractCatalog.forUnit o.file unit o.index
     return ContractCatalog.catalog.get
   if op == "diff-query" then

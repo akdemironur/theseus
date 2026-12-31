@@ -131,35 +131,74 @@ private def taskName (occupied : Std.HashSet String) (item : Json) (index ordina
     if !occupied.contains name then return name
   return base
 
+/-- Resolve the requirement before looking at any C++ definition. The presence
+    of after distinguishes a buffer update, even when expected is null. -/
+private def inferRequirement (file : String) : IO Json := do
+  let data ← readExampleRows (some file)
+  let has := fun (row : Json) (key : String) => (row.getObjVal? key).isOk
+  for key in ["key","after"] do
+    unless data.all (fun row => has row key == has data[0]! key) do
+      reject "invalid_input" s!"Use {key} in every example or omit it throughout."
+  if has data[0]! "after" then return ← Transform.suggestRows none (some file) data
+  let kind : Query.NamedInterview := if has data[0]! "key" then .keyed else .slice
+  kind.inferRows (some file) data
+
+private def matchTask (requirement entry task : Json) : Option Json := do
+  let names := rows requirement "candidates"
+  let matching := (rows task "contracts").filter names.contains
+  guard (!matching.isEmpty)
+  let task := task.setObjVal! "matchingContracts" (.arr matching)
+  if str requirement "decision" != "unique" then return task
+  let args ← (requirement.getObjValAs? (List String) "arguments").toOption
+  let pin := Project.selectionArguments entry task (str task "build")
+  let trial := ["theseus","start","--target",str task "target","--preview","--check","--json"] ++ pin ++ args
+  return task.setObjVal! "trialArgv" (toJson trial)
+
 /-- Preserve duplicate and header definitions under every compile command.
     Rank by planner costs. Neither the ranking nor a layout is proof evidence. -/
-def forProject (path : Option String) : IO Json := do
+def forProject (path examples : Option String) : IO Json := do
+  let requirement ← examples.mapM inferRequirement
   let (db,results) ← Database.mapEntries path scanUnit
   let occupied ← occupiedTargets
   let mut count := 0
   let mut failed := 0
+  let mut compatible := 0
   let mut tasks := #[]
   for (unit,items) in results do
     if str unit "status" != "candidates" then failed := failed + 1
     count := count + num unit "count"
+    compatible := compatible + items.size
     let index := num unit "index"
+    let entry := unit.setObjVal! "database" (js db.toString)
     for item in items, ordinal in [:items.size] do
       let target := taskName occupied item index ordinal
-      tasks := tasks.push <| item.mergeObj (obj [
+      let task := item.mergeObj (obj [
         ("entryIndex",toJson index), ("build",field unit "build"), ("target",js target)])
+      if let some req := requirement then
+        let some selected := matchTask req entry task | continue
+        tasks := tasks.push selected
+      else tasks := tasks.push task
   let keyed := tasks.map fun task => (priority task,task)
   let sorted := keyed.qsort (fun a b => compare a.1 b.1 == .lt)
   let ranked := sorted.mapIdx fun i (_,task) => task.setObjVal! "rank" (toJson (i + 1))
-  return status "candidates" [
+  let extra := requirement.toList.flatMap fun req =>
+    [("requirement",req), ("matched",toJson ranked.size)]
+  return status "candidates" <| extra ++ [
     ("scope",js "project"), ("database",js db.toString),
     ("complete",toJson (failed == 0)), ("failed",toJson failed),
-    ("count",toJson count), ("compatible",toJson ranked.size),
+    ("count",toJson count), ("compatible",toJson compatible),
     ("ordering",toJson ["symbolicPaths","slots","file","line","column","signature","entryIndex"]),
     ("units",.arr (results.map Prod.fst)), ("tasks",.arr ranked),
-    ("message",js s!"{ranked.size} of {count} definitions have a supported layout. {failed} of {results.size} build entries failed. No proof has been checked.")]
+    ("message",js s!"{compatible} of {count} definitions have a supported layout. {failed} of {results.size} build entries failed. No proof has been checked.")]
 
 def display (answer : Json) : IO Unit := do
   if str answer "scope" == "project" then
+    let req := field answer "requirement"
+    if !req.isNull then
+      IO.println s!"  {num answer "matched"} compatible layouts for {(field req "candidates").compress}"
+      if str req "decision" == "ambiguous" then
+        IO.println s!"  Next question  {(field req "question").compress}"
+      else IO.println "  Use each trialArgv in the JSON output to check a candidate without registration."
     for unit in rows answer "units" do
       if str unit "status" != "candidates" then
         IO.println s!"  entry {num unit "index"}  {str unit "file"}  {str unit "status"}  {str unit "message"}"

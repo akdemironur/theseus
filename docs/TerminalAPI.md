@@ -42,7 +42,9 @@ The scan writes no targets and returns `status: "candidates"` with
 - Each successful unit lists its `build` digest, `count` of definitions,
   `compatible` count and `skipped` definitions with reasons. Project totals
   sum the successful entries. A declaration can have several tasks when
-  compiled under different flags or included by several units.
+  compiled under different flags or included by several units. The
+  [Clang compilation database format](https://clang.llvm.org/docs/JSONCompilationDatabase.html#format)
+  allows several commands for the same source.
 - `tasks` contains one row per supported layout. `entryIndex` points into
   `units`. The planner's loop path count (`symbolicPaths`) and private slot
   count (`slots`) determine the order, then source location, signature and
@@ -56,6 +58,32 @@ The scan writes no targets and returns `status: "candidates"` with
 
 The [multi-configuration regression](../tests/terminal/catalog_project.py)
 takes a header definition through this workflow, including a Lean check.
+
+### Start with examples instead of a function name
+
+Run `theseus catalog --project --examples cases.json --json` to filter
+the tasks. Theseus asks the same interview as `spec` before reading the
+C++ build. Use a single kind of example throughout the file.
+
+| Fields on every row | Interview |
+| --- | --- |
+| `xs`, `expected` | `--infer-slice` |
+| `xs`, `key`, `expected` | `--infer-keyed` |
+| `xs`, `after`, `expected`, optionally `key` | `--infer-transform` |
+
+Read `requirement.decision` and `requirement.candidates`. The project
+totals remain unchanged. `matched` counts only the tasks whose layouts fit
+one or more remaining contracts. Each lists its `matchingContracts`.
+This filter neither runs the code on the examples nor guesses its behavior
+from names. If the examples are ambiguous, answer `requirement.question`
+and repeat the scan. Inconsistent examples fail before the scan.
+
+On a unique choice, each task includes `trialArgv`, an argument vector for
+`start --preview --check` with the explicit contract, example path and build
+pin. Run it in the same directory and recheck the displayed examples. The
+[regression](../tests/terminal/catalog_examples.py) gives the misleading
+name `count_equal` to an implementation that counts smaller values. Its
+proof fails while the same requirement checks for a function named `hits`.
 
 ### Find a starting point in a C++ file
 

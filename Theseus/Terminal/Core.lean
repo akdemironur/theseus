@@ -28,6 +28,14 @@ def read (p : FilePath) : IO Json := do
   let .ok j := Json.parse (← IO.FS.readFile p) | reject "invalid_input" s!"Malformed JSON in {p}"
   return j
 
+/-- A supplied file must contain a nonempty batch. An interview with no
+    file starts without answers. -/
+def readExampleRows (file : Option String) : IO (Array Json) := do
+  let some path := file | return #[]
+  let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
+  unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
+  return data
+
 def save (p : FilePath) (s : String) : IO Unit := do
   IO.FS.createDirAll (p.parent.getD ".")
   let tmp := p.addExtension s!"{← IO.Process.getPID}.tmp"

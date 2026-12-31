@@ -134,11 +134,8 @@ private structure Interview where
   choices : List Transform
   samples : List Sample
 
-private def matchSamples (kind : Option Transform) (file : Option String) (pool := all) : IO Interview := do
+private def matchSamples (kind : Option Transform) (data : Array Json) (pool := all) : IO Interview := do
   let mut choices := kind.map (fun op => [op]) |>.getD pool
-  let some path := file | return ⟨choices, []⟩
-  let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
-  unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
   let mut samples := #[]
   for (row,i) in data.zipIdx do
     let sample ← match parseSample row with
@@ -170,8 +167,8 @@ def suggestedExamples (kind : Transform) : List Json :=
     | _ => [kind.questionCells]
   inputs.map fun xs => (kind.representative xs kind.questionKey).json
 
-def suggest (kind : Option Transform) (file : Option String) (pool := all) : IO Json := do
-  let a ← matchSamples kind file pool
+def suggestRows (kind : Option Transform) (file : Option String) (data : Array Json) (pool := all) : IO Json := do
+  let a ← matchSamples kind data pool
   let [chosen] := a.choices | return status "suggestions" a.ask
   let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
   return status "suggestions" (a.fields ++ chosen.metadata ++ chosen.exampleMetadata a.samples ++ [
@@ -181,8 +178,11 @@ def suggest (kind : Option Transform) (file : Option String) (pool := all) : IO 
     ("suggestedExamples",toJson chosen.suggestedExamples), ("boundaryExamples",toJson chosen.boundaryExamples),
     ("next",js s!"Review --transform {chosen.name} with start --preview and the same examples.")])
 
+def suggest (kind : Option Transform) (file : Option String) (pool := all) : IO Json := do
+  suggestRows kind file (← readExampleRows file) pool
+
 def resolve (kind : Option Transform) (file : Option String) : IO Selection := do
-  let a ← matchSamples kind file
+  let a ← matchSamples kind (← readExampleRows file)
   let [chosen] := a.choices
     | reject "ambiguous_contract" "Several transformations match. No files generated." a.ask
   return .transform chosen a.samples

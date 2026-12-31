@@ -32,6 +32,12 @@ Inspect `complete`, errors in `units` and ranked `tasks`. Check each selected
 suggested `target` per task. Preserve `--expect-build` through preview and
 registration. If stale, rescan and review the new build.
 
+When examples are available, add `--examples FILE` to `catalog --project`.
+Use `after` for a mutable buffer and `key` for an extra scalar. On ambiguity
+answer `requirement.question` before retrying. For a unique requirement,
+run a matching task's `trialArgv` directly, without shell interpolation.
+A failed trial does not establish a counterexample.
+
 For a specific file, use `theseus catalog --tu FILE --json`
 to find supported definitions without registering a target. Check
 `entry`, `signature` and `roles`. Run the row's `argv` as an argument
