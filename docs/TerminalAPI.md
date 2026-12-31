@@ -64,20 +64,45 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
 | `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
 
-For [mutable slices](Terminal.md#verify-an-in-place-transformation), pass
-`--transform reverse`, `--transform remove-key` or `--transform partition-lt`
-to `start` or `generate`. Both `preview` and `generated` report
+For [mutable slices](Terminal.md#verify-an-in-place-transformation), use
+`--infer-transform` or `--transform NAME` with `spec`, `start` or `generate`.
+Both modes accept `--examples FILE`. Supply 1 to 32 rows, each with two
+equal-length arrays of up to 16 signed 32-bit integers. Include the entire
+buffer even when only a prefix is live. These two rows illustrate the
+two signatures. Use one signature per file.
+
+```json
+{"xs":[2,0,1],"after":[0,1,2],"expected":null}
+```
+
+```json
+{"xs":[0,1,2],"key":1,"after":[0,2,1],"expected":1}
+```
+
+Omitting `key` requires an explicit null for the void return. Supplying
+a signed 32-bit key requires an integer boundary from zero through the
+buffer length. In both cases the row must describe an admitted input.
+`spec` returns `decision` of `explicit`, `unique` or `ambiguous`.
+For the last case, each `question.answers[].example` is a complete valid
+row for the named candidate. Partition answers illustrate one permitted
+ordering. For `inconsistent`, inspect the first failing `index` and
+`predictions[].reason` for the remaining candidates. Reasons cover
+`signature`, `outside_domain`, `contents`, `boundary`, `stable_prefix`,
+`unchanged_suffix`, `multiplicity` and `partition_side`. Ambiguous requests
+to write a target return `ambiguous_contract` before project selection.
+
+Both `preview` and `generated` report
 `contract.family = "transform"`, `profile = "library"`, `name`, `roles`,
-`parameters`, `slots`, `domain` and a human-readable `objective` in the
+`parameters`, `slots`, `domain`, `examples` and a human-readable `objective` in the
 `contract` object. Check the exact predicate in the preview's `spec`.
 Use one selector. Combining a transformation with a query selector,
-`--examples`, `--from-query` or `--apply` returns `invalid_input`. Unsupported
+`--from-query` or `--apply` returns `invalid_input`. Unsupported
 signatures and loop layouts return `unsupported` before registration.
 A differing author file returns `conflict`. Require `verified` from
 `verify --expect-lock DIGEST` and check `boundary.profile = "library"`.
 These statements do not support `trust`, `check-change` or query archives.
 
-`spec` accepts zero or one `--examples FILE`. The automatic interview
+For read-only queries, `spec` accepts zero or one `--examples FILE`. The automatic interview
 returns `decision: unique` or `ambiguous`. For ambiguity, `question.answers` maps
 each possible `expected` to its remaining `contracts`. The largest group
 has `question.maxRemaining` entries. The suggestions do not inspect C++.

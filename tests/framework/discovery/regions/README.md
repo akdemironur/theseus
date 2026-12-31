@@ -2,8 +2,8 @@
 
 The installed SDK provides `import Theseus.Framework.RegionDiscover`.
 Use `cpp_discover_regions` with a translated program to supply your own
-postcondition. For the standard reverse, stable removal and partition
-contracts, [the terminal](../../../../docs/Terminal.md#verify-an-in-place-transformation)
+postcondition. For reversal, three-way sorting, stable compaction and partitioning,
+[the terminal](../../../../docs/Terminal.md#verify-an-in-place-transformation)
 can generate both author files directly from the C++ definition.
 
 For the [in-place three-way sort](../../mutable/flag.cpp), the entire

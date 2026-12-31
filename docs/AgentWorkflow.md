@@ -14,6 +14,17 @@ own translation unit. Check the model assumptions before replaying the proof.
 | Require caller memory and an argument stack for every admitted query in the locked claim. | [Caller construction](../Theseus/Framework/ScalarWitness.lean), [zero-space rejection and call observations](../tests/terminal/spec.py) |
 | [Generate a mutable contract](Terminal.md#verify-an-in-place-transformation) with `--transform`. The SDK supplies the loop invariant and ranking search. | [Preview, verify three functions and reject an inverted filter](../tests/terminal/transform.py) |
 
+The [mutable interview](../Theseus/Terminal/TransformInterview.lean)
+asks for the final contents as well as the return value. A single
+`[0,1,2]` input with key `1` distinguishes six keyed contracts even
+when a partition can return several orderings. The
+[Lean proof](../tests/terminal/TransformProbe.lean) covers every possible
+answer and proves three cells are necessary for those six. The
+[example equivalences](../Theseus/Framework/TransformExamples.lean)
+connect the executable buffer checks to the per-cell obligations used
+by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)
+also checks alternate orderings, empty buffers and rejected suffix edits.
+
 ## Review changes before retrying a proof
 
 A successful proof can hide a narrower contract. For example, replacing

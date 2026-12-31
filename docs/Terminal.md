@@ -83,27 +83,46 @@ expects a return of `2` and a buffer of `[5,7,7,0]`. Only the first two
 cells count as data. This implementation also preserves every original
 cell at and after the new end.
 
-Try the [three functions](../examples/terminal/transform/transform.cpp)
+Before opening a project, run `theseus spec --infer-transform --json`.
+It asks about `[0,1,2]`. Supply the complete final buffer in `after`.
+Use `"expected":null` with no key for a void return. Otherwise include
+`"key":1` and the returned boundary in `expected`. Each answer includes an
+example you can copy if it matches your requirement. For a partition,
+you can choose a different legal ordering. The six keyed policies are
+distinguishable by this one example. No shorter input can distinguish
+all six for every permitted outcome.
+
+Try the [eight functions](../examples/terminal/transform/transform.cpp)
 from a fresh directory with the SDK on PATH.
 
 ```sh
 sdk=$(dirname "$(dirname "$(command -v theseus)")")
 cp -R "$sdk/examples/terminal/transform" my-buffer
 cd my-buffer
+theseus spec --infer-transform --examples cases.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
-theseus start --target compact --function drop_code --transform remove-key --preview
+theseus start --target compact --function drop_code --infer-transform --examples cases.json --preview
 # Review the filter, the returned length and the unchanged suffix.
-theseus start --target compact --function drop_code --transform remove-key
+theseus start --target compact --function drop_code --infer-transform --examples cases.json
 theseus check --target compact
 theseus start --target reverse --function mirror_samples --transform reverse
+theseus start --target colors --function sort_codes --transform sort-012
+theseus check --target colors
 theseus start --target split --function split_below --transform partition-lt --preview --json
 ```
+
+The [examples](../examples/terminal/transform/cases.json) select `remove-key`.
+The generated `Spec.lean` stores a theorem `Audit.sampleN` for each one.
+Each theorem confirms a legal result for that input. A partition example
+does not require the C++ code to produce that exact order.
+`App.result` is the separate universal proof about the function.
 
 | Selector | C++ signature | Promise to the caller |
 | --- | --- | --- |
 | `reverse` | `void(int*, int)` | The second argument is the length. The entire slice is reversed. |
-| `remove-key` | `int` result, one `int*` and two `int`s | Return the number kept. The prefix consists of all nonmatches in input order. The suffix equals the original suffix at the same indices. |
-| `partition-lt` | Same parameter types as removal | Return the split index. Preserve every value with its multiplicity. All values before the split are below the key. Every other value is at least the key. Order within each side is unrestricted. |
+| `sort-012` | `void(int*, int)` | Sort zeros, ones and twos in ascending order with all multiplicities intact. Other inputs are outside the domain. |
+| `remove-key`, `keep-key` | `int` result, one `int*` and two `int`s | Keep all nonmatches or all matches, respectively, in input order. Return their count. Cells from that boundary onward have their original values. |
+| `partition-lt`, `partition-le`, `partition-gt`, `partition-ge` | Same parameter types as removal | Return the split index. Exactly the values satisfying `<`, `≤`, `>` or `≥` the key go before the split. Preserve every value with its multiplicity. Order within each side is unrestricted. |
 
 For keyed transforms the preview reports argument roles in declaration
 order. Here `split_below` takes the key first. Review the inferred length

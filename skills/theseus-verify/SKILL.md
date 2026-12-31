@@ -28,12 +28,17 @@ Use `theseus doctor --json` for missing dependencies. Pass
 `--compile-commands PATH`, `--tu FILE` and `--entry INDEX` as needed.
 
 For a writable int array, [preview an in-place contract](../../docs/Terminal.md#verify-an-in-place-transformation)
-with `start --transform NAME`. Choose `reverse` for a complete reversal,
-`remove-key` for a stable prefix of nonmatches with the original suffix,
-or `partition-lt` for a permutation split at the first value at least
-the key. Either side may be empty. Check the argument roles, allocated
-range even at length zero, slot budget and permitted writes. Omit query
-examples and archives. Review the statement, lock and run
+using `start --transform NAME`. Choose `reverse`, `sort-012` (only zeros,
+ones and twos), `remove-key` or `keep-key` (stable with the original suffix),
+or `partition-lt`, `partition-le`, `partition-gt` or `partition-ge` (unordered
+within each side). For selection from examples, run
+`theseus spec --infer-transform --json`. Answer from the requirement with
+the full buffer before and after the call. Use a JSON array of rows like
+`{"xs":[0,1,2],"key":1,"after":[0,2,2],"expected":2}`. Omit the key and
+use `"expected":null` for void. Pass `--infer-transform --examples FILE`
+to `spec`, then `start --preview` or `generate`. Check the argument roles,
+allocated range even at length zero, slot budget and permitted writes.
+Review the statement, lock and run
 `verify --expect-lock DIGEST` for the library profile. If the requirement
 calls for semantic `trust`, report that the generated proof has a different
 boundary.
