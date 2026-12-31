@@ -55,6 +55,13 @@ The [single-file transfer test](../tests/terminal/pack_query.py) excludes
 the author's proof and checks that changing the lock, translation or
 source receipt invalidates the package.
 
+When the new function name is unknown, [match the query to local definitions](QueryContracts.md#find-functions-that-fit-the-query).
+The [selection test](../tests/terminal/match_query.py) finds two compatible
+layouts in a file with five definitions. It runs both generated commands
+without editing them. One proves the requirement and the other proves a
+counterexample. The other three definitions have swapped integer roles,
+an extra private slot or an incompatible signature.
+
 When the agent only needs a CI verdict, [check the package directly](QueryContracts.md#check-a-fresh-checkout-without-registering-a-target).
 The [fresh checkout test](../tests/terminal/check_query.py) runs on
 a renamed function with no project state. It verifies the original loop,

@@ -218,6 +218,43 @@ private def newTargetConfig (name : String) (dir : FilePath) : IO (Option Json) 
     reject "conflict" s!"Target {name} already exists. Use a new name or continue with inspect or generate."
   return before
 
+/-- Match a reviewed layout in one translation unit. Exact regeneration
+    filters candidates. Only a subsequent check can establish the theorem. -/
+def matchQuery (rt : Runtime) (archive : FilePath) (digest : String) (path unit : Option String)
+    (index : Option Nat) (timeout : Nat) : IO Json := do
+  let old ← Query.review rt archive digest timeout
+  let entry ← Database.selectEntry path unit index none
+  let before ← Database.evidence entry
+  let file ← IO.FS.realPath archive
+  let roles := old.query.arguments.map fun a =>
+    if a == ".ptr a" then "data" else if a == ".num key" then "key" else "length"
+  let expected := obj [("name",js old.query.op.name), ("roles",toJson roles), ("slots",toJson old.query.slots)]
+  let candidates ← Frontend.Project.mapDefinitions entry fun decl translateBody => do
+    try
+      Query.checkSignature decl
+      let template ← Query.prepare ⟨old.query.op, old.query.samples⟩ decl (← translateBody)
+      let row := decl.setObjVal! "contract" template.report
+      if template.spec != old.spec then
+        let rolesDiffer := field template.report "roles" != toJson roles
+        let slotsDiffer := num template.report "slots" != old.query.slots
+        return row.mergeObj (obj [("match",toJson false), ("reason",js "layout"),
+          ("rolesDiffer",toJson rolesDiffer), ("slotsDiffer",toJson slotsDiffer)])
+      let args := ["theseus","check-query","--function",str decl "signature",
+        "--from-query",file.toString,"--expect-lock",digest,"--compile-commands",str entry "database",
+        "--entry",toString (num entry "index"),"--tu",str entry "file","--json"]
+      return row.mergeObj (obj [("match",toJson true), ("reason",js "compatible"), ("argv",toJson args)])
+    catch e =>
+      let err := diagnostic e
+      unless ["unsupported","ambiguous","missing_input","invalid_input"].contains (str err "status") do throw e
+      return decl.mergeObj (obj [("match",toJson false), ("reason",js "unsupported"),
+        ("message",field err "message")])
+  old.checkCurrent archive
+  unless (← Database.evidence entry) == before do reject "stale" "Build changed while matching candidates"
+  let count := (candidates.filter (fun row => field row "match" == toJson true)).size
+  return status "candidates" [("entry",entry), ("reviewedLock",js digest), ("expected",expected),
+    ("candidates",.arr candidates), ("compatible",toJson count),
+    ("message",js s!"{count} compatible layouts. Run check-query to verify behavior.")]
+
 private def transfer (old : Query.Archive) (decl : Json) (fn : Func) : IO Query.Template := do
   let template ← Query.prepare ⟨old.query.op, old.query.samples⟩ decl fn
   unless template.spec == old.spec do

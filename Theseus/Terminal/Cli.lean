@@ -9,7 +9,7 @@ namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","profile","task","session","cancel","audit","playback","help"] ++
+  "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","match-query","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
@@ -30,6 +30,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
   theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
+  theseus match-query --from-query FILE_OR_DIR --expect-lock DIGEST [--tu FILE] [--json]
   theseus check-query --function SIGNATURE --from-query FILE_OR_DIR --expect-lock DIGEST [--out NEW_DIRECTORY]
     Check a local implementation without registering a project target.
   theseus check-change --target NAME --expect-lock DIGEST [--proof FILE] [--out NEW_DIRECTORY]
@@ -80,11 +81,11 @@ private def parse (op : String) (o : Options) : List String → IO Options
       reject "invalid_input" "Use verify, replay or trust --bundle DIRECTORY"
     parse op {o with bundle := some v} xs
   | "--from-query" :: v :: xs => do
-    unless ["start","check-query"].contains op && !v.isEmpty && !v.startsWith "--" do
+    unless ["start","check-query","match-query"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use --from-query FILE_OR_DIR --expect-lock DIGEST"
     parse op {o with fromQuery := some v} xs
   | "--expect-lock" :: v :: xs => do
-    unless ["start","trust","verify","replay","pack-query","counterexample","check-change","check-query"].contains op && v.length == 64 &&
+    unless ["start","trust","verify","replay","pack-query","counterexample","check-change","check-query","match-query"].contains op && v.length == 64 &&
         v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
       reject "invalid_input" "Expected --expect-lock followed by a lowercase SHA-256 digest"
     parse op {o with expectedLock := some v} xs
@@ -95,11 +96,11 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with timeout := t} xs
   | "--entry" :: v :: xs => do
     let some n := v.toNat? | reject "invalid_input" "Use a numeric --entry"
-    unless ["init","start","check-query"].contains op do reject "invalid_input" "Use init, start or check-query --entry INDEX"
+    unless ["init","start","check-query","match-query"].contains op do reject "invalid_input" "Use init, start, match-query or check-query --entry INDEX"
     parse op {o with index := n} xs
-  | "--tu" :: v :: xs => if ["init","start","check-query"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
+  | "--tu" :: v :: xs => if ["init","start","check-query","match-query"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
   | "--compile-commands" :: v :: xs =>
-    if ["init","start","check-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
+    if ["init","start","check-query","match-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
   | "--function" :: v :: xs =>
     if ["inspect","start","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
   | "--preview" :: xs =>
@@ -183,6 +184,11 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "install" then
     let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY [--with-model-laws]"
     return ← install rt dir o.modelLaws
+  if op == "match-query" then
+    if o.target.isSome then reject "invalid_input" "Use --tu to select a local translation unit"
+    let some archive := o.fromQuery | reject "invalid_input" "Supply --from-query FILE_OR_DIR"
+    let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
+    return ← Project.matchQuery rt archive digest o.file o.unit o.index o.timeout
   if op == "check-query" then
     if o.target.isSome then reject "invalid_input" "Use --function to select a local definition without a target"
     let some query := o.query | reject "invalid_input" "Supply --function SIGNATURE"
@@ -307,6 +313,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for item in rows r key do
       let text := str item "data"
       if !text.isEmpty then IO.println (text.take 1000).toString
+      else if op == "match-query" && code == "candidates" then
+        IO.println s!"  {str item "reason"}  {str item "signature"}  {str item "message"}"
       else if !(str item "signature").isEmpty then IO.println (str item "signature")
       else IO.println item.compress
   for item in rows r "proposals" do

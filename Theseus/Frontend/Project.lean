@@ -237,8 +237,7 @@ private def Catalog.candidates (cat : Catalog) : List Decl := Id.run do
 private def choices (ds : List Decl) : Fields :=
   [("candidates", toJson (ds.map (fun d => Json.mkObj d.fields)))]
 
-private def choose (cat : Catalog) (query : String) : IO Decl := do
-  let candidates := cat.candidates
+private def choose (candidates : List Decl) (query : String) : IO Decl := do
   let exact := candidates.filter (·.matches query false)
   let found := if exact.isEmpty then candidates.filter (·.matches query true) else exact
   if found.length > 1 then
@@ -560,7 +559,23 @@ private def catalog (entry : Json) : IO Catalog := do
     serializing Clang's temporary identifiers into the translation receipt. -/
 def selectFunction (entry : Json) (query : String) : IO (Json × Func) := do
   let cat ← catalog entry
-  render cat (← choose cat query)
+  render cat (← choose cat.candidates query)
+
+/-- Inspect concrete definitions from one Clang catalog. The callback can
+    check parameter types before asking for the translated body. Resolve the
+    reported signature just as a subsequent command would. -/
+def mapDefinitions (entry : Json) (analyze : Json → IO Func → IO Json) : IO (Array Json) := do
+  let cat ← catalog entry
+  let candidates := cat.candidates
+  let mut out := #[]
+  for d in candidates do
+    if (body d.node).isNone then continue
+    let project : IO Func := do
+      let selected ← choose candidates d.signature
+      unless selected.key == d.key do fail s!"Cannot select {d.signature} unambiguously"
+      return (← render cat selected).2
+    out := out.push (← analyze (Json.mkObj d.fields) project)
+  return out
 
 def select (entry : Json) (query : Option String) : IO Json := do
   if let some q := query then return (← selectFunction entry q).1

@@ -62,7 +62,36 @@ same SDK. Set `QUERY` to the transferred file and `DIGEST` to the
 original reviewed digest. You can also set `QUERY` to a directory
 containing `contract.lock.json`, `source.json`, `Imported.lean` and
 `Spec.lean`. The original checkout and build can be offline.
-Select the new definition explicitly.
+Select the new definition explicitly. If you need the exact signature,
+inspect the candidates first.
+
+### Find functions that fit the query
+
+```sh
+theseus match-query --tu search.cpp --from-query "$QUERY" --expect-lock "$DIGEST" --json
+```
+
+This reads a single translation unit, including concrete definitions
+from project headers. Use `--compile-commands PATH` and `--entry INDEX`
+to disambiguate build configurations. No registered target is needed.
+The response gives the reviewed `expected` layout, a `compatible` count
+and `candidates` with signatures and source locations.
+
+| Candidate reason | What to do |
+| --- | --- |
+| `compatible` | The local definition regenerates the exact statement. Check that the signature is the one you intended, then use `argv` to run `check-query`. |
+| `layout` | Inspect `contract.roles`, `contract.slots`, `rolesDiffer` and `slotsDiffer`. An automatic transfer would change the statement. |
+| `unsupported` | Read `message` for a signature, selection, translation or planning problem. |
+
+For automation, pass the chosen `argv` directly to a subprocess with
+the trusted SDK on `PATH`. It includes the database, entry index, source,
+signature, archive, digest and `--json`. The follow-up check reads the
+current build again. Inspect that selection before accepting the result.
+
+A count of equal values and a count of unequal values can have identical
+layouts. Both can match. `status: "candidates"` is a discovery result,
+including when zero definitions fit. Only the following verification
+step can prove or refute the reviewed requirement.
 
 ### Check a fresh checkout without registering a target
 

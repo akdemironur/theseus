@@ -185,12 +185,13 @@ structure Reviewed where
   op : Operation
   samples : List Sample
   arguments : List String
+  slots : Nat
 
 /-- Recover the positive proof from the reviewed specification alone. A changed
     body must satisfy the original argument order, examples and slot budget. -/
 def reviewed? (source : String) : Option Reviewed := do
   let (intent, slots, values) ← reconstruct source
-  return ⟨renderProof intent slots values, intent.op, intent.samples, values⟩
+  return ⟨renderProof intent slots values, intent.op, intent.samples, values, slots⟩
 
 def generatedProof? (source : String) : Option String :=
   (reviewed? source).map (·.proof)
@@ -208,12 +209,15 @@ def Reviewed.regression (query : Reviewed) (xs : List Int) (key : Int) (expected
   "    const int xs[] = {" ++ data ++ "};\n" ++
   "    return query(" ++ String.intercalate ", " actuals ++ ") == " ++ toString expected ++ ";\n}\n"
 
-def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
-  let kind := intent.op
+def checkSignature (decl : Json) : IO Unit := do
   let types := (rows decl "parameters").toList.map fun p => str p "type"
   unless (field decl "receiver").isNull && str decl "result" == "int" &&
       types.count "int" == 2 && (types.filter (· != "int")) == ["const int *"] do
     reject "unsupported" "Query contracts require an int return, one const int* and two int parameters."
+
+def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
+  let kind := intent.op
+  checkSignature decl
   let plan ← match Scalar.Flow.infer fn with
     | .ok plan => pure plan
     | .error why => reject "unsupported" s!"Cannot infer a read-only query layout. {why}"
