@@ -182,6 +182,7 @@ def generatedSpec (source : String) : Bool :=
 
 structure Reviewed where
   proof : String
+  op : Operation
   samples : List Sample
   arguments : List String
 
@@ -189,7 +190,7 @@ structure Reviewed where
     body must satisfy the original argument order, examples and slot budget. -/
 def reviewed? (source : String) : Option Reviewed := do
   let (intent, slots, values) ← reconstruct source
-  return ⟨renderProof intent slots values, intent.samples, values⟩
+  return ⟨renderProof intent slots values, intent.op, intent.samples, values⟩
 
 def generatedProof? (source : String) : Option String :=
   (reviewed? source).map (·.proof)

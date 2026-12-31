@@ -32,7 +32,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
-    Both commands accept --from-examples to search and shrink locked examples instead of enumerating inputs.
+    Use --from-examples to shrink reviewed examples or --from-boundaries to probe comparison thresholds.
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
   theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
     Search limits: --arity 0..7 --depth N --nodes N. Default input: verification/TARGET/repair.json
@@ -119,7 +119,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with search := {o.search with proof := some file}} xs
   | "--from-examples" :: xs => do
     unless ["counterexample","check-change"].contains op do reject "invalid_input" guide
-    parse op {o with search := {o.search with fromExamples := true}} xs
+    parse op {o with search := {o.search with inputs := .examples}} xs
+  | "--from-boundaries" :: xs => do
+    unless ["counterexample","check-change"].contains op do reject "invalid_input" guide
+    parse op {o with search := {o.search with inputs := .boundaries}} xs
   | a :: xs =>
     if ["counterexample","check-change"].contains op then do
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
@@ -136,10 +139,11 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples","--count-where","--proof"] do
+      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where","--proof"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
-  if args.contains "--from-examples" && (args.contains "--max-length" || args.contains "--values") then
-    reject "invalid_input" "Choose --from-examples or bounded input enumeration"
+  let lists := ["--from-examples","--from-boundaries"].filter args.contains
+  if lists.length > 1 || (!lists.isEmpty && (args.contains "--max-length" || args.contains "--values")) then
+    reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
   if args.contains "--count-where" && args.contains "--contract" then

@@ -172,6 +172,11 @@ the key and integer literals enter the generated Lean. The regression
 checker reads the normalized comparisons and regenerates the complete
 spec, including the objective and sample theorems, before accepting it.
 
+After an edit to a threshold, [probe the reviewed boundaries](QueryContracts.md#probe-the-thresholds-in-the-reviewed-spec).
+The [boundary test](../tests/terminal/boundary_search.py) locks a filter
+without examples. Replacing `>= 42` with `> 42` passes all 363 default
+probes. The threshold search finds and proves the mismatch at 42.
+
 ## Reuse the counterexample in C++
 
 The [CLI regression test](../tests/terminal/counterexample.py) compiles

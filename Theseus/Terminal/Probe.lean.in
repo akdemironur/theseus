@@ -69,7 +69,7 @@ private def shrink (fuel : Nat) (input : List Int) (key observed : Int) :
     unless shorter do break
   return (xs, n, attempts)
 
-private def examples (fuel : Nat) (samples : List (List Int × Int)) : Json := Id.run do
+private def probePairs (fuel : Nat) (samples : List (List Int × Int)) (minimize : Bool) : Json := Id.run do
   let mut tested := 0
   let mut excluded := 0
   for ((input, key), index) in samples.zipIdx do
@@ -81,6 +81,7 @@ private def examples (fuel : Nat) (samples : List (List Int × Int)) : Json := I
     | .ok none => continue
     | .error reason => return report reason tested excluded
     | .ok (some observed) =>
+      if !minimize then return candidate input key observed tested excluded
       let (xs, n, attempts) := shrink fuel input key observed
       let origin := Json.mkObj [("sample", toJson index), ("xs", toJson input),
         ("key", toJson key), ("attempts", toJson attempts)]
@@ -89,9 +90,9 @@ private def examples (fuel : Nat) (samples : List (List Int × Int)) : Json := I
 
 def main (argv : List String) : IO Unit := do
   let [limit, fuel, values] := argv | throw (IO.userError "missing search bounds")
-  if limit == "examples" then
+  if limit == "examples" || limit == "boundaries" then
     let samples ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List (List Int × Int))
-    IO.println (examples fuel.toNat! samples).compress
+    IO.println (probePairs fuel.toNat! samples (limit == "examples")).compress
   else
     let xs ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List Int)
     IO.println (search limit.toNat! fuel.toNat! xs).compress

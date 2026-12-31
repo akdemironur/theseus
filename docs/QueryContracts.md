@@ -432,6 +432,34 @@ Check the repaired code with `trust` against the reviewed digest after
 restoring the original source. A different implementation needs its own
 reviewed import and lock.
 
+### Probe the thresholds in the reviewed spec
+
+If the requirement counts values between 42 and the key, changing
+`p[i] >= 42` to `p[i] > 42` passes every default probe. The default
+alphabet never reaches 42. For the locked `--count-where` predicate
+`[[">=",42],["<=","key"]]`, try the comparison boundaries directly.
+
+```sh
+theseus counterexample --target readings --expect-lock DIGEST --from-boundaries --json
+```
+
+This finds `[42]` with key 42, expected 1 and observed 0, even with
+no examples in the spec. The checker takes thresholds from the reviewed
+predicate and checks that the candidate belongs to the resulting set.
+The same independent replay is required for a refutation.
+
+The response reports `search: "boundaries"` and the number of `pairs`.
+Each input is a singleton. Values include 0, −1, 1, both signed 32-bit
+endpoints and each literal and its neighbors. Keys include 0, the element
+and its neighbors. Duplicates and out-of-range values are skipped. Named
+queries compare only with the key, so they add no literals. At most 68
+pairs are tested. This mode can miss failures involving multiple elements
+or empty inputs. A clean search remains `inconclusive`.
+
+Use this option with either `counterexample` or `check-change`. Omit
+`--from-examples`, `--max-length` and `--values`. The positive proof
+attempt in `check-change` still targets the full reviewed domain.
+
 ### Shrink a reviewed example
 
 The default alphabet misses special values such as 42. If a query was

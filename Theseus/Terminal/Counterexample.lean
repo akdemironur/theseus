@@ -11,12 +11,18 @@ inductive Mode where
   | checkChange
   deriving BEq
 
+inductive Inputs where
+  | bounded
+  | examples
+  | boundaries
+  deriving BEq
+
 structure Options where
   maxLength : Nat := 4
   fuel : Nat := 512
   values : List Int := [0, -1, 1]
   out : Option FilePath := none
-  fromExamples : Bool := false
+  inputs : Inputs := .bounded
   proof : Option FilePath := none
 
 def Options.set (o : Options) (flag value : String) : IO Options := do
@@ -102,6 +108,13 @@ private def changes (before after : Json) : Array Json := Id.run do
 
 private def probeSource := include_str "Probe.lean.in"
 
+/-- The reviewed operation supplies the thresholds, never the edited body.
+    Named queries compare against the key with no additional literals. -/
+private def thresholds (query : Query.Reviewed) : List (Int × Int) :=
+  Query.CountWhere.probes (match query.op with
+    | .countWhere clauses => clauses
+    | .named _ => [])
+
 /-- Evaluate the actual locked predicates and argument order. The edited
     implementation need not match the loop shape used to author the query. -/
 private def discover (p : Project) (old : Baseline) (positive : Option String)
@@ -129,9 +142,10 @@ private def discover (p : Project) (old : Baseline) (positive : Option String)
     attempt := obj [("proofAttempt",info.mergeObj (obj [("script",js script),
       ("phase",js (if compiled then "audit" else "elaboration"))]))]
   save (work/"Probe.lean") probeSource
-  let (limit, inputs) := if opts.fromExamples then
-      ("examples", toJson (old.query.samples.map fun sample => (sample.xs, sample.key)))
-    else (toString opts.maxLength, toJson opts.values)
+  let (limit, inputs) : String × Json := match opts.inputs with
+    | .examples => ("examples", toJson (old.query.samples.map fun (sample : Query.Sample) => (sample.xs, sample.key)))
+    | .boundaries => ("boundaries", toJson ((thresholds old.query).map fun (p : Int × Int) => ([p.1],p.2)))
+    | .bounded => (toString opts.maxLength, toJson opts.values)
   let r ← b.run b.rt.lean.toString #["--run","Probe.lean",limit,toString opts.fuel,inputs.compress]
   let .ok report := Json.parse r.stdout
     | reject "lean_error" "Could not run query search" [("log",js (r.stdout ++ r.stderr))]
@@ -163,7 +177,11 @@ private def refute (p : Project) (old : Baseline) (row : Json) (opts : Options) 
   let key ← IO.ofExcept (row.getObjValAs? Int "key")
   let expected ← IO.ofExcept (row.getObjValAs? Nat "expected")
   let observed ← IO.ofExcept (row.getObjValAs? Int "observed")
-  if opts.fromExamples then
+  if opts.inputs == .boundaries then
+    let [x] := xs | reject "rejected" "Expected a singleton boundary probe"
+    unless (thresholds old.query).contains (x,key) do
+      reject "rejected" "Candidate outside the reviewed comparison boundaries"
+  else if opts.inputs == .examples then
     let origin := field row "origin"
     let index ← IO.ofExcept (origin.getObjValAs? Nat "sample")
     let some sample := old.query.samples[index]? | reject "rejected" "Unknown reviewed example"
@@ -204,10 +222,10 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
     IO.FS.withTempDir fun dir => do
   if let some dst := opts.out then requireNew dst
   let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + opts.values.length^(i+1)) 0
-  if !opts.fromExamples && total > 10000 then
+  if opts.inputs == .bounded && total > 10000 then
     reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
   let old ← baseline p digest timeout
-  if opts.fromExamples && old.query.samples.isEmpty then
+  if opts.inputs == .examples && old.query.samples.isEmpty then
     reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
   -- A separate proposal is opt-in. Never pick up an unfinished working proof
   -- implicitly. Retain the same bytes for both trial and independent replay.
@@ -224,9 +242,10 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
   unless settings old.source == settings live.decl do
     reject "stale" "Build settings changed since the query was reviewed"
   let inputKey := if mode == .find then "lock" else "reviewedLock"
-  let bounds := if opts.fromExamples then
-      [("search",js "examples"), ("pairs",toJson old.query.samples.length)]
-    else [("search",js "bounded"), ("values",toJson opts.values),
+  let bounds := match opts.inputs with
+    | .examples => [("search",js "examples"), ("pairs",toJson old.query.samples.length)]
+    | .boundaries => [("search",js "boundaries"), ("pairs",toJson (thresholds old.query).length)]
+    | .bounded => [("search",js "bounded"), ("values",toJson opts.values),
       ("maxLength",toJson opts.maxLength), ("pairs",toJson total)]
   let proposal ← match positive with
     | some script => pure [("proofSource",js (if opts.proof.isSome then "file" else "generated")),

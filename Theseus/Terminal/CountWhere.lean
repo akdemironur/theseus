@@ -82,7 +82,7 @@ private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
 /-- Small values first. Include both sides of literal and key boundaries
     without crossing the signed 32-bit endpoints. -/
-private def probes (clauses : List Clause) : List (Int × Int) :=
+def probes (clauses : List Clause) : List (Int × Int) :=
   let near := clauses.flatMap fun c => match c.rhs with
     | .key => []
     | .literal n => [n, n-1, n+1]

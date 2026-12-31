@@ -492,6 +492,10 @@ selects a separate positive proof for this run. Track it by `proofSource`
 and `proofHash`. Read failed elaboration feedback under `proofAttempt`
 (`script`, `diagnostics`, `goals`, `proposals`, `attempts`, `obligations`, `steps`).
 Only the top-level `proof` belongs to the replayed statement.
+For both commands, select one search strategy. The default enumerates
+bounded lists. [`--from-boundaries`](QueryContracts.md#probe-the-thresholds-in-the-reviewed-spec)
+tests singleton inputs near the reviewed comparisons. `--from-examples`
+searches the examples stored in the spec.
 Both `open` and `inconclusive` exit 2.
 All other failures exit 1. Session subrequests use the JSON status directly.
 See [diagnostics](TerminalTroubleshooting.md) for recovery.
