@@ -63,6 +63,9 @@ jobs:
       - name: Exercise the installed CLI with a restricted PATH
         run: bash tests/terminal/installed.sh "$RUNNER_TEMP/sdk"
 
+      - name: Prove and refute the sensor rule in a fresh CMake project
+        run: python3 -B "$RUNNER_TEMP/sdk/examples/terminal/readings/demo.py" "$RUNNER_TEMP/first proof"
+
       - name: Check project configuration changes and replay
         run: |
           lake env lean --run tests/terminal/BuildControl.lean "$RUNNER_TEMP/sdk/bin/theseus"

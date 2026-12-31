@@ -1,5 +1,45 @@
 # Prove a query in a CMake project
 
+## Try a proof and a counterexample in one run
+
+With the [SDK on PATH](Terminal.md#build-the-sdk-once), Python 3 and the
+[build tools](Terminal.md), choose a **new** output directory and run
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+python3 "$sdk/examples/terminal/readings/demo.py" my-first-proof
+```
+
+The [demo](../examples/terminal/readings/demo.py) builds two small CMake
+projects. The requirement is to count sensor readings between zero and
+the limit, **including both endpoints**. Negative readings are errors.
+Five [examples](../examples/terminal/readings/cases.json) select one of
+78 candidate filters. The demo compares the complete preview and generated
+spec with [Reviewed.lean](../examples/terminal/readings/Reviewed.lean)
+before locking. For your own code, review the full statement and record
+the approved digest independently. Examples alone cannot establish intent.
+
+The second project receives the query package and digest. Both functions
+fit the layout. Only `inclusive` satisfies the reviewed requirement. At
+limit zero, `strict` misses the reading `[0]`. The command succeeds only
+after both the proof and refutation replay, and the compiled regression
+distinguishes the two bundled implementations.
+
+| Inside `my-first-proof/` | What to inspect |
+| --- | --- |
+| `report.json` | Both outcomes and the exact failing call |
+| `inference.json`, `candidates.json` | Filter choice and runnable commands for the new project |
+| `readings.query.json`, `reviewed.lock` | Portable statement and digest from the reference project |
+| `verified/`, `refuted/` | Separate translations, Lean statements, proofs and locks |
+| `verified.json`, `refuted.json` | CLI results with replay evidence and search diagnostics |
+| `application/regression.cpp` | Native check. Run `./my-first-proof/application/regression` again to reproduce the comparison. |
+
+Set `CLANGXX` to the path of `clang++-22` or `clang++` from Clang 22 if
+needed. The script builds and executes trusted example code.
+The [translation and model assumptions](Trust.md) still apply.
+
+## Start with an existing project
+
 Start with an [installed SDK](Terminal.md#build-the-sdk-once) and a
 [Clang 22 compilation database](CompilationDatabase.md). You can try this
 without modifying an application. Copy the two input files from

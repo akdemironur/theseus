@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(Readings LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_library(sensor STATIC readings.cpp)
+target_compile_features(sensor PRIVATE cxx_std_20)

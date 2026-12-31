@@ -48,6 +48,16 @@ proves 1 extra bit (carry flag) is the exact minimum channel width; and
 
 ## How the CMake workflow works
 
+Try [one proof and one counterexample](docs/QueryContracts.md#try-a-proof-and-a-counterexample-in-one-run)
+with the installed SDK on `PATH`. The demo infers a sensor filter from five
+examples, checks it against a reviewed statement, then finds a one-character
+error in a second project. It leaves a C++ regression test and both Lean proofs.
+
+```bash
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+python3 "$sdk/examples/terminal/readings/demo.py" my-first-proof
+```
+
 For a count or binary search in an existing Clang 22 build, a single
 command can [generate the Lean spec and proof](docs/QueryContracts.md).
 The C++ stays unchanged. Try it with [search.cpp](examples/terminal/search/search.cpp)
