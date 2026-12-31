@@ -139,6 +139,16 @@ private def exercise : IO Unit := do
   fails "stale" (selectEntry none none (some 1) (some id))
   checkThat ((← selectEntry none none (some 0) (some id)) == first) "lost saved selection"
   let original ← evidence first
+  let (path,scan) ← mapEntries none fun _ prepare => do
+    let (entry,live) ← prepare
+    return (entry,← live)
+  checkThat (scan == #[(first,original),(second,← evidence second)])
+    "batch discovery must agree with individual build pins"
+  let saved ← IO.FS.readFile path
+  fails "stale" (do
+    discard <| mapEntries none fun _ _ => IO.FS.writeFile path (saved ++ "\n")
+    return .null) "database changed"
+  IO.FS.writeFile path saved
   checkThat ((← evidence first) == original && !(original.getObjValD "driverPlanHash").isNull)
     "missing or unstable driver plan"
   checkThat ((← term first) != (← term second)) "selected macro did not affect the translation"

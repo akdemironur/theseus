@@ -270,21 +270,31 @@ private def configure (choice : Json) : IO Json := do
   return ((choice.setObjVal! "compiler" (.str driver.toString)).setObjVal! "flags"
     (toJson flags)).setObjVal! "input" (.str input)
 
-/-- A second selection must still identify the saved row. An ambiguous
-translation unit (e.g. two target configurations) needs an explicit index. -/
-def selectEntry (path tu : Option String) (index : Option Nat) (expected : Option String) : IO Json := do
+private def loadEntries (path : Option String) : IO (FilePath × String × Array (Json × Json)) := do
   let db ← discover path
   let source ← try IO.FS.readFile db catch e => error "invalid_input" s!"Cannot read {db}: {e}"
   let .ok rows := (Json.parse source).bind Json.getArr?
     | error "invalid_input" s!"Expected an array of compile command objects in {db}"
   if rows.isEmpty then error "invalid_input" s!"Empty compilation database {db}"
-  let mut choices := #[]
-  let mut selected := #[]
+  let mut entries := #[]
   for row in rows, i in [:rows.size] do
     let choice ← match parseEntry (db.parent.getD ".") i row with
       | .ok x => pure x
       | .error e => error "invalid_input" s!"{db} entry {i}: {e}"
-    choices := choices.push choice
+    entries := entries.push (choice,row)
+  return (db,source,entries)
+
+private def prepareEntry (db : FilePath) (choice : Json) (id : String) : IO Json := do
+  if let .str message := choice.getObjValD "argumentError" then
+    error "invalid_input" s!"{db} entry {choice.getObjValD "index"}: {message}"
+  configure ((choice.setObjVal! "database" (.str db.toString)).setObjVal! "id" (.str id))
+
+/-- A second selection must still identify the saved row. An ambiguous
+translation unit (e.g. two target configurations) needs an explicit index. -/
+def selectEntry (path tu : Option String) (index : Option Nat) (expected : Option String) : IO Json := do
+  let (db,_,entries) ← loadEntries path
+  let mut selected := #[]
+  for (choice,row) in entries, i in [:entries.size] do
     if let some n := index then
       if n != i then continue
     if let some unit := tu then
@@ -295,15 +305,12 @@ def selectEntry (path tu : Option String) (index : Option Nat) (expected : Optio
     selected := selected.push (choice,row)
   let mismatch := error (α := Json) (if expected.isSome then "stale" else "ambiguous")
     "Build entry changed, absent or ambiguous. Review choices and run init --compile-commands PATH --entry INDEX"
-    [("database",.str db.toString),("choices",.arr choices)]
+    [("database",.str db.toString),("choices",.arr (entries.map Prod.fst))]
   let #[(choice,row)] := selected | mismatch
   let id ← digest row.compress
   if let some old := expected then
     if id != old then return ← mismatch
-  if let .str message := choice.getObjValD "argumentError" then
-    error "invalid_input" s!"{db} entry {choice.getObjValD "index"}: {message}"
-  configure ((choice.setObjVal! "database" (.str db.toString)).setObjVal! "id" (.str id))
-
+  prepareEntry db choice id
 
 /-- NUL-delimited, ordered GNU checksum output handles spaces and punctuation
 without relying on shell quoting or on sha256sum's printable path escapes. -/
@@ -337,11 +344,8 @@ private def maySuppressTimeWarning (output : FilePath) : IO Bool :=
 /-- Re-read all dependencies and hash the preprocessed unit, including macro
 definitions. A prerequisite list alone misses changes such as pragma-once
 tracking of file identity. Only the digest of the temporary output survives. -/
-def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
+private def capture (entry : Json) (databaseHash : Option String) : IO Json := IO.FS.withTempDir fun temp => do
   let db := field entry "database"
-  let .ok i := entry.getObjValAs? Nat "index" | error "invalid_input" "Missing command index"
-  let current ← selectEntry (some db) none (some i) (some (field entry "id"))
-  unless current == entry do error "stale" "Build selection changed. Re-run init."
   let dir := FilePath.mk (field entry "directory")
   let file := FilePath.mk (field entry "file")
   let compiler ← installedClang22
@@ -394,7 +398,8 @@ def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
   unless (← IO.FS.realPath (FilePath.mk first)) == (← IO.FS.realPath file) do
     error "import_failure" s!"Dependency rule does not start with {file}"
   let deps ← hashes paths
-  let tools ← hashes #[db,compiler.toString,output]
+  let files := #[compiler.toString,output]
+  let tools ← hashes (if databaseHash.isSome then files else files.push db)
   if !timeCheck.isEmpty && (← maySuppressTimeWarning output) then
     -- Probe only for suppressed diagnostics. Neither probe supplies the
     -- imported program, which always uses the real build environment.
@@ -410,9 +415,34 @@ def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
       "COMPILER_PATH","SOURCE_DATE_EPOCH","GCC_INSTALL_PREFIX","SDKROOT"] do
     environment := (key,toJson (← IO.getEnv key)) :: environment
   return Json.mkObj [("entry",entry),("clang",.str version),
-    ("dependencies",deps),("database",tools.getObjValD db),
+    ("dependencies",deps),("database",(databaseHash.map Json.str).getD (tools.getObjValD db)),
     ("configFiles",cfgHashes),
     ("driverPlanHash",.str (← digest plan.stderr)),("preprocessedHash",tools.getObjValD output),
     ("driverHash",tools.getObjValD compiler.toString),("environment",.mkObj environment)]
+
+def evidence (entry : Json) : IO Json := do
+  let db := field entry "database"
+  let .ok i := entry.getObjValAs? Nat "index" | error "invalid_input" "Missing command index"
+  let current ← selectEntry (some db) none (some i) (some (field entry "id"))
+  unless current == entry do error "stale" "Build selection changed. Re-run init."
+  capture current none
+
+/-- Parse and hash the database once during discovery. Each callback can handle
+    a failed configuration independently. The evidence action closes over a
+    validated command only. Discard the whole scan if the database changes. -/
+def mapEntries {α : Type} (path : Option String)
+    (visit : Json → IO (Json × IO Json) → IO α) : IO (FilePath × Array α) := do
+  let (db,source,entries) ← loadEntries path
+  let id ← digest source
+  let mut results := #[]
+  for (choice,row) in entries do
+    let prepare : IO (Json × IO Json) := do
+      let entry ← prepareEntry db choice (← digest row.compress)
+      return (entry,capture entry (some id))
+    results := results.push (← visit choice prepare)
+  let unchanged ← try pure ((← IO.FS.readFile db) == source) catch _ => pure false
+  unless unchanged do
+    error "stale" "Compilation database changed during discovery. Rerun catalog."
+  return (db,results)
 
 end Theseus.Terminal.Database
