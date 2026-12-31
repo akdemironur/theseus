@@ -18,6 +18,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
+    Use --from-query DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
@@ -52,6 +53,7 @@ structure Options where
   query : Option String := none
   contract : Option Query.Operation := none
   examples : Option String := none
+  fromQuery : Option FilePath := none
   preview : Bool := false
   apply : Bool := false
   fresh : Bool := false
@@ -73,10 +75,14 @@ private def parse (op : String) (o : Options) : List String → IO Options
     unless ["verify","replay","trust"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use verify, replay or trust --bundle DIRECTORY"
     parse op {o with bundle := some v} xs
+  | "--from-query" :: v :: xs => do
+    unless op == "start" && !v.isEmpty && !v.startsWith "--" do
+      reject "invalid_input" "Use start --from-query DIR --expect-lock DIGEST"
+    parse op {o with fromQuery := some v} xs
   | "--expect-lock" :: v :: xs => do
-    unless ["trust","verify","replay","counterexample","check-change"].contains op && v.length == 64 &&
+    unless ["start","trust","verify","replay","counterexample","check-change"].contains op && v.length == 64 &&
         v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
-      reject "invalid_input" "Use trust, verify, replay, check-change or counterexample --expect-lock SHA256"
+      reject "invalid_input" "Expected --expect-lock followed by a lowercase SHA-256 digest"
     parse op {o with expectedLock := some v} xs
   | "--detail" :: xs => parse op {o with detail := true} xs
   | "--timeout" :: v :: xs => do
@@ -140,7 +146,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where","--proof"] do
+      "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where","--proof","--from-query"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   let lists := ["--from-examples","--from-boundaries"].filter args.contains
   if lists.length > 1 || (!lists.isEmpty && (args.contains "--max-length" || args.contains "--values")) then
@@ -173,7 +179,14 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let some target := o.target | reject "invalid_input" "Use start --target NEW --function SIGNATURE"
     let some query := o.query | reject "invalid_input" "Supply --function SIGNATURE"
     if query.trimAscii.isEmpty || query.startsWith "--" then reject "invalid_input" "Supply --function SIGNATURE"
-    return ← Project.start rt target query o.file o.unit o.index (← Query.resolve o.contract o.examples) o.preview
+    let archive ← match o.fromQuery, o.expectedLock with
+      | none, none => pure none
+      | some folder, some digest => do
+        if o.contract.isSome || o.examples.isSome then
+          reject "invalid_input" "A reviewed query already includes the contract and examples"
+        pure (some (← Query.review rt folder digest o.timeout))
+      | _, _ => reject "invalid_input" "Use start --from-query DIR and --expect-lock DIGEST together"
+    return ← Project.start rt target query o.file o.unit o.index (← Query.resolve o.contract o.examples) o.preview archive
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""

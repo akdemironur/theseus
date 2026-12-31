@@ -1,6 +1,6 @@
 import Theseus.Frontend.Project
 import Theseus.Terminal.Draft
-import Theseus.Terminal.Query
+import Theseus.Terminal.Review
 import Theseus.Terminal.Tasks
 
 namespace Theseus.Terminal
@@ -212,7 +212,7 @@ private def newTargetConfig (name : String) (dir : FilePath) : IO (Option Json) 
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
-    (contract : Option Query.Intent) (preview : Bool) : IO Json := do
+    (contract : Option Query.Intent) (preview : Bool) (archive : Option Query.Archive := none) : IO Json := do
   checkTarget name
   let dir := (← IO.currentDir)/"verification"/name
   let before ← newTargetConfig name dir
@@ -220,9 +220,20 @@ def start (rt : Runtime) (name query : String) (path unit : Option String) (inde
   let cfg ← configure before entry name
   let initial : Project := {rt, cfg, target := name, dir, entry}
   let (p, fn) ← initial.translate query
-  let template ← p.prepare fn contract
+  let template ← match archive with
+    | none => p.prepare fn contract
+    | some old => do
+      let author ← Query.prepare ⟨old.query.op, old.query.samples⟩ p.decl fn
+      unless author.spec == old.spec do
+        reject "unsupported" "The new argument roles or private slot budget would change the reviewed spec."
+          [("diff",js (← difference old.spec author.spec)), ("contract",author.report)]
+      pure author
+  let provenance := match archive with
+    | none => obj []
+    | some old => obj [("reviewedLock",js old.digest),("originalTranslation",js old.translation),
+      ("originalSelection",old.selection),("review",js "statement-only")]
   if preview then
-    return p.summary.mergeObj (status "preview" [("spec",js template.spec),("proof",js template.proof),
+    return (p.summary.mergeObj provenance).mergeObj (status "preview" [("spec",js template.spec),("proof",js template.proof),
       ("contract",template.report),("choices",toJson template.review)])
   withConfigLock do
     -- Merge independent registrations made while translating this definition.
@@ -231,7 +242,7 @@ def start (rt : Runtime) (name query : String) (path unit : Option String) (inde
     IO.FS.createDir dir
     let answer ← p.materialize template false
     write configFile {p with cfg}.selectedConfig
-    return answer
+    return answer.mergeObj provenance
 
 def projectFiles (p : Project) : IO (Array FilePath) := do
   let files := (← p.dir.readDir).map (·.path)
@@ -262,10 +273,6 @@ private def withoutNotes (s : String) :=
   String.join <| (s.splitOn "\n").map fun l =>
     String.ofList (((l.splitOn "--").headD "").toList.filter (!·.isWhitespace))
 
-/-- Bind the translator and checkers independently of paths and proof libraries. -/
-def semanticTools (p : Project) : IO String := do
-  sha (toJson (← (← p.rt.checkers).mapM objectHash)).compress
-
 def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
   let path := p.dir/"contract.lock.json"
   let spec ← IO.FS.readFile (p.dir/"Spec.lean")
@@ -283,7 +290,7 @@ def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
   unless str boundary "format" == "theseus.trust/v1" &&
       ["semantic","library"].contains (str boundary "profile") do
     reject "rejected" "Missing statement boundary"
-  let tools ← if str boundary "profile" == "semantic" then p.semanticTools else pure b.tools
+  let tools ← if str boundary "profile" == "semantic" then p.rt.semanticTools else pure b.tools
   let item := obj [("schema",js schema),("selection",selection p.decl),("build",field p.decl "build"),
     ("translation",js p.revision),("spec",js spec),("statement",statement),("tasks",tasks),
     ("boundary",boundary),("elaboratedProgram",js (← objectHash (b.work/"Imported.olean"))),

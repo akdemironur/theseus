@@ -40,6 +40,48 @@ The lock freezes the statement. Only the final command above checks
 the proof independently against the supplied digest. See the
 [trust boundary](Trust.md) for translation and toolchain assumptions.
 
+## Reuse a reviewed query in another project
+
+Suppose a new implementation named `hits` must satisfy the `count-equal`
+requirement above. Take the original `verification/hits` directory, or a
+copy of just `contract.lock.json`, `source.json`, `Imported.lean` and
+`Spec.lean`. Keep its reviewed digest separately. The original checkout
+and compilation database can be offline. Use the same SDK.
+
+In the new project, configure the local compilation database. Set
+`QUERY` to the directory containing those four files and `DIGEST` to the
+original reviewed digest. Select the new definition explicitly.
+
+```sh
+theseus start --target fresh --function hits --tu search.cpp \
+  --from-query "$QUERY" --expect-lock "$DIGEST" --preview --json
+theseus start --target fresh --function hits --tu search.cpp \
+  --from-query "$QUERY" --expect-lock "$DIGEST" --json
+```
+
+Theseus rechecks the original statement in a temporary directory. It
+ignores the old proof, translates the local definition and reconstructs
+the query, including its examples. The generated `Spec.lean` must be
+byte-identical to the original. A different argument order or private
+slot budget can change the theorem. Theseus reports `unsupported` before
+creating the target in that case. Omit `--contract`, `--count-where` and
+`--examples` when reusing a query.
+
+Compare `originalSelection` and `originalTranslation` with the local
+signature, parameters, build entry and `translation`. The response says
+`review: "statement-only"`. A generated target still needs its own
+review, lock and proof. After reviewing the local files, run
+
+```sh
+theseus lock --target fresh --json
+# Set LOCAL_DIGEST to the reviewed lock for the new implementation.
+theseus trust --target fresh --expect-lock "$LOCAL_DIGEST" --json
+```
+
+The new theorem concerns the local translation. It establishes no
+equivalence between builds. For a source edit in the same pinned build,
+use [check-change](#check-a-change-in-ci).
+
 ## Pick the intended result
 
 | Contract | Return value | Input order |

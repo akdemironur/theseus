@@ -44,6 +44,14 @@ own translation unit. Check the model assumptions before replaying the proof.
    with `check-change --proof proposal.lean`. Keep the reviewed lock.
    If the result is `refuted`, inspect the witness before further proof work.
 
+For an independent implementation or a fresh checkout, [reuse a reviewed
+query](QueryContracts.md#reuse-a-reviewed-query-in-another-project).
+The [transfer test](../tests/terminal/transfer_query.py) moves the original
+checkout out of reach and leaves a broken proof in the archive. A
+renamed function in the second project receives the same statement and
+a fresh proof. Swapping the two integer roles or changing the slot
+budget stops generation before any project files are written.
+
 ## Import a Mapnik specialization
 
 The [Mapnik Source Over method](https://github.com/mapnik/mapnik/blob/83956155128ab61b7292eedd0a623e21dd6d5b2f/deps/agg/include/agg_pixfmt_rgba.h#L842-L858)

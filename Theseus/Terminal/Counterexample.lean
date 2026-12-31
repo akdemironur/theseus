@@ -48,52 +48,16 @@ def Options.set (o : Options) (flag value : String) : IO Options := do
     return {o with values := xs}
   | _ => reject "invalid_input" s!"Unexpected option {flag}"
 
-private structure Baseline where
+private structure Baseline extends Query.Archive where
   snap : String
-  spec : String
-  query : Query.Reviewed
-  digest : String
-  source : Json
-  translation : String
 
-/-- Review only the original statement and import. No original proof,
-    cached object or helper module is copied to either temporary project. -/
 private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseline := do
   let snap ← p.snapshot
-  let lock ← read (p.dir/"contract.lock.json")
-  unless (← sha lock.compress) == digest do
-    reject "stale" "Reviewed lock digest does not match"
-  unless str (field lock "boundary") "profile" == "semantic" && (field lock "tasks").isNull do
-    reject "unsupported" "Expected a locked semantic query without proof tasks"
-  unless str lock "tools" == (← p.semanticTools) do
-    reject "stale" "Use the same translator and checkers as the reviewed query"
-  let selection := field lock "selection"
-  unless selection == field (field p.cfg "targets") p.target &&
-      field (field lock "build") "entry" == p.entry do
+  let old ← Query.review p.rt p.dir digest timeout
+  unless old.selection == field (field p.cfg "targets") p.target &&
+      field (field old.source "build") "entry" == p.entry do
     reject "stale" "The selected declaration or build entry differs from the reviewed one"
-  let spec := str lock "spec"
-  -- Recompiling arbitrary predicates that mention App.program could
-  -- change the promised behavior when the implementation changes.
-  let some query := Query.reviewed? spec
-    | reject "unsupported" "Expected an unmodified generated query spec"
-  let code ← IO.FS.readFile (p.dir/"Imported.lean")
-  let source ← read (p.dir/"source.json")
-  let translation := str lock "translation"
-  let receipt ← sha (without source ["translation"]).compress
-  unless (← IO.FS.readFile (p.dir/"Spec.lean")) == spec && (← sha code) == translation &&
-      str source "translation" == translation && code.startsWith ("-- Theseus source " ++ receipt ++ "\n") &&
-      field lock "build" == field source "build" do
-    reject "stale" "Restore the reviewed spec, import and receipt before checking a new body"
-  IO.FS.withTempDir fun dir => do
-    save (dir/"Imported.lean") code
-    save (dir/"Spec.lean") spec
-    write (dir/"contract.lock.json") lock
-    let b : Build := {rt := p.rt, dir, work := dir, tools := "", cache := none, timeout}
-    let review ← b.trust #["--review",dir.toString,digest]
-    unless str review "review" == "statement-only" && field review "statement" == field lock "boundary" &&
-        str review "lock" == digest && str review "translation" == translation do
-      reject "rejected" "Could not replay the original statement"
-  return {snap, spec, query, digest, source, translation}
+  return {toArchive := old, snap}
 
 private def changes (before after : Json) : Array Json := Id.run do
   let mut prior : Std.HashMap (String × String) Json := {}
