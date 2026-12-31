@@ -42,8 +42,12 @@ For unordered partitions, `[0,1]` with pivot `2` allows a zero in either
 slot. The incorrect output `[0,0]` passes both individual checks. The
 `finite_counts` theorem proves it suffices to also compare counts for
 each distinct **input** value. An extraneous value already fails a cell
-check. A collection of reads from separate runs cannot establish the
-multiplicity of a value in a single execution.
+check. Discovery now inspects a single returned buffer. On a mismatch,
+[the caller](../Theseus/Framework/CountContinuation.lean) counts one
+value across the whole slice after a fresh call. The
+[proof](../Theseus/Framework/CountObservation.lean) ties every load to
+that same execution. The [end-to-end test](../tests/terminal/refute_multiplicity.py)
+checks a native example and replays its negative claim independently.
 
 ## Review changes before retrying a proof
 

@@ -117,16 +117,23 @@ its examples and translates the live source. It ignores the working proof.
   lengths zero through `--max-length` (default 4, maximum 8) up to 10,000
   inputs. The `pairs` count includes each void input once. `sort-012`
   skips arrays with any other values and reports their count in `excluded`.
-  Each return or cell observation has its own `--fuel` (default 512, range
-  1 to 1024). No normal observation, no mismatch or a failed proof yields
+  Search runs the model once per input and inspects the returned memory.
+  Each proposed observation must fit within `--fuel` including the call
+  (default 512, range 1 to 1024). A count needs another `5 * length + 3`
+  steps after the call. No normal observation, no mismatch or a failed proof yields
   `inconclusive` (exit 2). Inspect `reason` and any `failure`.
 - `counterexample` (exit 0) requires a new library lock and independent
   `leanchecker` replay. The bundle's `Claim` includes the negation of
   `Requested`, the expected observation and the execution witness.
-  `witness.kind` is `boundary` for a wrong integer return, or `cell` for
-  a wrong value at a zero-based `index`. For a cell, `expected` lists
-  all permitted values. A void call has no `key` and always reports a
-  cell. A single cell cannot expose every multiset error in a partition.
+  Each `witness` includes the input `xs` and the observed integer
+  `observed`. A void call omits `key` and always reports a cell.
+
+  | `kind` | What was observed | `expected` |
+  | --- | --- | --- |
+  | `boundary` | Integer return | Required boundary |
+  | `cell` | Cell at zero-based `index` | List of all permitted values |
+  | `multiplicity` | Occurrences of input `value` in a partition after one call | Occurrences in the input |
+
 - Save `regression_cpp` to test that observation in the caller's own
   test harness. `roles` preserves argument order. `operatorChanges` lists
   matched source edits and may be empty. These fields are diagnostic aids.

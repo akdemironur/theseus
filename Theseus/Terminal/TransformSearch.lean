@@ -65,9 +65,8 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
       let (negative,proof) := w.sources kind spec digest fuel
       let certificate ← certify live negative proof dir timeout
       let row := w.json kind
-      let label := if let some j := w.index then s!"cell {j}" else "return"
       let key := if kind.isKeyed then s!" with key {w.key}" else ""
-      let msg := s!"On {w.xs}{key}, the model produced {w.observed} at {label}. Expected {field row "expected"}."
+      let msg := s!"On {w.xs}{key}, the model gave {w.observed} for {w.label}. Expected {field row "expected"}."
       pure (certificate.mergeObj (status "counterexample" [("witness",row),
         ("regression_cpp",js (w.regression kind roles)), ("message",js msg)]))
   catch e => unconfirmed e

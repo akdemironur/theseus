@@ -48,8 +48,10 @@ boundary.
 
 For any of the eight transformations, before refreshing a changed import run
 `theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
-On `counterexample`, inspect the return or cell in `witness` and save
-`regression_cpp`. Replay with `verify --target NAME --bundle NEW_DIR --expect-lock REFUTATION_DIGEST`
+On `counterexample`, inspect `witness.kind` and save `regression_cpp`. A
+`multiplicity` witness counts `value` in the partition after one call.
+`cell` lists every permitted value at `index`. `boundary` checks the return.
+Replay with `verify --target NAME --bundle NEW_DIR --expect-lock REFUTATION_DIGEST`
 using `refutationLock`. This verifies a negative library claim. An
 `inconclusive` search cannot establish correctness.
 

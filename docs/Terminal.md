@@ -41,7 +41,7 @@ in one pass. The default `theseus spec --json` still offers
 | `theseus generate` | Emit `Imported.lean` (the C++ model), plus starter `Spec.lean` and `Proof.lean` files. |
 | `theseus lock` | Hash and pin the reviewed C++ source and `Spec.lean` so later drift is detected. |
 | `theseus check-change --expect-lock DIGEST` | Prove a reviewed query against a fresh translation or try to refute it. [Run in CTest](QueryContracts.md#run-from-ctest). |
-| `theseus refute-transform --expect-lock DIGEST` | [Check a return or cell](#refute-a-changed-transformation) against a locked in-place contract. |
+| `theseus refute-transform --expect-lock DIGEST` | [Check a return, cell or element count](#refute-a-changed-transformation) against a locked in-place contract. |
 | `theseus counterexample --expect-lock DIGEST` | [Find a failing call](QueryContracts.md#find-a-counterexample-after-a-source-edit) and replay the proof of disagreement. |
 | `theseus session` | Open an interactive JSON-line session to test Lean tactics and probe concrete inputs. |
 | `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
@@ -175,9 +175,16 @@ fixture before running it on native code.
 
 Try a second edit from the original source by changing `!= code` to
 `== code` and choosing another output directory. This time the return
-itself is wrong. For a partition the checker accepts any value belonging
-on the observed side. It can miss errors that require counting duplicates
-across several cells. An `inconclusive` search leaves correctness open.
+itself is wrong. An `inconclusive` search leaves correctness open.
+
+A partition may reorder elements on either side. Consider `split_below`
+with pivot `0` and input `[1,0]`. A broken loop returns the correct split
+of zero but overwrites the second value, leaving `[1,1]`. Each position
+can legally hold `1`. The [regression test](../tests/terminal/refute_multiplicity.py)
+shows how to catch the lost zero by counting occurrences after a single call.
+Its witness is `{"kind":"multiplicity","xs":[1,0],"key":0,"value":1,"observed":2,"expected":1}`.
+The generated C++ predicate accepts every ordering with the required count.
+
 The same command works for `reverse` and `sort-012`. For instance, lock
 `colors` before changing `values[scan] < 2` to `values[scan] <= 2`.
 Then run `theseus refute-transform --target colors --expect-lock DIGEST --json`

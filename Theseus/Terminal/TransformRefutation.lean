@@ -37,27 +37,30 @@ def reviewed (source : String) (decl : Json) (fn : Func) : IO (Transform × List
       return (kind, ← IO.ofExcept (template.report.getObjValAs? (List String) "roles"))
   reject "unsupported" invalid
 
+inductive Prediction where
+  | boundary (n : Nat)
+  | cell (j : Nat) (values : List Int)
+  | multiplicity (needle : Int) (n : Nat)
+
 structure Witness where
   xs : List Int
   key : Int
   observed : Int
-  index : Option Nat
+  prediction : Prediction
 
-private def Witness.prediction (w : Witness) (kind : Transform) : Nat ⊕ List Int :=
-  let obs := match kind with
-    | .keyed op => Mutable.Observations.keyed w.xs (selects op w.key) (compacts op)
-    | .reverse => Mutable.Observations.unkeyed w.xs false
-    | .sort012 => Mutable.Observations.unkeyed w.xs true
-  match w.index with
-  | none => .inl (obs.boundary.getD 0)
-  | some j => .inr (obs.values j)
+def Witness.label (w : Witness) : String :=
+  match w.prediction with
+  | .boundary _ => "return value"
+  | .cell j _ => s!"cell {j}"
+  | .multiplicity x _ => s!"count of {x}"
 
 def Witness.json (w : Witness) (kind : Transform) : Json :=
   let key := if kind.isKeyed then [("key",toJson w.key)] else []
   let row := [("xs",toJson w.xs), ("observed",toJson w.observed)] ++ key
-  match w.prediction kind with
-  | .inl n => obj (row ++ [("kind",js "boundary"),("expected",toJson n)])
-  | .inr ns => obj (row ++ [("kind",js "cell"),("expected",toJson ns),("index",toJson w.index)])
+  match w.prediction with
+  | .boundary n => obj (row ++ [("kind",js "boundary"),("expected",toJson n)])
+  | .cell j ns => obj (row ++ [("kind",js "cell"),("expected",toJson ns),("index",toJson j)])
+  | .multiplicity x n => obj (row ++ [("kind",js "multiplicity"),("expected",toJson n),("value",toJson x)])
 
 /-- A single regression predicate for the caller's test runner. Only the
     witnessed projection is asserted. In particular a cell check must
@@ -68,25 +71,48 @@ def Witness.regression (w : Witness) (kind : Transform) (roles : List String) : 
     if role == "data" then "xs" else if role == "length" then toString w.xs.length else toString w.key
   let data := if w.xs.isEmpty then "0" else String.intercalate ", " (w.xs.map toString)
   let call := s!"transform({String.intercalate ", " args})"
-  let check := match w.prediction kind with
-    | .inl n => s!"return {call} == {n};"
-    | .inr values =>
-      let cases := values.map fun x => s!"xs[{w.index.getD 0}] == {x}"
+  let check := match w.prediction with
+    | .boundary n => s!"return {call} == {n};"
+    | .cell j values =>
+      let cases := values.map fun x => s!"xs[{j}] == {x}"
       s!"{call};\n    return {String.intercalate " || " cases};"
+    | .multiplicity x n =>
+      s!"{call};\n    int count = 0;\n    for (int item : xs) if (item == {x}) ++count;\n    return count == {n};"
   let result := if kind.isKeyed then "int" else "void"
   "inline bool theseus_regression(" ++ result ++ " (*transform)(" ++ String.intercalate ", " types ++ ")) {\n" ++
     "    int xs[] = {" ++ data ++ "};\n    " ++ check ++ "\n}\n"
 
+/-- Recompute the expected observation from the reviewed requirement.
+    Only accept a canonical disagreement on an input in the search domain. -/
 def Witness.read? (row : Json) (kind : Transform) (limit : Nat) (values : List Int) :
     Option Witness := do
   let xs ← (row.getObjValAs? (List Int) "xs").toOption
   let k ← if kind.isKeyed then (row.getObjValAs? Int "key").toOption else some 0
   let z ← (row.getObjValAs? Int "observed").toOption
-  let index := (row.getObjValAs? Nat "index").toOption
-  guard (xs.length ≤ limit && xs.all values.contains && !index.any (· ≥ xs.length))
-  guard (if kind.isKeyed then values.contains k else index.isSome)
+  guard (xs.length ≤ limit && xs.all values.contains && (!kind.isKeyed || values.contains k))
   guard (kind != .sort012 || xs.all (fun x => 0 ≤ x && x ≤ 2))
-  let w : Witness := ⟨xs,k,z,index⟩
+  let obs := match kind with
+    | .keyed op => Mutable.Observations.keyed xs (selects op k) (compacts op)
+    | .reverse => Mutable.Observations.unkeyed xs false
+    | .sort012 => Mutable.Observations.unkeyed xs true
+  let prediction : Prediction ← match str row "kind" with
+    | "boundary" => do
+      let n : Nat ← obs.boundary
+      guard (z != (n : Int))
+      pure (.boundary n)
+    | "cell" => do
+      let j ← (row.getObjValAs? Nat "index").toOption
+      guard (j < xs.length && !(obs.values j).contains z)
+      pure (.cell j (obs.values j))
+    | "multiplicity" => do
+      let .keyed op := kind | none
+      guard (!compacts op)
+      let x ← (row.getObjValAs? Int "value").toOption
+      let n := xs.count x
+      guard (xs.contains x && 0 ≤ z && z ≤ xs.length && z != (n : Int))
+      pure (.multiplicity x n)
+    | _ => none
+  let w : Witness := ⟨xs,k,z,prediction⟩
   guard (w.json kind == row)
   return w
 
@@ -96,11 +122,12 @@ private def Witness.keyedProof (w : Witness) (op : Query.CountWhere.Op) : String
   let norm := "by simpa only [Each, decide_eq_true_eq, decide_eq_false_iff_not, Int.not_lt, Int.not_le] using parts"
   if compacts op then
     beginProof ++ "kept, tail⟩ len\n  have count := compact_boundary len bound kept\n" ++
-      if w.index.isNone then "  rw [count] at eq\n  exact eq"
+      if let .boundary _ := w.prediction then "  rw [count] at eq\n  exact eq"
       else "  have out := compact_output len bound kept tail\n  rw [count] at out\n  rw [out]\n  decide"
   else
     beginProof ++ "perm, parts⟩ len\n" ++
-      if let some j := w.index then
+      if let .multiplicity _ _ := w.prediction then "  rw [perm.count_eq]\n  decide"
+      else if let .cell j _ := w.prediction then
         s!"  have ok := split_cell (p := {p}) (j := {j}) bound perm ({norm}) (by decide)
   have mem := List.mem_eraseDups.mpr ok
   exact mem"
@@ -115,22 +142,26 @@ def Witness.sources (w : Witness) (kind : Transform) (source digest : String)
     (fuel : Nat) : String × String :=
   let xs := (toJson w.xs).compress
   let input := s!"{xs} ({w.key})"
-  let observation := match w.prediction kind with
-    | .inl n => s!"v = .num {n}"
-    | .inr ns => s!"cell ys {w.index.getD 0} ∈ {(toJson ns).compress}"
-  let (atCell, result, extra, contradict, path) := match w.index with
-    | none => ("", s!"({w.observed})", "", "intro ys ok len
+  let observation := match w.prediction with
+    | .boundary n => s!"v = .num {n}"
+    | .cell j ns => s!"cell ys {j} ∈ {(toJson ns).compress}"
+    | .multiplicity x n => s!"(ys.count ({x}) : Int) = {n}"
+  let (suffix, result, extra, contradict, path) := match w.prediction with
+    | .boundary _ => ("", s!"({w.observed})", "", "intro ys ok len
     exact absurd (Value.num.inj (prediction ys _ ok len)) (by decide)", ".2.2.2.2")
-    | some j => ("At", s!"{j} ({w.observed})", " ?_", "intro ys v _ ok len seen
+    | .cell j _ => ("At", s!"{j} ({w.observed})", " ?_", "intro ys v _ ok len seen
     have mem := prediction ys v ok len
     rw [seen] at mem
     exact absurd mem (by decide)", ".2.2.2.2.2")
+    | .multiplicity x _ => ("Count", s!"({x}) ({w.observed})", " ?_", "intro ys v ok len seen
+    rw [prediction ys v ok len] at seen
+    exact absurd seen (by decide)", ".2.2.2.2.2")
   let update := if kind == .reverse then "List.reverse" else "arranged"
   let pre := if kind.isKeyed then "allowed" else "(fun xs _ => allowed xs)"
   let post := if kind.isKeyed then "" else s!"
 def objective : Mutable.Post := fun xs _ ys v => v = .unit ∧ ys = {update} xs
 "
-  let spec := "import Theseus.Framework.DiscoverConcrete\n" ++
+  let spec := "import Theseus.Framework.CountObservation\n" ++
     source.replace "def Claim (p : Program)" "def Requested (p : Program)" ++ s!"
 -- Reviewed transform lock {digest}
 namespace App
@@ -142,7 +173,7 @@ def Prediction : Prop :=
   ∀ ys v, objective {input} ys v → ys.length = ({xs} : List Int).length → {observation}
 
 def Evidence : Prop :=
-  Concrete.Disproves{atCell} selected {pre} allCells objective {input} {result}
+  Concrete.Disproves{suffix} selected {pre} allCells objective {input} {result}
 
 def Claim (p : Program) : Prop :=
   ¬ Requested p ∧ Prediction ∧ Evidence
@@ -150,7 +181,7 @@ def Claim (p : Program) : Prop :=
 end App
 "
   let plan := "((Flow.discover selected.fn).toOption.getD default)"
-  let cellBound := if w.index.isSome then "  · decide\n" else ""
+  let additional := if extra.isEmpty then "" else "  · decide\n"
   let predict := match kind with
     | .keyed op => w.keyedProof op
     | .reverse => "  rintro ys v ⟨_, rfl⟩ _\n  decide"
@@ -175,7 +206,7 @@ theorem prediction : Prediction := by
 {predict}
 
 theorem evidence : Evidence := by
-  refine Concrete.checked{atCell} {fuel} {plan} rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_{extra}
+  refine Concrete.checked{suffix} {fuel} {plan} rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_{extra}
   repeat' first
     | apply List.Forall₂.nil
     | apply List.Forall₂.cons
@@ -186,7 +217,7 @@ theorem evidence : Evidence := by
   · decide
   · decide
   · decide
-{cellBound}  · decide +kernel
+{additional}  · decide +kernel
   · {contradict}
 
 theorem result : Claim program := by
