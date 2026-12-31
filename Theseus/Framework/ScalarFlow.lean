@@ -70,6 +70,10 @@ private def update (c : Context) (s : Store) (e : Expr) : Except String Store :=
 /-- A body test may combine read-only comparisons. Keep the tree intact
     so that each short-circuit branch is executed in the source order. -/
 private def condition (c : Context) (s : Store) : Expr → Except String Val
+  | .unary i "!" false inner => do
+    shape i .bool .prvalue
+    -- The right slot is unused for logical negation.
+    return .op "!" (← condition c s inner) (.lit 0)
   | e@(.binary i op left right) => do
     if op == "&&" || op == "||" then
       shape i .bool .prvalue
@@ -94,9 +98,9 @@ private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []
     store := store ++ [(d.id,value)]
   return store
 
-/-- Infer roles from the signature and initial upper bound. A second
-    comparison after `&&` is checked separately from the bounds. -/
-def inferWithControl (f : Theseus.Func) : Except String (Plan × Bool × Bool) := do
+/-- Preserve the right side of the loop guard for a separate proof
+    that it continues exactly on misses, under an in-bounds hypothesis. -/
+def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Val × Bool) := do
   let params := f.params.map Param.id
   unless f.result == .int && params.length == 3 && params.eraseDups == params &&
       f.params.all (fun d => !d.id.isEmpty && !d.isRef) do
@@ -121,9 +125,8 @@ def inferWithControl (f : Theseus.Func) : Except String (Plan × Bool × Bool) :
   let (bound, scan) ← match guard with
     | .binary i "&&" left right => do
       shape i .bool .prvalue
-      discard (test c locals none right)
-      pure (left, true)
-    | _ => pure (guard, false)
+      pure (left, some (← condition c locals right))
+    | _ => pure (guard, none)
   let (lo, hi) ← match ← test c locals none bound with
     | .op "<" (.var a) (.var b) => pure (a,b)
     | .op ">" (.var a) (.var b) => pure (b,a)
@@ -134,6 +137,10 @@ def inferWithControl (f : Theseus.Func) : Except String (Plan × Bool × Bool) :
   let write := fun (p : Path) e => do return {p with values := ← update c p.values e}
   let paths ← step write (fork c) 128 iteration ⟨[],values,[]⟩
   return (⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩, scan, isFor)
+
+def inferWithControl (f : Theseus.Func) : Except String (Plan × Bool × Bool) := do
+  let (plan, miss, isFor) ← inferWithCondition f
+  return (plan, miss.isSome, isFor)
 
 def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
   let (plan, scan, _) ← inferWithControl f

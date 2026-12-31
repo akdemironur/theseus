@@ -26,9 +26,9 @@ private def readPlan (e : Lean.Expr) : MetaM Plan := do
     ← evalStringExpr a[6]!, ← evalStringExpr a[7]!, ← evalListExpr readPath a[8]!,
     ← evalNatExpr a[9]!⟩
 
-private def analyze (d : Ident) : CommandElabM (Plan × Bool × Bool) := do
-  analyzePlanTerm "scalar" "scalar" (← `(inferWithControl (Definition.fn $d)))
-    (pair readPlan (pair evalBoolExpr evalBoolExpr))
+private def analyze (d : Ident) : CommandElabM (Plan × Option Val × Bool) := do
+  analyzePlanTerm "scalar" "scalar" (← `(inferWithCondition (Definition.fn $d)))
+    (pair readPlan (pair (evalOptionExpr readVal) evalBoolExpr))
 
 macro "cpp_scalar_for " ann:term:arg start:term:arg : tactic =>
   `(tactic| (
@@ -37,6 +37,7 @@ macro "cpp_scalar_for " ann:term:arg start:term:arg : tactic =>
 
 macro "scalar_sweep" : tactic =>
   `(tactic| repeat' first
+    | apply Reads.negate
     | apply Reads.both
     | apply Reads.either
     | apply halfDiff
@@ -72,7 +73,7 @@ private structure Candidate where
   flow : Plan
   coordinates : List String
   fold : Bool
-  scan : Bool
+  miss : Option Val
   isFor : Bool
   streak : Option String
   deriving Inhabited
@@ -116,16 +117,16 @@ private def streak? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.any fun q => q.values.lookup id == next && q.values.lookup p.result == next)
   return id
 
-private def propose (input : Plan × Bool × Bool) : Except String Candidate := do
-  let (p, scan, isFor) := input
+private def propose (input : Plan × Option Val × Bool) : Except String Candidate := do
+  let (p, miss, isFor) := input
   let ids := p.locals.map Prod.fst
   unless ids.contains p.lo && ids.contains p.result do
     throw "need local induction variable and returned local"
-  if scan && p.result != p.lo then throw "a short-circuit scan must return the lower bound"
+  if miss.isSome && p.result != p.lo then throw "a short-circuit scan must return the lower bound"
   let fold := p.result != p.lo && p.result != p.hi
   let fields := if fold then ids.erase p.result else ids
   let streak := if fold then streak? p fields else none
-  return ⟨p, fields.filter (fun id => some id != streak), fold, scan, isFor, streak⟩
+  return ⟨p, fields.filter (fun id => some id != streak), fold, miss, isFor, streak⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -180,7 +181,7 @@ private def annotation (c : Candidate) : Except String String := do
     "  valid w := " ++ valid,
     "  slots _ := " ++ toString p.slots,
     "  locals w := [" ++ String.intercalate ", " slots ++ "]",
-    "  rank w := " ++ (if c.scan then "objective xs key" else r) ++ " - " ++ l]
+    "  rank w := " ++ (if c.miss.isSome then "objective xs key" else r) ++ " - " ++ l]
 
 private def accesses : Val → List Val
   | .op "[]" _ i => [i]
@@ -197,6 +198,7 @@ private def value (c : Candidate) : Val → Except String String
   | x => return "(↑" ++ (← number c "c.xs" x) ++ " : Int)"
 
 private def conditionText (c : Candidate) : Val → Except String String
+  | .op "!" a _ => return "(¬ " ++ (← conditionText c a) ++ ")"
   | .op "&&" a b => return "(" ++ (← conditionText c a) ++ " ∧ " ++ (← conditionText c b) ++ ")"
   | .op "||" a b => return "(" ++ (← conditionText c a) ++ " ∨ " ++ (← conditionText c b) ++ ")"
   | test => predicate (value c) test
@@ -340,6 +342,7 @@ private def propagate (c : Candidate) : Except String (List String) := do
 private def proof (c : Candidate) : Except String String := do
   let p := c.flow
   let start ← values c p.locals
+  let miss ← c.miss.mapM (conditionText c)
   let mut exit := ["intro w valid done"]
   if c.twoEnds then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = " ++ (← coord c p.hi) ++ " := by omega",
@@ -367,10 +370,12 @@ private def proof (c : Candidate) : Except String String := do
     (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
     "· intro w valid"] ++
-    (if c.scan then ["  unfold objective at valid ⊢", "  apply Reads.scan",
+    (if let some cond := miss then ["  unfold objective at valid ⊢", "  apply Reads.scan",
       "  · omega", "  · scalar_sweep", "  · intro inside", "    have hit := List.getElem?_eq_getElem inside",
       "    simp only [decide_eq_false_iff_not]",
-      "    first | (solve | scalar_sweep) | fail \"short-circuit test must read the current index and continue on a miss\""]
+      "    apply Reads.rephrase (P := " ++ cond ++ ")",
+      "    · scalar_arith \"short-circuit test must continue exactly on a miss\"",
+      "    · first | (solve | scalar_sweep) | fail \"short-circuit test must read the current index\""]
       else ["  scalar_sweep"]) ++
     ["·"] ++ indent (← propagate c) ++ ["·"] ++ indent exit
   return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",

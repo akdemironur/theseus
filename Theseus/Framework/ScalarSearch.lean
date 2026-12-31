@@ -46,6 +46,22 @@ theorem Reads.scan {p : Program} {c : View} {ρ : Env} {i : Info} {l r : Expr}
 variable {p : Program} {c : View} {ρ : Env} {i : Info} {l r : Expr}
   {P Q : Prop} [Decidable P] [Decidable Q]
 
+/-- Transport a read along an independently established equivalence.
+    The source expression and its execution remain unchanged. -/
+theorem Reads.rephrase (same : P ↔ Q)
+    (read : Reads p c ρ l (boolean (decide P))) :
+    Reads p c ρ l (boolean (decide Q)) := by
+  rw [← decide_eq_decide.mpr same]
+  exact read
+
+theorem Reads.negate (test : Reads p c ρ l (boolean (decide P))) :
+    Reads p c ρ (.unary i "!" false l) (boolean (decide (¬ P))) := by
+  rintro _ cur _ frame ⟨rfl, _⟩ k vs
+  refine To.step (u := .live (.eval l :: .unary i "!" false :: k) vs cur) rfl rfl ?_
+  refine (test.eval frame _ _).trans ?_
+  rw [decide_not]
+  cases decide P <;> exact Segment.one rfl rfl
+
 theorem Reads.both (left : Reads p c ρ l (boolean (decide P)))
     (right : Reads p c ρ r (boolean (decide Q))) :
     Reads p c ρ (.binary i "&&" l r) (boolean (decide (P ∧ Q))) := by

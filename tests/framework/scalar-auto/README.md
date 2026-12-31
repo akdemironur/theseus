@@ -102,9 +102,12 @@ This procedure currently targets one pointer to integers and two by-value
 integer parameters in any order, integer locals, one `while` or `for` loop
 and a final return of a local. The guard compares two bounds strictly. A linear
 scan can follow that comparison with `&&` and a test of the current
-element. In the body, `&&` and `||` can combine comparisons when
-both operands can be proved safe at the current index. The machine
-executes the right operand only on its short-circuit path.
+element. Both this test and branch conditions can use `!`, `&&` and
+`||` on comparisons whose reads are safe at the current index. The machine
+executes each right operand only on its short-circuit path. For first-hit
+search, the planner retains the source test and proves it equivalent to a
+miss under the index bound. See the [range search regression](../../terminal/range_search.py)
+for two different guards and an incorrect endpoint.
 The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
 partition laws are deliberately limited. The syntax analysis uses fuel

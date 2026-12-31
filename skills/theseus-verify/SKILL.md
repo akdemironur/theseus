@@ -35,6 +35,9 @@ such as `--count-where '[[">=",0],["<=","key"]]'` counts an inclusive range.
 For unsorted data, pass the same comparisons with `--find-where` for
 the first matching index or `--since-last-where` for the number of
 trailing misses. Both return the length when no element matches.
+For a guard like `i < n && (p[i] < key || p[i] > 5)`, describe the hit
+with `--find-where '[[">=","key"],["<=",5]]'`. Include an endpoint
+such as `[5]` with key 4 and expected index 0 in the examples.
 `--last-end-where` returns one past the last hit or zero on a miss.
 For a maximum uninterrupted streak use `--longest-run-where`. Check
 two hits separated by a miss. The longest run is 1 and the count is 2.

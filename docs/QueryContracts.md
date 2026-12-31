@@ -651,6 +651,35 @@ that the short-circuit guard reads only valid elements, or that the
 accumulator describes every consumed prefix. None of these queries
 requires sorted data.
 
+### Find the first reading in a band
+
+Use the *hit* predicate in the contract even when the loop spells out
+when to skip a reading. The following search returns the first index
+in the inclusive range from `key` to 5. If `key > 5`, every reading is
+skipped and the result is `n`.
+
+```cpp
+int first_in_band(const int *p, int n, int key) {
+    int i = 0;
+    while (i < n && (p[i] < key || p[i] > 5)) ++i;
+    return i;
+}
+```
+
+```sh
+theseus start --target band --function first_in_band --find-where '[["<=",5],[">=","key"]]'
+theseus check --target band
+```
+
+The same contract works with
+`for (; i < n && !(p[i] >= key && p[i] <= 5); ++i) {}`.
+Keep the bounds check first. Lean checks the source evaluation order and
+proves that the remaining guard is true exactly when the current reading
+misses the band. Changing `> 5` to `>= 5` skips a hit on `[5]` with key
+4. The returned index would be 1 instead of 0.
+The repository test `tests/terminal/range_search.py` replays both the
+proof and the refutation.
+
 Review the generated statement before [locking and replaying](#start-with-an-existing-project).
 The default eight-way interview stays separate. Pass one explicit
 predicate flag to `start` or `generate`, including when using examples.
