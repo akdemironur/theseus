@@ -32,7 +32,7 @@ private def observation (before after : Operation) (xs : List Int) (key : Int) :
 private inductive ReturnClass where
   | scan (mode : Scan)
   | extremum (kind : Extremum)
-  | seededSum
+  | arithmetic (kind : QueryBridge.Arithmetic)
   deriving BEq
 
 /-- Named queries reduce to counts on their own domain. For another
@@ -41,14 +41,15 @@ private def comparisonClass : Operation → ReturnClass
   | .named _ => .scan .count
   | .filtered mode _ => .scan mode
   | .extremum kind => .extremum kind
-  | .seededSum => .seededSum
+  | .arithmetic kind => .arithmetic kind
 
 /-- An inversion separates sorted and unsorted domains. A key just
     outside the int32 range separates bounded and unbounded modeled
-    arguments. Adding one to the maximum seed separates seeded sums
-    from extrema. These are specification probes, never C++ calls. -/
+    arguments. The final two probes overflow only the sum and only
+    the product respectively. These are specification probes, never C++ calls. -/
 private def domainChanges (before after : Operation) : String × Json × Json := Id.run do
-  let probes : List (List Int × Int) := [([1,0],0), ([],2147483648), ([1],2147483647)]
+  let probes : List (List Int × Int) :=
+    [([1,0],0), ([],2147483648), ([1],2147483647), ([2],1073741824)]
   let lost := probes.find? fun (xs,k) => (before.answer xs k).isSome && (after.answer xs k).isNone
   let gained := probes.find? fun (xs,k) => (before.answer xs k).isNone && (after.answer xs k).isSome
   let report := fun (p : List Int × Int) => observation before after p.1 p.2

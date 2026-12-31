@@ -30,6 +30,36 @@ theorem Run.addAssign {i h : Info} {id : String} {d : Binding} {x y : Int} {e : 
   Run.prepend (fun _ f => f.modify hit ty old fun loc slot =>
     Exec.discard (eval_increase result (rhs.eval f) loc (ty ▸ slot) room)) rest
 
+theorem mulFits {x y : Int} (h : Fits (x*y)) :
+    integerOp .int "*" x y = .ok (.num (x*y)) := arithmetic_int h
+
+/-- Checked multiplication into a local. First compute the operand,
+    then load, multiply and write the designated slot. -/
+private theorem evalMulAssign {m : Memory} {a : Addr} {b : Block} {i : Info}
+    {l r : Expr} {x y : Int} (ty : i.ty = .int)
+    (rhs : Eval p r m (.num y) m) (lhs : Eval p l m (.loc a) m)
+    (slot : Slot m a b 0 .int .live (.num x)) (fits : Fits (x*y)) :
+    Eval p (.binary i "*=" l r) m (.loc a) (put m a b (.num (x*y))) := by
+  intro k vs
+  refine To.step (u := .live (.eval r :: .eval l :: .binary i "*=" true :: k) vs m) rfl rfl ?_
+  refine (rhs _ _).trans ((lhs _ _).trans (Segment.one ?_ rfl))
+  change [applyBinary i "*=" true k (.loc a :: .num y :: vs) m] = _
+  have ok : binaryOp m i.ty "*=" (.loc a) (.num y) = .ok (put m a b (.num (x*y)),.loc a) := by
+    rw [ty]
+    simp [binaryOp, show isAssign "*=" = true by rfl, slot.modifiable, slot.load (by simp),
+      show ("*=".dropEnd 1).copy = "*" by decide +kernel, binaryValue, mulFits fits,
+      slot.write, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  simp [applyBinary, operands, ok]
+
+theorem Run.mulAssign {i h : Info} {id : String} {d : Binding} {x y : Int} {e : Expr}
+    (hit : resolve ρ id = some d)
+    (ty : d.ty = .int) (old : d.val = some (.num x)) (result : i.ty = .int)
+    (rhs : Reads p c ρ e (.num y)) (room : Fits (x*y))
+    (rest : Run p c (assign ρ d.pos (.num (x*y))) n ss Q) :
+    Run p c ρ n (.eval (.binary i "*=" (.var h id) e) :: ss) Q :=
+  Run.prepend (fun _ f => f.modify hit ty old fun loc slot =>
+    Exec.discard (evalMulAssign result (rhs.eval f) loc (ty ▸ slot) room)) rest
+
 /-- The body finishes in its own scope. The machine then executes the
     increment before the next test. The rank must decrease across the
     two executions together, including on every branch of the body. -/

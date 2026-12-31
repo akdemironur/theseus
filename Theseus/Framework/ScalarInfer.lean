@@ -44,7 +44,8 @@ macro "scalar_sweep" : tactic =>
     | apply (greater (t := .bool))
     | apply (atMost (t := .bool))
     | apply (atLeast (t := .bool))
-    | ((first | apply Run.postIncrease | apply Run.addAssign)
+    | apply mulFits
+    | ((first | apply Run.postIncrease | apply Run.addAssign | apply Run.mulAssign)
        case hit => cpp_range_hit
        case ty => rfl
        case old => rfl
@@ -276,7 +277,7 @@ private def propagate (c : Candidate) : Except String (List String) := do
     lines := lines ++ [
       "have inputAt := List.getElem?_eq_getElem inRange",
       "try",
-      "  have nextFits := foldPrefixFits c.xs (· + ·) key domain.2.2 (Nat.succ_le_of_lt inRange)",
+      "  have nextFits := foldPrefixFits c.xs _ key domain.2.2 (Nat.succ_le_of_lt inRange)",
       "  rw [foldStep _ _ _ inRange] at nextFits"]
   else if c.fold then
     lines := lines ++ [

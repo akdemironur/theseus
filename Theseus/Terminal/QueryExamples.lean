@@ -48,7 +48,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .extremum kind =>
     guard ((key :: xs).all fun x => -2147483648 ≤ x && x ≤ 2147483647)
     return kind.value xs key
-  | .seededSum => QueryBridge.seededSum? xs key
+  | .arithmetic kind => kind.answer? xs key
 
 private def probes : Nat → List (List Int)
   | 0 => [[]]
@@ -89,8 +89,8 @@ private def matching {α : Type} (name : α → String) (answer : α → List In
 private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) :=
   matching Kind.name (fun k xs key => (predict xs key k).map Int.ofNat) options samples
 
-/-- All three folds return the seed on an empty list. A single negative
-    element with a positive seed separates all three on their shared domain. -/
+/-- All four folds return the seed on an empty list. With seed 3 and
+    element -2, the minimum, maximum, sum and product are -2, 3, 1 and -6. -/
 def inferFold (file : Option String) : IO Json := do
   let samples ← readSamples file true
   let options ← matching Operation.name Operation.answer folds samples
@@ -101,8 +101,8 @@ def inferFold (file : Option String) : IO Json := do
     return base.mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
       ("domain",js chosen.domain), ("objective",js chosen.objective),
       ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
-  let xs : List Int := [-1]
-  let key : Int := 1
+  let xs : List Int := [-2]
+  let key : Int := 3
   let answers := options.map fun op => obj [
     ("expected",toJson (op.answer xs key)), ("contracts",toJson [op.name])]
   let q := obj [("xs",toJson xs), ("key",toJson key), ("answers",toJson answers),
@@ -230,7 +230,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
       ("next",js "Review the domain, objective and examples before using start --preview.")]
     match chosen with
     | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
-    | .extremum _ | .seededSum =>
+    | .extremum _ | .arithmetic _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         obj [("xs",toJson xs),("key",toJson k),("expected",toJson (chosen.answer xs k))]
       return base.setObjVal! "suggestedExamples" (toJson rows)

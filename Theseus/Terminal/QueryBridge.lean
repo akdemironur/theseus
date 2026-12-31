@@ -22,20 +22,31 @@ private def expectedPrefix (signed : Bool) : String := s!"def expectedValue : {r
 
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
+inductive Arithmetic where
+  | sum | product
+  deriving BEq
+
 /-- Sharing this check keeps interview predictions and archived witnesses
     on the same domain. The scan includes the seed and the final result. -/
-def seededSum? (xs : List Int) (key : Int) : Option Int := do
+def Arithmetic.answer? (kind : Arithmetic) (xs : List Int) (key : Int) : Option Int := do
   guard (xs.length ≤ 2147483647 && xs.all inRange)
-  guard ((xs.scanl (· + ·) key).all inRange)
-  return xs.foldl (· + ·) key
+  let combine : Int → Int → Int := match kind with
+    | .sum => (· + ·)
+    | .product => (· * ·)
+  let values := xs.scanl combine key
+  guard (values.all inRange)
+  values.getLast?
+
+def seededSum? := Arithmetic.answer? .sum
+def seededProduct? := Arithmetic.answer? .product
 
 /-- Keep the original definitions, examples and parameter order. Pin the
     actual mismatch in the statement so even a different proof must
     establish this particular input and both results. -/
 def refutation? (original digest : String) (xs : List Int) (key expected observed : Int)
-    (signed : Bool := false) (isSum : Bool := false) : Option String := do
-  if isSum then
-    guard (signed && seededSum? xs key == some expected)
+    (signed : Bool := false) (arithmetic : Option Arithmetic := none) : Option String := do
+  if let some kind := arithmetic then
+    guard (signed && kind.answer? xs key == some expected)
   else if signed then
     -- A seeded extremum must select the seed or an element.
     guard (inRange expected && (key :: xs).contains expected)
@@ -65,7 +76,7 @@ end App
 /- Parse only the four generated literals. Accept them only if rebuilding
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
-    (isSum : Bool := false) : Option (List Int × Int × Int × Int) := do
+    (arithmetic : Option Arithmetic := none) : Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -75,7 +86,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed isSum == some statement)
+  guard (refutation? original digest xs key expected observed signed arithmetic == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/

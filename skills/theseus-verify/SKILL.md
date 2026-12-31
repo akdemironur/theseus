@@ -41,8 +41,9 @@ two hits separated by a miss. The longest run is 1 and the count is 2.
 The SDK example in `examples/terminal/streaks` exercises this case.
 
 If the caller supplies a signed initial value, try
-`theseus spec --infer-fold --examples cases.json --json`. For `[-1]`
-with seed 1, the minimum is −1, the maximum is 1 and the sum is 0.
+`theseus spec --infer-fold --examples cases.json --json`. For `[-2]`
+with seed 3, the minimum is −2, the maximum is 3, the sum is 1 and
+the product is −6.
 Use the caller's intended answer. Pass the returned `arguments` to
 `start --preview` and review the domain.
 
@@ -57,6 +58,9 @@ For an ordered sum starting at `key`, use `--contract seeded-sum`.
 Check every partial sum. With seed 2147483647, `[1,-1]` must have
 `expected: null` and `[-1,1]` must return 2147483647. If the caller
 requires wrapping or saturation, this contract does not cover it.
+
+For `--contract seeded-product`, each partial product must fit too.
+With seed −2147483648, `[-1,0]` is excluded and `[0,-1]` returns 0.
 
 When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the

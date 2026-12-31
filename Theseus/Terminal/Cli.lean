@@ -17,7 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
-    Use --infer-fold to distinguish a seeded minimum, maximum or signed sum.
+    Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
     Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
@@ -37,6 +37,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
     seeded-min, seeded-max   return the minimum or maximum including the signed key as the seed
     seeded-sum               add to the signed seed when every intermediate total fits int32
+    seeded-product           multiply the seed by each element when every partial product fits int32
   theseus check [--changed | --fresh]         feedback only
   theseus goals | explain ID | suggest ID | profile
   theseus lock [--update-source | --revision] freeze the reviewed claim

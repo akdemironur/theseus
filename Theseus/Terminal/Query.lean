@@ -63,12 +63,23 @@ def sumProbes : List (List Int × Int) :=
    ([-1,1], 2147483647), ([1,-1], 2147483647),
    ([1,-1], -2147483648), ([-1,1], -2147483648)]
 
+/-- Multiplying by zero first avoids overflow. Multiplying by zero
+    later cannot repair an earlier overflow. -/
+def productProbes : List (List Int × Int) :=
+  [([], -7), ([-2], 3), ([2,3], -1), ([-2,-3], 2), ([2], 1073741824),
+   ([-1,0], -2147483648), ([0,-1], -2147483648),
+   ([-2147483648,0], -1), ([0,-2147483648], -1)]
+
+private def arithmeticOp : QueryBridge.Arithmetic → String
+  | .sum => "(· + ·)"
+  | .product => "(· * ·)"
+
 /-- The default interview still distinguishes the eight named queries.
     Signed folds and filtered scans require an explicit choice. -/
 inductive Operation where
   | named (kind : Kind)
   | extremum (kind : Extremum)
-  | seededSum
+  | arithmetic (kind : QueryBridge.Arithmetic)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
 
 def Operation.countWhere := Operation.filtered .count
@@ -77,10 +88,12 @@ def Operation.name : Operation → String
   | .named k => k.name
   | .extremum .minimum => "seeded-min"
   | .extremum .maximum => "seeded-max"
-  | .seededSum => "seeded-sum"
+  | .arithmetic .sum => "seeded-sum"
+  | .arithmetic .product => "seeded-product"
   | .filtered scan _ => scan.name
 
-def folds : List Operation := [.extremum .minimum, .extremum .maximum, .seededSum]
+def folds : List Operation :=
+  [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
 
 private def contracts : List Operation := kinds.map Operation.named ++ folds
 
@@ -90,18 +103,18 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ | .seededSum => true
+  | .extremum _ | .arithmetic _ => true
   | _ => false
 
-def Operation.isSum : Operation → Bool
-  | .seededSum => true
-  | _ => false
+def Operation.arithmetic? : Operation → Option QueryBridge.Arithmetic
+  | .arithmetic kind => some kind
+  | _ => none
 
 def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
   | .extremum .maximum => "xs.foldl max key"
-  | .seededSum => "xs.foldl (· + ·) key"
+  | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
 
 def Operation.clauses : Operation → List CountWhere.Clause
@@ -111,7 +124,8 @@ def Operation.clauses : Operation → List CountWhere.Clause
 def Operation.orderProbes : Operation → List (List Int × Int)
   | .filtered scan cs => CountWhere.orderProbes scan cs
   | .extremum _ => extremumProbes
-  | .seededSum => sumProbes
+  | .arithmetic .sum => sumProbes
+  | .arithmetic .product => productProbes
   | .named _ => []
 
 structure Intent where
@@ -149,14 +163,14 @@ def Operation.domain (op : Operation) : String :=
     | .filtered .. => ""
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
         " ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
-    | .seededSum => " ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
-        " ∧ ∀ z ∈ xs.scanl (· + ·) key, -2147483648 ≤ z ∧ z ≤ 2147483647"
+    | .arithmetic kind => " ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
+        s!" ∧ ∀ z ∈ xs.scanl {arithmeticOp kind} key, -2147483648 ≤ z ∧ z ≤ 2147483647"
 
 private def marker (scan : Scan) := "-- Theseus " ++ scan.name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .seededSum => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ => ("", "key")
     | .filtered scan clauses =>
       (marker scan ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")

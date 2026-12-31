@@ -1,6 +1,7 @@
 """Interview the signed folds with no project or compiler available."""
 from itertools import accumulate
 import json
+import operator
 import os
 from pathlib import Path
 import subprocess
@@ -13,8 +14,15 @@ LO, HI = -2**31, 2**31 - 1
 
 def predictions(xs, key):
     values = [key, *xs]
-    total = sum(values) if all(LO <= n <= HI for n in accumulate(values)) else None
-    return {"seeded-min": min(values), "seeded-max": max(values), "seeded-sum": total}
+
+    def bounded(op):
+        for n in accumulate(values, op):
+            if not LO <= n <= HI:
+                return None
+        return n
+
+    return {"seeded-min": min(values), "seeded-max": max(values),
+            "seeded-sum": bounded(operator.add), "seeded-product": bounded(operator.mul)}
 
 
 def exercise(root, exe):
@@ -41,7 +49,7 @@ def exercise(root, exe):
                 assert error["index"] == i and error["expected"] == expected
                 return
         result = cli(*flags) if rows else cli("--infer-fold")
-        assert sorted(result["candidates"]) == sorted(options)
+        assert result["considered"] == 4 and sorted(result["candidates"]) == sorted(options)
         if len(options) == 1:
             name, = options
             assert result["decision"] == "unique"
@@ -53,7 +61,7 @@ def exercise(root, exe):
             return
         assert result["decision"] == "ambiguous" and "arguments" not in result
         q = result["question"]
-        assert (q["xs"], q["key"], q["maxRemaining"]) == ([-1], 1, 1)
+        assert (q["xs"], q["key"], q["maxRemaining"]) == ([-2], 3, 1)
         predicted = predictions(q["xs"], q["key"])
         assert sorted((a["expected"], a["contracts"]) for a in q["answers"]) == sorted(
             (predicted[name], [name]) for name in options)
@@ -66,9 +74,12 @@ def exercise(root, exe):
     interview(([-1], 0, -1))
     interview(([1], 0, 1))
     interview(([-3], -3, -3))
-    for answer in [-1, 0, 1]:
-        interview(([-1], 1, answer))
-    interview(([-1], 0, -1), ([-1], 1, 1))
+    interview(([-1], 1, -1))
+    interview(([1], 2, 2))
+    interview(([2], 2, 4))
+    for answer in [-2, 3, 1, -6]:
+        interview(([-2], 3, answer))
+    interview(([-1], 0, -1), ([-2], 3, 3))
 
     # Intermediate overflow excludes an input even when the final total fits.
     for key, step in [(HI, 1), (LO, -1)]:
@@ -76,6 +87,9 @@ def exercise(root, exe):
         interview(overflow, ([-step, step], key, key))
         interview(overflow, ([-step, step], key, None))
         interview(([step, -step], key, key))
+    # A zero multiplier prevents a later overflow but cannot undo one.
+    for key, factor in [(LO, -1), (HI, 2)]:
+        interview(([factor, 0], key, None), ([0, factor], key, 0))
 
     for bad in [LO - 1, HI + 1]:
         for field, value in [("key", bad), ("xs", [bad]), ("expected", bad)]:

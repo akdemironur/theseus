@@ -7,8 +7,8 @@ namespace Theseus.Terminal.Query.Interview
 /-- A single admitted probe gives a distinct signed answer for every
     member of the same family the terminal offers. -/
 theorem fold_question_separates :
-    (folds.map (fun op => op.answer [-1] 1)).Nodup ∧
-    (folds.map (fun op => op.answer [-1] 1)) = [some (-1), some 1, some 0] := by
+    (folds.map (fun op => op.answer [-2] 3)).Nodup ∧
+    (folds.map (fun op => op.answer [-2] 3)) = [some (-2), some 3, some 1, some (-6)] := by
   decide
 
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :

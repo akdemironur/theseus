@@ -63,7 +63,7 @@ operational contract on the selected program.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
    the prefix update for a fold and shows that seeded minima and maxima
    fit a signed integer when the seed and all elements fit. Ordered
-   addition uses the result of each prefix in `List.scanl` to check
+   addition and multiplication use the result of each prefix in `List.scanl` to check
    the intermediate arithmetic, including when later terms cancel.
    [ScalarFor](../../../Theseus/Framework/ScalarFor.lean) checks the
    loop body and increment in execution order. Each path through the

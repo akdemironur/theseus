@@ -50,18 +50,31 @@ private def tampered (fromText toText : String) : Bool :=
 
 private def summed := folded "(· + ·)"
 private def sumMismatch :=
-  (refutation? summed "reviewed" [2,3] 1 6 3 true true).getD ""
+  (refutation? summed "reviewed" [2,3] 2 7 3 true (some .sum)).getD ""
 
-#guard witness? summed "reviewed" sumMismatch true true == some ([2,3], 1, 6, 3)
+#guard witness? summed "reviewed" sumMismatch true (some .sum) == some ([2,3], 2, 7, 3)
 #guard witness? summed "reviewed" sumMismatch true == none
 #guard witness? summed "reviewed"
-  (sumMismatch.replace "expectedValue : Int := 6" "expectedValue : Int := 2") true true == none
-#guard refutation? summed "reviewed" [1,-1] 2147483647 2147483647 0 true true == none
-#guard refutation? summed "reviewed" [-1,1] (-2147483648) (-2147483648) 0 true true == none
+  (sumMismatch.replace "expectedValue : Int := 7" "expectedValue : Int := 2") true (some .sum) == none
+#guard refutation? summed "reviewed" [1,-1] 2147483647 2147483647 0 true (some .sum) == none
+#guard refutation? summed "reviewed" [-1,1] (-2147483648) (-2147483648) 0 true (some .sum) == none
 #guard seededSum? [-1,1] 2147483647 == some 2147483647
 #guard seededSum? [1,-1] (-2147483648) == some (-2147483648)
 #guard seededSum? [2147483648] (-1) == none
 #guard seededSum? [] (-2147483649) == none
+
+private def product := folded "(· * ·)"
+private def productMismatch :=
+  (refutation? product "reviewed" [-2] 3 (-6) 1 true (some .product)).getD ""
+
+#guard witness? product "reviewed" productMismatch true (some .product) == some ([-2], 3, -6, 1)
+#guard witness? product "reviewed" productMismatch true (some .sum) == none
+#guard witness? summed "reviewed" sumMismatch true (some .product) == none
+#guard refutation? product "reviewed" [-1,0] (-2147483648) 0 1 true (some .product) == none
+#guard seededProduct? [0,-1] (-2147483648) == some 0
+#guard seededProduct? [] (-2147483648) == some (-2147483648)
+#guard seededProduct? [2147483648] 0 == none
+#guard seededProduct? [2,0] 1073741824 == none
 
 #guard (proof false).contains "(n : Nat)"
 #guard proof true == (proof false).replace "(n : Nat)" "(n : Int)"

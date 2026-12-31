@@ -376,18 +376,19 @@ with `seed` instead can return 42 on the last example. After
 ## Choose a signed fold with one question
 
 Run `theseus spec --infer-fold --json` without a project, or pass
-`--examples FILE` to narrow the list first. All three candidates return
+`--examples FILE` to narrow the list first. All four candidates return
 the seed on an empty slice. One element is enough to separate them.
 
 | Input | Seed | Expected | Contract |
 | --- | ---: | ---: | --- |
-| `[-1]` | 1 | −1 | `seeded-min` |
-| `[-1]` | 1 | 1 | `seeded-max` |
-| `[-1]` | 1 | 0 | `seeded-sum` |
+| `[-2]` | 3 | −2 | `seeded-min` |
+| `[-2]` | 3 | 3 | `seeded-max` |
+| `[-2]` | 3 | 1 | `seeded-sum` |
+| `[-2]` | 3 | −6 | `seeded-product` |
 
 Take the answer from the caller's requirement. A unique result includes
 `arguments` ready for `start --preview` with the original examples file.
-The conclusion is relative to these three contracts. The interview
+The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
 
@@ -435,6 +436,38 @@ The repository test `tests/terminal/sum.py` checks `total += changes[i]`
 and `total = total + changes[i]`. Replacing addition with assignment
 drops the seed. With initial balance −4 and change −3, the archived
 refutation records −3 instead of −7.
+
+## Multiply in order
+
+To check a product such as the number of cells in a grid, use
+`--contract seeded-product`. A seed of 1 gives the ordinary product.
+Other seeds can represent the number of channels per cell.
+
+```cpp
+int cells(const int *sizes, int dimensions, int channels) {
+    int total = channels;
+    for (int i = 0; i < dimensions; ++i) total *= sizes[i];
+    return total;
+}
+```
+
+```sh
+theseus spec --contract seeded-product --json
+theseus start --target cells --function cells --contract seeded-product
+theseus check --target cells --json
+```
+
+The spec permits signed values. It computes `xs.foldl (· * ·) key` and
+bounds the inputs and every partial product as for addition. With seed
+−2147483648, `[-1,0]` is excluded because the first product is 2147483648.
+Reversing the factors gives `[0,-1]`, which is admitted and returns zero.
+
+A sum and a product can each overflow where the other succeeds.
+`diff-query` reports both directions. For instance, multiplying
+1073741824 by 2 overflows but adding 2 fits. Adding 1 to 2147483647
+overflows but multiplying by 1 fits. The repository test
+`tests/terminal/product.py` also changes `*=` to `+=` on an admitted
+input, where both operations fit but disagree.
 
 ## Search unsorted data
 
@@ -718,7 +751,8 @@ with limit 5. The correct count is 1 and the changed code returns 0.
 
 Run `theseus spec --json` anywhere. It starts with the eight count
 and sorted search contracts and proposes a question. Use [the signed interview](#choose-a-signed-fold-with-one-question)
-for seeded extrema and sums, then select an explicit `--contract`. You can also begin with examples from a
+for seeded extrema, sums and products, then select an explicit
+`--contract`. You can also begin with examples from a
 requirement or test suite. For example, save this array as `cases.json`.
 
 ```json
@@ -776,7 +810,7 @@ different follow-up questions as it narrows the candidates.
 
 Use 1 to 32 objects, each with exactly `xs` (up to 16 signed 32-bit
 integers), `key` (signed 32-bit integer) and `expected` (a natural number
-or null for the default interview). For seeded extrema and sums, expected results
+or null for the default interview). For signed folds, expected results
 are signed 32-bit integers. Null always means that the spec excludes the
 input. These limits on examples leave proof obligations for all allowed
 inputs.
@@ -1168,7 +1202,8 @@ tries two-element inputs with a hit and miss at the same key in both
 orders when available. Longest-run probes also try a hit, miss and hit.
 For seeded extrema, the search includes nonzero seeds on the empty list
 and pairs in both orders. For seeded sums, probes include mixed signs,
-cancellation and boundary seeds. The search skips values outside the
+cancellation and boundary seeds. Product probes include a zero before
+and after an overflowing factor. The search skips values outside the
 domain, including intermediate overflow. It can still miss differences. A clean
 search remains `inconclusive`.
 
