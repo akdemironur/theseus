@@ -361,8 +361,22 @@ lock exists. The CI job should require the digest. `--no-tests=error`
 prevents an empty selection from passing. The package registers
 `theseus.bounds` with label `theseus`. It calls the CLI from that SDK
 and works in `PROJECT_SOURCE_DIR` by default. Use `WORKING_DIRECTORY dir`
-to select a different Theseus project root, or `FROM_EXAMPLES` to
-[shrink reviewed examples](#shrink-a-reviewed-example) if the proof fails.
+to select a different Theseus project root.
+
+To rerun a [reviewed proof file](#try-an-agent-proof-in-a-separate-file)
+in CI and probe thresholds on failure, replace the registration above with
+
+```cmake
+theseus_check_change(bounds LOCK "${REVIEWED_LOCK}"
+                     PROOF "proofs/bounds.lean" FROM_BOUNDARIES)
+```
+
+The proposal path is relative to the test working directory unless
+absolute. Only use trusted Lean files. Omit `PROOF` to regenerate the
+script. Select either `FROM_BOUNDARIES` to
+[probe the thresholds](#probe-the-thresholds-in-the-reviewed-spec) or
+`FROM_EXAMPLES` to [shrink reviewed examples](#shrink-a-reviewed-example).
+Omit both to enumerate bounded lists.
 
 Only a checked positive theorem passes. The CTest command neither
 creates a lock in your project nor refreshes it. To save a refutation

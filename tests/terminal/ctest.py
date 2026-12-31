@@ -18,7 +18,12 @@ def exercise(root, sdk):
 enable_testing()
 find_package(Theseus CONFIG REQUIRED)
 if(DEFINED REVIEWED_LOCK)
-  theseus_check_change(bounds LOCK "${REVIEWED_LOCK}" FROM_EXAMPLES)
+  if(DEFINED PROPOSAL)
+    theseus_check_change(bounds LOCK "${REVIEWED_LOCK}" ${SEARCH_MODE}
+                         WORKING_DIRECTORY "${CHECK_ROOT}" PROOF "${PROPOSAL}")
+  else()
+    theseus_check_change(bounds LOCK "${REVIEWED_LOCK}" FROM_EXAMPLES)
+  endif()
 endif()
 """)
 
@@ -39,9 +44,12 @@ endif()
     digest = cli("lock")["lock"]
     source = root / "search.cpp"
     original = source.read_text()
+    proposal = root / "agent workspace" / "draft proof.lean"
+    proposal.parent.mkdir()
+    proposal.write_text("-- Separate proposal\n" + (root / "verification/bounds/Proof.lean").read_text())
 
     def snapshot():
-        files = [root / ".theseus/project.json", root / "cases.json", root / "CMakeLists.txt",
+        files = [root / ".theseus/project.json", root / "cases.json", root / "CMakeLists.txt", proposal,
                  *(root / "verification/bounds").rglob("*")]
         return {p: p.read_bytes() for p in files if p.is_file()}
 
@@ -54,10 +62,20 @@ endif()
         assert source.read_text() == text and snapshot() == before
         print("theseus.bounds", status, flush=True)
 
-    run(*configure, f"-DREVIEWED_LOCK={digest}")
-    registered = json.loads(run(*ctest, "--show-only=json-v1"))
-    assert [test["name"] for test in registered["tests"]] == ["theseus.bounds"]
+    def registration(directory, *options):
+        test, = json.loads(run(*ctest, "--show-only=json-v1"))["tests"]
+        assert test["name"] == "theseus.bounds"
+        assert test["command"] == [str(sdk / "bin/theseus"), "check-change", "--target", "bounds",
+                                   "--expect-lock", digest, *options], test
+        props = {p["name"]: p["value"] for p in test["properties"]}
+        assert props["WORKING_DIRECTORY"] == str(directory), props
+
+    run(*configure, f"-DREVIEWED_LOCK={digest}", "-DSEARCH_MODE=FROM_EXAMPLES",
+        "-DCHECK_ROOT=.", f"-DPROPOSAL={proposal.relative_to(root)}")
+    registration(root, "--from-examples", "--proof", str(proposal))
     check(original, "verified")
+    run(*configure, "-UPROPOSAL")
+    registration(root, "--from-examples")
     edited = original.replace("data[mid] < key", "data[mid] <= key")
     assert edited != original
     source.write_text(edited)
@@ -67,6 +85,13 @@ endif()
     run(*configure, "-DREVIEWED_LOCK=" + "f" * 64)
     check(original, "stale")
     run(*configure, "-DREVIEWED_LOCK=invalid", fails=True)
+
+    run(*configure, f"-DREVIEWED_LOCK={digest}", "-DSEARCH_MODE=FROM_BOUNDARIES",
+        f"-DCHECK_ROOT={proposal.parent.name}", f"-DPROPOSAL={proposal.name}")
+    registration(proposal.parent, "--from-boundaries", "--proof", str(proposal))
+    for invalid in ["", "   ", "--out", "a;b.lean", "$<CONFIG>.lean"]:
+        run(*configure, f"-DPROPOSAL={invalid}", fails=True)
+    run(*configure, f"-DPROPOSAL={proposal.name}", "-DSEARCH_MODE=FROM_EXAMPLES;FROM_BOUNDARIES", fails=True)
     assert source.read_text() == original and snapshot() == before
 
 
