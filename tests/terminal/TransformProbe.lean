@@ -137,21 +137,74 @@ theorem keyed_minimal (xs : List Int) (key : Int)
     | true => exact overlap (x :: tail) key op 1 (by simp) (by simpa using hx) h (separatesAll _ 1)
     | false => exact overlap (x :: tail) key op 0 (by simp) rfl (by simp [hx,h]) (separatesAll _ 0)
 
-private theorem sorted : probe.mergeSort (fun x y => decide (x ≤ y)) = [0,1,1,2] := by
-  simp [probe, List.mergeSort]
+private def plainOutputs (xs : List Int) : List (List Int) :=
+  [xs.reverse, xs.mergeSort (fun x y => decide (x ≤ y)), MapOp.delay.output xs,
+   MapOp.rotateLeft.output xs, MapOp.rectify.output xs,
+   MapOp.numberRows.output xs, MapOp.reflect.output xs,
+   MapOp.pairMin.output xs, MapOp.pairMax.output xs,
+   MapOp.markRise.output xs, MapOp.markFall.output xs,
+   MapOp.markChange.output xs, MapOp.markEqual.output xs]
 
+private theorem separates_plain (xs : List Int)
+    (colors : xs.all (fun x => 0 ≤ x && x ≤ 2) = true) :
+    (∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .plain⟩)).count true ≤ 1) ↔
+    (plainOutputs xs).Nodup := by
+  rw [List.nodup_iff_count]
+  simp only [Transform.all, List.map, Transform.accepts, plainOutputs, colors, Bool.true_and,
+    List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
+    BEq.comm (α := List Int)]
+
+/-- Reversal coincides with rotation on every list shorter than three. -/
+theorem plain_minimal (xs : List Int)
+    (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .plain⟩)).count true ≤ 1) :
+    3 ≤ xs.length := by
+  apply Nat.le_of_not_gt
+  intro short
+  have eq : MapOp.rotateLeft.output xs = xs.reverse := by
+    match xs with
+    | [] | [_] | [_,_] => rfl
+    | _::_::_::_ => simp at short; omega
+  have h := separatesAll xs.reverse
+  simp only [Transform.all, List.map, Transform.accepts, eq, List.count_cons,
+    beq_self_eq_true, ite_true] at h
+  omega
+
+private theorem color (x : Int) (hx : 0 ≤ x ∧ x ≤ 2) :
+    x = 0 ∨ x = 1 ∨ x = 2 := by omega
+
+/-- Among the 27 triples in the domain of sort-012, only one separates
+    every plain contract. Only two triples need sorting to decide this. -/
+theorem plain_shortest (xs : List Int)
+    (colors : xs.all (fun x => 0 ≤ x && x ≤ 2) = true)
+    (size : xs.length = 3) :
+    (∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .plain⟩)).count true ≤ 1) ↔
+    xs = [0,2,1] := by
+  rw [separates_plain xs colors]
+  match xs with
+  | [x,y,z] =>
+    simp at colors
+    have sort021 : ([0,2,1] : List Int).mergeSort (fun x y => decide (x ≤ y)) = [0,1,2] := by
+      simp [List.mergeSort]
+    have sort201 : ([2,0,1] : List Int).mergeSort (fun x y => decide (x ≤ y)) = [0,1,2] := by
+      simp [List.mergeSort]
+    rcases color x colors.1 with rfl|rfl|rfl <;>
+      rcases color y colors.2.1 with rfl|rfl|rfl <;>
+        rcases color z colors.2.2 with rfl|rfl|rfl <;>
+          simp only [plainOutputs, sort021, sort201] <;> decide
+  | [] | [_] | [_,_] | _::_::_::_::_ => simp at size
+
+theorem plain_disjoint (ys : List Int) :
+    (Transform.all.map (·.accepts ⟨plainProbe, ys, .plain⟩)).count true ≤ 1 :=
+  (plain_shortest plainProbe (by decide) rfl).mpr rfl ys
+
+/-- Keep the original four-cell prompt usable for older clients. -/
 theorem void_disjoint (ys : List Int) :
     (Transform.all.map (·.accepts ⟨probe, ys, .plain⟩)).count true ≤ 1 := by
-  have colors : probe.all (fun x => 0 ≤ x && x ≤ 2) = true := by decide
-  have distinct : [probe.reverse, [0,1,1,2], MapOp.delay.output probe,
-      MapOp.rotateLeft.output probe, MapOp.rectify.output probe,
-      MapOp.numberRows.output probe, MapOp.reflect.output probe,
-      MapOp.pairMin.output probe, MapOp.pairMax.output probe,
-      MapOp.markRise.output probe, MapOp.markFall.output probe,
-      MapOp.markChange.output probe, MapOp.markEqual.output probe].Nodup := by decide
-  simpa only [Transform.all, List.map, Transform.accepts, sorted, colors, Bool.true_and,
-    List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
-    BEq.comm (α := List Int)] using List.nodup_iff_count.mp distinct ys
+  apply (separates_plain probe (by decide)).mpr _ ys
+  have sorted : probe.mergeSort (fun x y => decide (x ≤ y)) = [0,1,1,2] := by
+    simp [probe, List.mergeSort]
+  rw [plainOutputs, sorted]
+  decide
 
 private def updateOutputs (xs : List Int) (k : Int) : List (List Int) :=
   [UpdateOp.zeroPrefix.output xs k, UpdateOp.zeroSuffix.output xs k,
@@ -289,19 +342,21 @@ theorem update_effect_minimal (xs : List Int) (k : Int)
 
 /-- Every selector accepts a concrete response to its signature's probe. -/
 theorem all_have_answers :
-    let void := fun ys => (⟨probe, ys, .plain⟩ : Transform.Sample)
+    let void := fun ys => (⟨plainProbe, ys, .plain⟩ : Transform.Sample)
     let keyed := fun ys n => (⟨probe, ys, .boundary probeKey n⟩ : Transform.Sample)
     let write := fun ys => (⟨updateProbe, ys, .write updateKey⟩ : Transform.Sample)
-    let examples := [void [1,2,0,1], void [0,1,1,2], keyed [0,2,2,1] 2, keyed [1,1,2,1] 2,
+    let examples := [void [1,2,0], void [0,1,2], keyed [0,2,2,1] 2, keyed [1,1,2,1] 2,
       keyed [0,1,2,1] 1, keyed [1,0,1,2] 3, keyed [2,1,0,1] 1, keyed [1,2,1,0] 3,
       keyed [0,0,2,1] 1, keyed [1,0,1,1] 3, keyed [2,0,2,1] 1, keyed [1,2,1,1] 3,
-      keyed [1,1,0,2] 2, keyed [0,2,1,1] 2, void [1,1,0,2], void [0,2,1,1],
-      void [1,0,2,1], void [1,2,3,4], void [1,0,0,1],
-      void [0,0,1,1], void [1,2,2,1], void [0,1,0,0], void [1,0,1,0],
-      void [1,1,1,0], void [0,0,0,0],
+      keyed [1,1,0,2] 2, keyed [0,2,1,1] 2, void [0,0,2], void [2,1,0],
+      void [0,2,1], void [1,2,3], void [0,2,0],
+      void [0,1,1], void [2,2,1], void [1,0,0], void [0,1,0],
+      void [1,1,0], void [0,0,0],
       write [0,0,4], write [1,3,0], write [0,1,4], write [1,3,2],
       write [2,2,2], write [1,3,4], write [0,1,1], write [2,3,4], write [1,2,2]]
     (Transform.all.zipWith Transform.accepts examples).count true = Transform.all.length := by
+  have sorted : plainProbe.mergeSort (fun x y => decide (x ≤ y)) = [0,1,2] := by
+    simp [plainProbe, List.mergeSort]
   simp only [Transform.all, List.zipWith, Transform.accepts, sorted]
   decide
 

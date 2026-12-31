@@ -30,7 +30,10 @@ connect the executable buffer checks to the per-cell obligations used
 by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)
 also checks alternate orderings, empty buffers and rejected suffix edits.
 
-For a void call without a scalar the same input gives thirteen distinct final arrays.
+For a void call without a scalar the same input gives thirteen distinct
+final arrays. The interview uses a shorter one, `[0,2,1]`. Reversal
+and rotation coincide below length three. Among all 27 triples in the
+domain of `sort-012`, [only one separates the thirteen operations](../tests/terminal/TransformProbe.lean).
 The [pointwise rules](../Theseus/Framework/TransformMap.lean) connect
 eleven loop postconditions to executable array updates. For example, a
 rotation reads the next original cell everywhere except at the last
@@ -44,7 +47,7 @@ has to specify when the values of those references are read. Our
 [pair operations](Terminal.md#check-changes-between-consecutive-readings)
 use both original values. Walk forward so a store at index `i` leaves
 the inputs to pair `i+1` available. The two extrema preserve the final cell.
-The four flags write zero there. Check a tie in addition to the shared
+The four flags write zero there. Check a tie in addition to the three-cell
 interview input to exercise equality.
 
 For a void call with a scalar, ask instead about `[1,3,4]` with key 2.

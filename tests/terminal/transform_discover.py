@@ -46,7 +46,7 @@ def exercise(root, exe):
         return data
 
     infer = ["spec", "--infer-transform", "--function"]
-    plain = dict(xs=[1, 0, 2, 1], returnsBoundary=False)
+    plain = dict(xs=[0, 2, 1], returnsBoundary=False)
     boundary = dict(xs=[1, 0, 2, 1], key=1, returnsBoundary=True)
     update = dict(xs=[1, 3, 4], key=2, returnsBoundary=False)
     catalog = cli("catalog")["contracts"]

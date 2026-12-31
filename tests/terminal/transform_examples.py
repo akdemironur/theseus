@@ -91,7 +91,8 @@ def exercise(root, exe):
     question = cli("spec", *infer)["question"]
     xs = [1, 0, 2, 1]
     update_xs = [1, 3, 4]
-    plain = {"xs": xs, "returnsBoundary": False}
+    short = [0, 2, 1]
+    plain = {"xs": short, "returnsBoundary": False}
     boundary = {"xs": xs, "key": 1, "returnsBoundary": True}
     update = {"xs": update_xs, "key": 2, "returnsBoundary": False}
     assert question["inputs"] == [plain, boundary, update]
@@ -120,19 +121,19 @@ def exercise(root, exe):
     assert len(question["answers"]) == len(probes) == 34 and probes.keys() == FUNCTIONS.keys()
     for name, sample in updates(update_xs, 2).items():
         assert probes[name] == sample, name
-    assert probes["sort-012"] == row(xs, sorted(xs))
-    assert probes["reverse"] == row(xs, xs[::-1])
-    assert probes["delay"] == row(xs, [1, 1, 0, 2])
-    assert probes["rotate-left"] == row(xs, [0, 2, 1, 1])
-    assert probes["rectify"] == row(xs, xs)
-    assert probes["number-rows"] == row(xs, [1, 2, 3, 4])
-    assert probes["reflect"] == row(xs, [1, 0, 0, 1])
-    assert probes["pair-min"] == row(xs, [0, 0, 1, 1])
-    assert probes["pair-max"] == row(xs, [1, 2, 2, 1])
-    assert probes["mark-rise"] == row(xs, [0, 1, 0, 0])
-    assert probes["mark-fall"] == row(xs, [1, 0, 1, 0])
-    assert probes["mark-change"] == row(xs, [1, 1, 1, 0])
-    assert probes["mark-equal"] == row(xs, [0, 0, 0, 0])
+    assert probes["sort-012"] == row(short, sorted(short))
+    assert probes["reverse"] == row(short, short[::-1])
+    assert probes["delay"] == row(short, [0, 0, 2])
+    assert probes["rotate-left"] == row(short, [2, 1, 0])
+    assert probes["rectify"] == row(short, short)
+    assert probes["number-rows"] == row(short, [1, 2, 3])
+    assert probes["reflect"] == row(short, [0, 2, 0])
+    assert probes["pair-min"] == row(short, [0, 1, 1])
+    assert probes["pair-max"] == row(short, [2, 2, 1])
+    assert probes["mark-rise"] == row(short, [1, 0, 0])
+    assert probes["mark-fall"] == row(short, [0, 1, 0])
+    assert probes["mark-change"] == row(short, [1, 1, 0])
+    assert probes["mark-equal"] == row(short, [0, 0, 0])
     for op in (operator.lt, operator.le, operator.gt, operator.ge, operator.eq, operator.ne):
         selected = [x for x in xs if op(x, 1)]
         rest = [x for x in xs if not op(x, 1)]

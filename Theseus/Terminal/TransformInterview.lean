@@ -85,7 +85,8 @@ def effectExample (kind : Transform) : Sample :=
 
 private def questionCells : Transform → List Int
   | .update _ => updateProbe
-  | _ => probe
+  | .keyed .. => probe
+  | _ => plainProbe
 
 /-- A single array valid for sort-012 cannot distinguish every scalar
     update. Choose the interview input by the signature, before seeing
@@ -162,9 +163,9 @@ private def Interview.ask (a : Interview) : List (String × Json) :=
 
 def suggestedExamples (kind : Transform) : List Json :=
   let inputs := match kind with
-    | .mapped .rectify => [probe,kind.searchValues]
+    | .mapped .rectify => [plainProbe,kind.searchValues]
     | .mapped .markRise | .mapped .markFall | .mapped .markChange | .mapped .markEqual =>
-      [probe,[7,7]]
+      [plainProbe,[7,7]]
     | .update .zeroKey => [updateProbe,[updateKey,1,updateKey]]
     | _ => [kind.questionCells]
   inputs.map fun xs => (kind.representative xs kind.questionKey).json

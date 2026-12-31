@@ -51,6 +51,7 @@ namespace Transform
     multiplicities, separating it from the partition with the same test. -/
 def probe : List Int := [1,0,2,1]
 def probeKey : Int := 1
+def plainProbe : List Int := [0,2,1]
 def updateKey : Int := 2
 def updateProbe : List Int := [1,3,4]
 def updateEffectProbe : List Int := [1,3,2,4]

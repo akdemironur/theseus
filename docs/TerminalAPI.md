@@ -148,8 +148,8 @@ Each row must describe an admitted input.
 When ambiguous, choose the entry in `question.inputs` by presence of
 `key` and the `returnsBoundary` flag. Copy its `xs` and optional `key`
 into the example and supply `after` and `expected`. Scalar void updates
-use `[1,3,4]` with key 2. Other calls use `[1,0,2,1]` and key 1 if
-applicable. The legacy `question.xs` defaults to the four-cell array
+use `[1,3,4]` with key 2. Plain void calls use `[0,2,1]`. Calls returning
+a boundary use `[1,0,2,1]` and key 1. The legacy `question.xs` defaults to the four-cell array
 until a single signature remains. Each `question.answers[].example` is a complete valid
 row for the named candidate. Partition answers illustrate one permitted
 ordering. For `inconsistent`, inspect the first failing `index` and

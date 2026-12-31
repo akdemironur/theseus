@@ -92,7 +92,7 @@ requirement. One example selects among 34 contracts.
 
 | Call | Input `xs` | `key` | `expected` |
 | --- | --- | --- | --- |
-| Void with a buffer and length | `[1,0,2,1]` | Omit | `null` |
+| Void with a buffer and length | `[0,2,1]` | Omit | `null` |
 | Integer boundary with an extra scalar | `[1,0,2,1]` | `1` | Returned boundary |
 | Void with an extra scalar | `[1,3,4]` | `2` | `null` |
 
@@ -103,7 +103,9 @@ positions without registering a target. Review those roles before answering.
 Each answer includes an example you can copy if it matches your requirement.
 For a partition you can choose a different legal ordering. Lean verifies
 that [four cells are necessary](../tests/terminal/TransformProbe.lean) for
-the twelve boundary operations and three for the nine scalar void updates.
+the twelve boundary operations. Three suffice for each void signature.
+Among all triples in the domain of `sort-012`, only `[0,2,1]` separates
+all thirteen operations that take just a buffer and length.
 
 A short example can identify the operation and still allow the original
 buffer as a result. For example, `zero-key` on `[1,3,4]` with key 2
@@ -111,7 +113,7 @@ has no match. If `unchangedAllowed` is true, inspect `effectExample`.
 On `[1,3,2,4]` with key 2, `zero-key` must return `[1,3,0,4]`. Confirm
 the extra row against the requirement before adding it to the file.
 
-For example, both `keep-lt` and `partition-lt` return `1` on this input
+On `[1,0,2,1]` with key `1`, both `keep-lt` and `partition-lt` return `1`
 and move `0` to the front. The stable filter leaves the rest untouched,
 giving `[0,0,2,1]`. The partition has to preserve both copies of `1`.
 One legal output is `[0,1,2,1]`.
