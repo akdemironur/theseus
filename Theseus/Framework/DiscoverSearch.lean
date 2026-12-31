@@ -191,6 +191,20 @@ def Space.initialBounds (s : Space) (dirs : List Form) : List Form := Id.run do
       bounds := row :: bounds
   return bounds.reverse
 
+/-- Guard arithmetic also runs on the last, inactive test. For instance,
+    `i + 1 < n` needs `i + 1` to fit even when `i ≤ n` is all that the
+    small offsets imply. Try the two signed bounds for each arithmetic
+    operand. They must survive entry and every edge like any other row. -/
+private def Space.guardBounds (s : Space) : List Form := Id.run do
+  let .op _ left right := s.plan.guard | return []
+  let mut rows := []
+  for operand in [left,right] do
+    let .op .. := operand | continue
+    let some f := s.affine operand | continue
+    if f.closed then continue
+    rows := rows ++ [f.offset (-2147483647), (f.mul (-1)).offset (-2147483648)]
+  return rows.eraseDups
+
 private def analyzeRows (s : Space) (domain goals : List Form) (capture : Bool) :
     Except (Array String) (List Form × List Form × List Edge × Journal) := do
   unless 0 < s.plan.locals.length && s.plan.locals.length ≤ 5 do
@@ -200,14 +214,15 @@ private def analyzeRows (s : Space) (domain goals : List Form) (capture : Bool) 
   let trials := dirs.flatMap fun f => s.constants.map (f.offset ·)
   let balances := s.conserved.filter (!trials.contains ·)
   let known := trials ++ balances
-  let limits := (s.initialBounds dirs).filter (!known.contains ·)
+  let initial := (s.initialBounds dirs).filter (!known.contains ·)
+  let limits := initial ++ s.guardBounds.filter fun f => !known.contains f && !initial.contains f
   let pool := known ++ limits.take (4096 - known.length)
   let trace := #[s!"{dirs.length} directions, {pool.length} rows, {edges.length} abstract edges"]
   let trace := trace ++ (balances.map (fun f => "conserved candidate " ++ display s f ++ " ≤ 0")).toArray
   let trace := trace ++ ((pool.drop known.length).map fun f =>
-    "initial bound " ++ display s f ++ " ≤ 0").toArray
+    (if initial.contains f then "initial bound " else "guard bound ") ++ display s f ++ " ≤ 0").toArray
   let trace := if known.length + limits.length > 4096 && !limits.isEmpty then
-    trace.push "initial bounds truncated by 4096-row limit" else trace
+    trace.push "additional bounds truncated by 4096-row limit" else trace
   if pool.length > 4096 then throw (trace.push "more than 4096 affine trials")
   let .ok (basis,log) := refineRows s domain edges pool ⟨trace, if capture then some #[] else none⟩
     | throw #["candidate elimination budget exceeded"]

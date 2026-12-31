@@ -44,6 +44,24 @@ void countdown(int* data, int n, int value) {
     }
 }
 
+void next_min(int* data, int n) {
+    for (int i = 0; i + 1 < n; i++) {
+        if (data[i + 1] < data[i]) data[i] = data[i + 1];
+    }
+}
+
+void next_max(int* data, int n) {
+    int i = 0;
+    while (n > 1 + i) {
+        if (data[i + 1] > data[i]) data[i] = data[i + 1];
+        ++i;
+    }
+}
+
+void unsafe_rows(int* data, int n) {
+    for (int i = 0; i + 1 <= n; ++i) data[i] = i + 1;
+}
+
 void stop_early(int* data, int n) {
     for (int i = 0; i < n; ++i) {
         if (data[i] < 0) break;
@@ -82,7 +100,7 @@ def exercise(root, exe):
 
     catalog = cli("catalog", "--tu", source.name, expect="candidates")
     rows = {row["signature"].split("(")[0]: row for row in catalog["candidates"]}
-    assert catalog["count"] == len(rows) == 7 and catalog["compatible"] == 5
+    assert catalog["count"] == len(rows) == 10 and catalog["compatible"] == 8
     for fn in ("stop_early", "skip_negative"):
         assert rows[fn]["supported"] is False and rows[fn]["reason"] == "layout"
         assert "previewArguments" not in rows[fn]
@@ -91,6 +109,10 @@ def exercise(root, exe):
 
     cases = root / "examples.json"
     for fn, name, roles, slots, sample in [
+            ("next_min", "pair-min", ["data", "length"], 3,
+             dict(xs=[0, 2, 1], after=[0, 1, 1], expected=None)),
+            ("next_max", "pair-max", ["data", "length"], 3,
+             dict(xs=[0, 2, 1], after=[2, 2, 1], expected=None)),
             ("countdown", "fill", ["data", "length", "key"], 4,
              dict(xs=[1, 3, 4], key=2, after=[2, 2, 2], expected=None)),
             ("raise_floor", "clamp-min", ["data", "length", "key"], 4,
@@ -118,6 +140,17 @@ def exercise(root, exe):
         cli("check", *target, expect="checked")
 
     cases.unlink()
+
+    # The final test of i+1 <= n can overflow when n is INT_MAX.
+    # A proposed bound is no assumption. It must hold on all successors.
+    assert rows["unsafe_rows"]["supported"]
+    cli("start", "--target", "unsafe", "--function", "unsafe_rows",
+        "--transform", "number-rows", expect="generated")
+    failed = cli("check", "--target", "unsafe", expect="open", code=2)
+    assert failed["module"] == "Proof"
+    assert any("guard.lhs.safe" in d["data"] and "⊢ Fits" in d["data"]
+               for d in failed["diagnostics"])
+
     target = ["--target", "stamp"]
     digest = cli("lock", *target, expect="locked")["lock"]
     approved = [*target, "--expect-lock", digest]

@@ -192,8 +192,12 @@ A cursor can also be declared before `for (; i < n; i++)`. The proof
 runs the increment on each path through the body before checking progress.
 Use `i++` or `i--` only where the old value is discarded. Integer results
 need a final return outside the loop. Mutable `break` and `continue` are
-unsupported. See the [five checked examples](../tests/terminal/transform_for.py)
-for countdown, compaction and an off-by-one regression.
+unsupported. The [loop tests](../tests/terminal/transform_for.py) include countdown,
+compaction and both `i + 1 < n` and `n > 1 + i` for adjacent pairs.
+The planner tries signed bounds for arithmetic in the condition and
+checks them at entry and on every iteration. For `i + 1 <= n`, a loop
+that reaches `i == n == 2147483647` still has to evaluate the addition.
+Its safety obligation stays open.
 
 The claim needs an allocated slice even for zero elements, a length up
 to `2147483647` and space for the private slots. It returns ownership of
