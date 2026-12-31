@@ -20,7 +20,7 @@ out=$(mktemp -d)
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall
-        LoopSyntax ScalarFlow ScalarLaws ScalarInfer)
+        LoopSyntax ScalarFlow ScalarLaws ScalarSearch ScalarSuffix ScalarInfer)
 # Build fresh objects for the shared modules and link their dependencies.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
@@ -81,7 +81,8 @@ done | cmp - "$out/AuditInference.log"
 for name in countOriginal lowerOriginal lowerQuery countQuery lowerEmpty countEmpty; do
   echo "'Demo.Auto.$name' depends on axioms: $axioms"
 done | cmp - "$out/Parity.log"
-mods=(Theseus.Framework.LoopSyntax Theseus.Framework.ScalarLaws Theseus.Framework.ScalarFlow Theseus.Framework.ScalarInfer
+mods=(Theseus.Framework.LoopSyntax Theseus.Framework.ScalarFlow Theseus.Framework.ScalarLaws
+      Theseus.Framework.ScalarSearch Theseus.Framework.ScalarSuffix Theseus.Framework.ScalarInfer
       Automatic Variants OtherLoops Distinct ThreePaths AuditInference FlowControls Parity)
 leanchecker -v "${mods[@]}" > "$out/auto-replay.txt"
 LC_ALL=C sort "$out/auto-replay.txt" > "$out/actual"

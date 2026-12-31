@@ -1,5 +1,7 @@
 import Theseus.Framework.ScalarFlow
 import Theseus.Framework.ScalarLaws
+import Theseus.Framework.ScalarSearch
+import Theseus.Framework.ScalarSuffix
 
 /-! Infer read-only loop annotations from an imported definition and an
     extensional result. All data from the analysis are proposals. The
@@ -14,13 +16,15 @@ private def readPath (e : Lean.Expr) : MetaM Path := do
   let a ← fields e ``Path.mk 3
   return ⟨← readTests a[0]!, ← readStore a[1]!, ← readTests a[2]!⟩
 
-private def analyze (d : Ident) : CommandElabM Plan := do
-  analyzePlanTerm "scalar" "scalar" (← `(infer (Definition.fn $d))) fun e => do
-    let a ← fields e ``Plan.mk 10
-    return ⟨← evalStringExpr a[0]!, ← evalStringExpr a[1]!, ← evalStringExpr a[2]!,
-      ← evalListExpr evalStringExpr a[3]!, ← readStore a[4]!, ← evalStringExpr a[5]!,
-      ← evalStringExpr a[6]!, ← evalStringExpr a[7]!, ← evalListExpr readPath a[8]!,
-      ← evalNatExpr a[9]!⟩
+private def readPlan (e : Lean.Expr) : MetaM Plan := do
+  let a ← fields e ``Plan.mk 10
+  return ⟨← evalStringExpr a[0]!, ← evalStringExpr a[1]!, ← evalStringExpr a[2]!,
+    ← evalListExpr evalStringExpr a[3]!, ← readStore a[4]!, ← evalStringExpr a[5]!,
+    ← evalStringExpr a[6]!, ← evalStringExpr a[7]!, ← evalListExpr readPath a[8]!,
+    ← evalNatExpr a[9]!⟩
+
+private def analyze (d : Ident) : CommandElabM (Plan × Bool) := do
+  analyzePlanTerm "scalar" "scalar" (← `(inferWithGuard (Definition.fn $d))) (pair readPlan evalBoolExpr)
 
 macro "scalar_sweep" : tactic =>
   `(tactic| repeat' first
@@ -51,19 +55,29 @@ private structure Candidate where
   flow : Plan
   coordinates : List String
   fold : Bool
+  scan : Bool
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
   c.fold && c.flow.hi != c.flow.len &&
     c.flow.paths.any fun q => q.values.lookup c.flow.hi != some (.var c.flow.hi)
 
-private def propose (p : Plan) : Except String Candidate := do
+/-- A reset or a saved endpoint suggests a suffix statistic. Each path
+    still has to implement the requested recurrence. -/
+private def Candidate.suffix (c : Candidate) : Bool :=
+  c.fold && !c.twoEnds && c.flow.paths.any fun q =>
+    let v := q.values.lookup c.flow.result
+    v == some (.lit 0) || v == some (.op "+" (.var c.flow.lo) (.lit 1))
+
+private def propose (input : Plan × Bool) : Except String Candidate := do
+  let (p, scan) := input
   let ids := p.locals.map Prod.fst
   unless ids.contains p.lo && ids.contains p.result do
     throw "need local induction variable and returned local"
+  if scan && p.result != p.lo then throw "a short-circuit scan must return the lower bound"
   let fold := p.result != p.lo && p.result != p.hi
   let fields := if fold then ids.erase p.result else ids
-  return ⟨p, fields, fold⟩
+  return ⟨p, fields, fold, scan⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -107,7 +121,7 @@ private def annotation (c : Candidate) : Except String String := do
     "  valid w := " ++ valid,
     "  slots _ := " ++ toString p.slots,
     "  locals w := [" ++ String.intercalate ", " slots ++ "]",
-    "  rank w := " ++ r ++ " - " ++ l]
+    "  rank w := " ++ (if c.scan then "objective xs key" else r) ++ " - " ++ l]
 
 private def accesses : Val → List Val
   | .op "[]" _ i => [i]
@@ -129,7 +143,10 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
       "try simp only [beq_iff_eq, decide_eq_true_eq]",
       "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
-  return [step, "unfold objective", "first | rw [countStep _ _ inRange] | (rw [countPStep _ _ inRange]; simp only [decide_eq_true_eq])",
+  let update := if c.suffix then
+      "(first | rw [lastEndStep _ _ inRange] | rw [sinceLastStep _ _ inRange]); simp only [decide_eq_true_eq]"
+    else "first | rw [countStep _ _ inRange] | (rw [countPStep _ _ inRange]; simp only [decide_eq_true_eq])"
+  return [step, "unfold objective", update,
     "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"prefix update disagrees with the path\""]
 
 /-- Rebuild the branch tree from the substituted paths. Each recursive
@@ -149,6 +166,14 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
       lines := lines ++ ["have " ++ h ++ " : " ++ i ++ " < c.xs.length := by scalar_arith \"array index bound\"",
         "have hit" ++ toString j ++ " : c.xs[" ++ i ++ "]? = some c.xs[" ++ i ++ "] := List.getElem?_eq_getElem " ++ h]
       if !c.fold then
+        if index == .var c.flow.lo then
+          -- Retain the entire predicate. A sequence of branches can test
+          -- its clauses separately before committing to a match.
+          lines := lines ++ ["have before : " ++ i ++ " ≤ objective c.xs key := by omega",
+            "unfold objective at before",
+            "have cut := (firstAt _ _ _ " ++ h ++ " before).symm",
+            "simp only [decide_eq_false_iff_not] at cut"]
+          continue
         let cut := "have cut : " ++ i ++ " < objective c.xs key ↔ "
         let byOrder := ["    unfold objective",
           "    rw [← partitionAt _ _ ordered (by simp only [decide_eq_true_eq]; intros; omega) _ " ++ h ++ "]",
@@ -178,7 +203,8 @@ private def propagate (c : Candidate) : Except String (List String) := do
   else if c.fold then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
-      "  unfold objective", "  first | apply countPrefix | apply countPPrefix"]
+      "  unfold objective", if c.suffix then "  first | apply lastEndPrefix | apply sinceLastPrefix"
+      else "  first | apply countPrefix | apply countPPrefix"]
   return lines ++ (← discharge c 128 p.paths)
 
 private def proof (c : Candidate) : Except String String := do
@@ -198,14 +224,21 @@ private def proof (c : Candidate) : Except String String := do
     "unfold allowed at domain",
     "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
-    "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
+    if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
+    else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "cpp_scalar_body", "cpp_scalar_run",
     "cpp_scalar_loop (inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
-    "· intro w valid", "  scalar_sweep", "·"] ++ indent (← propagate c) ++ ["·"] ++ indent exit
+    "· intro w valid"] ++
+    (if c.scan then ["  unfold objective at valid ⊢", "  apply Reads.scan",
+      "  · omega", "  · scalar_sweep", "  · intro inside", "    have hit := List.getElem?_eq_getElem inside",
+      "    simp only [decide_eq_false_iff_not]",
+      "    first | (solve | scalar_sweep) | fail \"short-circuit test must read the current index and continue on a miss\""]
+      else ["  scalar_sweep"]) ++
+    ["·"] ++ indent (← propagate c) ++ ["·"] ++ indent exit
   return String.intercalate "\n" (["set_option maxRecDepth 8192 in", "set_option maxHeartbeats 4000000 in",
     "theorem correct : spec := by"] ++ indent actions)
 
@@ -222,8 +255,8 @@ elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " po
   let objective := mkIdent `objective
   let spec := mkIdent `spec
   elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
-  let p ← analyze selected
-  let c ← LoopSyntax.requirePlan "scalar inference" (propose p)
+  let c ← LoopSyntax.requirePlan "scalar inference" (propose (← analyze selected))
+  let p := c.flow
   elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
   elabCommand (← `(def $objective : List Int → Int → Nat := $post))
   emit ("def layout : Layout Int := layoutOf selected fun a n x => [" ++

@@ -76,9 +76,9 @@ private def initializeLocals (c : Context) (ss : List Stmt) : Except String Stor
     store := store ++ [(d.id,value)]
   return store
 
-/-- Infer roles from the signature and the initial upper bound. The guard
-    may compare the bounds in either order. Integer formals remain fixed. -/
-def infer (f : Theseus.Func) : Except String Plan := do
+/-- Infer roles from the signature and initial upper bound. A second
+    comparison after `&&` is checked separately from the bounds. -/
+def inferWithGuard (f : Theseus.Func) : Except String (Plan × Bool) := do
   let params := f.params.map Param.id
   unless f.result == .int && params.length == 3 && params.eraseDups == params &&
       f.params.all (fun d => !d.id.isEmpty && !d.isRef) do
@@ -93,7 +93,13 @@ def infer (f : Theseus.Func) : Except String Plan := do
   let some (.loop guard body .skip true) := before.getLast? | throw "expected one while loop"
   let locals ← initializeLocals c before.dropLast
   let .var result ← scalar c locals none ret | throw "expected a return variable"
-  let (lo, hi) ← match ← test c locals none guard with
+  let (bound, scan) ← match guard with
+    | .binary i "&&" left right => do
+      shape i .bool .prvalue
+      discard (test c locals none right)
+      pure (left, true)
+    | _ => pure (guard, false)
+  let (lo, hi) ← match ← test c locals none bound with
     | .op "<" (.var a) (.var b) => pure (a,b)
     | .op ">" (.var a) (.var b) => pure (b,a)
     | _ => throw "expected a strict comparison of two variables"
@@ -102,6 +108,8 @@ def infer (f : Theseus.Func) : Except String Plan := do
   let values := locals.map fun (id,_) => (id, Val.var id)
   let write := fun (p : Path) e => do return {p with values := ← update c p.values e}
   let paths ← step write (fork c) 128 body ⟨[],values,[]⟩
-  return ⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩
+  return (⟨c.ptr, len, arg, params, locals, lo, hi, result, paths, params.length + locals.length⟩, scan)
+
+def infer (f : Theseus.Func) : Except String Plan := Prod.fst <$> inferWithGuard f
 
 end Theseus.Framework.Buffer.Scalar.Flow

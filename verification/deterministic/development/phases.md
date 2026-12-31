@@ -148,9 +148,9 @@ The following source jobs compare proofs under the same hypotheses.
   different translations and keeps the user label fixed. It checks the
   original header stamp and generates the moved header with declarations.
 * Phase 5 `scalar-infer` selects [six automatic proofs](../../../tests/framework/scalar-auto/README.md).
-  Three native programs use syntax-only imports. The job checks the same
-  seven shared modules and four audit helpers, with 18 named modules in
-  order. Its scoped registration restores the original erase input when
+  The job checks 23 modules in order, including twelve shared modules,
+  three syntax-only translations, three proof modules, four audit helpers
+  and the final audit. Its scoped registration restores the original erase input when
   it exits. The manual contracts, flow controls and exact emitted scripts
   have a separate `verify-auto.sh` check. The [generated caller property](../../../fuzz/deterministic/readonly.md)
   stays opt-in.
