@@ -175,7 +175,7 @@ private def describeNamed (file : Option String) (flag : String) (modes : List O
     ("considered",toJson modes.length), ("candidates",toJson (options.map Operation.name))]
   if let [chosen] := options then
     let args := ["--contract",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
-    let base := Intent.explainOrder ⟨chosen, samples⟩ base
+    let base := Intent.explainOrder ⟨chosen, samples⟩ (chosen.withKeyRole base)
     return (withExclusions chosen samples base).mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
       ("domain",js chosen.domain), ("objective",js chosen.objective),
       ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
@@ -236,22 +236,47 @@ def inferNeighbors (file : Option String) : IO Json :=
 def sliceInputs : List (List Int) :=
   [[0,0,0], [0,1,2], [2,1,0], [0,0,1], [0,1,0], [1,0,0]]
 
-private def describeSlice (file : Option String) (samples : List Sample) (options : List Operation) : Json :=
-  let report := describeNamed file "--infer-slice" sliceModes (fun left => (neighborQuestion left, 0))
-    samples options
-  if options.length == 1 then report else report.setObjVal! "batchInputs" (toJson sliceInputs)
+/-- One rise, one fall and one tie from the seed split the transition
+    counts from the threshold counts. Unsorted input excludes both
+    bounds and the four signed folds have their own distinct answers. -/
+def keyedFirst : List Int × Int := ([-1,-1,-2], -3)
 
-def inferSlice (file : Option String) : IO Json := do
-  let (samples, options) ← narrowNamed file sliceModes
-  return describeSlice file samples options
+/-- A sorted input with a key hit separates the bounds as well as each
+    remaining group of three counts. -/
+def keyedSecond : List Int × Int := ([-1,0,1], 1)
+
+def keyedQuestion (options : List Operation) : List Int × Int :=
+  let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))
+  if score keyedFirst ≤ score keyedSecond then keyedFirst else keyedSecond
+
+inductive NamedInterview where
+  | slice | keyed
+
+private def NamedInterview.modes : NamedInterview → List Operation
+  | .slice => sliceModes
+  | .keyed => keyedModes
+
+private def NamedInterview.describe (kind : NamedInterview) (file : Option String)
+    (samples : List Sample) (options : List Operation) : Json := Id.run do
+  let (flag, probe, batch) := match kind with
+    | .slice => ("--infer-slice", fun left => (neighborQuestion left, 0), toJson sliceInputs)
+    | .keyed => ("--infer-keyed", keyedQuestion, toJson ([keyedFirst, keyedSecond].map fun (xs,key) =>
+        obj [("xs",toJson xs), ("key",toJson key)]))
+  let report := describeNamed file flag kind.modes probe samples options
+  if options.length == 1 then return report
+  return report.setObjVal! "batchInputs" batch
+
+def NamedInterview.infer (kind : NamedInterview) (file : Option String) : IO Json := do
+  let (samples, options) ← narrowNamed file kind.modes
+  return kind.describe file samples options
 
 /-- Resolve from the requirements before inspecting a C++ implementation.
     On ambiguity, return the same question as spec without writing a project. -/
-def resolveSlice (file : Option String) : IO (Option Intent) := do
-  let (samples, options) ← narrowNamed file sliceModes
+def NamedInterview.resolve (kind : NamedInterview) (file : Option String) : IO (Option Intent) := do
+  let (samples, options) ← narrowNamed file kind.modes
   let [chosen] := options
-    | reject "ambiguous_contract" "Several slice contracts match. No files generated."
-        (pairs (without (describeSlice file samples options) ["status"]))
+    | reject "ambiguous_contract" "Several contracts match. No files generated."
+        (pairs (without (kind.describe file samples options) ["status"]))
   return some ⟨chosen, samples⟩
 
 private def choices (options : List Kind) :=
@@ -504,6 +529,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     let base := status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
       ("domain",js chosen.domain), ("objective",js chosen.objective), ("candidates",toJson [chosen.name]),
       ("next",js "Review the domain, objective and examples before using start --preview.")]
+    let base := chosen.withKeyRole base
     match chosen with
     | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
     | .indexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .first))
@@ -520,6 +546,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
   let options ← compatible kinds samples
   let fields := if let [kind] := options then
       [("decision",js "unique"),("candidates",toJson [kind.name]),("objective",js kind.objective),
+       ("keyRole",js "comparison"),
        ("next",js s!"Review {kind.name} with theseus start --preview and the same examples.")]
     else ("decision",js "ambiguous") :: choices options
   return status "suggestions" (("examples",toJson samples.length) :: fields)

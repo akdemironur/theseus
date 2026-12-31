@@ -330,6 +330,49 @@ theorem one_insufficient (xs : List Int) (key : Int) :
       rfl
     cases inj collision
 
+/-- Every unsorted input excludes both searches. Every sorted input
+    makes lower bound coincide with the strict threshold count. -/
+theorem keyed_one_insufficient (xs : List Int) (key : Int) :
+    ¬(keyedModes.map fun op => op.answer xs key).Nodup := by
+  intro distinct
+  rw [keyedModes, List.map_append, List.nodup_append, List.map_append, List.nodup_append] at distinct
+  have named := distinct.1.1
+  let f := fun k => (Operation.named k).answer xs key
+  have distinctThree : [f .lt, f .lower, f .upper].Nodup := by
+    apply List.Nodup.sublist _ named
+    repeat' first | exact List.Sublist.refl _ | apply List.Sublist.cons_cons | apply List.Sublist.cons
+  by_cases sorted : xs.Pairwise (· ≤ ·)
+  · have collision : f .lt = f .lower := by
+      simp [f, Operation.answer, predict, Kind.sorted, guard, sorted, countBefore xs key sorted]
+    simp [collision] at distinctThree
+  · have collision : f .lower = f .upper := by
+      simp [f, Operation.answer, predict, guard, sorted, show Kind.lower.sorted = true by rfl,
+        show Kind.upper.sorted = true by rfl]
+      rfl
+    simp [collision] at distinctThree
+
+/-- Include the four signed folds and six comparisons against a moving
+    predecessor. The first probe separates the folds immediately. -/
+theorem keyed_batch :
+    keyedModes.length = 18 ∧ keyedFirst.1.length = 3 ∧ keyedSecond.1.length = 3 ∧
+    (keyedModes.map fun op =>
+      (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
+  decide +kernel
+
+private def keyedStep (target : Operation) (options : List Operation) :=
+  let (xs, key) := keyedQuestion options
+  options.filter fun (op : Operation) => op.answer xs key == target.answer xs key
+
+/-- Replay the adaptive selector itself in addition to the fixed batch.
+    A singleton after one question stays a singleton on the next. -/
+theorem keyed_interview (target : Operation) (h : target ∈ keyedModes) :
+    (keyedStep target keyedModes).length ≤ 3 ∧
+    (keyedStep target (keyedStep target keyedModes)).length = 1 := by
+  have all : keyedModes.all fun op =>
+      (keyedStep op keyedModes).length ≤ 3 &&
+        (keyedStep op (keyedStep op keyedModes)).length == 1 := by rfl
+  simpa using List.all_eq_true.mp all target h
+
 theorem two_suffice :
     Function.Injective (fun k => (predict [0, -1, -1] 0 k, predict [0, 1] 0 k)) := by
   intro a b h

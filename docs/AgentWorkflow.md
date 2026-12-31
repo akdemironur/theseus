@@ -114,6 +114,17 @@ must be transitive to obtain a global pairwise guarantee. For equality,
 `[7,7,-1]` has a constant prefix of length 2. In contrast, distinct
 neighbors in `[1,2,1]` cannot establish that all elements differ.
 
+For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
+distinguish all 18 named queries. The first has one rise, one tie and
+one fall, with all values above the initial key. One answer distinguishes
+a fixed threshold from a changing predecessor or a seed. The second
+question resolves any remaining ambiguity. [Lean checks the selector](../tests/terminal/Interview.lean)
+and [proves optimality](../tests/terminal/KeyedOptimal.lean). Every fixed
+pair needs at least six elements in total. The twelve counters require
+twelve distinct answer pairs. None can return zero twice without making
+two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
+also uses a domain exclusion to distinguish binary search from counting.
+
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
 adds the two extremal values and four extremum indices to the neighbor
 queries below. [Lean checks](../tests/terminal/Slice.lean) that every

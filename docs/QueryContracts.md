@@ -89,6 +89,49 @@ name or the reviewed lock when repeating the check. A unique match is
 relative to the candidate list. The proof checks the translated function
 against the selected rule for every admitted input.
 
+## Infer the role of an integer parameter
+
+A third argument might be a fixed threshold, the previous reading
+or an initial balance. `theseus spec --infer-keyed --json` distinguishes
+**18 contracts with two questions**. The first input is unsorted, so
+a search requiring sorted data must exclude it. Each of the four folds
+has a unique answer already. The second input is sorted and contains
+the key. Here are some possible requirements for the same two inputs.
+
+| Intended result | `[-1,-1,-2]` with key −3 | `[-1,0,1]` with key 1 | Contract | `keyRole` |
+| --- | ---: | ---: | --- | --- |
+| Count values greater than the key | 3 | 0 | `count-gt` | `comparison` |
+| Count values below the key | 0 | 2 | `count-lt` | `comparison` |
+| First index at or above the key on sorted data | `null` | 2 | `lower-bound` | `comparison` |
+| Count rises since the previous reading | 1 | 2 | `count-rises` | `previous` |
+| Add the readings to an initial balance | −7 | 1 | `seeded-sum` | `seed` |
+
+For example, count a rise on the first reading if it exceeds the
+previous reading from the last batch. Compare each later reading
+with its immediate predecessor.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/transitions" my-sensor
+cd my-sensor
+cat > rises.json <<'JSON'
+[{"xs":[-1,-1,-2],"key":-3,"expected":1},
+ {"xs":[-1,0,1],"key":1,"expected":2}]
+JSON
+theseus spec --infer-keyed --examples rises.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target sensor --function rises --infer-keyed --examples rises.json --preview
+# Review the contract, including the first comparison in the batch.
+theseus start --target sensor --function rises --infer-keyed --examples rises.json
+theseus check --target sensor
+```
+
+For an agent, `question` supplies the next input and `batchInputs`
+contains both `{xs,key}` objects. Fill in `expected` from an independent
+requirement. A `null` answer excludes a call. Check the reason carefully,
+since both unsorted search inputs and intermediate arithmetic overflow
+can exclude calls. The default eight-contract interview is unchanged.
+
 ## Infer a filtered operation from examples
 
 If you know the required results but have yet to choose an operation,

@@ -82,12 +82,21 @@ the other two commands exit 1 with `ambiguous_contract`. A unique result
 lets generation proceed. Use only one selector per command. The default
 interview without this flag still covers eight keyed contracts.
 
+[`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
+on `spec`, `start` and `generate` covers the eight default contracts,
+four signed folds and six transition counts. Supply `key` in every row.
+The two `batchInputs` are objects with `xs` and `key`. On a unique
+choice, read `keyRole` in the suggestion or `contract.keyRole` in the
+generation result. It is `comparison` for a fixed comparator, `seed` for
+an initial accumulator and `previous` for the preceding reading.
+The `roles` array still identifies the parameter as `key`.
+
 Use `spec --contract NAME` to check an explicit named objective.
 [`seeded-min` and `seeded-max`](QueryContracts.md#reduce-signed-values-with-a-seed)
 return signed results. `key` denotes the seed in examples and argument
 roles. The suggested inputs include empty lists with nonzero seeds.
-These two operations require the explicit name for generation. They
-leave the default eight-candidate interview unchanged.
+Generate them with the explicit name or with `--infer-keyed` and
+examples that identify one contract.
 
 [`spec --infer-extremum`](QueryContracts.md#choose-a-value-or-a-position)
 selects one of two unseeded values and four indices with a single

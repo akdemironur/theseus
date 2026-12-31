@@ -134,7 +134,7 @@ private def arithmeticOp : QueryBridge.Arithmetic → String
   | .product => "(· * ·)"
 
 /-- The default interview still distinguishes the eight named queries.
-    Signed folds and filtered scans require an explicit choice. -/
+    Opt in to the wider interviews or select a filter separately. -/
 inductive Operation where
   | named (kind : Kind)
   | extremum (kind : Extremum)
@@ -211,8 +211,9 @@ def orderModes := pairModes Operation.order
 def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunModes
 def sliceModes := neighborModes ++ extrema
 
-private def contracts : List Operation :=
-  kinds.map Operation.named ++ folds ++ transitionModes ++ sliceModes
+def keyedModes := kinds.map Operation.named ++ folds ++ transitionModes
+
+private def contracts : List Operation := keyedModes ++ sliceModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -275,6 +276,16 @@ def Operation.requiresKey : Operation → Bool
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
     cs.any fun c => c.rhs == .key
   | _ => true
+
+/-- The C++ slot is always called key in the shared interface, but it
+    need not be a fixed comparator. Keep the semantic role in the report. -/
+def Operation.withKeyRole (op : Operation) (base : Json) : Json := Id.run do
+  if !op.requiresKey then return base
+  let role := match op with
+    | .transition _ => "previous"
+    | .arithmetic _ | .extremum _ => "seed"
+    | _ => "comparison"
+  return base.setObjVal! "keyRole" (js role)
 
 def Operation.orderProbes : Operation → List (List Int × Int)
   | .filtered scan cs =>
@@ -624,7 +635,7 @@ def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let report := obj [("name", js kind.name), ("roles", toJson roles), ("slots", toJson plan.slots),
     ("parameters", field decl "parameters"), ("domain", js domain), ("objective", js kind.objective),
     ("examples", toJson intent.samples.length)]
-  return ⟨spec, proof, intent.explainOrder report, [
+  return ⟨spec, proof, intent.explainOrder (kind.withKeyRole report), [
     s!"Review {kind.name} for ({String.intercalate ", " roles}) with {plan.slots} private slots.",
     s!"Require {domain}. Return {kind.objective} and preserve caller blocks.",
     "Review Spec.lean before locking. Generation has not checked the proof."]⟩
