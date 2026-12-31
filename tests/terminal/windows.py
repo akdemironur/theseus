@@ -149,7 +149,17 @@ def exercise(root, exe):
             assert (f"theorem Audit.call{i} " in proof) == (row["expected"] is not None)
             if i in faults or 1 <= row["key"] <= len(row["xs"]):
                 assert f"theorem Audit.window{i} " in proof
+        # Prove a call for any stream within a sensor range.
+        with (folder / "Proof.lean").open("a") as stream:
+            stream.write("""
+example (xs : List Int) (length : xs.length ≤ 2147483647)
+    (sensor : ∀ x ∈ xs, -32768 ≤ x ∧ x ≤ 32767) :
+    App.ReturnsOn xs 600 (App.objective xs 600) :=
+  App.Audit.boundedCall xs 600 (-32768) 32767 length (by decide)
+    sensor (by decide) (by decide)
+""")
         cli("check", *target, expect="checked")
+        (folder / "Proof.lean").write_text(proof)
 
     delta = cli("diff-query", "--before", root / "verification/window_max/Spec.lean",
                 "--after", root / "verification/window_min/Spec.lean", expect="query_changed", code=1)

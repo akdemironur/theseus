@@ -673,6 +673,22 @@ theorem Audit.attained (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length)
 theorem Audit.optimal (xs : List Int) (key : Int) (h : key.toNat ≤ xs.length) :
     ∀ i : Nat, i + key.toNat ≤ xs.length → ((xs.drop i).take key.toNat).sum {order} objective xs key :=
   ({lemma} xs key.toNat h).2
+
+theorem Audit.bounded (xs : List Int) (key lo hi : Int)
+    (length : xs.length ≤ 2147483647) (width : 0 < key ∧ key ≤ 2147483647)
+    (items : ∀ x ∈ xs, lo ≤ x ∧ x ≤ hi)
+    (lower : -2147483648 ≤ key * lo) (upper : key * hi ≤ 2147483647) :
+    allowed xs key := by
+  have safe := windowRangeFits xs key lo hi width.1 items lower upper
+  exact ⟨length, width, safe.1, fun j _ => safe.2 j _ (Nat.le_refl _),
+    fun j _ _ => safe.2 j _ (by omega)⟩
+
+theorem Audit.boundedCall (xs : List Int) (key lo hi : Int)
+    (length : xs.length ≤ 2147483647) (width : 0 < key ∧ key ≤ 2147483647)
+    (items : ∀ x ∈ xs, lo ≤ x ∧ x ≤ hi)
+    (lower : -2147483648 ≤ key * lo) (upper : key * hi ≤ 2147483647) :
+    ReturnsOn xs key (objective xs key) :=
+  Audit.allCalls xs key (Audit.bounded xs key lo hi length width items lower upper)
 "
 
 private def subarrayProof (kind : Extremum) (nonempty : Bool) : String :=

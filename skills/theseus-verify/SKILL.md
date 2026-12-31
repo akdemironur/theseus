@@ -56,7 +56,9 @@ For a fixed number of consecutive items, try `--infer-window`. On
 `window-min`. Review the zero fallback for short inputs and the positive
 width requirement. Inspect `windows` and `exclusions` for overflow during
 initialization, subtraction of the outgoing item or addition of the new
-one. See [the C++ example](../../docs/QueryContracts.md#find-the-best-fixed-width-sum).
+one. Given a range for every reading, use `Audit.boundedCall` to prove
+the call with two width-times-bound checks.
+See [the C++ example](../../docs/QueryContracts.md#find-the-best-fixed-width-sum).
 
 For the largest rise or drop across time, try `--infer-excursion`.
 The previous reading and `[2]` give four answers when the key is −1.

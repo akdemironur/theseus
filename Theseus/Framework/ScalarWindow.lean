@@ -188,4 +188,48 @@ theorem windowBestFits (xs : List Int) (k : Nat) (pick : Int → Int → Int)
     · rwa [old]
     · rw [fresh]; exact items value hv
 
+/-- Bound any sum of at most `width` readings. The bounds may be
+    asymmetric or entirely on one side of zero. -/
+private theorem shortSumFits (ys : List Int) (width lo hi : Int)
+    (count : (ys.length : Int) ≤ width) (items : ∀ y ∈ ys, lo ≤ y ∧ y ≤ hi)
+    (lower : -2147483648 ≤ width * lo) (upper : width * hi ≤ 2147483647) :
+    Fits ys.sum := by
+  have scale : ys.length * lo ≤ ys.sum ∧ ys.sum ≤ ys.length * hi := by
+    clear count
+    induction ys with
+    | nil => simp
+    | cons x xs ih =>
+      have head := items x (by simp)
+      have tail := ih (fun y mem => items y (List.mem_cons_of_mem _ mem))
+      rw [List.length_cons, Int.natCast_add, Int.natCast_one, Int.add_mul,
+        Int.add_mul, Int.one_mul, Int.one_mul, List.sum_cons]
+      omega
+  constructor
+  · by_cases h : lo ≤ 0
+    · exact Int.le_trans lower (Int.le_trans (Int.mul_le_mul_of_nonpos_right count h) scale.1)
+    · have := Int.mul_nonneg (show 0 ≤ (ys.length : Int) by omega) (show 0 ≤ lo by omega)
+      omega
+  · by_cases h : 0 ≤ hi
+    · exact Int.le_trans scale.2 (Int.le_trans (Int.mul_le_mul_of_nonneg_right count h) upper)
+    · have := Int.mul_le_mul_of_nonpos_right (show 0 ≤ (ys.length : Int) by omega) (show hi ≤ 0 by omega)
+      rw [Int.zero_mul] at this
+      omega
+
+/-- A sufficient condition independent of the stream length. The same
+    bound covers the initial partial sums and the k−1 retained readings
+    after eviction, before the incoming reading is added. -/
+theorem windowRangeFits (xs : List Int) (width lo hi : Int) (positive : 0 < width)
+    (items : ∀ x ∈ xs, lo ≤ x ∧ x ≤ hi)
+    (lower : -2147483648 ≤ width * lo) (upper : width * hi ≤ 2147483647) :
+    (∀ x ∈ xs, Fits x) ∧
+    ∀ j d : Nat, j - width.toNat ≤ d → Fits ((xs.take j).drop d).sum := by
+  constructor
+  · intro x mem
+    simpa only [List.sum_singleton] using shortSumFits [x] width lo hi
+      (by simp; omega) (by simpa using items x mem) lower upper
+  · intro j d small
+    apply shortSumFits _ width lo hi _ _ lower upper
+    · rw [List.length_drop, List.length_take]; omega
+    · exact fun x mem => items x (List.mem_of_mem_take (List.mem_of_mem_drop mem))
+
 end Theseus.Framework.Buffer.Scalar

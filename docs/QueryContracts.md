@@ -1098,6 +1098,30 @@ locates a full window reaching the answer, and `Audit.optimal` compares
 it with every other full window. Each admitted example also has an
 `Audit.callN` theorem about the translated function.
 
+### Discharge the machine bounds from a sensor range
+
+Suppose a sensor produces signed 16-bit values. A window of 600
+readings can hold at most 600 × 32767 and at least 600 × (−32768).
+These bounds cover the partial sums, the retained values and the
+final sum, even when the stream is much longer than 600.
+
+Append the following to `verification/peak/Proof.lean` in the project
+above and run `theseus check --target peak`.
+
+```lean
+example (xs : List Int) (length : xs.length ≤ 2147483647)
+    (sensor : ∀ x ∈ xs, -32768 ≤ x ∧ x ≤ 32767) :
+    App.ReturnsOn xs 600 (App.objective xs 600) :=
+  App.Audit.boundedCall xs 600 (-32768) 32767 length (by decide)
+    sensor (by decide) (by decide)
+```
+
+`Audit.bounded` proves the domain alone. `Audit.boundedCall` also
+proves the function returns the specified optimum. Supply a positive
+width, the bounds on each reading and the two product inequalities
+in Lean integers. This test is sufficient. If it fails, individual
+calls may still satisfy `allowed` through their actual sums.
+
 ## Find the largest rise or drop
 
 A sensor previously read 10, then reported `[8,2,6,11]`. The biggest
