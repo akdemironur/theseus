@@ -48,6 +48,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .extremum kind =>
     guard ((key :: xs).all fun x => -2147483648 ≤ x && x ≤ 2147483647)
     return kind.value xs key
+  | .seededSum => QueryBridge.seededSum? xs key
 
 private def probes : Nat → List (List Int)
   | 0 => [[]]
@@ -204,9 +205,9 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
       ("next",js "Review the domain, objective and examples before using start --preview.")]
     match chosen with
     | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
-    | .extremum kind =>
-      let rows := extremumProbes.map fun (xs,k) =>
-        obj [("xs",toJson xs),("key",toJson k),("expected",toJson (kind.value xs k))]
+    | .extremum _ | .seededSum =>
+      let rows := chosen.orderProbes.map fun (xs,k) =>
+        obj [("xs",toJson xs),("key",toJson k),("expected",toJson (chosen.answer xs k))]
       return base.setObjVal! "suggestedExamples" (toJson rows)
     | .named _ => return base
   let options ← compatible kinds samples

@@ -48,6 +48,21 @@ private def tampered (fromText toText : String) : Bool :=
 #guard tampered "observedValue : Int := 2" "observedValue : Int := -5"
 #guard tampered "-5" "-2147483649"
 
+private def summed := folded "(· + ·)"
+private def sumMismatch :=
+  (refutation? summed "reviewed" [2,3] 1 6 3 true true).getD ""
+
+#guard witness? summed "reviewed" sumMismatch true true == some ([2,3], 1, 6, 3)
+#guard witness? summed "reviewed" sumMismatch true == none
+#guard witness? summed "reviewed"
+  (sumMismatch.replace "expectedValue : Int := 6" "expectedValue : Int := 2") true true == none
+#guard refutation? summed "reviewed" [1,-1] 2147483647 2147483647 0 true true == none
+#guard refutation? summed "reviewed" [-1,1] (-2147483648) (-2147483648) 0 true true == none
+#guard seededSum? [-1,1] 2147483647 == some 2147483647
+#guard seededSum? [1,-1] (-2147483648) == some (-2147483648)
+#guard seededSum? [2147483648] (-1) == none
+#guard seededSum? [] (-2147483649) == none
+
 #guard (proof false).contains "(n : Nat)"
 #guard proof true == (proof false).replace "(n : Nat)" "(n : Int)"
 #guard (proof true).contains "theorem Audit.empty : ReturnsOn [] 0 0"

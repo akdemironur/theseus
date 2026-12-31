@@ -47,6 +47,11 @@ Confirm that the seed and all elements fit signed 32-bit integers. Test
 negative answers and a case where the winner precedes a smaller value
 for maximum or a larger value for minimum.
 
+For an ordered sum starting at `key`, use `--contract seeded-sum`.
+Check every partial sum. With seed 2147483647, `[1,-1]` must have
+`expected: null` and `[-1,1]` must return 2147483647. If the caller
+requires wrapping or saturation, this contract does not cover it.
+
 When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the
 input. Try `theseus spec --examples cases.json --json`. For an unknown

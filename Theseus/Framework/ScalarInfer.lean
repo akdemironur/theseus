@@ -79,7 +79,7 @@ private def Candidate.twoEnds (c : Candidate) : Bool :=
     c.flow.paths.any fun q => q.values.lookup c.flow.hi != some (.var c.flow.hi)
 
 /-- A returned accumulator initialized from the scalar argument can
-    carry a signed extremum. Only the induction index is a natural. -/
+    carry a signed fold. Only the induction index is a natural. -/
 private def Candidate.seeded (c : Candidate) : Bool :=
   c.fold && c.flow.hi == c.flow.len && c.streak.isNone && c.coordinates == [c.flow.lo] &&
     c.flow.locals.lookup c.flow.result == some (.var c.flow.arg)
@@ -188,11 +188,12 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   if c.seeded then
     return [step, "unfold objective at *", "rw [foldStep _ _ _ inRange]",
       "first",
+      "  | rfl",
       "  | (rw [Int.max_eq_left (by omega)]; rfl)",
       "  | (rw [Int.max_eq_right (by omega)]; rfl)",
       "  | (rw [Int.min_eq_left (by omega)]; rfl)",
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
-      "  | fail \"seeded extremum update disagrees with the path\""]
+      "  | fail \"seeded fold update disagrees with the path\""]
   if c.streak.isSome then
     return [step, "unfold objective at *", "try simp only [longestRun_eq] at *",
       "simp only [longestRun_singleton_beq] at *",
@@ -269,7 +270,15 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "have current : " ++ currentRun "c.xs" l ++ " ≤ " ++ l ++ " := sinceLastPrefix _ _ _",
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", "  apply longestRunPrefix"]
-  else if c.fold && !c.seeded then
+  else if c.seeded then
+    -- A straight-line fold reads without first testing the element.
+    -- A scan bound yields the precise checked arithmetic premise.
+    lines := lines ++ [
+      "have inputAt := List.getElem?_eq_getElem inRange",
+      "try",
+      "  have nextFits := foldPrefixFits c.xs (· + ·) key domain.2.2 (Nat.succ_le_of_lt inRange)",
+      "  rw [foldStep _ _ _ inRange] at nextFits"]
+  else if c.fold then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", if c.suffix then "  first | apply lastEndPrefix | apply sinceLastPrefix"
@@ -294,7 +303,7 @@ private def proof (c : Candidate) : Except String String := do
     if c.seeded then "have bounded : Fits (objective c.xs key) := by"
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
-    if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2"
+    if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",

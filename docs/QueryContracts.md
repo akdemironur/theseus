@@ -373,6 +373,51 @@ with `seed` instead can return 42 on the last example. After
 [review and locking](#start-with-an-existing-project), use
 `check-change --target peak --expect-lock DIGEST --json` to test an edit.
 
+## Add signed adjustments to a starting value
+
+Use `--contract seeded-sum` when a batch of adjustments must be applied
+in order. For example, this function updates an inventory balance.
+
+```cpp
+int balance(const int *changes, int n, int initial) {
+    int total = initial;
+    for (int i = 0; i < n; i++) total += changes[i];
+    return total;
+}
+```
+
+Save the following rows as `balance.json`. The `key` is the initial
+balance. Negative totals are allowed.
+
+```json
+[
+  {"xs":[],"key":-7,"expected":-7},
+  {"xs":[-3],"key":-4,"expected":-7},
+  {"xs":[1,-1],"key":2147483647,"expected":null},
+  {"xs":[-1,1],"key":2147483647,"expected":2147483647}
+]
+```
+
+```sh
+theseus spec --contract seeded-sum --examples balance.json --json
+theseus start --target balance --function balance --contract seeded-sum --examples balance.json
+theseus check --target balance --json
+```
+
+The objective is `xs.foldl (· + ·) key`. The domain requires the length,
+each element and every value in `xs.scanl (· + ·) key` to fit a signed
+32-bit integer. This includes the seed and all partial sums. The last
+two examples have the same mathematical total. Only the last order is
+admitted because adding 1 first would overflow. A null expectation
+checks that exclusion. It makes no claim about the C++ result there.
+
+The invariant equates the accumulator with the fold on the consumed
+prefix. Each iteration obtains the next range proof from the scan.
+The [regression](../tests/terminal/sum.py) checks `total += changes[i]`
+and `total = total + changes[i]`. Replacing addition with assignment
+drops the seed. With initial balance −4 and change −3, the archived
+refutation records −3 instead of −7.
+
 ## Search unsorted data
 
 Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is
@@ -654,7 +699,7 @@ with limit 5. The correct count is 1 and the changed code returns 0.
 ## Choose from examples
 
 Run `theseus spec --json` anywhere. It starts with the eight count
-and sorted search contracts and proposes a question. Seeded extrema
+and sorted search contracts and proposes a question. Seeded extrema and sums
 use an explicit `--contract`. You can also begin with examples from a
 requirement or test suite. For example, save this array as `cases.json`.
 
@@ -713,7 +758,7 @@ different follow-up questions as it narrows the candidates.
 
 Use 1 to 32 objects, each with exactly `xs` (up to 16 signed 32-bit
 integers), `key` (signed 32-bit integer) and `expected` (a natural number
-or null for the default interview). For seeded extrema, expected results
+or null for the default interview). For seeded extrema and sums, expected results
 are signed 32-bit integers. Null always means that the spec excludes the
 input. These limits on examples leave proof obligations for all allowed
 inputs.
@@ -1104,7 +1149,9 @@ at most 68 singleton probes. For order-sensitive scans, the search then
 tries two-element inputs with a hit and miss at the same key in both
 orders when available. Longest-run probes also try a hit, miss and hit.
 For seeded extrema, the search includes nonzero seeds on the empty list
-and pairs in both orders. The search can still miss differences. A clean
+and pairs in both orders. For seeded sums, probes include mixed signs,
+cancellation and boundary seeds. The search skips values outside the
+domain, including intermediate overflow. It can still miss differences. A clean
 search remains `inconclusive`.
 
 Use this option with either `counterexample` or `check-change`. Omit

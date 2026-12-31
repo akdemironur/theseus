@@ -56,11 +56,19 @@ def extremumProbes : List (List Int × Int) :=
   [([], -1), ([], 1), ([2,1], 0), ([-2,-1], 0), ([1,2], 0), ([-1,-2], 0),
    ([-2147483648,2147483647], 0), ([2147483647,-2147483648], 0)]
 
+/-- Changing the order can make the first addition overflow even when
+    the final mathematical sum would equal the seed. -/
+def sumProbes : List (List Int × Int) :=
+  [([], -7), ([2,3], 1), ([-2,-3], -1), ([5,-5], 0),
+   ([-1,1], 2147483647), ([1,-1], 2147483647),
+   ([1,-1], -2147483648), ([-1,1], -2147483648)]
+
 /-- The default interview still distinguishes the eight named queries.
-    Filtered scans require an explicit choice at generation time. -/
+    Signed folds and filtered scans require an explicit choice. -/
 inductive Operation where
   | named (kind : Kind)
   | extremum (kind : Extremum)
+  | seededSum
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
 
 def Operation.countWhere := Operation.filtered .count
@@ -69,10 +77,11 @@ def Operation.name : Operation → String
   | .named k => k.name
   | .extremum .minimum => "seeded-min"
   | .extremum .maximum => "seeded-max"
+  | .seededSum => "seeded-sum"
   | .filtered scan _ => scan.name
 
 private def contracts : List Operation :=
-  kinds.map Operation.named ++ [.extremum .minimum, .extremum .maximum]
+  kinds.map Operation.named ++ [.extremum .minimum, .extremum .maximum, .seededSum]
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -80,13 +89,18 @@ def parse (name : String) : IO Operation := do
   return op
 
 def Operation.signed : Operation → Bool
-  | .extremum _ => true
+  | .extremum _ | .seededSum => true
+  | _ => false
+
+def Operation.isSum : Operation → Bool
+  | .seededSum => true
   | _ => false
 
 def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
   | .extremum .maximum => "xs.foldl max key"
+  | .seededSum => "xs.foldl (· + ·) key"
   | .filtered scan clauses => CountWhere.objective clauses scan
 
 def Operation.clauses : Operation → List CountWhere.Clause
@@ -96,6 +110,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
 def Operation.orderProbes : Operation → List (List Int × Int)
   | .filtered scan cs => CountWhere.orderProbes scan cs
   | .extremum _ => extremumProbes
+  | .seededSum => sumProbes
   | .named _ => []
 
 structure Intent where
@@ -133,12 +148,14 @@ def Operation.domain (op : Operation) : String :=
     | .filtered .. => ""
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
         " ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
+    | .seededSum => " ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
+        " ∧ ∀ z ∈ xs.scanl (· + ·) key, -2147483648 ≤ z ∧ z ≤ 2147483647"
 
 private def marker (scan : Scan) := "-- Theseus " ++ scan.name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ => ("", "key")
+    | .named _ | .extremum _ | .seededSum => ("", "key")
     | .filtered scan clauses =>
       (marker scan ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")

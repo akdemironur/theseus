@@ -62,7 +62,9 @@ operational contract on the selected program.
    length of the longest contiguous run.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
    the prefix update for a fold and shows that seeded minima and maxima
-   fit a signed integer when the seed and all elements fit.
+   fit a signed integer when the seed and all elements fit. Ordered
+   addition uses the result of each prefix in `List.scanl` to check
+   the intermediate arithmetic, including when later terms cancel.
    [ScalarFor](../../../Theseus/Framework/ScalarFor.lean) checks the
    loop body and increment in execution order. Each path through the
    body must decrease the rank by the end of the increment.

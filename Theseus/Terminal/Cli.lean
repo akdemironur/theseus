@@ -35,6 +35,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus generate [--contract NAME] [--examples FILE]  write a query spec and proof for review
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
     seeded-min, seeded-max   return the minimum or maximum including the signed key as the seed
+    seeded-sum               add to the signed seed when every intermediate total fits int32
   theseus check [--changed | --fresh]         feedback only
   theseus goals | explain ID | suggest ID | profile
   theseus lock [--update-source | --revision] freeze the reviewed claim
