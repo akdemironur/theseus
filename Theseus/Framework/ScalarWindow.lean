@@ -321,4 +321,87 @@ theorem windowStartBest (xs : List Int) (k : Nat) (maximum last : Bool)
   · exact headMin_argIndex sums usable last
   · exact headMax_argIndex sums usable last
 
+/-- Every full window has a nonnegative starting offset. Reserve −1
+    for inputs on which no such offset exists. -/
+def windowIndex (xs : List Int) (k : Nat) (maximum last : Bool) : Int :=
+  if xs.length < k then -1 else Int.ofNat (windowStart xs k (windowBetter maximum last))
+
+theorem windowIndexFits (xs : List Int) (k : Nat) (maximum last : Bool)
+    (size : xs.length ≤ 2147483647) : Fits (windowIndex xs k maximum last) := by
+  unfold windowIndex Fits
+  split
+  · omega
+  · have bound := (windowRank xs k maximum last (by omega)).1
+    rw [Int.ofNat_eq_natCast]
+    omega
+
+theorem windowIndexShort (xs : List Int) (k : Nat) (maximum last : Bool)
+    (short : xs.length < k) : windowIndex xs k maximum last = -1 := by
+  rw [windowIndex, ite_eq_left short]
+
+theorem windowIndexMissing_iff (xs : List Int) (k : Nat) (maximum last : Bool) :
+    windowIndex xs k maximum last = -1 ↔ xs.length < k := by
+  simp only [windowIndex, Int.ofNat_eq_natCast]
+  split <;> omega
+
+theorem windowIndexFull (xs : List Int) (k : Nat) (maximum last : Bool)
+    (full : k ≤ xs.length) :
+    windowIndex xs k maximum last = (windowStart xs k (windowBetter maximum last) : Int) := by
+  rw [windowIndex, ite_eq_right (Nat.not_lt_of_ge full), Int.ofNat_eq_natCast]
+
+theorem windowIndexFill (xs : List Int) (k : Nat) (maximum last : Bool)
+    {j : Nat} (early : j+1 < k) : windowIndex (xs.take (j+1)) k maximum last = -1 :=
+  windowIndexShort _ _ _ _ (Nat.lt_of_le_of_lt (List.length_take_le _ _) early)
+
+theorem windowIndexStart (xs : List Int) (k : Nat) (maximum last : Bool)
+    (full : k ≤ xs.length) : windowIndex (xs.take k) k maximum last = 0 := by
+  rw [windowIndex, List.length_take_of_le full, ite_eq_right (Nat.lt_irrefl _), windowStartFirst _ _ _ full]
+  rfl
+
+theorem windowIndexFirst (xs : List Int) (k : Nat) (maximum last : Bool)
+    {j : Nat} (first : j+1 = k) (inside : j < xs.length) :
+    windowIndex (xs.take (j+1)) k maximum last = 0 := by
+  subst k
+  exact windowIndexStart _ _ _ _ inside
+
+/-- The incumbent sum in a prefix is unchanged by extending the input
+    beyond that prefix. This permits the index and value to be tracked
+    by separate locals in the loop invariant. -/
+theorem windowIndexStep (xs : List Int) (k : Nat) (maximum last : Bool)
+    {j : Nat} (full : k ≤ j) (inside : j < xs.length) :
+    windowIndex (xs.take (j+1)) k maximum last =
+      if windowBetter maximum last (rollingSum xs k (j+1))
+        (windowBest (xs.take j) k (if maximum then max else min))
+      then (↑(j+1-k) : Int) else windowIndex (xs.take j) k maximum last := by
+  have size := List.length_take_of_le (Nat.le_of_lt inside)
+  have ready : k ≤ (xs.take j).length := by rwa [size]
+  have bound := (windowRank (xs.take j) k maximum last ready).1
+  have best := windowStartBest (xs.take j) k maximum last ready
+  rw [windowSum, List.drop_take, List.take_take, Nat.min_eq_left (by omega)] at best
+  rw [windowIndex, windowIndex, List.length_take_of_le inside, size,
+    ite_eq_right (show ¬ j+1 < k by omega), ite_eq_right (Nat.not_lt_of_ge full),
+    windowStartStep _ _ _ full inside, rollingSumFull _ _ (by omega), best]
+  unfold windowSum
+  split <;> rfl
+
+/-- Relate the mathematical start index to the signed C++ update. -/
+theorem windowIndexOffset (j : Nat) (width : Int) (positive : 0 < width)
+    (full : width.toNat ≤ j+1) :
+    (↑(j+1-width.toNat) : Int) = (j : Int) + 1 - width := by omega
+
+/-- The saved position follows the same three phases as the rolling
+    extremum. In the last phase only the selected tie rule can replace it. -/
+theorem windowIndexPrefixStep (xs : List Int) (k : Nat) (maximum last : Bool)
+    {j : Nat} (inside : j < xs.length) :
+    windowIndex (xs.take (j+1)) k maximum last =
+      if j+1 < k then -1 else if j+1 = k then 0
+      else if windowBetter maximum last (rollingSum xs k (j+1))
+        (windowBest (xs.take j) k (if maximum then max else min))
+      then (↑(j+1-k) : Int) else windowIndex (xs.take j) k maximum last := by
+  split
+  · exact windowIndexFill _ _ _ _ ‹_›
+  split
+  · exact windowIndexFirst _ _ _ _ ‹_› inside
+  · exact windowIndexStep _ _ _ _ (by omega) inside
+
 end Theseus.Framework.Buffer.Scalar
