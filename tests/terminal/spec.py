@@ -99,16 +99,34 @@ def exercise(app, exe):
     assert generated["contract"]["examples"] == len(rows)
     assert cli("generate", "--examples", cases, expect="generated")["created"] == []
     spec = app / "verification/bounds/Spec.lean"
+    proof = spec.with_name("Proof.lean")
     original = spec.read_text()
+    script = proof.read_text()
     assert "theorem Audit.sample1 : ¬ allowed" in original
     cli("check", expect="checked")
     # Changing the objective invalidates the example before proof elaboration.
     spec.write_text(original.replace("xs.findIdx (fun x => decide (key ≤ x))", "xs.count key"))
     assert cli("check", expect="lean_error", code=1)["module"] == "Spec"
+    # Every list example still holds with zero space for a caller block.
+    # Even without the optional observations, the main proof must fail.
+    assert "∃ m a stack, callReady" in original
+    spec.write_text(original.replace("m.blocks.size + privateSlots ≤ 2^31",
+                                     "m.blocks.size + privateSlots ≤ 0"))
+    proof.write_text(script.split("-- Realize every premise", 1)[0] + "end App\n")
+    assert cli("check", expect="lean_error", code=1)["module"] == "Proof"
     spec.write_text(original)
+    proof.write_text(script)
     lock = cli("lock", expect="locked")
+    audit = cli("audit", expect="audited")
+    assert audit["lock"] == lock["lock"]
+    observations = {item["name"]: item["statement"] for item in audit["assessment"]["observations"]}
+    assert "ReturnsOn" in observations["App.Audit.allCalls"]
+    for name in ["empty", "duplicates", "call0", "call2"]:
+        assert "ReturnsOn" in observations["App.Audit." + name]
+    assert "App.Audit.call1" not in observations
     result = cli("trust", "--expect-lock", lock["lock"], expect="verified")
     assert result["trust"]["replay"] == "empty-kernel"
+    assert "Theseus.Framework.ScalarWitness" in result["trust"]["proof"]["modules"]
     print("All eight contracts distinguished in at most two answers. Search replayed.")
 
 

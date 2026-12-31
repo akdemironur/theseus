@@ -58,6 +58,15 @@ private def Sample.lemmaText (row : Sample) (i : Nat) : String :=
     | none => s!"¬ allowed {args} := by unfold allowed; decide"
   s!"theorem Audit.sample{i} : {claim}\n"
 
+private def Sample.callText (row : Sample) (i : Nat) : String := Id.run do
+  let some n := row.expected | return ""
+  let args := s!"{(toJson row.xs).compress} ({row.key})"
+  return s!"
+theorem Audit.call{i} : ReturnsOn {args} {n} := by
+  rw [← Audit.sample{i}.2]
+  exact Audit.allCalls _ _ Audit.sample{i}.1
+"
+
 structure Template where
   spec : String
   proof : String
@@ -95,6 +104,7 @@ theorem nonempty : allowed [1] 2 := by unfold allowed; decide
     QueryBridge.spec plan.slots values ++ "\nend App\n"
   let proof := s!"import Spec
 import Theseus.Framework.ScalarInfer
+import Theseus.Framework.ScalarWitness
 import Theseus.Logic.SegmentSound
 
 namespace App
@@ -106,7 +116,8 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {plan.slots}) (f
 
 cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof ++ "\nend App\n"
+" ++ QueryBridge.proof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
+    "\nend App\n"
   let report := obj [("name", js kind.name), ("roles", toJson roles), ("slots", toJson plan.slots),
     ("parameters", field decl "parameters"), ("domain", js domain), ("objective", js kind.objective),
     ("examples", toJson intent.samples.length)]

@@ -15,6 +15,7 @@ import Theseus.Framework.IntegralShift
 import Theseus.Framework.Inspect
 import Theseus.Framework.VCMode
 import Theseus.Framework.ScalarInfer
+import Theseus.Framework.ScalarWitness
 import Theseus.Framework.MutableInfer
 import Theseus.Framework.InvokePlan
 import Theseus.Framework.Discover

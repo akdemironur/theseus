@@ -7,6 +7,8 @@ namespace Theseus.Terminal.QueryBridge
 def spec (slots : Nat) (values : String) : String := s!"
 def privateSlots : Nat := {slots}
 
+def arguments (a : Addr) (xs : List Int) (key : Int) : Stack := [{values}]
+
 -- An empty slice needs no live cells and may start at null.
 def liveInput (m : Memory) (a : Addr) (xs : List Int) : Prop :=
   ∀ (j : Nat) (x : Int), xs[j]? = some x →
@@ -20,12 +22,17 @@ def preservesCaller (m out : Memory) : Prop :=
   (∀ j, j < m.blocks.size → m.blocks[j]? = out.blocks[j]?) ∧
   (∀ j, m.blocks.size ≤ j → j < out.blocks.size → out.blocks[j]? = some none)
 
+def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
+    (order : List Nat) (stack vs : Stack) : Prop :=
+  m.constantFloor = none ∧ a.block < m.blocks.size ∧ liveInput m a xs ∧
+  m.blocks.size + privateSlots ≤ 2^31 ∧ gather order stack = (arguments a xs key, vs)
+
 def Claim (p : Program) : Prop :=
-  ∀ (m : Memory) (a : Addr) (xs : List Int) (key : Int),
-    m.constantFloor = none → a.block < m.blocks.size → liveInput m a xs →
-    allowed xs key → m.blocks.size + privateSlots ≤ 2^31 →
-    ∀ (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
-      gather order stack = ([{values}], vs) →
+  (∃ xs key, allowed xs key) ∧
+  (∀ xs key, allowed xs key → ∃ m a stack, callReady m a xs key [0, 1, 2] stack []) ∧
+  ∀ (m : Memory) (a : Addr) (xs : List Int) (key : Int)
+      (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
+      allowed xs key → callReady m a xs key order stack vs →
       let answer : Int := objective xs key
       (-2147483648 : Int) ≤ answer ∧ answer ≤ 2147483647 ∧
       ∃ out : Memory, preservesCaller m out ∧
@@ -34,8 +41,16 @@ def Claim (p : Program) : Prop :=
 "
 
 def proof : String := "
+theorem ready (xs : List Int) (key : Int) :
+    callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]
+      (arguments Witness.base xs key).reverse [] :=
+  ⟨rfl, by change 1 < 2; decide, Witness.live xs,
+    by change 2 + privateSlots ≤ 2^31; decide, rfl⟩
+
 theorem result : Claim program := by
-  intro m a xs key runtime within live valid room i k vs order stack gathered
+  refine ⟨⟨_, _, nonempty⟩, fun xs key _ => ⟨_, _, _, ready xs key⟩, ?_⟩
+  intro m a xs key i k vs order stack valid premises
+  obtain ⟨runtime, within, live, room, gathered⟩ := premises
   let view : View := ⟨m, a, xs, runtime, within, by
     intro j x h
     obtain ⟨b, nz, present, bound, ty, phase, stored, scalar⟩ := live j x h
@@ -44,6 +59,25 @@ theorem result : Claim program := by
   obtain ⟨fits, out, frame, run⟩ := correct view key valid room i k vs order stack gathered
   exact ⟨fits.1, fits.2, out,
     ⟨frame.visible.scopes, frame.size, frame.same, frame.visible.retired⟩, run.sound⟩
+
+-- Realize every premise of result on a particular caller and argument order.
+def ReturnsOn (xs : List Int) (key : Int) (n : Nat) : Prop :=
+  ∃ out : Memory, preservesCaller (Witness.caller xs) out ∧
+    Behavior.MustReach program
+      (.live [.invoke ⟨.int, .prvalue, \"query\"⟩ symbol [0, 1, 2]]
+        (arguments Witness.base xs key).reverse (Witness.caller xs))
+      (.live [] [.num n] out) (fun x y => RollbackTrace.observe x y = [])
+
+theorem Audit.allCalls (xs : List Int) (key : Int) (valid : allowed xs key) :
+    ReturnsOn xs key (objective xs key) := by
+  exact (result.2.2 (Witness.caller xs) Witness.base xs key ⟨.int, .prvalue, \"query\"⟩
+    [] [] [0, 1, 2] (arguments Witness.base xs key).reverse valid (ready xs key)).2.2
+
+theorem Audit.empty : ReturnsOn [] 0 0 :=
+  Audit.allCalls [] 0 (by unfold allowed; decide)
+
+theorem Audit.duplicates : ReturnsOn [2, 2] 2 (objective [2, 2] 2) :=
+  Audit.allCalls [2, 2] 2 (by unfold allowed; decide)
 "
 
 end Theseus.Terminal.QueryBridge

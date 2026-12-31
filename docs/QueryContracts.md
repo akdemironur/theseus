@@ -93,8 +93,10 @@ Each example becomes a theorem in `App.Audit` in the generated spec.
 Lean checks domain membership and the expected return, or proves domain
 exclusion. The lock pins these facts in `Spec.lean`. Editing the original
 JSON afterwards does not change the claim. The universal C++ proof still
-has to pass on the full admitted domain. Run `lock` and `trust` after
-review as above, using `--target bounds`.
+has to pass on the full admitted domain. For each admitted example,
+`Proof.lean` also proves `App.Audit.callN` with the supplied return value.
+An excluded example has no such call theorem. Run `lock` and `trust`
+after review as above, using `--target bounds`.
 
 The selector tries all 120 lists of length 1 through 4 over `[-1,0,1]`
 at key 0. It minimizes the largest remaining group of contracts, choosing
@@ -125,8 +127,7 @@ integer. Caller scopes and all prior blocks are preserved, each private
 slot is retired and the segment has no rollback observations. An empty
 slice needs no live cell. The statement starts after argument evaluation.
 It concerns the imported definition in the C++ model. It makes no claim
-about the compiled binary. `App.nonempty` witnesses the list/key predicate
-alone, as described in [contract audit](ContractAudit.md).
+about the compiled binary.
 
 The public statement imports the translated program and the execution
 model. Proof automation lives in `Proof.lean`. The read-only planner traces the
@@ -134,6 +135,33 @@ initial upper bound back to one integer argument, uses the other as key
 and locates the pointer by type. It proposes an invariant and ranking
 function. Lean must prove the entry, progress, each branch and exit.
 The proof then converts the resulting segment into `Behavior.MustReach`.
+
+## Check that the premises can hold together
+
+The locked `Claim` requires a nonempty domain and, for each admitted
+list and key, a memory, address and stack satisfying `callReady`.
+The universal return guarantee uses that same predicate. Empty-kernel
+replay of `App.result` therefore checks the witness construction itself.
+For example, setting the caller's space budget to zero leaves the list
+examples intact but breaks the main proof.
+
+After locking, run `theseus audit --target bounds --json`. The
+[domain judgment](ContractAudit.md) uses `App.nonempty`, which witnesses
+the list/key predicate alone. Inspect `assessment.observations` too.
+
+* `App.Audit.allCalls` proves `ReturnsOn xs key (objective xs key)` for
+  **every** admitted list and key. It constructs a caller with a live
+  integer block, distinct indexed cells even for equal values, and room
+  for private slots. The arguments are on the stack in reverse declaration
+  order for schedule `[0, 1, 2]`. The proof applies the universal clause
+  of `App.result` to obtain a normal return with the caller frame preserved.
+* `App.Audit.empty` takes a zero-length slice of a one-cell allocation.
+  `App.Audit.duplicates` uses `[2, 2]` with key 2. Both are unconditional.
+  The numbered `callN` observations use the same construction.
+
+These are model invocations after argument evaluation. The witness
+establishes that the theorem applies on a concrete caller. It gives no
+reachability guarantee for the call sites in a larger application.
 
 ## Agent recovery
 

@@ -11,6 +11,7 @@ own translation unit. Check the model assumptions before replaying the proof.
 | [Preview and start](QueryContracts.md) select, translate and prepare the files in one invocation. | [Byte-for-byte previews, conflicting names and simultaneous registrations](../tests/terminal/start.py) |
 | Generate both author files for eight query contracts. Review parameter roles explicitly. | [All eight operations, reordered parameters and a deliberately wrong objective](../tests/terminal/query.py) |
 | Ask for an input on which the contracts disagree, including domain membership. Turn the answers into checked Lean statements. | [Question lower bound and separating pair](../tests/terminal/Interview.lean), [decision tree and changed-spec control](../tests/terminal/spec.py) |
+| Require caller memory and an argument stack for every admitted query in the locked claim. | [Caller construction](../Theseus/Framework/ScalarWitness.lean), [zero-space rejection and call observations](../tests/terminal/spec.py) |
 
 ## Operating loop for an agent
 
