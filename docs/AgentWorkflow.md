@@ -132,18 +132,27 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 34 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
+distinguish all 38 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
 records, balance extrema and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
 pair each reading with the best starting point available so far.
 The [test](../tests/terminal/excursions.py) independently enumerates all
 ordered pairs and replays a regression that forgets the earlier low.
 [Lean checks the selector](../tests/terminal/Interview.lean) and rules
-out any single probe. The first input leaves at most five options. The
+out any single probe. The first input leaves at most six options. The
 second resolves all remaining ambiguity. For the original 18
 queries, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
 The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.
+
+[First crossings](QueryContracts.md#stop-at-the-first-threshold-crossing)
+combine [partial sums](https://eel.is/c++draft/partial.sum) with
+[first-match search](https://eel.is/c++draft/alg.nonmodifying). Computing
+all sums eagerly could overflow after an early hit. The
+[stopping rule](../Theseus/Framework/ScalarStops.lean) proves an update
+before the comparison on each visited iteration. `Audit.appendCall`
+extends a successful search to a longer input using only length and
+element bounds for the extension.
 
 [Motion and deviation](QueryContracts.md#measure-motion-or-deviation-from-a-target)
 both add absolute differences. The fixed target gives the

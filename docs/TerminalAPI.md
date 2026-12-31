@@ -103,7 +103,8 @@ passes. The refutation itself certifies the expected and observed values.
 on `spec`, `start` and `generate` covers the eight default contracts,
 four signed folds, six transition counts, four record counts, two
 running balance extrema, two ordered differences, two full window sums
-and four window start policies, plus two absolute distance sums.
+and four window start policies, plus two absolute distance sums and four
+first crossings of a running sum.
 Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
@@ -111,6 +112,13 @@ generation result. It is `comparison` for a fixed comparator, `seed` for
 an initial accumulator, `previous` for the preceding reading, `record`
 for an earlier high or low, and `width` for a window size.
 The `roles` array still identifies the parameter as `key`.
+
+[`--infer-crossing`](QueryContracts.md#stop-at-the-first-threshold-crossing)
+offers `prefix-ge`, `prefix-gt`, `prefix-le` and `prefix-lt` with
+`keyRole` of `comparison`. The two `batchInputs` are `[0]` and `[1]`,
+each with key zero. The answer is a zero-based inclusive endpoint or
+−1 on a miss. Use `null` if an addition overflows before or at the
+first match. Later additions cannot cause an exclusion.
 
 [`--infer-distance`](QueryContracts.md#measure-motion-or-deviation-from-a-target)
 selects `sum-abs-deviation` (`keyRole` of `comparison`) or `total-variation`

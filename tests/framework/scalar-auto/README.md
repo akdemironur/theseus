@@ -183,6 +183,13 @@ is checked separately on exhaustion. The [early return test](../../terminal/earl
 covers length and flag results. The [signed index test](../../terminal/index_where.py)
 covers −1 on a miss and verifies a refutation after a fallback edit.
 
+[First crossings](../../terminal/crossing.py) use `Stops.after` to execute
+the addition before the return test. A zero-initialized local holds the
+sum of the first `j` inputs at loop entry and the sum through index `j`
+at the comparison. The addition must fit on both hits and misses. After
+a hit, `prefixExtend` proves that appending more readings preserves the
+answer and the list of totals checked for overflow.
+
 [Adjacent search](../../terminal/adjacent.py) starts the cursor at one.
 `AdjacentStops.run` instantiates the same induction on `xs.zip xs.tail`.
 At logical position `j` the cursor equals `j+1`. The proof checks both

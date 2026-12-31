@@ -94,7 +94,7 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record, an initial balance or a window width.
-`theseus spec --infer-keyed --json` distinguishes **34 contracts with
+`theseus spec --infer-keyed --json` distinguishes **38 contracts with
 two questions**. The first input is unsorted, so both binary searches
 exclude it. At width 2 its four sums alternate between −1 and 4.
 Starting at 2 there are three rises, one new high and an eleven-unit
@@ -111,6 +111,10 @@ key excludes all window queries.
 | Largest drop over any ordered pair | 8 | 0 | `max-drop` | `previous` |
 | Total distance from the target | 18 | 2 | `sum-abs-deviation` | `comparison` |
 | Total motion from the previous reading | 30 | 1 | `total-variation` | `previous` |
+| First index with running sum ≥ key | 4 | 0 | `prefix-ge` | `comparison` |
+| First index with running sum > key | −1 | −1 | `prefix-gt` | `comparison` |
+| First index with running sum ≤ key | 0 | 0 | `prefix-le` | `comparison` |
+| First index with running sum < key | 0 | 1 | `prefix-lt` | `comparison` |
 | Count new highs above the prior record | 1 | 1 | `record-high` | `record` |
 | Count new highs and ties | 1 | 4 | `record-high-or-tie` | `record` |
 | Add the readings to an initial balance | 4 | −8 | `seeded-sum` | `seed` |
@@ -1057,6 +1061,78 @@ Take the answer from the caller's requirement. A unique result includes
 The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
+
+## Stop at the first threshold crossing
+
+An upload monitor must report the first entry that takes a running
+balance to 7 or higher. On `[4,-3,6,-4,5]` the first three totals are
+4, 1 and 7. Return index **2**. Requiring the total to exceed 7 would
+instead return index 4. Both contracts return −1 if the scan ends
+without a hit. The initial zero is never tested.
+
+Ask `theseus spec --infer-crossing --json`. Two single readings with
+threshold zero distinguish the four stopping rules.
+
+| Test after each addition | Answer on `[0]` | Answer on `[1]` | Contract |
+| --- | ---: | ---: | --- |
+| Total ≥ key | 0 | 0 | `prefix-ge` |
+| Total > key | −1 | 0 | `prefix-gt` |
+| Total ≤ key | 0 | −1 | `prefix-le` |
+| Total < key | −1 | −1 | `prefix-lt` |
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/crossing" my-threshold
+cd my-threshold
+theseus spec --infer-crossing --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target reached --function prefix_ge --infer-keyed --examples cases.json
+theseus check --target reached
+```
+
+The [example](../examples/terminal/crossing/crossing.cpp) adds the
+current element to a signed total, then returns the current index on
+a hit. The proof covers both the hit and every earlier comparison.
+The generated `Audit.first` also explains a miss.
+
+```cpp
+int sum = 0;
+for (int i = 0; i < n; ++i) {
+    sum += p[i];
+    if (sum >= key) return i;
+}
+return -1;
+```
+
+### Verify the effect of an unread suffix
+
+An addition must fit even if its result would trigger the return.
+Only the values up to and including the hit are added. At threshold
+2147483647, compare these rows from [the examples](../examples/terminal/crossing/cases.json).
+
+| Input | `prefix-ge` | `prefix-gt` |
+| --- | --- | --- |
+| `[2147483647,1]` | 0 | `null` |
+| `[2147483646,2]` | `null` | `null` |
+
+Changing `>=` to `>` loses an admitted call. `diff-query` reports
+`narrower` and shows a domain witness as well as a changed return
+on a shared input. The [regression test](../tests/terminal/crossing.py)
+isolates the return change on `[0]` at threshold 0.
+
+After a hit, append any valid array elements without proving bounds
+on later sums. The entire slice still needs to satisfy the length,
+element and caller-memory conditions. Append this example to
+`verification/reached/Proof.lean` and run `theseus check --target reached`.
+
+```lean
+example (ys : List Int) (length : ys.length ≤ 2147483646)
+    (items : ∀ y ∈ ys, -2147483648 ≤ y ∧ y ≤ 2147483647) :
+    App.ReturnsOn ([2147483647] ++ ys) 2147483647 0 := by
+  exact App.Audit.appendCall [2147483647] ys 2147483647
+    (by unfold App.allowed; decide) (by decide)
+    (by simp only [List.length_append, List.length_cons, List.length_nil]; omega) items
+```
 
 ## Measure motion or deviation from a target
 

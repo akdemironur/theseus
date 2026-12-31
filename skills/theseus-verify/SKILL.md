@@ -44,12 +44,18 @@ Use `sumIntervals` to show a winning or overflowing interval for an example.
 The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 34 contracts. Add `expected` to each
+asks at most two questions across 38 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
 `comparison`, a `previous` reading, a prior `record`, a window `width` and a fold
 `seed` all use the same C++ parameter slot. Use `null` on an excluded call only when the
 requirement implies that restriction.
+
+For the first crossing of a cumulative threshold, use `--infer-crossing`.
+Check the comparison after each addition, the first index on a hit and
+−1 on a miss. Exclude an overflowing addition through the first hit only.
+Use `Audit.first` for minimality and `Audit.appendCall` to extend a hit
+to a longer input. See [the threshold example](../../docs/QueryContracts.md#stop-at-the-first-threshold-crossing).
 
 For summed absolute differences, use `--infer-distance`. On `[-2,0]`
 from 1, 4 selects `sum-abs-deviation` against the fixed target and 5
