@@ -12,8 +12,9 @@ private def admitted (xs : List Int) (key : Int) : Bool :=
   @decide (App.allowed xs key) (by unfold App.allowed; infer_instance)
 
 private def initialQuery (xs : List Int) (key : Int) : State :=
-  .live [.invoke ⟨.int, .prvalue, "regression"⟩ App.symbol [0, 1, 2]]
-    (App.arguments Witness.base xs key).reverse (Witness.caller xs)
+  let args := App.arguments Witness.base xs key
+  .live [.invoke ⟨.int, .prvalue, "regression"⟩ App.symbol (List.range args.length)]
+    args.reverse (Witness.caller xs)
 
 private def mismatch (fuel : Nat) (xs : List Int) (key : Int) : Except String (Option Int) :=
   match Theseus.run App.program fuel (initialQuery xs key) with

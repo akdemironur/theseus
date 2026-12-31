@@ -5,10 +5,11 @@ import Theseus.Terminal.Query
 namespace Theseus.Terminal.Query
 open Lean
 
-private def parseSample (j : Json) (signed : Bool) : Except String Sample := do
-  unless (← j.getObj?).size == 3 do throw "Expected exactly xs, key and expected"
+private def parseSample (j : Json) (signed optionalKey : Bool) : Except String Sample := do
+  let noKey := optionalKey && (j.getObjVal? "key").toOption.isNone
+  unless (← j.getObj?).size == (if noKey then 2 else 3) do throw "Expected xs, key and expected"
   let xs : List Int ← fromJson? (← j.getObjVal? "xs")
-  let key ← (← j.getObjVal? "key").getInt?
+  let key ← if noKey then pure 0 else (← j.getObjVal? "key").getInt?
   let result ← j.getObjVal? "expected"
   let expected ← if result.isNull then pure none else some <$> result.getInt?
   if let some n := expected then
@@ -20,12 +21,13 @@ private def parseSample (j : Json) (signed : Bool) : Except String Sample := do
     throw "Elements and key must be signed 32-bit integers"
   return ⟨xs, key, expected⟩
 
-private def readSamples (file : Option String) (signed : Bool := false) : IO (List Sample) := do
+private def readSamples (file : Option String) (signed : Bool := false)
+    (optionalKey : Bool := false) : IO (List Sample) := do
   let some path := file | return []
   let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
   unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
   data.toList.zipIdx.mapM fun (j,i) => do
-    match parseSample j signed with
+    match parseSample j signed optionalKey with
     | .ok row => return row
     | .error why => reject "invalid_input" s!"Example {i}. {why}" [("index",toJson i)]
 
@@ -402,7 +404,7 @@ def inferSum (text : String) (file : Option String) : IO Json := do
     ("next",js "Answer from the requirement and rerun --infer-sum with the updated examples.")])
 
 def suggest (file : Option String) (op : Option Operation := none) : IO Json := do
-  let samples ← readSamples file (op.any (·.signed))
+  let samples ← readSamples file (op.any (·.signed)) (op.any (!·.requiresKey))
   if let some chosen := op then
     checkExplicit chosen samples
     let base := status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
@@ -428,7 +430,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
 
 def resolve (op : Option Operation) (file : Option String) : IO (Option Intent) := do
   if op.isNone && file.isNone then return none
-  let samples ← readSamples file (op.any (·.signed))
+  let samples ← readSamples file (op.any (·.signed)) (op.any (!·.requiresKey))
   if let some chosen := op then
     checkExplicit chosen samples
     return some ⟨chosen, samples⟩

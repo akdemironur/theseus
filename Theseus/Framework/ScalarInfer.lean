@@ -234,7 +234,8 @@ private def annotation (c : Candidate) : Except String String := do
       return "objective (xs.take " ++ l ++ tail ++ ") key"
     number c "xs" (.var id)
   if let some (.returns ..) := c.scan then
-    return "def inferred (xs : List Int) (key : Int) (w : Nat) : List Int := [" ++
+    let binder := if p.arg.isEmpty then "_" else "key"
+    return s!"def inferred (xs : List Int) ({binder} : Int) (w : Nat) : List Int := [" ++
       String.intercalate ", " slots ++ "]"
   return String.intercalate "\n" [
     "def inferred (xs : List Int) (key : Int) : Loop (" ++ ty ++ ") where",
@@ -528,7 +529,8 @@ elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " po
     elabCommand (← `(def $objective : List Int → Int → Int := $post))
   else
     elabCommand (← `(def $objective : List Int → Int → Nat := $post))
-  emit ("def layout : Layout Int := layoutOf selected fun a n x => [" ++
+  let binder := if p.arg.isEmpty then "_" else "x"
+  emit (s!"def layout : Layout Int := layoutOf selected fun a n {binder} => [" ++
     layoutArgs p.params p.ptr p.len ++ "]")
   let n := Syntax.mkNumLit (toString p.slots)
   elabCommand (← `(abbrev $spec := Contract $prog $key $layout $allowed (fun _ => $n)

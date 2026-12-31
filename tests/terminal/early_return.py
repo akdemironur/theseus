@@ -14,6 +14,19 @@ SOURCE = """int find_key(const int *p, int n, int key) {
     return n;
 }
 
+int first_negative(int n, const int *p) {
+    for (int i = 0; i < n; ++i)
+        if (p[i] < 0) return i;
+    return n;
+}
+
+int positives(const int *p, int n) {
+    int count = 0;
+    for (int i = 0; i < n; ++i)
+        if (p[i] > 0) ++count;
+    return count;
+}
+
 int any_in_band(const int *p, int n, int key) {
     int i = 0;
     while (i < n) {
@@ -67,6 +80,21 @@ def exercise(root, exe):
         contract = start["contract"]
         assert contract["name"] == kind and contract["slots"] == 4
         assert contract["roles"] == ["data", "length", "key"] and contract["examples"] == len(rows)
+    for fn, kind, condition, predict, roles, slots in [
+        ("first_negative", "--find-where", '[["<",0]]',
+         lambda xs: next((i for i, x in enumerate(xs) if x < 0), len(xs)), ["length", "data"], 3),
+        ("positives", "--count-where", '[[">",0]]',
+         lambda xs: sum(x > 0 for x in xs), ["data", "length"], 4),
+    ]:
+        rows = [dict(xs=xs, expected=predict(xs)) for xs, _ in inputs]
+        cases.write_text(json.dumps(rows))
+        start = cli("start", "--target", fn, "--function", fn, kind, condition,
+                    "--examples", cases.name, expect="generated")
+        assert start["contract"]["roles"] == roles and start["contract"]["slots"] == slots
+        cli("check", "--target", fn, expect="checked")
+    cli("spec", "--contract", "count-gt", "--examples", cases.name, expect="invalid_input", code=1)
+    cli("start", "--function", "positives", "--target", "needs_key", "--count-where",
+        '[[">","key"]]', expect="unsupported", code=1)
     cases.unlink()
     for fn in ["any_in_band", "all_in_band"]:
         cli("check", "--target", fn, expect="checked")

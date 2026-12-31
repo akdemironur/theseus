@@ -153,6 +153,13 @@ def Operation.clauses : Operation → List CountWhere.Clause
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs => cs
   | _ => []
 
+/-- A literal-only predicate does not need a scalar argument from C++.
+    The shared Lean interface can still quantify over an ignored key. -/
+def Operation.requiresKey : Operation → Bool
+  | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
+    cs.any fun c => c.rhs == .key
+  | _ => true
+
 def Operation.orderProbes : Operation → List (List Int × Int)
   | .filtered scan cs =>
     let mixed := CountWhere.orderProbes scan cs
@@ -219,7 +226,7 @@ private def header (op : Operation) : String :=
     | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
-        if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")
+        if op.requiresKey then "key" else "_")
   let domainKey := if op.signed && op.indexWhere?.isNone then "key" else "_"
   let result := if op.signed then "Int" else "Nat"
   metadata ++ s!"import Imported
@@ -234,13 +241,15 @@ def objective (xs : List Int) ({binder} : Int) : {result} := {op.objective}
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide
 "
 
-/-- Render a query for a checked layout. The caller supplies the three Lean
+/-- Render a query for a checked layout. The caller supplies the Lean
     argument expressions in declaration order, separated by comma and space. -/
 def renderSpec (intent : Intent) (slots : Nat) (values : String) : String :=
   header intent.op ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
-    QueryBridge.spec slots values ++ "\nend App\n"
+    QueryBridge.spec slots values (values.contains ".num key") ++ "\nend App\n"
 
 private def renderProof (intent : Intent) (slots : Nat) (values : List String) : String :=
+  let keyed := values.contains ".num key"
+  let binder := if keyed then "x" else "_"
   let args := LoopSyntax.layoutArgs values ".ptr a" ".num xs.length"
   s!"import Spec
 import Theseus.Framework.ScalarInfer
@@ -251,12 +260,12 @@ namespace App
 open Theseus Framework Framework.Buffer.Scalar Logic
 
 def selected := cpp_select% (definition program symbol)
-def layout : Layout Int := layoutOf selected fun a n x => [{args}]
+def layout : Layout Int := layoutOf selected fun a n {binder} => [{args}]
 abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs k => objective xs k)
 
 cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed ++
     String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 
@@ -295,10 +304,13 @@ private def reconstruct (source : String) : Option (Intent × Nat × List String
   let digits :: _ :: arguments :: _ := body.splitOn "\n" | none
   guard (digits.length ≤ 10)
   let slots ← digits.toNat?
-  guard (4 ≤ slots && slots ≤ 2^31 - 2)
   let [_, operands] := arguments.splitOn " := [" | none
   let values := (← operands.dropSuffix? "]").toString.splitOn ", "
-  guard (values.length == 3 && [".ptr a", ".num xs.length", ".num key"].all values.contains)
+  let keyed := values.contains ".num key"
+  guard (keyed || !op.requiresKey)
+  let required := [".ptr a", ".num xs.length"] ++ if keyed then [".num key"] else []
+  guard (values.length == required.length && required.all values.contains)
+  guard (values.length + 1 ≤ slots && slots ≤ 2^31 - 2)
   let lines := (examples.splitOn "\n").dropLast
   guard (lines.length ≤ 32)
   let samples ← lines.mapM (readLemma op.signed)
@@ -317,6 +329,8 @@ structure Reviewed where
   samples : List Sample
   arguments : List String
   slots : Nat
+
+def Reviewed.keyed (query : Reviewed) : Bool := query.arguments.contains ".num key"
 
 def Reviewed.roles (query : Reviewed) : List String :=
   query.arguments.map fun a =>
@@ -347,8 +361,8 @@ def Reviewed.regression (query : Reviewed) (xs : List Int) (key expected : Int) 
 def checkSignature (decl : Json) : IO Unit := do
   let types := (rows decl "parameters").toList.map fun p => str p "type"
   unless (field decl "receiver").isNull && str decl "result" == "int" &&
-      types.count "int" == 2 && (types.filter (· != "int")) == ["const int *"] do
-    reject "unsupported" "Query contracts require an int return, one const int* and two int parameters."
+      [1,2].contains (types.count "int") && (types.filter (· != "int")) == ["const int *"] do
+    reject "unsupported" "Query contracts require an int return, one const int* and one or two int parameters."
 
 def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let kind := intent.op
@@ -356,6 +370,8 @@ def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let plan ← match Scalar.Flow.infer fn with
     | .ok plan => pure plan
     | .error why => reject "unsupported" s!"Cannot infer a read-only query layout. {why}"
+  if plan.arg.isEmpty && kind.requiresKey then
+    reject "unsupported" s!"{kind.name} needs a key or seed parameter in addition to the length."
   unless (plan.locals.lookup plan.lo).isSome && (plan.locals.lookup plan.result).isSome do
     reject "unsupported" "The read-only planner needs a local induction variable and a returned local."
   let roles := plan.params.map fun id =>

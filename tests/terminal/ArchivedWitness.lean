@@ -1,4 +1,5 @@
 import Theseus.Terminal.Query
+import Theseus.Terminal.Refutation
 
 namespace Theseus.Terminal.QueryBridge
 
@@ -23,6 +24,32 @@ private def testRoundTrip (xs : List Int) (key expected observed : Int)
 #guard witness? original "reviewed" ((refutation? original "reviewed" [2147483648] 0 0 1).getD "") == none
 #guard refutation? original "reviewed" [0] 0 (-1) 1 == none
 #guard refutation? original "reviewed" [0] 0 2 1 == none
+
+-- The sample retains a logical key. Only the pointer and length are
+-- pushed onto the C++ stack, in the reviewed declaration order.
+private def unkeyedRoundTrip (values : String) : Bool := Id.run do
+  let source := Query.renderSpec ⟨.filtered .count [⟨.lt, .literal 0⟩], []⟩ 4 values
+  let some query := Query.reviewed? source | return false
+  let some stmt := refutation? source "reviewed" [-1, 5] 17 1 0 (keyed := false) | return false
+  let changed := stmt.replace "symbol [0, 1]" "symbol [0, 1, 2]"
+  let replay := Refutation.proof 200 (keyed := false)
+  return source.contains s!"(xs : List Int) (_ : Int) : Stack := [{values}]" &&
+    source.contains "callReady m a xs key [0, 1] stack []" &&
+    [query.proof, stmt, replay].all (fun text =>
+      text.contains "symbol [0, 1]" && !text.contains "[0, 1, 2]") &&
+    witness? source "reviewed" stmt (keyed := false) == some ([-1, 5], 17, 1, 0) &&
+    witness? source "reviewed" changed (keyed := false) == none &&
+    witness? source "reviewed" stmt == none &&
+    refutation? source "reviewed" [-1, 5] 17 1 0 == none
+
+#guard unkeyedRoundTrip ".ptr a, .num xs.length"
+#guard unkeyedRoundTrip ".num xs.length, .ptr a"
+#guard refutation? original "reviewed" [] 0 0 1 (keyed := false) == none
+
+-- A valid two-argument layout cannot erase a predicate's dependency on the key.
+#guard !Query.generatedSpec (Query.renderSpec ⟨.named .equal, []⟩ 4 ".ptr a, .num xs.length")
+#guard !Query.generatedSpec (Query.renderSpec ⟨.indexWhere [⟨.lt, .key⟩], []⟩ 3 ".num xs.length, .ptr a")
+#guard !Query.generatedSpec (Query.renderSpec ⟨.countWhere [⟨.lt, .literal 0⟩], []⟩ 3 ".ptr a, .ptr a")
 
 private def folded (op : String) : String :=
   s!"def objective (xs : List Int) (key : Int) : Int := xs.foldl {op} key\n" ++

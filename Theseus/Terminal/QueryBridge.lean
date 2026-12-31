@@ -5,9 +5,14 @@ proof builds the automation's read-only view from the stated memory
 conditions, then projects its segment to all modeled executions. -/
 namespace Theseus.Terminal.QueryBridge
 
-private def claim := "def Claim (p : Program) : Prop :=
+/-- The modeled argument stack follows the declaration order. The logical
+    key remains available to the specification even for a two-argument call. -/
+def invocationOrder (keyed : Bool) : String :=
+  if keyed then "[0, 1, 2]" else "[0, 1]"
+
+private def claim (keyed : Bool) := s!"def Claim (p : Program) : Prop :=
   (∃ xs key, allowed xs key) ∧
-  (∀ xs key, allowed xs key → ∃ m a stack, callReady m a xs key [0, 1, 2] stack []) ∧
+  (∀ xs key, allowed xs key → ∃ m a stack, callReady m a xs key {invocationOrder keyed} stack []) ∧
   ∀ (m : Memory) (a : Addr) (xs : List Int) (key : Int)
       (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
       allowed xs key → callReady m a xs key order stack vs →
@@ -52,7 +57,7 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (signed : Bool := false) (arithmetic : Option Arithmetic := none)
     (sumWhere : Option (List Query.CountWhere.Clause) := none)
     (flag : Option Flag := none)
-    (indexWhere : Option Index := none) : Option String := do
+    (indexWhere : Option Index := none) (keyed : Bool := true) : Option String := do
   if let some (kind, cs) := indexWhere then
     guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone)
     guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
@@ -72,9 +77,10 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     guard (inRange expected && (key :: xs).contains expected)
   else
     guard (0 ≤ expected && expected ≤ xs.length)
-  let suffix := claim ++ "\nend App\n"
+  let originalClaim := claim keyed
+  let suffix := originalClaim ++ "\nend App\n"
   let pre ← original.dropSuffix? suffix
-  return pre.toString ++ (claim.replace "def Claim (" "def Expected (") ++
+  return pre.toString ++ (originalClaim.replace "def Claim (" "def Expected (") ++
     s!"
 -- Refutation of reviewed query {digest}
 def input : List Int := {xs}
@@ -85,9 +91,9 @@ def observedValue : Int := {observed}
 def Claim (p : Program) : Prop :=
   (¬ Expected p) ∧ allowed input queryKey ∧
   objective input queryKey = expectedValue ∧ observedValue ≠ (expectedValue : Int) ∧
-  ∃ m a stack, callReady m a input queryKey [0, 1, 2] stack [] ∧
+  ∃ m a stack, callReady m a input queryKey {invocationOrder keyed} stack [] ∧
     Reaches p .all
-      (.live [.invoke ⟨.int, .prvalue, \"regression\"⟩ symbol [0, 1, 2]] stack m)
+      (.live [.invoke ⟨.int, .prvalue, \"regression\"⟩ symbol {invocationOrder keyed}] stack m)
       (.final (.normal observedValue))
 
 end App
@@ -97,7 +103,7 @@ end App
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
     (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none)
-    (flag : Option Flag := none) (indexWhere : Option Index := none) :
+    (flag : Option Flag := none) (indexWhere : Option Index := none) (keyed : Bool := true) :
     Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
@@ -108,15 +114,17 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere ==
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag indexWhere keyed ==
     some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
-def spec (slots : Nat) (values : String) : String := s!"
+def spec (slots : Nat) (values : String) (keyed : Bool := true) : String :=
+  let keyBinder := if keyed then "key" else "_"
+  s!"
 def privateSlots : Nat := {slots}
 
-def arguments (a : Addr) (xs : List Int) (key : Int) : Stack := [{values}]
+def arguments (a : Addr) (xs : List Int) ({keyBinder} : Int) : Stack := [{values}]
 
 -- An empty slice needs no live cells and may start at null.
 def liveInput (m : Memory) (a : Addr) (xs : List Int) : Prop :=
@@ -136,17 +144,17 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
   m.constantFloor = none ∧ a.block < m.blocks.size ∧ liveInput m a xs ∧
   m.blocks.size + privateSlots ≤ 2^31 ∧ gather order stack = (arguments a xs key, vs)
 
-" ++ claim
+" ++ claim keyed
 
 def proof (signed : Bool := false) (flag : Option Flag := none)
-    (indexWhere : Option Index := none) : String :=
+    (indexWhere : Option Index := none) (keyed : Bool := true) : String :=
   let empty := match indexWhere, flag with
     | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
     | none, some (scan, cs) => toString (Query.CountWhere.answer scan cs [] 0)
     | none, none => "0"
   s!"
 theorem ready (xs : List Int) (key : Int) :
-    callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]
+    callReady (Witness.caller xs) Witness.base xs key {invocationOrder keyed}
       (arguments Witness.base xs key).reverse [] :=
   ⟨rfl, by change 1 < 2; decide, Witness.live xs,
     by change 2 + privateSlots ≤ 2^31; decide, rfl⟩
@@ -168,14 +176,14 @@ theorem result : Claim program := by
 def ReturnsOn (xs : List Int) (key : Int) (n : {resultType signed}) : Prop :=
   ∃ out : Memory, preservesCaller (Witness.caller xs) out ∧
     Behavior.MustReach program
-      (.live [.invoke ⟨.int, .prvalue, \"query\"⟩ symbol [0, 1, 2]]
+      (.live [.invoke ⟨.int, .prvalue, \"query\"⟩ symbol {invocationOrder keyed}]
         (arguments Witness.base xs key).reverse (Witness.caller xs))
       (.live [] [.num n] out) (fun x y => RollbackTrace.observe x y = [])
 
 theorem Audit.allCalls (xs : List Int) (key : Int) (valid : allowed xs key) :
     ReturnsOn xs key (objective xs key) := by
   exact (result.2.2 (Witness.caller xs) Witness.base xs key ⟨.int, .prvalue, \"query\"⟩
-    [] [] [0, 1, 2] (arguments Witness.base xs key).reverse valid (ready xs key)).2.2
+    [] [] {invocationOrder keyed} (arguments Witness.base xs key).reverse valid (ready xs key)).2.2
 
 theorem Audit.empty : ReturnsOn [] 0 {empty} :=
   Audit.allCalls [] 0 (by unfold allowed; decide)

@@ -1,3 +1,5 @@
+import Theseus.Terminal.QueryBridge
+
 /-! A concrete normal execution can contradict the return clause of a
     generated query. The statement and argument layout come from Spec. -/
 namespace Theseus.Terminal.Refutation
@@ -58,9 +60,9 @@ set_option maxRecDepth 8000
 "
 
 /-- The step budget affects only the proof. All witness data come from Spec. -/
-def proof (fuel : Nat) : String :=
+def proof (fuel : Nat) (keyed : Bool := true) : String :=
   preamble ++ s!"def entry : State :=
-  .live [.invoke ⟨.int, .prvalue, \"regression\"⟩ symbol [0, 1, 2]]
+  .live [.invoke ⟨.int, .prvalue, \"regression\"⟩ symbol {QueryBridge.invocationOrder keyed}]
     (arguments Witness.base input queryKey).reverse (Witness.caller input)
 
 theorem Audit.expected : objective input queryKey = expectedValue := by decide
@@ -72,7 +74,7 @@ theorem Audit.trace : Reaches program .all entry (.final (.normal observedValue)
 theorem result : Claim program := by
   have valid : allowed input queryKey := by unfold allowed; decide
   have unequal : observedValue ≠ (expectedValue : Int) := by decide
-  have ready : callReady (Witness.caller input) Witness.base input queryKey [0, 1, 2]
+  have ready : callReady (Witness.caller input) Witness.base input queryKey {QueryBridge.invocationOrder keyed}
       (arguments Witness.base input queryKey).reverse [] :=
     ⟨rfl, by decide, Witness.live _, by decide, rfl⟩
   refine ⟨?_, valid, Audit.expected, unequal, _, _, _, ready, Audit.trace⟩

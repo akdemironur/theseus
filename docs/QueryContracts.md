@@ -1426,6 +1426,34 @@ are signed 32-bit integers. Null always means that the spec excludes the
 input. These limits on examples leave proof obligations for all allowed
 inputs.
 
+## Queries with only a pointer and a length
+
+A filter made entirely of literals works with either parameter order.
+For example, this function finds the first invalid reading. Empty input
+and an input without a negative reading both return the supplied length.
+
+```cpp
+int first_negative(int n, const int *p) {
+    for (int i = 0; i < n; ++i)
+        if (p[i] < 0) return i;
+    return n;
+}
+```
+
+```sh
+printf '%s\n' '[{"xs":[],"expected":0},{"xs":[4,-2,-3],"expected":1}]' > negative.json
+theseus start --preview --target invalid --function first_negative \
+  --find-where '[["<",0]]' --examples negative.json --json
+```
+
+Check for roles `["length","data"]` and three private slots. The third
+slot belongs to the cursor. The modeled call, counterexample search and
+generated regression use the two declared arguments. The shared Lean
+interface still quantifies over a logical key. With an explicit literal
+filter, omitting `key` from an example records zero for this unused input.
+A predicate that mentions `"key"` requires a third parameter, as do
+the seeded folds, seeded transitions and named key comparisons.
+
 ## What the theorem says
 
 For every admitted integer slice, key, runtime memory with a valid base
@@ -1956,8 +1984,8 @@ The locked examples let `check-change --from-examples` prove a return of
 
 ## Agent recovery
 
-- Use an `int` return, one `const int*` and two by-value `int` parameters
-  in any order. The planner targets a strict variable comparison in
+- Use an `int` return, one `const int*`, a length and an optional key or seed
+  (by-value `int` parameters in any order). The planner targets a strict variable comparison in
   a single `while` or `for` loop, integer locals and a final returned local
   or a [leading conditional return](#return-directly-from-the-loop).
   For `unsupported`, inspect the reason and use plain `generate` for a

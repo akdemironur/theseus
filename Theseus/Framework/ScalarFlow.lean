@@ -28,6 +28,7 @@ structure Path where
 structure Plan where
   ptr : String
   len : String
+  /-- Empty only for a two-parameter query. Source identifiers are nonempty. -/
   arg : String
   params : List String
   locals : List (String × Val)
@@ -128,12 +129,12 @@ inductive Scan where
 
 def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan × Bool) := do
   let params := f.params.map Param.id
-  unless f.result == .int && params.length == 3 && params.eraseDups == params &&
+  unless f.result == .int && (params.length == 2 || params.length == 3) && params.eraseDups == params &&
       f.params.all (fun d => !d.id.isEmpty && !d.isRef) do
-    throw "expected an integer function with three distinct by-value parameters"
+    throw "expected an integer function with two or three distinct by-value parameters"
   let [pointer] := f.params.filter (·.ty == .ptr .int) | throw "expected one integer pointer"
   let ints := (f.params.filter (·.ty == .int)).map Param.id
-  unless ints.length == 2 do throw "expected two integers"
+  unless ints.length + 1 == params.length do throw "expected integer scalar parameters"
   let c : Context := ⟨pointer.id, ints⟩
   let .block body := f.body | throw "expected a function block"
   let some (.ret (some ret)) := body.getLast? | throw "expected a final return"
@@ -164,7 +165,8 @@ def inferWithCondition (f : Theseus.Func) : Except String (Plan × Option Scan �
     | .op ">" (.var a) (.var b) => pure (b,a)
     | _ => throw "expected a strict comparison of two variables"
   let .var len := subst locals (.var hi) | throw "upper bound must come from an argument"
-  let [arg] := ints.erase len | throw "unknown length argument"
+  unless ints.contains len do throw "unknown length argument"
+  let arg := (ints.erase len).headD ""
   let result ← match scan with
     | some (.returns ..) => do
       -- Track the stopping index. Both actual return expressions stay
