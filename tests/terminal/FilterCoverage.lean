@@ -166,8 +166,9 @@ private theorem probe_signed {cs : List Clause} {p : Int × Int} (hp : p ∈ pro
 -- scans return one. Within any fixed mode either encoding detects a hit.
 private theorem singleton_iff (mode : Scan) (a b : List Clause) (x k : Int) :
     answer mode a [x] k = answer mode b [x] k ↔ count a [x] k = count b [x] k := by
+  have bit (b : Bool) : b.toNat = if b then 1 else 0 := by cases b <;> rfl
   cases mode <;>
-    simp [answer, count, show List.range 2 = [0,1] by rfl, -List.all_eq_true, -List.all_eq_false] <;>
+    simp [answer, count, bit, show List.range 2 = [0,1] by rfl, -List.all_eq_true, -List.all_eq_false] <;>
     grind only
 
 private theorem find_congr {xs : List Int} {p q : Int → Bool}
@@ -176,6 +177,14 @@ private theorem find_congr {xs : List Int} {p q : Int → Bool}
   | nil => rfl
   | cons x xs ih =>
     simp only [List.findIdx_cons, agree x (by simp), ih (fun y hy => agree y (by simp [hy]))]
+
+private theorem flags_congr {xs : List Int} {p q : Int → Bool}
+    (agree : ∀ x ∈ xs, p x = q x) : xs.any p = xs.any q ∧ xs.all p = xs.all q := by
+  induction xs with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons x xs ih =>
+    obtain ⟨anyEq, allEq⟩ := ih fun y hy => agree y (List.mem_cons_of_mem _ hy)
+    simp only [List.any_cons, List.all_cons, agree x (by simp), anyEq, allEq, and_self]
 
 /-- Filters with identical probe results in the same mode are aliases on
     every signed input. The agreement covers arbitrary lengths and orders. -/
@@ -195,6 +204,8 @@ theorem scan_probes_complete (mode : Scan) (a b : List Clause)
   | find => exact find_congr hit
   | sinceLast => exact find_congr rev
   | lastEnd => exact congrArg (xs.length - ·) (find_congr rev)
+  | anyHit => exact congrArg Bool.toNat (flags_congr hit).1
+  | allHit => exact congrArg Bool.toNat (flags_congr hit).2
   | longest =>
     apply congrArg (fun ns : List Nat => ns.foldl max 0)
     apply List.map_congr_left
@@ -220,6 +231,29 @@ theorem scan_no_mismatch_iff (mode : Scan) (a b : List Clause) :
     have same := h [p.1] p.2 (by simpa using hx) hk
     cases p
     simpa using same
+
+/-- Singletons alone cannot distinguish existential and universal checks
+    with the same filter. The empty probe makes the comparison complete
+    even when the two operations are chosen independently. -/
+theorem flag_no_mismatch_iff (left right : Scan) (hl : left ∈ flagScans) (hr : right ∈ flagScans)
+    (a b : List Clause) :
+    (answer left a [] 0 = answer right b [] 0 ∧
+      ((probes (a ++ b)).find? fun (x,k) =>
+        some (answer left a [x] k) != some (answer right b [x] k)) = none) ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      answer left a xs k = answer right b xs k := by
+  constructor
+  · rintro ⟨empty, singles⟩
+    have same : left = right := by
+      simp [flagScans] at hl hr
+      rcases hl with rfl | rfl <;> rcases hr with rfl | rfl <;> first | rfl | cases empty
+    subst right
+    exact (scan_no_mismatch_iff left a b).mp singles
+  · intro agree
+    refine ⟨agree [] 0 (by simp) (by unfold Signed; decide), List.find?_eq_none.mpr ?_⟩
+    rintro ⟨x,k⟩ mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    simpa using agree [x] k (by simpa using hx) hk
 
 /-- Exact coverage of the singleton search for two custom count filters. -/
 theorem no_mismatch_iff (a b : List Clause) :

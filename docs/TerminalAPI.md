@@ -93,7 +93,13 @@ misses, last endpoints and longest matching runs. Each entry in `scans` carries 
 a JSON string `filter`. A unique result provides `arguments` for review.
 For ambiguity, inspect `question` and each answer's `remaining`.
 For `inconsistent`, inspect the failing `index` and `possibleResults`.
-Both filter interviews can return `int32Aliases` on an ambiguous result
+[`spec --infer-flag '[5]'`](QueryContracts.md#check-whether-any-or-all-readings-match)
+uses the same `scans` format for `--any-where` and `--all-where`. These
+contracts return 0 or 1. On an empty list the respective answers are
+0 and 1. An empty `question.xs` is a valid probe. Pass a unique result's
+`arguments` to `start` after review.
+
+Filter interviews can return `int32Aliases` on an ambiguous result
 with no separating question. It contains a proposed `name`, `filter` and
 `arguments`, plus a count of other spellings in `alternatives`.
 Agreement covers signed 32-bit elements and keys only.

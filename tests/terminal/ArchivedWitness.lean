@@ -93,6 +93,35 @@ private def filteredMismatch :=
   true none (some below) == none
 #guard refutation? filtered "reviewed" [2147483648] 0 0 1 true none (some below) == none
 
+private def flagSpec (scan : Query.Scan) :=
+  Query.renderSpec ⟨.filtered scan below, []⟩ 5 ".ptr a, .num xs.length, .num key"
+
+#guard (Query.generatedProof? (flagSpec .anyHit)).any (·.contains "theorem Audit.empty : ReturnsOn [] 0 0")
+#guard (Query.generatedProof? (flagSpec .allHit)).any (·.contains "theorem Audit.empty : ReturnsOn [] 0 1")
+
+-- Both possible flag values differ from the observed 2. A changed
+-- expectation must fail because of the predicate and the scan itself.
+private def flagRoundTrip (scan : Query.Scan) (xs : List Int) (expected : Int) : Bool := Id.run do
+  let source := flagSpec scan
+  let some query := Query.reviewed? source | return false
+  let flag := query.op.flag?
+  let some stmt := refutation? source "reviewed" xs 0 expected 2 (flag := flag) | return false
+  let changed := stmt.replace s!"def expectedValue : Nat := {expected}"
+    s!"def expectedValue : Nat := {1 - expected}"
+  return flag.isSome &&
+    witness? source "reviewed" stmt (flag := flag) == some (xs, 0, expected, 2) &&
+    witness? source "reviewed" changed (flag := flag) == none &&
+    refutation? source "reviewed" xs 0 (1 - expected) 2 (flag := flag) == none
+
+#guard flagRoundTrip .anyHit [] 0
+#guard flagRoundTrip .allHit [] 1
+#guard flagRoundTrip .anyHit [0,-1] 1
+#guard flagRoundTrip .allHit [0,-1] 0
+#guard flagRoundTrip .anyHit [0,1] 0
+#guard flagRoundTrip .allHit [-1,-1] 1
+#guard refutation? (flagSpec .anyHit) "reviewed" [-1,-1] 0 2 1 (flag := some (.anyHit, below)) == none
+#guard refutation? (flagSpec .allHit) "reviewed" [] 2147483648 1 0 (flag := some (.allHit, below)) == none
+
 #guard (proof false).contains "(n : Nat)"
 #guard proof true == (proof false).replace "(n : Nat)" "(n : Int)"
 #guard (proof true).contains "theorem Audit.empty : ReturnsOn [] 0 0"

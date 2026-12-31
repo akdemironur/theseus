@@ -10,14 +10,15 @@ import tempfile
 
 
 NAMES = ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where")
+FLAGS = ("any-where", "all-where")
 OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
        "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 RANGE = '[[">=",0],["<=","key"]]'
 
 
-def candidates(values):
+def candidates(values, names):
     terms = [(op, rhs) for rhs in [*values, "key"] for op in OPS]
-    return [(name, clauses) for name in NAMES for n in (1, 2) for clauses in combinations(terms, n)]
+    return [(name, clauses) for name in names for n in (1, 2) for clauses in combinations(terms, n)]
 
 
 def predict(scan, xs, key):
@@ -25,7 +26,8 @@ def predict(scan, xs, key):
     hits = [i for i, x in enumerate(xs)
             if all(OPS[op](x, key if rhs == "key" else rhs) for op, rhs in clauses)]
     end = hits[-1] + 1 if hits else 0
-    return {"count-where": len(hits), "find-where": hits[0] if hits else len(xs),
+    return {"any-where": int(bool(hits)), "all-where": int(len(hits) == len(xs)),
+            "count-where": len(hits), "find-where": hits[0] if hits else len(xs),
             "since-last-where": len(xs) - end, "last-end-where": end,
             "longest-run-where": max((len(list(g)) for hit, g in groupby(
                 i in hits for i in range(len(xs))) if hit), default=0)}[name]
@@ -43,12 +45,12 @@ def exercise(root, exe):
             args, str(data)[:1500])
         return data
 
-    def interview(values, rows=()):
-        args = ["--infer-scan", json.dumps(values)]
+    def interview(values, rows=(), *, flags=False):
+        args = ["--infer-flag" if flags else "--infer-scan", json.dumps(values)]
         if rows:
             cases.write_text(json.dumps([dict(xs=xs, key=k, expected=n) for xs, k, n in rows]))
             args += ["--examples", cases.name]
-        options = candidates(values)
+        options = candidates(values, FLAGS if flags else NAMES)
         total = len(options)
         for i, (xs, key, expected) in enumerate(rows):
             results = [predict(scan, xs, key) for scan in options]
@@ -79,8 +81,47 @@ def exercise(root, exe):
 
     for bad in ["[0,0]", "[2147483648]", "[0,1,2,3,4]", '["key"]']:
         cli("--infer-scan", bad, expect="invalid_input")
+        cli("--infer-flag", bad, expect="invalid_input")
     for flag, value in [("--infer-count", "[]"), ("--infer-scan", "[]"), ("--find-where", RANGE)]:
         cli("--infer-scan", "[0]", flag, value, expect="invalid_input")
+    for flag in ["--infer-count", "--infer-flag", "--infer-scan", "--any-where", "--all-where"]:
+        cli("--infer-flag", "[]", flag, RANGE if flag.endswith("where") else "[]", expect="invalid_input")
+
+    # A single empty input divides the candidate set exactly in half, even
+    # at the maximum size. A count and a flag diverge on repeated hits.
+    flag_start = interview([-2**31, -1, 1, 2**31 - 1], flags=True)
+    assert flag_start["considered"] == 930
+    assert flag_start["question"]["xs"] == [] and flag_start["question"]["maxRemaining"] == 465
+    for bad in (None, 2):
+        interview([0], [([1, 1], 1, bad)], flags=True)
+    thresholds = [([], 0), ([-1], 1), ([0], 1), ([1], 0), ([1], 1), ([0, 0], 1), ([0, -1], 1)]
+    for name in FLAGS:
+        scan = (name, [(">=", 0), ("<=", "key")])
+        rows = [(xs, k, predict(scan, xs, k)) for xs, k in thresholds]
+        pending = interview([0], rows[1:5], flags=True)
+        assert pending["question"]["xs"] == []
+        result = interview([0], rows, flags=True)
+        assert result["scans"] == [dict(name=name, filter=RANGE)]
+        assert result["arguments"] == ["--" + name, RANGE, "--examples", cases.name]
+        samples = result["suggestedExamples"]
+        assert any(not row["xs"] for row in samples)
+        assert any(len(row["xs"]) == 2 and row["xs"][0] == row["xs"][1] for row in samples)
+        assert all(predict(scan, row["xs"], row["key"]) == row["expected"] for row in samples)
+
+    # Answer the CLI's own questions from the caller's requirement. Each
+    # step is independently checked against the complete Python candidate set.
+    dialogue, sizes = [], []
+    for _ in range(7):
+        result = interview([5], dialogue, flags=True)
+        sizes.append(len(result["scans"]))
+        if result["decision"] == "unique":
+            break
+        q = result["question"]
+        xs, key = q["xs"], q["key"]
+        dialogue.append((xs, key, int(all(key <= x <= 5 for x in xs))))
+    assert sizes == [156, 78, 21, 10, 4, 2, 1]
+    assert result["arguments"] == ["--all-where", '[["<=",5],[">=","key"]]', "--examples", cases.name]
+
     initial = interview([-2**31, -1, 1, 2**31 - 1])
     assert initial["considered"] == 2325 and initial["question"]
     interview([-2**31, 2**31 - 1], [([-2**31, 2**31 - 1], 2**31 - 1, 1)])

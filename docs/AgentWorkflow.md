@@ -59,8 +59,8 @@ the common domain. The SDK test adds 16 comparisons between each name
 and its corresponding filter in both directions, plus two comparisons
 with the sensor filter that require both kinds of witness.
 
-The same scan can have several equivalent predicate spellings. For all
-five scans, `scan_no_mismatch_iff` characterizes agreement on signed
+The same scan can have several equivalent predicate spellings. For
+each scan and both integer flags, `scan_no_mismatch_iff` characterizes agreement on signed
 32-bit elements and keys. On one element, each scan reports different
 results for a hit and a miss. This recovers agreement of the predicates
 on every element, including every reversed prefix used by longest-run
@@ -72,7 +72,9 @@ choices use the same scan. Preserve the original spec and lock.
 1. Extract requirements and expected results independently of implementation
    outputs. Run `theseus spec --examples cases.json --json` for a query.
    For an unknown scan and predicate, use `--infer-scan '[0]'` with the
-   relevant literal thresholds. If a question remains, answer from the requirement. Leave genuinely
+   relevant literal thresholds. For a 0/1 result use `--infer-flag '[0]'`
+   and ask what should happen on empty input. For a filtered total
+   from zero, use `--infer-sum '[0]'`. Answer from the requirement. Leave genuinely
    unknown intent open.
 2. Use `theseus start --target NAME --function SIGNATURE --tu FILE --preview --json`
    with the chosen `--contract` or `--examples` when applicable. Inspect

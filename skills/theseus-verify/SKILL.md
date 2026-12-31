@@ -47,6 +47,12 @@ For a maximum uninterrupted streak use `--longest-run-where`. Check
 two hits separated by a miss. The longest run is 1 and the count is 2.
 The SDK example in `examples/terminal/streaks` exercises this case.
 
+For integer flags, use `--infer-flag '[5]'` with examples. Ask whether
+empty input should return 0 (`--any-where`) or 1 (`--all-where`).
+Include a hit and a miss in one input, and a repeated hit in another.
+A count returns 2 on two hits. A flag returns 1. Check that the function
+returns the local flag after the loop.
+
 If the caller supplies a signed initial value, try
 `theseus spec --infer-fold --examples cases.json --json`. For `[-2]`
 with seed 3, the minimum is −2, the maximum is 3, the sum is 1 and

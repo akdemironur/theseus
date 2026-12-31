@@ -81,6 +81,46 @@ theorem sumWhere_answer_iff (cs : List CountWhere.Clause) (xs : List Int) (key z
   rw [check, h]
   simp [fits, and_assoc, combine]
 
+/-- The interview returns the integer encoding of each quantified predicate. -/
+theorem flag_answers (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    let hit := fun x => CountWhere.matches cs x key
+    (Operation.filtered .anyHit cs).answer xs key = some ((xs.any hit).toNat : Int) ∧
+    (Operation.filtered .allHit cs).answer xs key = some ((xs.all hit).toNat : Int) :=
+  ⟨rfl, rfl⟩
+
+private theorem bit_is_one (b : Bool) : (b.toNat : Int) = 1 ↔ b = true := by
+  cases b <;> decide
+
+theorem anyHit_iff (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.filtered .anyHit cs).answer xs key = some 1 ↔
+      ∃ x ∈ xs, CountWhere.matches cs x key := by
+  rw [(flag_answers cs xs key).1]
+  simp [bit_is_one]
+
+theorem allHit_iff (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.filtered .allHit cs).answer xs key = some 1 ↔
+      ∀ x ∈ xs, CountWhere.matches cs x key := by
+  rw [(flag_answers cs xs key).2]
+  simp [bit_is_one]
+
+/-- The empty list separates the two operations even for different filters. -/
+theorem flag_empty (a b : List CountWhere.Clause) (key : Int) :
+    (Operation.filtered .anyHit a).answer [] key = some 0 ∧
+    (Operation.filtered .allHit b).answer [] key = some 1 :=
+  ⟨rfl, rfl⟩
+
+theorem flag_zero_or_one (mode : Scan) (member : mode ∈ flagScans)
+    (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.filtered mode cs).answer xs key = some 0 ∨
+    (Operation.filtered mode cs).answer xs key = some 1 := by
+  have bit (b : Bool) : (b.toNat : Int) = 0 ∨ (b.toNat : Int) = 1 := by cases b <;> simp
+  simp [flagScans] at member
+  rcases member with rfl | rfl
+  · rw [(flag_answers cs xs key).1]
+    exact (bit _).imp (congrArg some) (congrArg some)
+  · rw [(flag_answers cs xs key).2]
+    exact (bit _).imp (congrArg some) (congrArg some)
+
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
     xs.countP (· < key) = xs.findIdx (key ≤ ·) := by
   induction xs with
@@ -212,6 +252,11 @@ private def sampled : String :=
 private def readings : List CountWhere.Clause := [⟨.ge, .literal 0⟩, ⟨.le, .key⟩]
 private def filtered : String :=
   renderSpec ⟨.countWhere readings, [⟨[-1,0,5,5,6], 5, some 3⟩]⟩ 5 ".ptr a, .num xs.length, .num key"
+
+-- The generic empty-call witness must track the quantified operation.
+#guard [(Scan.anyHit, 0), (Scan.allHit, 1)].all fun (mode, expected) =>
+  let spec := renderSpec ⟨.filtered mode readings, []⟩ 5 ".ptr a, .num xs.length, .num key"
+  (generatedProof? spec).any fun proof => proof.contains s!"Audit.empty : ReturnsOn [] 0 {expected} :="
 
 #guard generatedSpec filtered
 #guard !generatedSpec (filtered.replace "x ≤ key" "x < key")

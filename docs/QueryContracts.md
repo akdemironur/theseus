@@ -143,9 +143,11 @@ eight named queries reduce to counts on their own domains. See
 `tests/terminal/Interview.lean` and `tests/terminal/FilterCoverage.lean`.
 The latter also proves `scan_no_mismatch_iff` for two filters using the
 same operation, including the longest run. On a singleton, matching and
-missing give distinct results for each of the five operations. Agreement
-on the comparison boundaries implies the predicates select the same
-elements, which preserves the result at every list length.
+missing give distinct results for each operation. Agreement on the
+comparison boundaries implies the predicates select the same elements,
+which preserves the result at every list length. For two flag queries,
+`flag_no_mismatch_iff` proves that the singleton probes plus one empty
+input also cover a change between `any` and `all`.
 
 These theorems do not establish the correctness of file parsing, C++
 translation, arbitrary predicates or behavior outside that numeric
@@ -596,6 +598,66 @@ After [review and locking](#start-with-an-existing-project), change
 DIGEST --from-examples --json`. With key 4 and input `[5]` the changed
 function returns 0 and the approved sum is 5. The test in
 `tests/terminal/adjustments.py` exercises the installed copy.
+
+## Check whether any or all readings match
+
+Suppose a sensor batch passes only when every reading is between the
+caller’s lower limit and 5 inclusive. Is an empty batch acceptable?
+That single decision distinguishes the two integer flag contracts.
+
+| Input with key 3 | `--any-where` | `--all-where` | `--count-where` |
+| --- | ---: | ---: | ---: |
+| `[]` | 0 | 1 | 0 |
+| `[4]` | 1 | 1 | 1 |
+| `[4,6]` | 1 | 0 | 1 |
+| `[4,4]` | 1 | 1 | 2 |
+
+```cpp
+int all_in_band(const int *p, int n, int key) {
+    int ok = 1;
+    int i = 0;
+    while (i < n) {
+        if (p[i] < key || p[i] > 5) ok = 0;
+        ++i;
+    }
+    return ok;
+}
+```
+
+```sh
+theseus spec --infer-flag '[5]' --json
+theseus start --target batch --function all_in_band --all-where '[[">=","key"],["<=",5]]'
+theseus check --target batch
+```
+
+With the single literal 5 and the key, the interview starts with 156
+candidates. Supply the expected answers to its questions from the
+requirement using `--examples FILE`. For this band, six answers select
+one candidate. The test `tests/terminal/infer_scan.py` checks the
+remaining candidates against a separate Python implementation.
+
+| Readings | Key | Answer | Candidates left |
+| --- | ---: | ---: | ---: |
+| `[]` | 0 | 1 | 78 |
+| `[0]` | 0 | 1 | 21 |
+| `[0]` | −1 | 1 | 10 |
+| `[0]` | 1 | 0 | 4 |
+| `[5]` | 0 | 1 | 2 |
+| `[6]` | 0 | 0 | 1 |
+
+Review the returned `arguments` before passing them to `start`.
+The [five-operation scan interview](#infer-both-the-operation-and-the-filter)
+remains available separately.
+
+For an existence check, initialize the flag to 0, assign 1 on a match
+and use `--any-where`. The planner proves the flag describes each
+consumed prefix. Both contracts return an `int` equal to 0 or 1. Use a
+single loop and a final return of the flag. A direct `return` from the
+body or a C++ `bool` return type is outside this rule.
+
+The repository test `tests/terminal/flags.py` changes the initializer
+of `ok` to 0. The empty input now returns 0 instead of 1. The archived
+refutation checks that answer again after the source directory moves.
 
 ## Search unsorted data
 

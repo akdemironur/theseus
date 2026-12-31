@@ -205,9 +205,12 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
         | [x,y] => some ([x,y,x],k)
         | _ => none
     else []
-  for (xs,key) in singles ++ pairs ++ runs do
+  -- Empty input separates any from all even if no available value
+  -- distinguishes the predicates. Its universal answer is one.
+  let empty := if options.any (fun h => flagScans.contains h.scan) then [([], 0)] else []
+  for (xs,key) in empty ++ singles ++ pairs ++ runs do
     let results := options.map (·.predict xs key)
-    let groups := (List.range (xs.length+1)).map fun n => (n,results.count n)
+    let groups := (List.range (max 1 xs.length + 1)).map fun n => (n,results.count n)
     let worst := groups.foldl (fun m g => max m g.2) 0
     if worst ≥ best then continue
     let answers := groups.filterMap fun (n,size) =>
@@ -218,15 +221,23 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
     if best == 1 then break
   return result
 
+inductive FilterFamily where
+  | count | scan | flag
+  deriving BEq
+
 /-- Inference never authorizes a statement. Return explicit arguments for
     review even when only one combination of operation and filter remains. -/
-def inferFilters (text : String) (file : Option String) (joint : Bool) : IO Json := do
+def inferFilters (text : String) (file : Option String) (family : FilterFamily) : IO Json := do
   let values ← match CountWhere.literals text with
     | .ok xs => pure xs
     | .error message => reject "invalid_input" message
   let samples ← readSamples file
   let filters := CountWhere.hypotheses values
-  let modes := if joint then scans else [.count]
+  let joint := family != .count
+  let modes : List Scan := match family with
+    | .count => [.count]
+    | .scan => positionScans
+    | .flag => flagScans
   let all := modes.flatMap fun scan => filters.map (Hypothesis.mk scan)
   let mut left := all
   for (row,i) in samples.zipIdx do

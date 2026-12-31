@@ -161,12 +161,22 @@ def exercise(root, exe):
                                        cwd=root, text=True, timeout=20, env=dict(os.environ, PATH=""))
         return f"-- Theseus {name} {clauses}\n" + named.replace(expr, json.loads(scan)["objective"])
 
-    for mode in ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where"):
+    for mode in ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where",
+                 "any-where", "all-where"):
         a = filtered(mode, '[["==","key"]]')
         b = filtered(mode, '[[">=","key"],["<=","key"]]')
         c = filtered(mode, '[[">=","key"]]')
         assert compare(a, b, ["objective"])["returnComparison"] == "same_on_shared_int32"
         assert compare(a, c, ["objective"])["returnComparison"] == "different"
+
+    # Neither difference has a singleton witness.
+    any_hit = filtered("any-where", '[["==","key"]]')
+    all_hit = filtered("all-where", '[["==","key"]]')
+    empty = compare(any_hit, all_hit, ["objective"])["returnWitness"]
+    assert empty["xs"] == [] and (empty["before"], empty["after"]) == (0, 1)
+    duplicate = compare(any_hit, equal, ["objective"])["returnWitness"]
+    assert duplicate["xs"] == [duplicate["key"]] * 2
+    assert (duplicate["before"], duplicate["after"]) == (1, 2)
 
     # These agree on all sorted calls. Coverage for a single operation
     # cannot establish that result for two different scan families.

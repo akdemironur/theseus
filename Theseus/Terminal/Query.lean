@@ -116,6 +116,10 @@ def Operation.sumWhere? : Operation → Option (List CountWhere.Clause)
   | .sumWhere cs => some cs
   | _ => none
 
+def Operation.flag? : Operation → Option QueryBridge.Flag
+  | .filtered scan cs => if flagScans.contains scan then some (scan, cs) else none
+  | _ => none
+
 def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
@@ -129,7 +133,15 @@ def Operation.clauses : Operation → List CountWhere.Clause
   | _ => []
 
 def Operation.orderProbes : Operation → List (List Int × Int)
-  | .filtered scan cs => CountWhere.orderProbes scan cs
+  | .filtered scan cs =>
+    let mixed := CountWhere.orderProbes scan cs
+    if flagScans.contains scan then
+      -- The empty slice separates the two flags. Repeated hits
+      -- distinguish existence from a count, even for a tautology.
+      let repeated := (CountWhere.probes cs).filterMap fun (x, k) =>
+        if CountWhere.«matches» cs x k then some ([x, x], k) else none
+      [([], 0)] ++ repeated ++ mixed
+    else mixed
   | .sumWhere cs => CountWhere.sumProbes cs
   | .extremum _ => extremumProbes
   | .arithmetic .sum => sumProbes
@@ -220,7 +232,8 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof intent.op.signed ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
+" ++ QueryBridge.proof intent.op.signed intent.op.flag? ++
+    String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 
 -- Recover only literal arguments. The final round trip checks the theorem

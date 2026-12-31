@@ -42,13 +42,22 @@ def Arithmetic.answer? (kind : Arithmetic) (xs : List Int) (key : Int) : Option 
 def seededSum? := Arithmetic.answer? .sum
 def seededProduct? := Arithmetic.answer? .product
 
+abbrev Flag := Query.Scan × List Query.CountWhere.Clause
+
 /-- Keep the original definitions, examples and parameter order. Pin the
     actual mismatch in the statement so even a different proof must
     establish this particular input and both results. -/
 def refutation? (original digest : String) (xs : List Int) (key expected observed : Int)
     (signed : Bool := false) (arithmetic : Option Arithmetic := none)
-    (sumWhere : Option (List Query.CountWhere.Clause) := none) : Option String := do
-  if let some cs := sumWhere then
+    (sumWhere : Option (List Query.CountWhere.Clause) := none)
+    (flag : Option Flag := none) : Option String := do
+  if let some (scan, cs) := flag then
+    -- Universal quantification returns one even on an empty list.
+    guard (!signed && arithmetic.isNone && sumWhere.isNone)
+    guard (Query.flagScans.contains scan)
+    guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
+    guard (expected == Int.ofNat (Query.CountWhere.answer scan cs xs key))
+  else if let some cs := sumWhere then
     guard (signed && arithmetic.isNone && Query.CountWhere.sumAnswer? cs xs key == some expected)
   else if let some kind := arithmetic then
     guard (signed && kind.answer? xs key == some expected)
@@ -81,8 +90,8 @@ end App
 /- Parse only the four generated literals. Accept them only if rebuilding
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
-    (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none) :
-    Option (List Int × Int × Int × Int) := do
+    (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none)
+    (flag : Option Flag := none) : Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
@@ -92,7 +101,7 @@ def witness? (original digest statement : String) (signed : Bool := false)
   let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
   guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
-  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere == some statement)
+  guard (refutation? original digest xs key expected observed signed arithmetic sumWhere flag == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
@@ -121,7 +130,11 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 
 " ++ claim
 
-def proof (signed : Bool := false) : String := s!"
+def proof (signed : Bool := false) (flag : Option Flag := none) : String :=
+  let empty := match flag with
+    | some (scan, cs) => Query.CountWhere.answer scan cs [] 0
+    | none => 0
+  s!"
 theorem ready (xs : List Int) (key : Int) :
     callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]
       (arguments Witness.base xs key).reverse [] :=
@@ -154,7 +167,7 @@ theorem Audit.allCalls (xs : List Int) (key : Int) (valid : allowed xs key) :
   exact (result.2.2 (Witness.caller xs) Witness.base xs key ⟨.int, .prvalue, \"query\"⟩
     [] [] [0, 1, 2] (arguments Witness.base xs key).reverse valid (ready xs key)).2.2
 
-theorem Audit.empty : ReturnsOn [] 0 0 :=
+theorem Audit.empty : ReturnsOn [] 0 {empty} :=
   Audit.allCalls [] 0 (by unfold allowed; decide)
 
 theorem Audit.duplicates : ReturnsOn [2, 2] 2 (objective [2, 2] 2) :=

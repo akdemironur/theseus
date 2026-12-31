@@ -6,10 +6,12 @@ namespace Theseus.Terminal.Query
 open Lean (Json toJson)
 
 inductive Scan where
-  | count | find | sinceLast | lastEnd | longest
+  | count | find | sinceLast | lastEnd | longest | anyHit | allHit
   deriving BEq, Inhabited
 
-def scans : List Scan := [.count, .find, .sinceLast, .lastEnd, .longest]
+def positionScans : List Scan := [.count, .find, .sinceLast, .lastEnd, .longest]
+def flagScans : List Scan := [.anyHit, .allHit]
+def scans : List Scan := positionScans ++ flagScans
 
 def Scan.name : Scan → String
   | .count => "count-where"
@@ -17,6 +19,8 @@ def Scan.name : Scan → String
   | .sinceLast => "since-last-where"
   | .lastEnd => "last-end-where"
   | .longest => "longest-run-where"
+  | .anyHit => "any-where"
+  | .allHit => "all-where"
 
 def Scan.flag (s : Scan) := "--" ++ s.name
 
@@ -83,6 +87,8 @@ def objective (clauses : List Clause) (scan : Scan := .count) : String :=
   let pred := predicate clauses
   let hit := s!"(fun x => decide ({pred}))"
   match scan with
+  | .anyHit => "(xs.any " ++ hit ++ ").toNat"
+  | .allHit => "(xs.all " ++ hit ++ ").toNat"
   | .count => "xs.countP " ++ hit
   | .find => "xs.findIdx " ++ hit
   | .sinceLast => "xs.reverse.findIdx " ++ hit
@@ -113,6 +119,8 @@ def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
 def answer (scan : Scan) (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
   let hit := fun x => clauses.all (·.holds x key)
   match scan with
+  | .anyHit => (xs.any hit).toNat
+  | .allHit => (xs.all hit).toNat
   | .count => count clauses xs key
   | .find => xs.findIdx hit
   | .sinceLast => xs.reverse.findIdx hit
