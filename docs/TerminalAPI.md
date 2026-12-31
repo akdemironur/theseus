@@ -80,6 +80,12 @@ roles. The suggested inputs include empty lists with nonzero seeds.
 These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
+[`spec --infer-arg-extremum`](QueryContracts.md#locate-a-minimum-or-maximum)
+selects the first or last occurrence of a minimum or maximum. The question
+omits `key`. The answer to `[0,1,0,1]` identifies exactly one index contract.
+All four return zero on empty input. On nonempty input, the generated
+`Audit.extremal` proves the bound, optimality and tie rule.
+
 [`spec --infer-neighbors`](QueryContracts.md#infer-a-query-about-neighbors)
 combines position, flag, count and longest-run queries. It considers
 36 contracts and asks at most four questions of length zero or three.

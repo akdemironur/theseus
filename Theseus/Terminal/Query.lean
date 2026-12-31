@@ -50,6 +50,58 @@ def Extremum.value (op : Extremum) (xs : List Int) (seed : Int) : Int :=
   | .minimum => xs.foldl min seed
   | .maximum => xs.foldl max seed
 
+/-- A position, including the tie rule. Zero is the past-the-end
+    position on an empty slice, never a license to read the first cell. -/
+structure ArgExtremum where
+  kind : Extremum
+  last : Bool
+
+def ArgExtremum.name (mode : ArgExtremum) : String :=
+  (if mode.kind == .minimum then "argmin-" else "argmax-") ++
+    (if mode.last then "last" else "first")
+
+def ArgExtremum.better (mode : ArgExtremum) (x y : Int) : Bool :=
+  match mode.kind, mode.last with
+  | .minimum, false => x < y
+  | .minimum, true => x ≤ y
+  | .maximum, false => x > y
+  | .maximum, true => x ≥ y
+
+def ArgExtremum.index (mode : ArgExtremum) (xs : List Int) : Nat :=
+  (xs.zipIdx.foldl (fun best entry =>
+    if mode.better entry.1 best.1 then entry else best) (xs.headD 0, 0)).2
+
+private def ArgExtremum.comparison (mode : ArgExtremum) : String :=
+  match mode.kind, mode.last with
+  | .minimum, false => "<"
+  | .minimum, true => "≤"
+  | .maximum, false => ">"
+  | .maximum, true => "≥"
+
+private def ArgExtremum.objective (mode : ArgExtremum) : String :=
+  s!"(xs.zipIdx.foldl (fun best entry => if decide (entry.1 {mode.comparison} best.1) then entry else best) (xs.headD 0, 0)).2"
+
+/-- This equality connects the public fold to the planner without
+    importing the planner into Spec.lean. -/
+private def ArgExtremum.bridge (mode : ArgExtremum) : String := s!"theorem argObjective (xs : List Int) (key : Int) :
+    objective xs key = argIndex xs (fun x y => decide (x {mode.comparison} y)) := rfl
+
+"
+
+private def ArgExtremum.proof (mode : ArgExtremum) : String :=
+  let order := if mode.kind == .minimum then "≤" else "≥"
+  let tie := if mode.last then "≥" else "≤"
+  s!"
+theorem Audit.extremal (xs : List Int) (key : Int) (h : 0 < xs.length) :
+    ∃ hi : objective xs key < xs.length, ∀ j (hj : j < xs.length),
+      xs[objective xs key] {order} xs[j] ∧ (xs[objective xs key] = xs[j] → objective xs key {tie} j) :=
+  argIndex_spec xs (fun x y => decide (x {mode.comparison} y))
+    (fun x i y j => x {order} y ∧ (x = y → i {tie} j))
+    (by intros; omega) (by intros; omega)
+    (by simp only [decide_eq_true_eq]; intros; omega)
+    (by simp only [decide_eq_true_eq]; intros; omega) h
+"
+
 /-- Empty and paired inputs separate seeding from initialization at zero,
     and comparing with the accumulator from comparing with the seed. -/
 def extremumProbes : List (List Int × Int) :=
@@ -79,6 +131,7 @@ private def arithmeticOp : QueryBridge.Arithmetic → String
 inductive Operation where
   | named (kind : Kind)
   | extremum (kind : Extremum)
+  | argExtremum (mode : ArgExtremum)
   | arithmetic (kind : QueryBridge.Arithmetic)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
   | sumWhere (clauses : List CountWhere.Clause)
@@ -96,6 +149,7 @@ def Operation.name : Operation → String
   | .named k => k.name
   | .extremum .minimum => "seeded-min"
   | .extremum .maximum => "seeded-max"
+  | .argExtremum mode => mode.name
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
   | .filtered scan _ => scan.name
@@ -110,6 +164,12 @@ def Operation.name : Operation → String
 
 def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
+
+def argExtrema : List Operation :=
+  [.argExtremum ⟨.minimum,false⟩, .argExtremum ⟨.minimum,true⟩,
+   .argExtremum ⟨.maximum,false⟩, .argExtremum ⟨.maximum,true⟩]
+
+def argProbe : List Int := [0,1,0,1]
 
 def transitionModes : List Operation :=
   ([.gt, .lt, .eq, .ne, .ge, .le] : List CountWhere.Op).map Operation.transition
@@ -136,7 +196,7 @@ def orderModes := pairModes Operation.order
 def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunModes
 
 private def contracts : List Operation :=
-  kinds.map Operation.named ++ folds ++ transitionModes ++ neighborModes
+  kinds.map Operation.named ++ folds ++ transitionModes ++ neighborModes ++ argExtrema
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -169,6 +229,7 @@ def Operation.objective : Operation → String
   | .named k => k.objective
   | .extremum .minimum => "xs.foldl min key"
   | .extremum .maximum => "xs.foldl max key"
+  | .argExtremum mode => mode.objective
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
   | .transition op => CountWhere.transitionObjective op
@@ -188,7 +249,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
 /-- A literal-only predicate does not need a scalar argument from C++.
     The shared Lean interface can still quantify over an ignored key. -/
 def Operation.requiresKey : Operation → Bool
-  | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => false
+  | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => false
   | .filtered _ cs | .sumWhere cs | .indexWhere cs | .lastIndexWhere cs =>
     cs.any fun c => c.rhs == .key
   | _ => true
@@ -216,6 +277,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
   | .sumWhere cs => CountWhere.sumProbes cs
   | .indexWhere cs | .lastIndexWhere cs =>
     [([], 0)] ++ CountWhere.repeatedHits cs ++ CountWhere.orderProbes .find cs
+  | .argExtremum _ =>
+    [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0), (argProbe,0),
+      ([2147483647,-2147483648,-2147483648,2147483647],0)]
   | .extremum _ => extremumProbes
   | .arithmetic .sum => sumProbes
   | .arithmetic .product => productProbes
@@ -299,6 +363,7 @@ theorem {v.name} :
 "
 
 private def Intent.orderProof (intent : Intent) : String := Id.run do
+  if let .argExtremum mode := intent.op then return mode.proof
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (interval op row.xs).lemmaText row i)
@@ -343,7 +408,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => ""
+    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
@@ -356,7 +421,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
     | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
-    | .adjacent .. | .order .. | .pairCount _ | .pairRun _ => ("", "_")
+    | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if op.requiresKey then "key" else "_")
@@ -384,6 +449,9 @@ private def renderProof (intent : Intent) (slots : Nat) (values : List String) :
   let keyed := values.contains ".num key"
   let binder := if keyed then "x" else "_"
   let args := LoopSyntax.layoutArgs values ".ptr a" ".num xs.length"
+  let bridge := match intent.op with
+    | .argExtremum mode => mode.bridge
+    | _ => ""
   s!"import Spec
 import Theseus.Framework.ScalarInfer
 import Theseus.Framework.ScalarWitness
@@ -396,7 +464,7 @@ def selected := cpp_select% (definition program symbol)
 def layout : Layout Int := layoutOf selected fun a n {binder} => [{args}]
 abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs k => objective xs k)
 
-cpp_readonly_plan selected
+{bridge}cpp_readonly_plan selected
 cpp_readonly_prove selected
 " ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed ++
     intent.orderProof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++

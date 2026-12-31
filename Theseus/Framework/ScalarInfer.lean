@@ -211,9 +211,21 @@ private def currentRun (c : Candidate) (xs i : String) : String :=
 private def previousValue (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ ").getLastD key)"
 
+/-- A position selected from the consumed prefix is itself used as a
+    read index. The branch and the assignment are still checked against
+    the comparison given by the statement's argObjective lemma. -/
+private def Candidate.argIndex (c : Candidate) : Bool :=
+  let p := c.flow
+  c.fold && p.hi == p.len && c.coordinates == [p.lo] && c.streak.isNone && c.previous.isNone &&
+    p.locals.lookup p.lo == some (.lit 1) && p.locals.lookup p.result == some (.lit 0) &&
+    p.paths.any fun path => path.resolved.any fun (test, _) =>
+      (accesses test).contains (.var p.result)
+
 private def number (c : Candidate) (xs : String) : Val → Except String String
   | .var id => do
     if id == c.flow.len then return xs ++ ".length"
+    if id == c.flow.result && c.argIndex then
+      return "(objective (" ++ xs ++ ".take " ++ (← coord c c.flow.lo) ++ ") key)"
     if let some streak := c.streak then
       let i ← coord c c.flow.lo
       if id == streak then return currentRun c xs i
@@ -242,7 +254,7 @@ private def annotation (c : Candidate) : Except String String := do
   let p := c.flow
   let l ← coord c p.lo
   let r ← number c "xs" (.var p.hi)
-  let base := if c.pairCount then "1 ≤ w ∧ w ≤ max 1 xs.length"
+  let base := if c.pairCount || c.argIndex then "1 ≤ w ∧ w ≤ max 1 xs.length"
     else if c.fold then l ++ " ≤ " ++ r
     else l ++ " ≤ objective xs key ∧ objective xs key ≤ " ++ r
   let valid := if p.hi == p.len then base else base ++ " ∧ " ++ r ++ " ≤ xs.length"
@@ -320,6 +332,10 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
       "try simp only [beq_iff_eq, decide_eq_true_eq]",
       "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
+  if c.argIndex then
+    return [step, "simp only [argObjective] at *", "rw [argIndexStep _ _ positive inRange]",
+      "simp only [decide_eq_true_eq]",
+      "split <;> first | rfl | (exfalso; omega) | fail \"selected index disagrees with the ordering or tie rule\""]
   let update := if c.pairCount then
       "rw [pairCountStep _ _ positive inRange]; simp only [decide_eq_true_eq]"
     else if c.previous.isSome then
@@ -413,6 +429,11 @@ private def propagate (c : Candidate) : Except String (List String) := do
         l ++ " + (c.xs.length - " ++ r ++ ") := by",
       "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
       "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.argIndex then
+    lines := lines ++ [
+      "have positive : 1 ≤ w := valid.1",
+      "have earlier : objective (c.xs.take w) key < w := by",
+      "  rw [argObjective]", "  exact argIndexInside _ _ positive inRange"]
   else if c.pairCount then
     lines := lines ++ [
       "have positive : 1 ≤ w := valid.1",
@@ -512,7 +533,7 @@ private def proof (c : Candidate) : Except String String := do
   if c.twoEnds then
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = " ++ (← coord c p.hi) ++ " := by omega",
       "cpp_scalar_run", "rw [atEnd, List.take_append_drop]"]
-  else if c.pairCount then
+  else if c.pairCount || c.argIndex then
     exit := exit ++ ["have atEnd : c.xs.length ≤ w := by omega",
       "cpp_scalar_run", "rw [List.take_of_length_le atEnd]"]
   else if c.fold then
@@ -526,8 +547,9 @@ private def proof (c : Candidate) : Except String String := do
     if c.signed then "have bounded : Fits (objective c.xs key) := by"
     else if c.flag then "have bounded : objective c.xs key ≤ 1 := by"
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
-    "  unfold objective",
-    if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
+    if c.argIndex then "  rw [argObjective]" else "  unfold objective",
+    if c.argIndex then "  apply argIndexBound"
+    else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.flag then "  apply flagBound"
@@ -541,7 +563,8 @@ private def proof (c : Candidate) : Except String String := do
     "cpp_scalar_body", if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
-    (if c.pairCount then ["all_goals try solve | unfold objective; rw [pairCountStart]; rfl"]
+    (if c.argIndex then ["all_goals try solve | rw [argObjective, argIndexStart]; rfl"]
+     else if c.pairCount then ["all_goals try solve | unfold objective; rw [pairCountStart]; rfl"]
      else if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
     "· scalar_arith \"invariant initialization\"",
     "· intro w valid"] ++

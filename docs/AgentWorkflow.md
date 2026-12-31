@@ -141,6 +141,15 @@ all six comparisons. A shorter input cannot do so. Each pair matches
 three predicates, and for one predicate an interior failure must
 separate its first and last matches.
 
+[Extremum positions](QueryContracts.md#locate-a-minimum-or-maximum)
+make tie handling explicit. The [C++ draft](https://eel.is/c++draft/alg.min.max)
+selects the first maximum for `max_element` and the last maximum for
+`minmax_element`. Theseus verifies equivalent index policies on imported
+loops. [Four elements suffice](../tests/terminal/ArgExtrema.lean) for a
+single question and fewer cannot separate all four policies. A
+[mutation](../tests/terminal/arg_extrema.py) from `<` to `<=` changes
+only the chosen position on tied minima.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

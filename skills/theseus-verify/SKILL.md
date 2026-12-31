@@ -117,6 +117,12 @@ of the first element. On `[1,1]` with key 0, `count-rises` returns 1
 and `count-gt` returns 2. Confirm that the loop saves the current reading
 on both paths. See the SDK project `examples/terminal/transitions`.
 
+For the position of a minimum or maximum, use
+`theseus spec --infer-arg-extremum --json`. Ask which index wins on
+`[0,1,0,1]`. Empty input returns the end position zero. Check
+`Audit.extremal` for the nonempty bound, optimality and tie rule.
+See the SDK project `examples/terminal/extrema`.
+
 If the caller supplies a signed initial accumulator, try
 `theseus spec --infer-fold --examples cases.json --json`. For `[-2]`
 with seed 3, the minimum is −2, the maximum is 3, the sum is 1 and

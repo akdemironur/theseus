@@ -747,6 +747,49 @@ After [review and locking](#start-with-an-existing-project), delete
 works. The pair `[1,1]` with key 0 reveals the stale predecessor. The
 edited function returns 2 instead of 1.
 
+## Locate a minimum or maximum
+
+An event log can reach its peak more than once. Ask which position to
+return before choosing the comparison. All four contracts return zero
+on an empty slice, where zero denotes the end and no read is valid.
+
+```sh
+theseus spec --infer-arg-extremum --json
+```
+
+One input, `[0,1,0,1]`, separates all four contracts. No shorter
+input provides four distinct valid positions.
+
+| Answer | Contract | Update the best index when |
+| ---: | --- | --- |
+| 0 | `argmin-first` | `p[i] < p[best]` |
+| 1 | `argmax-first` | `p[i] > p[best]` |
+| 2 | `argmin-last` | `p[i] <= p[best]` |
+| 3 | `argmax-last` | `p[i] >= p[best]` |
+
+If a previous example already identifies the minimum, the next question
+can be just `[0,0]`. A result of 0 selects the first occurrence, 1 the last.
+
+Try the [extrema project](../examples/terminal/extrema) in a fresh directory.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/extrema" ./extrema
+cd extrema
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus spec --infer-arg-extremum --examples cases.json --json
+theseus start --target low --function argmin_first --contract argmin-first --examples cases.json
+theseus check --target low
+```
+
+The loop starts with index zero and considers each remaining element
+from index one. At each comparison the proof shows that the incumbent
+is inside the consumed prefix, so both array reads are valid.
+In `verification/low/Proof.lean`, `Audit.extremal` states that on a nonempty
+input the returned position is in range, its value is at most every
+input value and its index is at most every other index with that value.
+`Audit.allCalls` connects that result to execution of the selected function.
+
 ## Reduce signed values with a seed
 
 Use `--contract seeded-max` for the largest of the seed and all

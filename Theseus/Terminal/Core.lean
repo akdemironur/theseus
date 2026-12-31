@@ -186,6 +186,7 @@ private def sdkFiles : List String :=
   sample "adjustments" ["adjustments.cpp", "cases.json"] ++
   sample "lookup" ["lookup.cpp", "cases.json", "intent.json"] ++
   sample "adjacent" ["adjacent.cpp", "cases.json"] ++
+  sample "extrema" ["extrema.cpp", "cases.json"] ++
   sample "transitions" ["transitions.cpp", "cases.json"] ++
   sample "streaks" ["streaks.cpp", "cases.json", "singletons.json"] ++
   sample "restock" ("restock.cpp" :: proof) ++
