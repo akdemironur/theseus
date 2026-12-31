@@ -6,6 +6,14 @@ int sorted_until(const int *p, int n) {
     return n;
 }
 
+// Length of the initial constant run.
+int first_change(const int *p, int n) {
+    for (int i = 1; i < n; ++i) {
+        if (p[i - 1] != p[i]) return i;
+    }
+    return n;
+}
+
 // Left endpoint of the first equal pair, or n if there is none.
 int adjacent_equal(int n, const int *p) {
     int i = 1;

@@ -107,6 +107,13 @@ order check the generated call theorem uses the same `Pairwise`
 predicate as binary search. The [negative control](../tests/terminal/order_flags.py)
 omits the last pair and accepts `[1,0]`.
 
+[First-violation explanations](QueryContracts.md#explain-the-first-violation)
+connect a failed flag to the length of its longest ordered prefix.
+A single statement covers every candidate prefix length. The comparison
+must be transitive to obtain a global pairwise guarantee. For equality,
+`[7,7,-1]` has a constant prefix of length 2. In contrast, distinct
+neighbors in `[1,2,1]` cannot establish that all elements differ.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

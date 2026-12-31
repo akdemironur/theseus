@@ -60,6 +60,22 @@ def exercise(root, exe):
 
     visit(OPS, [])
     assert choices.keys() == OPS.keys()
+    # Sortedness and the first-inversion endpoint should explain the same pair.
+    # Two inversions in one slice exercise the first-hit guarantee.
+    inputs = [[], [4], [1, 1], [2, 2, 1, -1], [-1, -2], [1, 2]]
+    violations = [
+        dict(sample=3, index=2, previous=2, current=1, lemma="Audit.violation3"),
+        dict(sample=4, index=1, previous=-1, current=-2, lemma="Audit.violation4"),
+    ]
+    cases.write_text(json.dumps([dict(xs=xs, expected=predict("is-sorted", xs)) for xs in inputs]))
+    choice = cli("spec", "--infer-order", *examples, expect="suggestions")
+    assert choice["candidates"] == ["is-sorted"] and choice["firstViolations"] == violations
+    cases.write_text(json.dumps([dict(xs=xs, expected=next(
+        (i for i in range(1, len(xs)) if xs[i-1] > xs[i]), len(xs))) for xs in inputs]))
+    prefix = cli("spec", "--contract", "sorted-until", *examples, expect="suggestions")
+    assert prefix["firstViolations"] == violations
+    assert "firstViolations" not in cli("spec", "--contract", "no-adjacent-equal", expect="suggestions")
+
     compiler = shutil.which(os.environ.get("CLANGXX", "clang++-22")) or shutil.which("clang++")
     assert compiler, "Clang 22 required"
     source = root / "order.cpp"
@@ -74,13 +90,20 @@ def exercise(root, exe):
     }]))
     for name in ("is-sorted", "has-repeat"):
         choice, rows = choices[name]
+        if name == "is-sorted":
+            rows = [dict(xs=xs, expected=predict(name, xs)) for xs in inputs]
         fn = name.replace("-", "_")
-        rows += [dict(xs=xs, expected=predict(name, xs)) for xs in [[], [-1], [1, 1, 0], [-1, 0, -1]]]
+        if name == "has-repeat":
+            rows += [dict(xs=xs, expected=predict(name, xs)) for xs in [[], [-1], [1, 1, 0], [-1, 0, -1]]]
         cases.write_text(json.dumps(rows))
         start = cli("start", "--target", fn, "--function", fn, *choice["arguments"], expect="generated")
+        if name == "is-sorted":
+            assert start["contract"]["firstViolations"] == violations
         assert start["contract"]["objective"] == choice["objective"] and start["contract"]["slots"] == 3
     cases.unlink()
     sorted_proof = (root / "verification/is_sorted/Proof.lean").read_text()
+    assert all("theorem " + v["lemma"] in sorted_proof for v in violations)
+    assert "theorem Audit.accepted" in sorted_proof
     assert "theorem Audit.checkOrder" in sorted_proof and "xs.Pairwise (· ≤ ·)" in sorted_proof
     assert "Audit.checkOrder" not in (root / "verification/has_repeat/Proof.lean").read_text()
     cli("check", "--target", "has_repeat", expect="checked")

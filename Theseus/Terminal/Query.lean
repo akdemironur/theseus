@@ -202,6 +202,48 @@ structure Intent where
   op : Operation
   samples : List Sample := []
 
+/-- A transitive relation and whether the caller asks for a flag.
+    A first repeat only rules out equal neighbors, not all duplicates. -/
+private def Operation.orderAudit? : Operation → Option (CountWhere.Op × Bool)
+  | .order .ne true | .adjacent .eq true => none
+  | .order op true => some (op, true)
+  | .adjacent op true => some (op.complement, false)
+  | _ => none
+
+private structure Violation where
+  sample : Nat
+  xs : List Int
+  index : Nat
+  previous : Int
+  current : Int
+
+private def violations (op : CountWhere.Op) (samples : List Sample) : List Violation :=
+  samples.zipIdx.filterMap fun (row, sample) => do
+    let i := CountWhere.adjacent op.complement true row.xs
+    return ⟨sample, row.xs, i, ← row.xs[i-1]?, ← row.xs[i]?⟩
+
+private def Violation.name (v : Violation) := s!"Audit.violation{v.sample}"
+
+private def Violation.lemmaText (v : Violation) : String :=
+  let xs := (toJson v.xs).compress
+  s!"
+theorem {v.name} :
+    Audit.prefixLength {xs} = {v.index} ∧
+    ({xs} : List Int)[{v.index - 1}]? = some ({v.previous}) ∧
+    ({xs} : List Int)[{v.index}]? = some ({v.current}) := by decide
+"
+
+private def Intent.orderProof (intent : Intent) : String := Id.run do
+  let some (op, flag) := intent.op.orderAudit? | return ""
+  return CountWhere.prefixProof op flag ++ String.join ((violations op intent.samples).map (·.lemmaText))
+
+def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
+  let some (op, _) := intent.op.orderAudit? | return base
+  let rows := (violations op intent.samples).map fun v =>
+    obj [("sample",toJson v.sample), ("index",toJson v.index), ("previous",toJson v.previous),
+      ("current",toJson v.current), ("lemma",js v.name)]
+  return base.setObjVal! "firstViolations" (toJson rows)
+
 /-- Record the author's examples as checked facts about this exact spec.
     The only interpolated data are parsed integers and lists of integers. -/
 private def Sample.lemmaText (row : Sample) (i : Nat) : String :=
@@ -286,7 +328,7 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 cpp_readonly_plan selected
 cpp_readonly_prove selected
 " ++ QueryBridge.proof intent.op.signed intent.op.flag? intent.op.indexWhere? keyed ++
-    String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
+    intent.orderProof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 
 -- Recover only literal arguments. The final round trip checks the theorem
@@ -404,7 +446,7 @@ def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let report := obj [("name", js kind.name), ("roles", toJson roles), ("slots", toJson plan.slots),
     ("parameters", field decl "parameters"), ("domain", js domain), ("objective", js kind.objective),
     ("examples", toJson intent.samples.length)]
-  return ⟨spec, proof, report, [
+  return ⟨spec, proof, intent.explainOrder report, [
     s!"Review {kind.name} for ({String.intercalate ", " roles}) with {plan.slots} private slots.",
     s!"Require {domain}. Return {kind.objective} and preserve caller blocks.",
     "Review Spec.lean before locking. Generation has not checked the proof."]⟩

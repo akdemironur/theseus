@@ -87,6 +87,13 @@ interview and the endpoint interview below accept examples without a
 `key`. A stored logical key does not add a parameter to a two-argument
 call. Check `contract.roles` for the actual declaration order.
 
+An explicit or unique [transitive order check or prefix](QueryContracts.md#explain-the-first-violation)
+includes `firstViolations` in the spec response and under `contract`
+on generation. Each row names a supplied `sample`, the right endpoint
+`index`, the two signed values `previous` and `current`, and a generated
+`lemma`. Indices start at zero. A sample that passes the whole check
+has no row. These are predictions until the proof checks.
+
 [`spec --infer-adjacent`](QueryContracts.md#find-the-first-matching-pair)
 selects among twelve searches over neighboring elements. Examples use
 `xs` and `expected`. Answer `question.xs` from the requirement.

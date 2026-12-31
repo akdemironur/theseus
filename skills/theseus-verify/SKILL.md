@@ -86,6 +86,8 @@ For a 0/1 order check use `theseus spec --infer-order --json`. Ask
 about empty input first. Use 1 for a requirement on every pair and 0
 for one requiring some pair. `is-sorted` accepts ties. Its generated
 `Audit.checkOrder` relates the return to `xs.Pairwise (· ≤ ·)`.
+For a failing sample, read `firstViolations` to locate the first offending
+pair. Open the named lemma and `Audit.sortedPrefix` in the checked proof.
 On `[1,2,1]`, `has-repeat` returns 0 because only adjacent pairs count.
 
 When each reading is compared to the previous reading, use

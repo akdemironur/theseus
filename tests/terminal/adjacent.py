@@ -97,8 +97,20 @@ def exercise(root, exe):
         contract = start["contract"]
         assert contract["name"] == name and contract["roles"] == roles and contract["slots"] == 3
         assert contract["objective"] == choice["objective"] and contract["examples"] == len(rows)
+    proof = (root / "verification/sorted_until/Proof.lean").read_text()
+    assert "theorem Audit.sortedPrefix" in proof and "theorem Audit.whole" in proof
+    assert "theorem Audit.violation0" in proof
+    assert "Audit.sortedPrefix" not in (root / "verification/adjacent_equal/Proof.lean").read_text()
     cases.unlink()
     cli("check", "--target", "adjacent_equal", expect="checked")
+
+    # Equality is transitive, even though inequality is not.
+    cases.write_text(json.dumps([dict(xs=[7, 7, -1], expected=2)]))
+    constant = cli("start", "--target", "first_change", "--function", "first_change",
+                   "--contract", "first-change", *examples, expect="generated")
+    assert constant["contract"]["firstViolations"] == [
+        dict(sample=0, index=2, previous=7, current=-1, lemma="Audit.violation0")]
+    cli("check", "--target", "first_change", expect="checked")
 
     # A nondecreasing prefix can include equal neighbors. A strictly increasing one cannot.
     cli("start", "--target", "strict", "--function", "sorted_until",

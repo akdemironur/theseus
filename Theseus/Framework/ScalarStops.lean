@@ -189,8 +189,39 @@ theorem adjacentAllPairwise {α : Type} (r : α → α → Prop) [DecidableRel r
 
 /-- The pair index is its left endpoint. With fewer than two elements
     there are no pairs and the returned sentinel is the original length. -/
-theorem adjacentLength (xs : List Int) : (xs.zip xs.tail).length = xs.length - 1 := by
+theorem adjacentLength {α : Type} (xs : List α) : (xs.zip xs.tail).length = xs.length - 1 := by
   rw [List.length_zip, List.length_tail, Nat.min_eq_right (Nat.sub_le _ _)]
+
+/-- The right endpoint of the first failing pair is the length of the
+    longest ordered prefix. A fully ordered input returns its length. -/
+theorem sortedPrefix {α : Type} (r : α → α → Prop) [DecidableRel r]
+    (trans : ∀ {x y z}, r x y → r y z → r x z) (bad : α × α → Bool)
+    (disagrees : ∀ x y, bad (x,y) = true ↔ ¬r x y) (xs : List α) :
+    let j := (xs.zip xs.tail).findIdx bad
+    let i := if j < (xs.zip xs.tail).length then j+1 else xs.length
+    i ≤ xs.length ∧ (∀ k, k ≤ xs.length → ((xs.take k).Pairwise r ↔ k ≤ i)) ∧
+      (∀ h : i < xs.length, 0 < i ∧ ¬r xs[i - 1] xs[i]) := by
+  intro j i
+  have len := adjacentLength xs
+  have good (p : α × α) : decide (r p.1 p.2) = true ↔ bad p = false := by
+    obtain ⟨x,y⟩ := p
+    rw [decide_eq_true_eq, ← Bool.not_eq_true, disagrees, Decidable.not_not]
+  refine ⟨by unfold i; split <;> omega, ?_, ?_⟩
+  · intro k hk
+    have pairs : (xs.take k).zip (xs.take k).tail = (xs.zip xs.tail).take (k - 1) := by
+      apply List.ext_getElem
+      · simp only [List.length_zip, List.length_tail, List.length_take]; omega
+      · intros; simp only [List.getElem_zip, List.getElem_tail, List.getElem_take]
+    rw [← adjacent_iff_pairwise r trans, pairs, List.all_eq_true]
+    simp only [good, ← List.findIdx_eq_length, List.findIdx_take, List.length_take]
+    unfold i j
+    split <;> omega
+  · intro h
+    have hit : j < (xs.zip xs.tail).length := by unfold i at h; split at h <;> omega
+    have atHit := List.findIdx_getElem (w := hit)
+    rw [List.getElem_zip, List.getElem_tail, disagrees] at atHit
+    simp only [i, ite_eq_left hit, Nat.add_sub_cancel, Nat.zero_lt_succ, true_and]
+    exact atHit
 
 theorem adjacentInside {xs : List Int} {pred : Int × Int → Bool} {j : Nat}
     (h : j < (xs.zip xs.tail).findIdx pred) : j + 1 < xs.length := by

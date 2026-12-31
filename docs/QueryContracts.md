@@ -497,6 +497,39 @@ Verifying a caller that chains both functions requires a separate proof.
 The distinction matters for inequality. On `[1,2,1]`, the result of
 `no-adjacent-equal` is 1 even though the first and last values agree.
 
+### Explain the first violation
+
+Try two drops in the same input. Both `is-sorted` and `sorted-until`
+explain the first one. Their expected results differ.
+
+```sh
+printf '%s\n' '[{"xs":[2,2,1,-1],"expected":0}]' > check.json
+printf '%s\n' '[{"xs":[2,2,1,-1],"expected":2}]' > prefix.json
+theseus spec --contract is-sorted --examples check.json --json
+theseus spec --contract sorted-until --examples prefix.json --json
+```
+
+Both responses include
+
+```json
+{"firstViolations":[{"sample":0,"index":2,"previous":2,"current":1,"lemma":"Audit.violation0"}]}
+```
+
+The index is zero-based and points to the second element of the
+offending pair. Here `[2,2]` is still sorted. Adding 1 breaks the order.
+After `start` and a successful `check`, inspect these facts in `Proof.lean`.
+
+- `Audit.violation0` checks the reported prefix length and both input values.
+- `Audit.sortedPrefix` proves that for every valid length `k`, the first
+  `k` elements are ordered exactly when `k` is at most the reported length.
+  It also proves that the next pair violates the relation when there is one.
+- `Audit.whole` relates an entirely ordered list to a full-length prefix.
+  For a flag, `Audit.accepted` proves that this is precisely when it returns 1.
+
+This works for nondecreasing and nonincreasing order, both strict variants
+and equality. The latter compares `is-constant` with `first-change`.
+For example, the SDK function `first_change` returns 2 on `[7,7,-1]`.
+
 ## Count transitions between readings
 
 A stream arrives in batches. Count each rise relative to the preceding

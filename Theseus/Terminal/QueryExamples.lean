@@ -168,6 +168,7 @@ private def inferNamed (file : Option String) (flag : String) (modes : List Oper
     ("considered",toJson modes.length), ("candidates",toJson (options.map Operation.name))]
   if let [chosen] := options then
     let args := ["--contract",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
+    let base := Intent.explainOrder ⟨chosen, samples⟩ base
     return (withExclusions chosen samples base).mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
       ("domain",js chosen.domain), ("objective",js chosen.objective),
       ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
@@ -453,6 +454,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row
+      let base := Intent.explainOrder ⟨chosen, samples⟩ base
       return (withExclusions chosen samples base).setObjVal! "suggestedExamples" (toJson rows)
     | .named _ => return base
   let options ← compatible kinds samples

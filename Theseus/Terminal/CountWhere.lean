@@ -174,16 +174,27 @@ def orderObjective (op : Op) (every : Bool) : String :=
   let quantifier := if every then "all" else "any"
   s!"((xs.zip xs.tail).{quantifier} (fun pair => decide (pair.1 {op.spelling.2} pair.2))).toNat"
 
+/-- Exchange a required relation with its first violation. -/
+def Op.complement : Op → Op
+  | .eq => .ne
+  | .ne => .eq
+  | .lt => .ge
+  | .ge => .lt
+  | .le => .gt
+  | .gt => .le
+
+private def Op.transitivity? : Op → Option String
+  | .lt => some "Int.lt_trans"
+  | .le => some "Int.le_trans"
+  | .gt => some "(fun h k => Int.lt_trans k h)"
+  | .ge => some "(fun h k => Int.le_trans k h)"
+  | .eq => some "Eq.trans"
+  | .ne => none
+
 /-- Exhibit the global relation proved by a successful local ordering
     check. Inequality is deliberately excluded as it is not transitive. -/
 def pairwiseProof (op : Op) : String := Id.run do
-  let trans ← match op with
-    | .lt => pure "Int.lt_trans"
-    | .le => pure "Int.le_trans"
-    | .gt => pure "(fun h k => Int.lt_trans k h)"
-    | .ge => pure "(fun h k => Int.le_trans k h)"
-    | .eq => pure "Eq.trans"
-    | .ne => return ""
+  let some trans := op.transitivity? | return ""
   let rel := s!"(· {op.spelling.2} ·)"
   return s!"
 theorem Audit.pairwise (xs : List Int) (key : Int) :
@@ -195,6 +206,36 @@ theorem Audit.checkOrder (xs : List Int) (key : Int) (valid : allowed xs key) :
   rw [← Audit.pairwise xs key]
   exact Audit.allCalls xs key valid
 "
+
+/-- For a flag, recover the same first violation as the corresponding
+    endpoint search. Both forms prove the exact maximal prefix. -/
+def prefixProof (op : Op) (flag : Bool) : String := Id.run do
+  let some trans := op.transitivity? | return ""
+  let rel := s!"(· {op.spelling.2} ·)"
+  let test := s!"(fun pair => decide (pair.1 {op.complement.spelling.2} pair.2))"
+  let index := if flag then adjacentObjective op.complement true else "objective xs 0"
+  let link := if flag then s!"
+theorem Audit.accepted (xs : List Int) (key : Int) :
+    objective xs key = 1 ↔ Audit.prefixLength xs = xs.length := by
+  rw [Audit.pairwise, ← Audit.whole]
+  by_cases ok : xs.Pairwise {rel} <;> simp [ok]
+" else ""
+  return s!"
+def Audit.prefixLength (xs : List Int) : Nat := {index}
+
+theorem Audit.sortedPrefix (xs : List Int) :
+    let i := Audit.prefixLength xs
+    i ≤ xs.length ∧ (∀ k, k ≤ xs.length → ((xs.take k).Pairwise {rel} ↔ k ≤ i)) ∧
+      (∀ h : i < xs.length, 0 < i ∧ ¬ (xs[i - 1] {op.spelling.2} xs[i])) :=
+  Theseus.Framework.Buffer.Scalar.sortedPrefix (α := Int) {rel} {trans} {test} (by intro x y; simp only [decide_eq_true_eq] <;> omega) xs
+
+theorem Audit.whole (xs : List Int) :
+    xs.Pairwise {rel} ↔ Audit.prefixLength xs = xs.length := by
+  have full := (Audit.sortedPrefix xs).2.1 xs.length (Nat.le_refl _)
+  rw [List.take_length] at full
+  have bound := (Audit.sortedPrefix xs).1
+  exact full.trans ⟨fun h => Nat.le_antisymm bound h, fun h => by omega⟩
+" ++ link
 
 def orderName (op : Op) (every : Bool) : String :=
   match op with
