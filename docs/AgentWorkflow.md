@@ -13,6 +13,21 @@ own translation unit. Check the model assumptions before replaying the proof.
 | Ask for an input on which the contracts disagree, including domain membership. Turn the answers into checked Lean statements. | [Question lower bound and separating pair](../tests/terminal/Interview.lean), [decision tree and changed-spec control](../tests/terminal/spec.py) |
 | Require caller memory and an argument stack for every admitted query in the locked claim. | [Caller construction](../Theseus/Framework/ScalarWitness.lean), [zero-space rejection and call observations](../tests/terminal/spec.py) |
 
+## Review changes before retrying a proof
+
+A successful proof can hide a narrower contract. For example, replacing
+`count-lt` with `lower-bound` can make every unsorted input disappear
+from the obligation. [Compare the two generated specs](QueryContracts.md#catch-a-change-in-the-requirement-before-proving-it)
+before starting another proof search. Ask whether original examples still
+hold, whether the caller has enough space and which inputs were excluded.
+
+The [query integration test](../tests/terminal/query.py) compares all
+64 ordered pairs of real named specs. The [independent checks](../tests/terminal/diff_query.py)
+use Python comparisons and binary search to validate the emitted inputs.
+Of those 64 pairs, 24 have different domains and 52 have a return
+disagreement on the common domain. Those groups overlap. An unchanged
+return on sorted inputs does not justify dropping the other inputs.
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

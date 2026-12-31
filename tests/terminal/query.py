@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from diff_query import check_named_queries
+
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPARISONS = {"ne": "!=", "le": "<=", "gt": ">", "ge": ">="}
@@ -73,6 +75,11 @@ def exercise(app, exe):
     generated = cli("generate", "--contract", "count-lt", expect="generated")
     assert generated["contract"]["roles"] == ["key", "data", "length"]
     cli("check", expect="checked")
+
+    targets = {"count-equal": "count_equal", "count-lt": "reordered", "lower-bound": "lower_bound",
+               "upper-bound": "upper", **{f"count-{suffix}": suffix for suffix in COMPARISONS}}
+    check_named_queries(exe, {name: app / "verification" / target / "Spec.lean"
+                              for name, target in targets.items()})
 
     spec, proof = folder / "Spec.lean", folder / "Proof.lean"
     custom = spec.read_text() + "\n-- Handwritten change\n"

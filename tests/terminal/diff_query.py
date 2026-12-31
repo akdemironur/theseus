@@ -1,5 +1,8 @@
 """Compare generated specifications without a toolchain, build or project."""
+from bisect import bisect_left, bisect_right
+from itertools import product
 import json
+import operator
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +11,33 @@ import tempfile
 
 
 READINGS = Path(__file__).resolve().parents[2] / "examples/terminal/readings"
+
+
+def check_named_queries(exe, specs):
+    """Cross-check every ordered pair of real generator outputs from query.py."""
+    counts = dict(equal=operator.eq, ne=operator.ne, lt=operator.lt, le=operator.le,
+                  gt=operator.gt, ge=operator.ge)
+    searches = {"lower-bound": bisect_left, "upper-bound": bisect_right}
+    assert set(specs) == {f"count-{op}" for op in counts} | searches.keys()
+
+    def predict(name, xs, key):
+        if name in searches:
+            return searches[name](xs, key) if xs == sorted(xs) else None
+        return sum(counts[name[6:]](x, key) for x in xs)
+
+    aliases = [{"count-lt", "lower-bound"}, {"count-le", "upper-bound"}]
+    for a, b in product(specs, repeat=2):
+        proc = subprocess.run([exe, "diff-query", "--before", specs[a], "--after", specs[b], "--json"],
+                              capture_output=True, text=True, timeout=20, env=dict(os.environ, PATH=""))
+        row = json.loads(proc.stdout)
+        assert (proc.returncode, row["status"]) == (
+            (0, "query_unchanged") if a == b else (1, "query_changed")), (a, b, row)
+        assert (row["domainWitness"] is not None) == ((a in searches) != (b in searches))
+        assert (row["returnWitness"] is None) == (a == b or {a, b} in aliases)
+        for w in (row["domainWitness"], row["returnWitness"]):
+            if w is not None:
+                assert predict(a, w["xs"], w["key"]) == w["before"] != w["after"] == predict(
+                    b, w["xs"], w["key"]), (a, b, w)
 
 
 def exercise(root, exe):
