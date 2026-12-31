@@ -117,7 +117,7 @@ class Project:
                     raise RuntimeError("Task composition failed")
 
     def lean(self, *args, cwd=None):
-        env = dict(os.environ, LEAN_PATH=os.pathsep.join(map(str, [cwd or self.sdk, self.sdk / "lib/lean"])),
+        env = dict(os.environ, LEAN_PATH=str(self.sdk / "lib/lean") + (os.pathsep + str(cwd) if cwd else ""),
                    ELAN_TOOLCHAIN=(self.sdk / "lean-toolchain").read_text().strip())
         return run("lean", *args, cwd=cwd or self.sdk, env=env)
 

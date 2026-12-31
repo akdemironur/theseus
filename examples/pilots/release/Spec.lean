@@ -31,7 +31,7 @@ def released (q : Holding) (ptr : Addr) (m : Memory) (result : Value) (out : Mem
 -- binding in this receiver. No field offset or block number is fixed.
 def ptrKey : String := Id.run do
   let some r := program.records.find? (·.name == "UniqueInt") | return ""
-  let some ptr := r.fields.find? (·.id.endsWith "/ptr") | return ""
+  let some ptr := r.fields.find? (·.id == "field:UniqueInt/ptr") | return ""
   return ptr.id
 
 def ptrField (p : Program) : Option Param := do
