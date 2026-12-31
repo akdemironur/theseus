@@ -1,9 +1,8 @@
 import Theseus.Terminal.QueryExamples
 
-/-! Coverage of the actual singleton probes used by diff-query.
-These statements compare two filters for the same scan or sum, or a
-count filter and a named query on signed 32-bit inputs. They assume
-no C++ behavior. -/
+/-! Coverage of the singleton and repeated probes used by diff-query.
+These statements compare scans, signed index searches, sums and named
+counts on signed 32-bit inputs. They assume no C++ behavior. -/
 namespace Theseus.Terminal.Query.CountWhere.Coverage
 
 def Signed (x : Int) : Prop := -2147483648 ≤ x ∧ x ≤ 2147483647
@@ -261,6 +260,56 @@ theorem index_no_mismatch_iff (a b : List Clause) :
   · rintro h ⟨x,k⟩ mem
     obtain ⟨hx,hk⟩ := probe_signed mem
     simpa using h [x] k (by simpa using hx) hk
+
+/-- Subtracting one after converting the end offset to Int preserves
+    the completeness of the singleton probes for last matches. -/
+theorem last_index_no_mismatch_iff (a b : List Clause) :
+    ((probes (a ++ b)).find? fun (x,k) =>
+      some (lastIndexAnswer a [x] k) != some (lastIndexAnswer b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      lastIndexAnswer a xs k = lastIndexAnswer b xs k := by
+  simpa [List.find?_eq_none, lastIndexAnswer, Int.ofNat_inj] using scan_no_mismatch_iff .lastEnd a b
+
+private theorem repeated_iff (a b : List Clause) (x k : Int) :
+    indexAnswer a [x,x] k = lastIndexAnswer b [x,x] k ↔
+      count a [x] k = 0 ∧ count b [x] k = 0 := by
+  have both (p q : Int → Bool) :
+      (if [x,x].findIdx p < 2 then ([x,x].findIdx p : Int) else -1) =
+        ((2 - [x,x].findIdx q : Nat) : Int) - 1 ↔ [x].countP p = 0 ∧ [x].countP q = 0 := by
+    cases ha : p x <;> cases hb : q x <;> simp [List.findIdx_cons, ha, hb]
+  exact both (fun y => CountWhere.matches a y k) (fun y => CountWhere.matches b y k)
+
+/-- A repeated hit yields zero for a first search and one for a last
+    search. The two can agree on every pair only if neither filter can
+    match. Either order of the combined probe clauses suffices. -/
+theorem first_last_no_mismatch_iff (a b joint : List Clause)
+    (left : ∀ c ∈ a, c ∈ joint) (right : ∀ c ∈ b, c ∈ joint) :
+    ((probes joint).find? fun (x,k) =>
+      some (indexAnswer a [x,x] k) != some (lastIndexAnswer b [x,x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      indexAnswer a xs k = lastIndexAnswer b xs k := by
+  rw [List.find?_eq_none]
+  constructor
+  · intro h xs k sx sk
+    have miss (x : Int) (hx : x ∈ xs) :
+        CountWhere.matches a x k = false ∧ CountWhere.matches b x k = false := by
+      obtain ⟨y,j,mem,key,_,lit⟩ := representative joint x k (sx x hx) sk
+      have eq : indexAnswer a [y,y] j = lastIndexAnswer b [y,y] j := by simpa using h (y,j) mem
+      have zero := (repeated_iff a b y j).mp eq
+      rw [← same_count a (fun c hc => eval_agrees c key (lit c (left c hc))),
+          ← same_count b (fun c hc => eval_agrees c key (lit c (right c hc)))] at zero
+      simpa [count, CountWhere.matches] using zero
+    have first : answer .find a xs k = xs.length :=
+      List.findIdx_eq_length.mpr (fun x hx => (miss x hx).1)
+    have last : answer .lastEnd b xs k = 0 := by
+      have rev := (List.findIdx_eq_length (xs := xs.reverse) (p := fun x => CountWhere.matches b x k)).mpr
+        (fun x hx => (miss x (List.mem_reverse.mp hx)).2)
+      change xs.length - xs.reverse.findIdx (fun x => CountWhere.matches b x k) = 0
+      simp [rev]
+    simp [indexAnswer, lastIndexAnswer, first, last]
+  · rintro h ⟨x,k⟩ mem
+    obtain ⟨hx,hk⟩ := probe_signed mem
+    simpa using h [x,x] k (by simpa using hx) hk
 
 /-- Singletons alone cannot distinguish existential and universal checks
     with the same filter. The empty probe makes the comparison complete

@@ -12,6 +12,7 @@ import tempfile
 NAMES = ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where")
 FLAGS = ("any-where", "all-where")
 SEARCHES = ("find-where", "index-where")
+INDICES = ("index-where", "last-index-where")
 OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
        "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 RANGE = '[[">=",0],["<=","key"]]'
@@ -28,6 +29,7 @@ def predict(scan, xs, key):
             if all(OPS[op](x, key if rhs == "key" else rhs) for op, rhs in clauses)]
     end = hits[-1] + 1 if hits else 0
     return {"index-where": hits[0] if hits else -1,
+            "last-index-where": hits[-1] if hits else -1,
             "any-where": int(bool(hits)), "all-where": int(len(hits) == len(xs)),
             "count-where": len(hits), "find-where": hits[0] if hits else len(xs),
             "since-last-where": len(xs) - end, "last-end-where": end,
@@ -52,7 +54,7 @@ def exercise(root, exe):
         if rows:
             cases.write_text(json.dumps([dict(xs=xs, key=k, expected=n) for xs, k, n in rows]))
             args += ["--examples", cases.name]
-        options = candidates(values, {"scan": NAMES, "flag": FLAGS, "search": SEARCHES}[family])
+        options = candidates(values, {"scan": NAMES, "flag": FLAGS, "search": SEARCHES, "index": INDICES}[family])
         total = len(options)
         for i, (xs, key, expected) in enumerate(rows):
             results = [predict(scan, xs, key) for scan in options]
@@ -85,6 +87,7 @@ def exercise(root, exe):
         cli("--infer-scan", bad, expect="invalid_input")
         cli("--infer-flag", bad, expect="invalid_input")
         cli("--infer-search", bad, expect="invalid_input")
+        cli("--infer-index", bad, expect="invalid_input")
     for flag, value in [("--infer-count", "[]"), ("--infer-scan", "[]"), ("--find-where", RANGE)]:
         cli("--infer-scan", "[0]", flag, value, expect="invalid_input")
     for flag in ["--infer-count", "--infer-flag", "--infer-scan", "--any-where", "--all-where"]:
@@ -155,6 +158,33 @@ def exercise(root, exe):
     assert pending["question"]["xs"] == []
     chosen = interview([-2**31], hits + [([], 0, -1)], family="search")
     assert {r["name"] for r in chosen["scans"]} == {"index-where"}
+
+    # An index may refer to the first or last valid reading. Repeated hits
+    # can separate the two even when the filter permits only x == key.
+    for flag in ("--infer-search", "--infer-index", "--last-index-where", "--index-where"):
+        cli("--infer-index", "[]", flag, RANGE if flag.endswith("where") else "[]", expect="invalid_input")
+    for invalid in (None, -2, 1):
+        interview([], [([0], 0, invalid)], family="index")
+    equal_rows = [([x], 0, 0 if x == 0 else -1) for x in (-1, 0, 1)]
+    tie = interview([], equal_rows, family="index")
+    q = tie["question"]
+    assert q["xs"] == [q["key"]] * 2
+    assert {a["expected"] for a in q["answers"]} == {0, 1}
+    for i, mode in enumerate(INDICES):
+        alias = interview([], equal_rows + [(q["xs"], q["key"], i)], family="index")
+        assert alias["question"] is None and alias["int32Aliases"]["name"] == mode
+        dialogue = []
+        scan = (mode, [(">=", 0), ("<=", "key")])
+        for _ in range(9):
+            choice = interview([0], dialogue, family="index")
+            if choice["decision"] == "unique":
+                break
+            question = choice["question"]
+            xs, key = question["xs"], question["key"]
+            dialogue.append((xs, key, predict(scan, xs, key)))
+        assert choice["arguments"] == ["--" + mode, RANGE, "--examples", cases.name]
+        assert all(predict(scan, row["xs"], row["key"]) == row["expected"]
+                   for row in choice["suggestedExamples"])
 
     initial = interview([-2**31, -1, 1, 2**31 - 1])
     assert initial["considered"] == 2325 and initial["question"]

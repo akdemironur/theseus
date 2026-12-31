@@ -37,6 +37,21 @@ theorem lastEndStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.lengt
   · rfl
   · exact Nat.succ_sub_succ ..
 
+/-- Convert the exclusive endpoint to a signed index before subtracting
+    one. An empty prefix and a prefix without a hit both yield −1. -/
+theorem lastIndexFits (xs : List α) (p : α → Bool) (limit : xs.length ≤ 2147483647) :
+    Logic.Fits (((xs.length - xs.reverse.findIdx p : Nat) : Int) - 1) := by
+  unfold Logic.Fits
+  have := lastEndBound xs p
+  omega
+
+theorem lastIndexStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.length) :
+    (((xs.take (i+1)).length - (xs.take (i+1)).reverse.findIdx p : Nat) : Int) - 1 =
+      if p xs[i] then (i : Int)
+      else (((xs.take i).length - (xs.take i).reverse.findIdx p : Nat) : Int) - 1 := by
+  rw [lastEndStep xs p h]
+  split <;> omega
+
 /-- An integer flag can summarize a prefix by existence or universality.
     The empty universal prefix already has value one. -/
 theorem flagBound (b : Bool) : b.toNat ≤ 1 := by cases b <;> decide

@@ -159,14 +159,14 @@ def exercise(root, exe):
     def filtered(name, clauses):
         scan = subprocess.check_output([exe, "spec", "--" + name, clauses, "--json"],
                                        cwd=root, text=True, timeout=20, env=dict(os.environ, PATH=""))
-        ty = "Int" if name == "index-where" else "Nat"
+        ty = "Int" if name in ("index-where", "last-index-where") else "Nat"
         binder = "key" if any(rhs == "key" for _, rhs in json.loads(clauses)) else "_"
         return f"-- Theseus {name} {clauses}\n" + named.replace(
             "(key : Int) : Nat := " + expr,
             f"({binder} : Int) : {ty} := " + json.loads(scan)["objective"])
 
     for mode in ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where",
-                 "any-where", "all-where", "index-where"):
+                 "any-where", "all-where", "index-where", "last-index-where"):
         a = filtered(mode, '[["==","key"]]')
         b = filtered(mode, '[[">=","key"],["<=","key"]]')
         c = filtered(mode, '[[">=","key"]]')
@@ -179,6 +179,20 @@ def exercise(root, exe):
     sentinel = filtered("index-where", total)
     miss = compare(length, sentinel, ["objective"])["returnWitness"]
     assert miss["xs"] == [] and (miss["before"], miss["after"]) == (0, -1)
+
+    # Equal predicates separate on a repeated hit. If both predicates
+    # are impossible they agree everywhere on signed 32-bit inputs.
+    for left, right in [("index-where", "last-index-where"), ("last-index-where", "index-where")]:
+        for clauses in ('[["==","key"]]', total, '[["==",2147483647]]'):
+            change = compare(filtered(left, clauses), filtered(right, clauses), ["objective"])
+            w = change["returnWitness"]
+            assert change["returnComparison"] == "different" and len(w["xs"]) == 2
+            assert w["xs"][0] == w["xs"][1]
+            assert (w["before"], w["after"]) == ((0, 1) if left == "index-where" else (1, 0))
+        a = filtered(left, '[["<",-2147483648]]')
+        b = filtered(right, '[[">",2147483647]]')
+        same = compare(a, b, ["objective"])
+        assert same["returnComparison"] == "same_on_shared_int32" and same["returnWitness"] is None
 
     # Neither difference has a singleton witness.
     any_hit = filtered("any-where", '[["==","key"]]')

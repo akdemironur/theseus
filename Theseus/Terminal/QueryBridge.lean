@@ -43,6 +43,7 @@ def seededSum? := Arithmetic.answer? .sum
 def seededProduct? := Arithmetic.answer? .product
 
 abbrev Flag := Query.Scan × List Query.CountWhere.Clause
+abbrev Index := Query.CountWhere.IndexKind × List Query.CountWhere.Clause
 
 /-- Keep the original definitions, examples and parameter order. Pin the
     actual mismatch in the statement so even a different proof must
@@ -51,11 +52,11 @@ def refutation? (original digest : String) (xs : List Int) (key expected observe
     (signed : Bool := false) (arithmetic : Option Arithmetic := none)
     (sumWhere : Option (List Query.CountWhere.Clause) := none)
     (flag : Option Flag := none)
-    (indexWhere : Option (List Query.CountWhere.Clause) := none) : Option String := do
-  if let some cs := indexWhere then
+    (indexWhere : Option Index := none) : Option String := do
+  if let some (kind, cs) := indexWhere then
     guard (signed && arithmetic.isNone && sumWhere.isNone && flag.isNone)
     guard (xs.length ≤ 2147483647 && (key :: xs).all inRange)
-    guard (expected == Query.CountWhere.indexAnswer cs xs key)
+    guard (expected == kind.answer cs xs key)
   else if let some (scan, cs) := flag then
     -- Universal quantification returns one even on an empty list.
     guard (!signed && arithmetic.isNone && sumWhere.isNone)
@@ -96,7 +97,7 @@ end App
    the entire negative theorem gives exactly the archived statement. -/
 def witness? (original digest statement : String) (signed : Bool := false)
     (arithmetic : Option Arithmetic := none) (sumWhere : Option (List Query.CountWhere.Clause) := none)
-    (flag : Option Flag := none) (indexWhere : Option (List Query.CountWhere.Clause) := none) :
+    (flag : Option Flag := none) (indexWhere : Option Index := none) :
     Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
@@ -138,9 +139,9 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 " ++ claim
 
 def proof (signed : Bool := false) (flag : Option Flag := none)
-    (indexWhere : Option (List Query.CountWhere.Clause) := none) : String :=
+    (indexWhere : Option Index := none) : String :=
   let empty := match indexWhere, flag with
-    | some cs, _ => s!"({Query.CountWhere.indexAnswer cs [] 0})"
+    | some (kind, cs), _ => s!"({kind.answer cs [] 0})"
     | none, some (scan, cs) => toString (Query.CountWhere.answer scan cs [] 0)
     | none, none => "0"
   s!"

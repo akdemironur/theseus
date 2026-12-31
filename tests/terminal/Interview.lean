@@ -152,6 +152,55 @@ theorem indexWhere_range (cs : List CountWhere.Clause) (xs : List Int) (key z : 
   simp only [indexWhere_answer, Option.some.injEq] at result
   split at result <;> omega
 
+/-- The last matching position is one less than the exclusive end offset.
+    The final subtraction is signed so that a zero offset gives −1. -/
+theorem lastIndexWhere_answer (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.lastIndexWhere cs).answer xs key =
+      some (((xs.length - xs.reverse.findIdx (fun x => CountWhere.matches cs x key) : Nat) : Int) - 1) :=
+  rfl
+
+theorem lastIndexWhere_miss_iff (cs : List CountWhere.Clause) (xs : List Int) (key : Int) :
+    (Operation.lastIndexWhere cs).answer xs key = some (-1) ↔
+      ∀ x ∈ xs, CountWhere.matches cs x key = false := by
+  let hit := fun x => CountWhere.matches cs x key
+  have bound := List.findIdx_le_length (xs := xs.reverse) (p := hit)
+  have miss := List.findIdx_eq_length (xs := xs.reverse) (p := hit)
+  simp only [List.length_reverse, List.mem_reverse, hit] at bound miss
+  rw [lastIndexWhere_answer, Option.some.injEq, ← miss]
+  omega
+
+/-- A returned index matches and every later position fails the filter. -/
+theorem lastIndexWhere_hit_iff (cs : List CountWhere.Clause) (xs : List Int) (key : Int)
+    (i : Nat) (inside : i < xs.length) :
+    (Operation.lastIndexWhere cs).answer xs key = some (i : Int) ↔
+      CountWhere.matches cs xs[i] key = true ∧
+        ∀ j (_ : i < j) (valid : j < xs.length), CountWhere.matches cs xs[j] key = false := by
+  have rev (j : Nat) (valid : j < xs.length) :
+      xs.reverse[xs.length - 1 - j]'(by rw [List.length_reverse]; omega) = xs[j] := by
+    rw [List.getElem_reverse]
+    congr 1
+    omega
+  have insideRev : xs.length - 1 - i < xs.reverse.length := by rw [List.length_reverse]; omega
+  refine Iff.trans ?_ ((List.findIdx_eq (p := fun x => CountWhere.matches cs x key) insideRev).trans ?_)
+  · rw [lastIndexWhere_answer, Option.some.injEq]
+    omega
+  · rw [rev i inside]
+    apply and_congr_right
+    intro _
+    constructor
+    · intro h j later valid
+      rw [← rev j valid]
+      exact h _ (by omega)
+    · intro h j earlier
+      rw [List.getElem_reverse]
+      exact h _ (by omega) (by omega)
+
+theorem lastIndexWhere_range (cs : List CountWhere.Clause) (xs : List Int) (key z : Int)
+    (result : (Operation.lastIndexWhere cs).answer xs key = some z) :
+    z = -1 ∨ (0 ≤ z ∧ z < (xs.length : Int)) := by
+  rw [lastIndexWhere_answer, Option.some.injEq] at result
+  omega
+
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
     xs.countP (· < key) = xs.findIdx (key ≤ ·) := by
   induction xs with

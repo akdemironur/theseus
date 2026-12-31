@@ -105,6 +105,11 @@ or a −1 fallback (`--index-where`). Results and question groups can
 contain −1. Empty input is admitted by both. A `null` answer excludes
 an input and conflicts with either contract.
 
+[`spec --infer-index '[0]'`](QueryContracts.md#distinguish-the-first-and-last-valid-readings)
+chooses between `--index-where` and `--last-index-where`. Both return
+−1 on a miss. A question may repeat a matching element to separate the
+two conventions. Each entry in `scans` carries the operation and filter.
+
 Filter interviews can return `int32Aliases` on an ambiguous result
 with no separating question. It contains a proposed `name`, `filter` and
 `arguments`, plus a count of other spellings in `alternatives`.
@@ -124,7 +129,7 @@ combined with `--examples` and checked after a change. Use
 [`coverage` and `suggestedExamples`](QueryContracts.md#review-the-boundaries-before-importing-c)
 to inspect equality and single-comparison failures before import.
 [Unsorted searches](QueryContracts.md#search-unsorted-data) accept
-`--find-where`, `--index-where`, `--since-last-where`, `--last-end-where` or
+`--find-where`, `--index-where`, `--last-index-where`, `--since-last-where`, `--last-end-where` or
 [`--longest-run-where`](QueryContracts.md#prove-the-longest-stretch-of-valid-readings) with the same
 grammar and response fields. Their suggested examples include an empty
 list and, when available, mixed pairs and repeated hits. The

@@ -134,6 +134,18 @@ def indexAnswer (cs : List Clause) (xs : List Int) (key : Int) : Int :=
   let i := answer .find cs xs key
   if i < xs.length then (i : Int) else -1
 
+/-- Subtract after converting to Int, so the empty prefix gives −1. -/
+def lastIndexAnswer (cs : List Clause) (xs : List Int) (key : Int) : Int :=
+  (answer .lastEnd cs xs key : Int) - 1
+
+inductive IndexKind where
+  | first | last
+  deriving BEq
+
+def IndexKind.answer : IndexKind → List Clause → List Int → Int → Int
+  | .first => indexAnswer
+  | .last => lastIndexAnswer
+
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
 /-- Validate skipped inputs too. Each partial sum must fit before proceeding. -/
@@ -192,6 +204,12 @@ def orderProbes (scan : Scan) (clauses : List Clause) : List (List Int × Int) :
     if scan == .longest then result := ([x,y,x],k) :: result
   return result.reverse
 
+/-- Two copies of a matching value separate first from last even
+    for filters that cannot select two distinct values. -/
+def repeatedHits (clauses : List Clause) : List (List Int × Int) :=
+  (probes clauses).filterMap fun (x,k) =>
+    if «matches» clauses x k then some ([x,x],k) else none
+
 /-- Try nonzero hits, misses and repetitions up to the example length
     limit. An overflowing repetition also tests a contract exclusion. -/
 def sumProbes (cs : List Clause) : List (List Int × Int) :=
@@ -214,7 +232,7 @@ def sumProbes (cs : List Clause) : List (List Int × Int) :=
 /-- Suggest inputs for independent review. A missing witness describes
     only this search and never certifies that a comparison is redundant. -/
 def review (clauses : List Clause) (scan : Scan := .count) (sumWhere : Bool := false)
-    (indexWhere : Bool := false) : Json :=
+    (indexWhere : Option IndexKind := none) : Json :=
   let pairs := probes clauses
   -- A zero hit leaves a sum unchanged. Prefer a visible contribution.
   let candidates := if sumWhere then pairs.filter (·.1 != 0) ++ pairs.filter (·.1 == 0) else pairs
@@ -236,7 +254,7 @@ def review (clauses : List Clause) (scan : Scan := .count) (sumWhere : Bool := f
   let inputs := if sumWhere then (singles ++ extra).eraseDups else singles ++ extra
   let rows := inputs.map fun (xs,k) =>
     let expected := if sumWhere then toJson (sumAnswer? clauses xs k)
-      else if indexWhere then toJson (indexAnswer clauses xs k)
+      else if let some kind := indexWhere then toJson (kind.answer clauses xs k)
       else toJson (answer scan clauses xs k)
     Json.mkObj [("xs",toJson xs), ("key",toJson k), ("expected",expected)]
   Json.mkObj [("suggestedExamples",toJson rows),

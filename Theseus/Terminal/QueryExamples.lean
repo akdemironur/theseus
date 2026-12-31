@@ -46,6 +46,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
   | .indexWhere cs => return CountWhere.indexAnswer cs xs key
+  | .lastIndexWhere cs => return CountWhere.lastIndexAnswer cs xs key
   | .sumWhere cs => CountWhere.sumAnswer? cs xs key
   | .extremum kind =>
     guard ((key :: xs).all fun x => -2147483648 ≤ x && x ≤ 2147483647)
@@ -168,7 +169,7 @@ private def checkExplicit (op : Operation) (samples : List Sample) : IO Unit := 
 
 private inductive FilterMode where
   | scan (mode : Scan)
-  | index
+  | index (kind : CountWhere.IndexKind)
   deriving BEq
 
 private structure Hypothesis where
@@ -178,17 +179,18 @@ private structure Hypothesis where
 private def Hypothesis.operation (h : Hypothesis) : Operation :=
   match h.mode with
   | .scan scan => .filtered scan h.clauses
-  | .index => .indexWhere h.clauses
+  | .index .first => .indexWhere h.clauses
+  | .index .last => .lastIndexWhere h.clauses
 
 private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) : Int :=
   match h.mode with
   | .scan scan => CountWhere.answer scan h.clauses xs key
-  | .index => CountWhere.indexAnswer h.clauses xs key
+  | .index kind => kind.answer h.clauses xs key
 
 private def Hypothesis.review (h : Hypothesis) : Json :=
   match h.mode with
   | .scan scan => CountWhere.review h.clauses scan
-  | .index => CountWhere.review h.clauses .find (indexWhere := true)
+  | .index kind => CountWhere.review h.clauses .find (indexWhere := some kind)
 
 private def Hypothesis.arguments (h : Hypothesis) (file : Option String) : List String :=
   ["--" ++ h.operation.name, CountWhere.encode h.clauses] ++ file.toList.flatMap (fun f => ["--examples",f])
@@ -224,10 +226,12 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
         | _ => none
     else []
   -- Empty input separates any from all and the two miss conventions.
-  let hasIndex := options.any (·.mode == .index)
+  let hasLast := options.any (·.mode == .index .last)
+  let hasIndex := hasLast || options.any (·.mode == .index .first)
+  let duplicates := if hasLast then edges.map fun (x,k) => ([x,x],k) else []
   let empty := if hasIndex || options.any (fun h => (flagScans.map FilterMode.scan).contains h.mode)
     then [([], 0)] else []
-  for (xs,key) in empty ++ singles ++ pairs ++ runs do
+  for (xs,key) in empty ++ singles ++ duplicates ++ pairs ++ runs do
     let results := options.map (·.predict xs key)
     let outputs := (List.range (max 1 xs.length + 1)).map Int.ofNat
     let groups := (if hasIndex then -1 :: outputs else outputs).map fun n => (n,results.count n)
@@ -242,7 +246,7 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
   return result
 
 inductive FilterFamily where
-  | count | scan | flag | search
+  | count | scan | flag | search | index
   deriving BEq
 
 /-- Inference never authorizes a statement. Return explicit arguments for
@@ -251,14 +255,15 @@ def inferFilters (text : String) (file : Option String) (family : FilterFamily) 
   let values ← match CountWhere.literals text with
     | .ok xs => pure xs
     | .error message => reject "invalid_input" message
-  let samples ← readSamples file (family == .search)
+  let samples ← readSamples file (family == .search || family == .index)
   let filters := CountWhere.hypotheses values
   let joint := family != .count
   let modes : List FilterMode := match family with
     | .count => [.scan .count]
     | .scan => positionScans.map .scan
     | .flag => flagScans.map .scan
-    | .search => [.scan .find, .index]
+    | .search => [.scan .find, .index .first]
+    | .index => [.index .first, .index .last]
   let all := modes.flatMap fun scan => filters.map (Hypothesis.mk scan)
   let mut left := all
   for (row,i) in samples.zipIdx do
@@ -372,7 +377,8 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
       ("next",js "Review the domain, objective and examples before using start --preview.")]
     match chosen with
     | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
-    | .indexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := true))
+    | .indexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .first))
+    | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
     | .extremum _ | .arithmetic _ =>

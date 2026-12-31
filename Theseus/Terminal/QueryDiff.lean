@@ -45,12 +45,12 @@ private def comparisonClass : Operation → ReturnClass
   | .extremum kind => .extremum kind
   | .arithmetic kind => .arithmetic kind
   | .sumWhere _ => .sumWhere
-  | .indexWhere _ => .indexWhere
+  | .indexWhere _ | .lastIndexWhere _ => .indexWhere
 
 -- Every admitted filtered sum has signed inputs and a valid length.
 private def admitsAllSigned : Operation → Bool
   | .named k => !k.sorted
-  | .filtered .. | .extremum _ | .indexWhere _ => true
+  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ => true
   | _ => false
 
 /-- An inversion separates sorted and unsorted domains. A key just
@@ -92,7 +92,13 @@ def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   let (domain,domainWitness,reverseWitness) := domainChanges before.op after.op
   let probes := CountWhere.probes (before.op.clauses ++ after.op.clauses)
   let singles := probes.map fun (x,k) => ([x],k)
-  let inputs := singles ++ before.op.orderProbes ++ after.op.orderProbes
+  -- First and last indices agree on all singletons for identical filters.
+  -- Equality on [x,x] over all joint boundaries forces both predicates
+  -- to be empty in the mixed case (FilterCoverage.first_last_no_mismatch_iff).
+  let duplicates := match before.op.indexWhere?, after.op.indexWhere? with
+    | some (a,_), some (b,_) => if a == b then [] else probes.map fun (x,k) => ([x,x],k)
+    | _, _ => []
+  let inputs := singles ++ duplicates ++ before.op.orderProbes ++ after.op.orderProbes
   let mismatch := inputs.find? fun (xs,k) =>
     let a := answer before.op xs k
     let b := answer after.op xs k

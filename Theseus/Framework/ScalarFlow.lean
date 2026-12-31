@@ -67,7 +67,7 @@ private def update (c : Context) (s : Store) (e : Expr) : Except String Store :=
   let value := subst s rhs
   return s.map fun (key,v) => (key, if key == id then value else v)
 
-/-- Propose the value of a constant threshold, including the common
+/-- Propose the value of a constant threshold or initializer, including the common
     spelling (-2147483647 - 1). The read proof checks the original
     operations and the signed range of every intermediate result. -/
 private def constant? (e : Expr) : OptionT (Except String) Int := do
@@ -113,7 +113,7 @@ private def initializeLocals (c : Context) (ss : List Stmt) (outer : Store := []
     unless d.ty == .int && !d.isRef do throw "expected a local integer"
     if d.id.isEmpty || d.id == c.ptr || c.ints.contains d.id || (store.lookup d.id).isSome then
       throw s!"invalid local identifier {d.id}"
-    let value := subst store (← scalar c store none init)
+    let value := subst store (← scalar c store none (← threshold init))
     if let .op .. := value then throw "expected a literal or a scalar copy as initializer"
     store := store ++ [(d.id,value)]
   return store

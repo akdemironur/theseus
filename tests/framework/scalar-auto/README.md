@@ -135,6 +135,12 @@ is checked separately on exhaustion. The [early return test](../../terminal/earl
 covers length and flag results. The [signed index test](../../terminal/index_where.py)
 covers −1 on a miss and verifies a refutation after a fallback edit.
 
+[ScalarSuffix](../../../Theseus/Framework/ScalarSuffix.lean) also handles a
+saved index initialized to −1. `lastIndexStep` checks that each matching
+element replaces the saved value with the current index and every miss
+preserves it. The invariant converts the exclusive endpoint to a signed
+integer before subtraction. See the [last index test](../../terminal/last_index.py).
+
 The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
 partition laws are deliberately limited. The syntax analysis uses fuel

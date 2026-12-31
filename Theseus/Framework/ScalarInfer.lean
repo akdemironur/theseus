@@ -113,10 +113,18 @@ private def Candidate.sumWhere (c : Candidate) : Bool :=
       let v := q.values.lookup p.result
       v == some (.op "+" acc x) || v == some (.op "+" x acc)
 
+/-- A last-match index starts at −1 and records the current cursor
+    on a hit. The prefix proof checks which paths must overwrite it. -/
+private def Candidate.lastIndex (c : Candidate) : Bool :=
+  let p := c.flow
+  c.fold && p.hi == p.len && c.streak.isNone && c.coordinates == [p.lo] &&
+    p.locals.lookup p.result == some (.lit (-1)) && p.paths.any fun q =>
+      q.values.lookup p.result == some (.var p.lo)
+
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
   | some (.returns _ signedFallback) => signedFallback
-  | _ => c.seeded || c.sumWhere
+  | _ => c.seeded || c.sumWhere || c.lastIndex
 
 /-- A flag starts at zero or one and can only keep its value or
     switch to the other constant. Check the requested prefix law on
@@ -267,6 +275,8 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
   let update := if c.flag then
       "(first | rw [anyStep _ _ inRange] | rw [allStep _ _ inRange]); simp only [decide_eq_true_eq]"
+    else if c.lastIndex then
+      "rw [lastIndexStep _ _ inRange]; simp only [decide_eq_true_eq]"
     else if c.suffix then
       "(first | rw [lastEndStep _ _ inRange] | rw [sinceLastStep _ _ inRange]); simp only [decide_eq_true_eq]"
     else "first | rw [countStep _ _ inRange] | (rw [countPStep _ _ inRange]; simp only [decide_eq_true_eq])"
@@ -370,7 +380,7 @@ private def propagate (c : Candidate) : Except String (List String) := do
   else if c.flag then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ 1 := by unfold objective; apply flagBound"]
-  else if c.fold then
+  else if c.fold && !c.lastIndex then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", if c.suffix then "  first | apply lastEndPrefix | apply sinceLastPrefix"
@@ -446,13 +456,14 @@ private def proof (c : Candidate) : Except String String := do
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
     if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
+    else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.flag then "  apply flagBound"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
-    "cpp_scalar_body", "cpp_scalar_run",
+    "cpp_scalar_body", if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [

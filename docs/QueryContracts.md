@@ -671,6 +671,7 @@ and uses its no-match result for an empty log.
 | --- | --- | ---: | ---: |
 | `--find-where` | Zero-based index of the first marker | 1 | length |
 | `--index-where` | First marker index with a signed result | 1 | −1 |
+| `--last-index-where` | Last marker index with a signed result | 3 | −1 |
 | `--last-end-where` | Offset at which to resume after the last marker | 4 | 0 |
 | `--since-last-where` | Events since the last marker | 2 | length |
 | `--count-where` | Number of markers | 2 | 0 |
@@ -857,6 +858,53 @@ Inspect the signed Lean objective before passing the suggested
 The proof checks the actual return on both paths for every admitted
 input. See the repository test `tests/terminal/index_where.py` for
 a changed fallback, a replayable witness and a native C++ test.
+
+### Distinguish the first and last valid readings
+
+A monitoring application can use the last valid reading even if later
+entries are out of range. The caller needs its zero-based index and
+uses −1 for an empty log or a complete miss.
+
+```cpp
+int last_valid(const int *p, int n, int key) {
+    int last = -1;
+    for (int i = 0; i < n; ++i)
+        if (p[i] >= 0 && p[i] <= key) last = i;
+    return last;
+}
+```
+
+Start with `theseus spec --infer-index '[0]' --json`. This asks which
+occurrence to return and which comparisons determine a valid reading.
+Add each answer to an examples file and rerun with `--examples FILE`.
+For the rule above, four answers select one of 156 candidates.
+
+| Input | Key | Required index | Candidates remaining |
+| --- | ---: | ---: | ---: |
+| `[0,-1]` | 0 | 0 | 39 |
+| `[-1,0]` | −1 | −1 | 8 |
+| `[0,1]` | 1 | 1 | 3 |
+| `[0]` | 1 | 0 | 1 |
+
+```sh
+theseus start --target latest --function last_valid --last-index-where '[[">=",0],["<=","key"]]'
+theseus check --target latest
+```
+
+The generated objective takes the exclusive endpoint of the last
+match, converts it to an integer and subtracts one. The proof checks
+each prefix of the forward loop against this definition. It needs
+five private slots, including the cursor and the saved index.
+
+A single occurrence cannot distinguish the first index from the last.
+Even for an equality filter, `[x,x]` returns 0 for the first and 1 for
+the last when both match. The interview, `diff-query` and
+`check-change --from-boundaries` try such repeated values.
+For signed 32-bit inputs, first and last searches with possibly
+different filters can agree on every array only if both filters
+are impossible. The repository theorem `first_last_no_mismatch_iff`
+in `tests/terminal/FilterCoverage.lean` proves that the repeated
+boundary probes suffice for this comparison.
 
 ## Infer both the operation and the filter
 
