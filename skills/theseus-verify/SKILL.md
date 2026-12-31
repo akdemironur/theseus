@@ -127,6 +127,12 @@ leftmost maximum and check its named lemma and `Audit.contiguous`.
 For an inconsistent example inspect `predictions[].longestInterval`.
 See `longest_nondecreasing` for initialization before any predecessor read.
 
+For new records, use `theseus spec --infer-records --json`. The initial
+record is `key`. Check whether a tie counts. With key 0, `[4,1,2,4]` has
+one new high, two highs including ties, three rises and four values above
+zero. Inspect `Audit.recordAt` for comparison with all earlier readings
+and `Audit.recordBatches` when processing multiple batches.
+
 When the caller supplies the previous reading for the first element, use
 `theseus spec --infer-transition --json`. Here `key` is the predecessor
 of the first element. On `[1,1]` with key 0, `count-rises` returns 1

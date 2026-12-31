@@ -26,6 +26,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --infer-adjacent for the first matching pair or the first element that breaks sorted order.
     Use --infer-pair-run for the longest contiguous run of related neighbors.
     Use --infer-pair-count to count comparisons between neighbors within the slice.
+    Use --infer-records to count new highs or lows, with or without ties.
     Use --infer-transition to count rises, falls, repeats, changes or non-strict steps from a seed.
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
     Use --infer-where '[0,42]' to compare all filtered operations, including signed sums and indices.
@@ -84,7 +85,7 @@ Read docs/Terminal.md for examples, the trust boundary and failure codes."
 inductive Inference where
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
-  | fold | extremum | argExtremum | transition | pairRun | pairCount | adjacent | order | neighbors
+  | fold | extremum | argExtremum | records | transition | pairRun | pairCount | adjacent | order | neighbors
   | interview (kind : Query.NamedInterview)
 
 structure Options where
@@ -182,6 +183,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-pair-count" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-pair-count before choosing a comparison"
     parse op {o with inference := some .pairCount} xs
+  | "--infer-records" :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-records before choosing a record policy"
+    parse op {o with inference := some .records} xs
   | "--infer-transition" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-transition before choosing a comparison"
     parse op {o with inference := some .transition} xs
@@ -287,7 +291,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
     "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-extremum", "--infer-arg-extremum",
-    "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
+    "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
@@ -320,6 +324,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     | some .adjacent => return ← Query.inferAdjacent o.examples
     | some .pairCount => return ← Query.inferPairCount o.examples
     | some .pairRun => return ← Query.inferPairRun o.examples
+    | some .records => return ← Query.inferRecords o.examples
     | some .transition => return ← Query.inferTransition o.examples
     | some .fold => return ← Query.inferFold o.examples
     | some (.sumFilter values) => return ← Query.inferSum values o.examples
@@ -461,6 +466,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if op == "spec" && !(str r "objective").isEmpty then IO.println (str r "objective")
   let keyRole := if op == "spec" then str r "keyRole" else str (field r "contract") "keyRole"
   match keyRole with
+  | "record" => IO.println "Use the key as the record before this batch."
   | "previous" => IO.println "Use the key as the reading immediately before this batch."
   | "seed" => IO.println "Use the key as the initial accumulator."
   | "comparison" => IO.println "Use the key as a fixed comparison value."

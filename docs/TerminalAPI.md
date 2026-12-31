@@ -165,6 +165,12 @@ checking the leftmost maximum and records `sample`, `start`,
 at zero. Inconsistent predictions and refutations use the singular
 `longestInterval` without a sample number or lemma.
 
+[`spec --infer-records`](QueryContracts.md#count-new-records) uses the
+initial record as `key`. The response to `[0,0,1]` with key 0 identifies
+one of four strict or inclusive high and low counters. A unique result
+has `keyRole: record` and `arguments` for generation. The proof includes
+`Audit.recordAt` and `Audit.recordBatches`.
+
 [`spec --infer-transition`](QueryContracts.md#count-transitions-between-readings)
 uses `key` as the immediate predecessor of the first element. The
 six count contracts have distinct answers on the supplied question.

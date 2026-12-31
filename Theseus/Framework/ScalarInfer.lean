@@ -216,8 +216,15 @@ private def currentRun (c : Candidate) (xs i : String) : String :=
     "(currentPairRun (" ++ xs ++ ".take " ++ i ++ ") (fun pair => objective [pair.1, pair.2] key == 2))"
   else "((" ++ xs ++ ".take " ++ i ++ ").reverse.findIdx (fun x => !(objective [x] key == 1)))"
 
-private def previousValue (xs i : String) : String :=
-  "((" ++ xs ++ ".take " ++ i ++ ").getLastD key)"
+/-- An update on every path suggests the last reading. If a path keeps
+    the old value, try the running extremum supplied by the contract.
+    Both the comparison and the two assignments still need proofs. -/
+private def Candidate.record (c : Candidate) : Bool := Id.run do
+  let some id := c.previous | return false
+  return c.flow.paths.any fun q => q.values.lookup id == some (.var id)
+
+private def previousValue (c : Candidate) (xs i : String) : String :=
+  "((" ++ xs ++ ".take " ++ i ++ (if c.record then ").foldl recordBest key)" else ").getLastD key)")
 
 /-- A position selected from the consumed prefix is itself used as a
     read index. The branch and the assignment are still checked against
@@ -272,7 +279,7 @@ private def annotation (c : Candidate) : Except String String := do
   let order := ints.reverse ++ (p.params.erase p.ptr).reverse
   let slots ← order.mapM fun id => do
     if id == p.arg then return "key"
-    if c.previous == some id then return previousValue "xs" l
+    if c.previous == some id then return previousValue c "xs" l
     if c.fold && id == p.result then
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
@@ -293,7 +300,7 @@ private def value (c : Candidate) : Val → Except String String
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
   | .var id => do
     if id == c.flow.arg then return "key"
-    if c.previous == some id then return previousValue "c.xs" (← coord c c.flow.lo)
+    if c.previous == some id then return previousValue c "c.xs" (← coord c c.flow.lo)
     if c.signed && id == c.flow.result then
       return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
     return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
@@ -311,6 +318,17 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
   if c.sumWhere then return [step, "rw [advance]", "rfl"]
+  if c.record then
+    return [step, "simp only [recordObjective, recordBest] at *",
+      "rw [recordStep _ _ _ _ inRange, foldStep _ _ _ inRange]",
+      "simp only [decide_eq_true_eq]",
+      "split <;> first",
+      "  | (exfalso; omega)",
+      "  | (rw [Int.max_eq_left (by omega)]; rfl)",
+      "  | (rw [Int.max_eq_right (by omega)]; rfl)",
+      "  | (rw [Int.min_eq_left (by omega)]; rfl)",
+      "  | (rw [Int.min_eq_right (by omega)]; rfl)",
+      "  | fail \"running record or count disagrees with the path\""]
   if c.seeded || c.headFold then
     return [step, "unfold objective at *",
       if c.headFold then "rw [headFoldStep _ _ positive inRange]" else "rw [foldStep _ _ _ inRange]",
@@ -467,6 +485,9 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "try",
       "  have nextFits := foldPrefixFits c.xs _ key domain.2.2 (Nat.succ_le_of_lt inRange)",
       "  rw [foldStep _ _ _ inRange] at nextFits"]
+  else if c.record then
+    lines := lines ++ ["have small : objective (c.xs.take w) key ≤ w := by",
+      "  rw [recordObjective]", "  apply recordPrefix"]
   else if c.flag then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ 1 := by unfold objective; apply flagBound"]
@@ -559,8 +580,10 @@ private def proof (c : Candidate) : Except String String := do
     if c.signed then "have bounded : Fits (objective c.xs key) := by"
     else if c.flag then "have bounded : objective c.xs key ≤ 1 := by"
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
-    if c.argIndex then "  rw [argObjective]" else "  unfold objective",
+    if c.argIndex then "  rw [argObjective]"
+    else if c.record then "  rw [recordObjective]" else "  unfold objective",
     if c.argIndex then "  apply argIndexBound"
+    else if c.record then "  apply recordBound"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.headFold then "  first | exact headMinFits _ domain.2.1 domain.2.2 | exact headMaxFits _ domain.2.1 domain.2.2"

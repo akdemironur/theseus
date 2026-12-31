@@ -36,6 +36,7 @@ private inductive ReturnClass where
   | sumWhere
   | indexWhere
   | transition
+  | records
   | pairCount
   | pairRun
   | argExtremum
@@ -54,6 +55,7 @@ private def comparisonClass : Operation → ReturnClass
   | .sumWhere _ => .sumWhere
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
   | .transition _ => .transition
+  | .records _ => .records
   | .pairCount _ => .pairCount
   | .pairRun _ => .pairRun
   | .argExtremum _ => .argExtremum
@@ -64,7 +66,7 @@ private def comparisonClass : Operation → ReturnClass
 -- Every admitted filtered sum has signed inputs and a valid length.
 private def admitsAllSigned : Operation → Bool
   | .named k => !k.sorted
-  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => true
+  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => true
   | _ => false
 
 /-- An inversion separates sorted and unsorted domains. A key just

@@ -48,6 +48,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
   | .transition op => return CountWhere.transitions op xs key
+  | .records mode => return mode.count xs key
   | .pairCount op => return CountWhere.pairCount op xs
   | .pairRun op => return CountWhere.pairRun op xs
   | .argExtremum mode => return mode.index xs
@@ -196,6 +197,9 @@ private def inferNamed (file : Option String) (flag : String) (modes : List Oper
 
 def inferFold (file : Option String) : IO Json :=
   inferNamed file "--infer-fold" folds (fun _ => ([-2],3))
+
+def inferRecords (file : Option String) : IO Json :=
+  inferNamed file "--infer-records" recordModes (fun _ => recordProbe)
 
 def inferTransition (file : Option String) : IO Json :=
   inferNamed file "--infer-transition" transitionModes (fun _ => transitionProbe)
@@ -536,7 +540,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ =>
+    | .records _ | .transition _ | .extremum _ | .arithmetic _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         let row := obj [("xs",toJson xs),("expected",toJson (chosen.answer xs k))]
         if chosen.requiresKey then row.setObjVal! "key" (toJson k) else row

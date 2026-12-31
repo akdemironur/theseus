@@ -773,6 +773,51 @@ The comparison comes from the objective on two elements. The proof
 checks both locals on every path, including the first iteration with
 no predecessor.
 
+## Count new records
+
+A caller can split measurements into batches and carry the best reading
+so far as `key`. To count new highs, compare each reading with the maximum
+of the key and **all** earlier readings. Use the minimum for new lows.
+The initial record contributes no count. All variants return 0 on empty input.
+
+On `[4,1,2,4]` with key 0, four plausible requirements give four answers.
+
+| Result | Meaning | Contract |
+| ---: | --- | --- |
+| 1 | Only the first 4 sets a new high | `record-high` |
+| 2 | The last 4 also ties the record | `record-high-or-tie` |
+| 3 | The first 4, the 2 and the last 4 exceed their immediate predecessor | `count-rises` |
+| 4 | Every value exceeds the fixed threshold | `count-gt` |
+
+When you know the requirement concerns records, `theseus spec --infer-records --json`
+uses the shortest separating input, `[0,0,1]` with initial record 0.
+The answers for `record-low`, `record-high`, `record-low-or-tie` and
+`record-high-or-tie` are respectively 0, 1, 2 and 3. Use the SDK example
+to try the strict high policy.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/records" my-records
+cd my-records
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus spec --infer-records --examples cases.json --json
+theseus start --target highs --function record_high --contract record-high --examples cases.json --preview
+# Review the strict comparison, initial record and argument order.
+theseus start --target highs --function record_high --contract record-high --examples cases.json
+theseus check --target highs
+```
+
+`Audit.recordAt` proves exactly when the count increases by one, using
+every earlier input and the key. `Audit.recordBatches` proves that the
+count on a concatenated list equals the sum of the counts on its parts
+when the second part receives the correct final record from the first.
+The contract returns the count alone. The caller must retain or recompute
+the extremum to continue a stream.
+
+A common error is to assign `best = p[i];` after the conditional. That
+counts rises. With initial record 0 the last 1 in `[1,0,1]` is a rise
+and a tie. A strict record counter must still return 1.
+
 ## Count transitions between readings
 
 A stream arrives in batches. Count each rise relative to the preceding

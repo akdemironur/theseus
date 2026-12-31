@@ -114,6 +114,15 @@ must be transitive to obtain a global pairwise guarantee. For equality,
 `[7,7,-1]` has a constant prefix of length 2. In contrast, distinct
 neighbors in `[1,2,1]` cannot establish that all elements differ.
 
+The [definition of an upper record](https://www.cambridge.org/core/journals/probability-in-the-engineering-and-informational-sciences/article/new-measure-of-inaccuracy-for-record-statistics-based-on-extropy/FFD6D8C4F7642052B0345DA5CA6C7085)
+compares a reading against all previous observations. The
+[record counter](QueryContracts.md#count-new-records) checks this condition
+against the caller's prior record and the earlier entries in the batch.
+[Prefix and composition laws](../Theseus/Framework/ScalarExtrema.lean)
+justify keeping a single extremum. [A regression](../tests/terminal/records.py)
+moves the assignment outside the branch and replays the resulting
+overcount from an archived query and bundle.
+
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 distinguish all 18 named queries. The first has one rise, one tie and
 one fall, with all values above the initial key. One answer distinguishes

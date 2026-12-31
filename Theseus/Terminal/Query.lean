@@ -67,23 +67,27 @@ def ArgExtremum.name (mode : ArgExtremum) : String :=
   (if mode.kind == .minimum then "argmin-" else "argmax-") ++
     (if mode.last then "last" else "first")
 
-def ArgExtremum.better (mode : ArgExtremum) (x y : Int) : Bool :=
-  match mode.kind, mode.last with
+private def Extremum.better (kind : Extremum) (ties : Bool) (x y : Int) : Bool :=
+  match kind, ties with
   | .minimum, false => x < y
   | .minimum, true => x ≤ y
   | .maximum, false => x > y
   | .maximum, true => x ≥ y
 
+def ArgExtremum.better (mode : ArgExtremum) := mode.kind.better mode.last
+
 def ArgExtremum.index (mode : ArgExtremum) (xs : List Int) : Nat :=
   (xs.zipIdx.foldl (fun best entry =>
     if mode.better entry.1 best.1 then entry else best) (xs.headD 0, 0)).2
 
-private def ArgExtremum.comparison (mode : ArgExtremum) : String :=
-  match mode.kind, mode.last with
+private def Extremum.comparison (kind : Extremum) (ties : Bool) : String :=
+  match kind, ties with
   | .minimum, false => "<"
   | .minimum, true => "≤"
   | .maximum, false => ">"
   | .maximum, true => "≥"
+
+private def ArgExtremum.comparison (mode : ArgExtremum) := mode.kind.comparison mode.last
 
 private def ArgExtremum.objective (mode : ArgExtremum) : String :=
   s!"(xs.zipIdx.foldl (fun best entry => if decide (entry.1 {mode.comparison} best.1) then entry else best) (xs.headD 0, 0)).2"
@@ -107,6 +111,48 @@ theorem Audit.extremal (xs : List Int) (key : Int) (h : 0 < xs.length) :
     (by intros; omega) (by intros; omega)
     (by simp only [decide_eq_true_eq]; intros; omega)
     (by simp only [decide_eq_true_eq]; intros; omega) h
+"
+
+/-- Count new highs or lows relative to a prior record. An inclusive
+    mode also counts ties, including ties with the initial record. -/
+structure RecordMode where
+  kind : Extremum
+  ties : Bool
+
+def RecordMode.name (mode : RecordMode) : String :=
+  (if mode.kind == .minimum then "record-low" else "record-high") ++
+    (if mode.ties then "-or-tie" else "")
+
+def RecordMode.count (mode : RecordMode) (xs : List Int) (key : Int) : Nat :=
+  let best : Int → Int → Int := if mode.kind == .minimum then min else max
+  ((xs.scanl best key).zip xs).countP fun pair => mode.kind.better mode.ties pair.2 pair.1
+
+private def RecordMode.best (mode : RecordMode) :=
+  if mode.kind == .minimum then "min" else "max"
+
+private def RecordMode.cmp (mode : RecordMode) := mode.kind.comparison mode.ties
+
+private def RecordMode.objective (mode : RecordMode) :=
+  s!"((xs.scanl {mode.best} key).zip xs).countP (fun pair => decide (pair.2 {mode.cmp} pair.1))"
+
+private def RecordMode.bridge (mode : RecordMode) := s!"def recordBest : Int → Int → Int := {mode.best}
+
+theorem recordObjective (xs : List Int) (key : Int) :
+    objective xs key = recordCount xs key recordBest (fun x y => decide (x {mode.cmp} y)) := rfl
+
+"
+
+private def RecordMode.proof (mode : RecordMode) := s!"
+theorem Audit.recordAt (xs : List Int) (key : Int) (i : Nat) (h : i < xs.length) :
+    objective (xs.take (i+1)) key = objective (xs.take i) key + 1 ↔
+      ∀ z ∈ key :: xs.take i, xs[i] {mode.cmp} z := by
+  simpa only [decide_eq_true_eq, recordObjective, recordBest] using
+    recordStep_iff xs key {mode.best} (fun x y => decide (x {mode.cmp} y))
+      (by intros; apply Bool.eq_iff_iff.mpr; simp only [Bool.and_eq_true, decide_eq_true_eq]; omega) h
+
+theorem Audit.recordBatches (xs ys : List Int) (key : Int) :
+    objective (xs ++ ys) key = objective xs key + objective ys (xs.foldl {mode.best} key) :=
+  recordAppend xs ys key {mode.best} (fun x y => decide (x {mode.cmp} y))
 "
 
 /-- Empty and paired inputs separate seeding from initialization at zero,
@@ -146,6 +192,7 @@ inductive Operation where
   | indexWhere (clauses : List CountWhere.Clause)
   | lastIndexWhere (clauses : List CountWhere.Clause)
   | transition (op : CountWhere.Op)
+  | records (mode : RecordMode)
   | pairCount (op : CountWhere.Op)
   | pairRun (op : CountWhere.Op)
   | adjacent (op : CountWhere.Op) (right : Bool)
@@ -167,6 +214,7 @@ def Operation.name : Operation → String
   | .indexWhere _ => "index-where"
   | .lastIndexWhere _ => "last-index-where"
   | .transition op => CountWhere.transitionName op
+  | .records mode => mode.name
   | .pairCount op => CountWhere.pairCountName op
   | .pairRun op => CountWhere.pairRunName op
   | .adjacent op right => CountWhere.adjacentName op right
@@ -185,6 +233,12 @@ def extrema : List Operation := argExtrema ++ [.unseeded .minimum, .unseeded .ma
 
 /-- Both values fall outside the range of valid positions. -/
 def extremumProbe : List Int := [-2,4,-2,4]
+
+def recordModes : List Operation :=
+  [.records ⟨.maximum,false⟩, .records ⟨.minimum,false⟩,
+   .records ⟨.maximum,true⟩, .records ⟨.minimum,true⟩]
+
+def recordProbe : List Int × Int := ([0,0,1], 0)
 
 def transitionModes : List Operation :=
   ([.gt, .lt, .eq, .ne, .ge, .le] : List CountWhere.Op).map Operation.transition
@@ -213,7 +267,7 @@ def sliceModes := neighborModes ++ extrema
 
 def keyedModes := kinds.map Operation.named ++ folds ++ transitionModes
 
-private def contracts : List Operation := keyedModes ++ sliceModes
+private def contracts : List Operation := keyedModes ++ sliceModes ++ recordModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -256,6 +310,7 @@ def Operation.objective : Operation → String
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
   | .transition op => CountWhere.transitionObjective op
+  | .records mode => mode.objective
   | .pairCount op => CountWhere.pairCountObjective op
   | .pairRun op => CountWhere.pairRunObjective op
   | .adjacent op right => CountWhere.adjacentObjective op right
@@ -283,6 +338,7 @@ def Operation.withKeyRole (op : Operation) (base : Json) : Json := Id.run do
   if !op.requiresKey then return base
   let role := match op with
     | .transition _ => "previous"
+    | .records _ => "record"
     | .arithmetic _ | .extremum _ => "seed"
     | _ => "comparison"
   return base.setObjVal! "keyRole" (js role)
@@ -304,6 +360,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
   | .adjacent .. | .order .. =>
     [([],0), ([0],0), ([0,0],0), ([0,1],0), ([1,0],0),
       ([1,1,0],0), ([1,0,0],0), ([-2147483648,2147483647,-2147483648],0)]
+  | .records _ =>
+    [([],0), ([1,1],0), ([-1,-1],0), ([1,0,1],0), ([-1,0,-1],0),
+      ([2,0,1],0), ([-2,0,-1],0), recordProbe, ([-2147483648,2147483647],0)]
   | .transition _ =>
     [([],0), ([1,1],0), ([-1,-1],0), ([1,0],0), ([-1,0],0), transitionProbe,
       ([-2147483648,2147483647],2147483647)]
@@ -400,6 +459,7 @@ theorem {v.name} :
 
 private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .argExtremum mode := intent.op then return mode.proof
+  if let .records mode := intent.op then return mode.proof
   if let .unseeded kind := intent.op then return kind.proof
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
@@ -445,7 +505,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
+    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ | .records _ | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .unseeded _ => " ∧ 0 < xs.length ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
@@ -458,7 +518,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ | .transition _ | .records _ => ("", "key")
     | .adjacent .. | .order .. | .pairCount _ | .pairRun _ | .argExtremum _ | .unseeded _ => ("", "_")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
@@ -489,6 +549,7 @@ private def renderProof (intent : Intent) (slots : Nat) (values : List String) :
   let args := LoopSyntax.layoutArgs values ".ptr a" ".num xs.length"
   let bridge := match intent.op with
     | .argExtremum mode => mode.bridge
+    | .records mode => mode.bridge
     | _ => ""
   s!"import Spec
 import Theseus.Framework.ScalarInfer
