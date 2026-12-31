@@ -44,7 +44,7 @@ Use `sumIntervals` to show a winning or overflowing interval for an example.
 The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 28 contracts. Add `expected` to each
+asks at most two questions across 32 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
 `comparison`, a `previous` reading, a prior `record`, a window `width` and a fold
@@ -52,9 +52,12 @@ asks at most two questions across 28 contracts. Add `expected` to each
 requirement implies that restriction.
 
 For a fixed number of consecutive items, try `--infer-window`. On
-`[2,-3,1]` with width 2, −1 selects `window-max` and −2 selects
-`window-min`. Review the zero fallback for short inputs and the positive
-width requirement. Inspect `windows` and `exclusions` for overflow during
+`[0,-1,0,4,0]` with width 2, the four sums are −1, −1, 4, 4.
+Returning −1 or 4 selects the minimum or maximum sum. Returning 0, 1,
+2 or 3 selects the first minimum, last minimum, first maximum or last
+maximum start respectively. Check `Audit.optimal` for the tie rule.
+A safe short input gives 0 for sums and −1 for starts. Require a positive
+width. Inspect `windows` and `exclusions` for overflow during
 initialization, subtraction of the outgoing item or addition of the new
 one. Given a range for every reading, use `Audit.boundedCall` to prove
 the call with two width-times-bound checks.

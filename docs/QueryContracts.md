@@ -94,29 +94,32 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record, an initial balance or a window width.
-`theseus spec --infer-keyed --json` distinguishes **28 contracts with
-two questions**. The first key is −1 and the second is 2.
-The sorted input contains two values below the key and three ties.
-The second input dips before reaching a new high. The inversion
-excludes both searches requiring sorted data. From the opening level
-there are three rises, two strict records and one four-unit climb.
-Here are some possible requirements for the same two inputs.
+`theseus spec --infer-keyed --json` distinguishes **32 contracts with
+two questions**. The first input is unsorted, so both binary searches
+exclude it. At width 2 its four sums alternate between −1 and 4.
+Starting at 2 there are three rises, one new high and an eleven-unit
+climb. The second input is sorted with two initial ties. Its negative
+key excludes all window queries.
 
-| Intended result | `[-2,-2,-1,-1,-1]`, key −1 | `[4,2,3,6]`, key 2 | Contract | `keyRole` |
+| Intended result | `[-6,5,-1,0,4]`, key 2 | `[-2,-2,-1,-1]`, key −2 | Contract | `keyRole` |
 | --- | ---: | ---: | --- | --- |
-| Count values greater than the key | 0 | 3 | `count-gt` | `comparison` |
-| Count values below the key | 2 | 0 | `count-lt` | `comparison` |
-| First index with value ≥ key on sorted data | 2 | `null` | `lower-bound` | `comparison` |
-| Count rises since the previous reading | 1 | 3 | `count-rises` | `previous` |
-| Largest rise over any ordered pair | 1 | 4 | `max-rise` | `previous` |
-| Largest drop over any ordered pair | 1 | 2 | `max-drop` | `previous` |
-| Count new highs above the prior record | 0 | 2 | `record-high` | `record` |
-| Count new highs and ties | 3 | 2 | `record-high-or-tie` | `record` |
-| Add the readings to an initial balance | −8 | 17 | `seeded-sum` | `seed` |
-| Lowest balance reached | −8 | 2 | `balance-min` | `seed` |
-| Highest balance reached | −1 | 17 | `balance-max` | `seed` |
-| Lowest full window sum | `null` | 5 | `window-min` | `width` |
-| Highest full window sum | `null` | 9 | `window-max` | `width` |
+| Count values greater than the key | 2 | 2 | `count-gt` | `comparison` |
+| Count values below the key | 3 | 0 | `count-lt` | `comparison` |
+| First index with value ≥ key on sorted data | `null` | 0 | `lower-bound` | `comparison` |
+| Count rises since the previous reading | 3 | 1 | `count-rises` | `previous` |
+| Largest rise over any ordered pair | 11 | 1 | `max-rise` | `previous` |
+| Largest drop over any ordered pair | 8 | 0 | `max-drop` | `previous` |
+| Count new highs above the prior record | 1 | 1 | `record-high` | `record` |
+| Count new highs and ties | 1 | 4 | `record-high-or-tie` | `record` |
+| Add the readings to an initial balance | 4 | −8 | `seeded-sum` | `seed` |
+| Lowest balance reached | −4 | −8 | `balance-min` | `seed` |
+| Highest balance reached | 4 | −2 | `balance-max` | `seed` |
+| Lowest full window sum | −1 | `null` | `window-min` | `width` |
+| Highest full window sum | 4 | `null` | `window-max` | `width` |
+| First start with lowest sum | 0 | `null` | `window-argmin-first` | `width` |
+| Last start with lowest sum | 2 | `null` | `window-argmin-last` | `width` |
+| First start with highest sum | 1 | `null` | `window-argmax-first` | `width` |
+| Last start with highest sum | 3 | `null` | `window-argmax-last` | `width` |
 
 For example, count a rise on the first reading if it exceeds the
 previous reading from the last batch. Compare each later reading
@@ -127,8 +130,8 @@ sdk=$(dirname "$(dirname "$(command -v theseus)")")
 cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
-[{"xs":[-2,-2,-1,-1,-1],"key":-1,"expected":1},
- {"xs":[4,2,3,6],"key":2,"expected":3}]
+[{"xs":[-6,5,-1,0,4],"key":2,"expected":3},
+ {"xs":[-2,-2,-1,-1],"key":-2,"expected":1}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
@@ -1060,11 +1063,19 @@ readings. The previous sample leaves the window before the new one
 enters. On `[-8,4,5,-9]`, width 3 gives 1 from `[-8,4,5]`. Changing
 the width to 2 gives 9 from `[4,5]`. The same proof covers both calls.
 
-Ask `theseus spec --infer-window --json`. For `[2,-3,1]` with width 2
-the full windows sum to −1 and −2. Returning −1 selects `window-max`
-and −2 selects `window-min`. The first full sum must compete even when
-it is negative. A shorter input returns zero if its partial sums fit.
-Use a positive width and give `null` for a nonpositive width.
+Ask `theseus spec --infer-window --json`. For `[0,-1,0,4,0]` with
+width 2 the full sums are −1, −1, 4 and 4. One answer selects a
+contract, including the tie rule for a returned zero-based position.
+
+| Return value | Minimum | Maximum |
+| --- | --- | --- |
+| Sum | −1 → `window-min` | 4 → `window-max` |
+| First start | 0 → `window-argmin-first` | 2 → `window-argmax-first` |
+| Last start | 1 → `window-argmin-last` | 3 → `window-argmax-last` |
+
+The first full sum must compete even when negative. A shorter input
+returns 0 for sums and −1 for positions if its partial sums fit.
+Give `null` for a nonpositive width or an unsafe arithmetic step.
 
 ```sh
 sdk=$(dirname "$(dirname "$(command -v theseus)")")
@@ -1072,9 +1083,9 @@ cp -R "$sdk/examples/terminal/windows" my-monitor
 cd my-monitor
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
 theseus spec --infer-window --examples cases.json --json
-theseus start --target peak --function window_max --infer-window --examples cases.json --preview
+theseus start --target peak --tu windows.cpp --function window_max --infer-window --examples cases.json --preview
 # Confirm the order of subtraction and addition in the implementation.
-theseus start --target peak --function window_max --infer-window --examples cases.json
+theseus start --target peak --tu windows.cpp --function window_max --infer-window --examples cases.json
 theseus check --target peak
 ```
 
@@ -1109,6 +1120,43 @@ out-of-range sum. `Audit.short` covers the fallback, `Audit.attained`
 locates a full window reaching the answer, and `Audit.optimal` compares
 it with every other full window. Each admitted example also has an
 `Audit.callN` theorem about the translated function.
+
+### Return the start of the busiest interval
+
+A monitoring system needs to open a trace at the beginning of the
+busiest interval. If multiple intervals tie, open the earliest one.
+In [the C++ example](../examples/terminal/windows/indices.cpp) the
+first full sum initializes the best score. Later sums must beat it.
+
+```cpp
+if (i + 1 == width || (i + 1 > width && total > best)) {
+    best = total;
+    start = i + 1 - width;
+}
+```
+
+From the `my-monitor` directory above, use the
+[index examples](../examples/terminal/windows/indices.json).
+
+```sh
+theseus spec --infer-window --examples indices.json --json
+theseus start --target first --tu indices.cpp --function window_argmax_first --infer-window --examples indices.json
+theseus check --target first
+```
+
+Read `verification/first/Proof.lean`. The theorem `Audit.missing` proves
+that −1 occurs exactly when there is no full window. `Audit.attained`
+proves the returned index is in range and the window reaches the best
+sum. `Audit.optimal` compares the sum and start with every full window.
+For the first example, `Audit.window0` links the result 2 to the slice
+`[0,4]` with sum 4. The interval is half-open, from 2 to 4.
+
+Changing `>` to `>=` changes the result even though every sum stays the
+same. The [regression test](../tests/terminal/window_indices.py) locks
+the first-start contract, makes this edit and runs `check-change
+--from-examples`. At width 2 on `[0,4,0]`, it expects 0 and observes 1.
+The test replays the refutation without the source file and runs the
+generated C++ regression against both versions.
 
 ### Recover the first or last optimal window
 
@@ -2625,7 +2673,9 @@ It applies `allowed` first, counting skipped inputs in `excluded`. For a
 sorted query, a full pass tests 105 inputs and excludes 258. Customize
 the search with `--values '[-3,4]'` (both elements and keys), `--max-length 3`
 and `--fuel 512` (model steps per call). The defaults are `[0,-1,1]`,
-length 0 through 4 and 512 steps. Use 1–16 distinct signed 32-bit values,
+length 0 through 4 and 512 steps per call. Window start contracts
+default to 1024 steps to cover their five-item probe. An explicit
+`--fuel` overrides either default. Use 1–16 distinct signed 32-bit values,
 a maximum length of 0–8, at most 10,000 pairs and 1–2,048 steps.
 
 * **`counterexample` (exit 0)** means the changed translation violates

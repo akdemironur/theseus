@@ -73,9 +73,11 @@ operational contract on the selected program.
    prefix laws distinguish filling the first window, recording its sum
    and sliding one position. Removing the outgoing element has its own
    range obligation before adding the incoming element. `windowRank`
-   proves the first and last optimal starts for each direction. The
-   C++ contracts return the sum, which `windowStartBest` recovers from
-   either index.
+   proves the first and last optimal starts for each direction.
+   A sum query returns the value recovered by `windowStartBest`.
+   An index query keeps that value as an additional local. The
+   `windowIndexPrefixStep` law updates the signed start, beginning
+   with −1 until a full window exists.
    [ScalarExcursion](../../../Theseus/Framework/ScalarExcursion.lean)
    checks a largest rise or drop against every chronologically ordered
    pair of readings. A new low or high may bypass subtraction. For each

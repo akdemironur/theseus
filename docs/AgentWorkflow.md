@@ -132,7 +132,7 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 28 named queries, including [sliding sums](QueryContracts.md#find-the-best-fixed-width-sum),
+distinguish all 32 named queries, including [window sums and starts](QueryContracts.md#find-the-best-fixed-width-sum),
 records, balance extrema and the largest ordered rise or drop. [Ordered change proofs](../Theseus/Framework/ScalarExcursion.lean)
 pair each reading with the best starting point available so far.
 The [test](../tests/terminal/excursions.py) independently enumerates all
@@ -147,7 +147,7 @@ also uses a domain exclusion to distinguish binary search from counting.
 
 The C++ draft's [slide view](https://eel.is/c++draft/range.slide.overview)
 defines the candidate intervals for a fixed width. Theseus adds a
-zero fallback when no full interval exists. The [prefix laws](../Theseus/Framework/ScalarWindow.lean)
+fallback of 0 for sums and −1 for starts on safe short inputs. The [prefix laws](../Theseus/Framework/ScalarWindow.lean)
 connect the rolling sum to these intervals. The proof checks each
 intermediate against the [expression range rule](https://eel.is/c++draft/expr.pre#4).
 It works with explicit loops. The library adaptor itself is outside
@@ -159,12 +159,18 @@ removal and replays a reversed comparison on two negative window sums.
 A caller with an input range can [prove arithmetic safety once](QueryContracts.md#discharge-the-machine-bounds-from-a-sensor-range)
 for any stream length that fits the C++ interface.
 
+For a function that returns the **start index**, the proof tracks
+the rolling sum, the best full sum and the position together.
 On `[1,2,1]` with width 2, both windows total 3. The
 [first maximum rule](https://eel.is/c++draft/alg.min.max) chooses index
 0. A last-maximum policy chooses 1. In Lean, [both choices](QueryContracts.md#recover-the-first-or-last-optimal-window)
 recover the same value. [A single probe](../tests/terminal/ArgExtrema.lean)
 with five readings at width 2 separates the four start policies and
 both sums. Four full windows are necessary to distinguish four indices.
+The [index test](../tests/terminal/window_indices.py) changes `>` to
+`>=` in the [C++ loop](../examples/terminal/windows/indices.cpp).
+The sum stays the same. A checked counterexample exposes the changed
+index and can be replayed from the archived query and bundle.
 
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
 adds two extremal values, four extremum indices and four contiguous

@@ -102,7 +102,8 @@ passes. The refutation itself certifies the expected and observed values.
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,
 four signed folds, six transition counts, four record counts, two
-running balance extrema, two ordered differences and two full window sums.
+running balance extrema, two ordered differences, two full window sums
+and four window start policies.
 Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
@@ -112,9 +113,13 @@ for an earlier high or low, and `width` for a window size.
 The `roles` array still identifies the parameter as `key`.
 
 [`--infer-window`](QueryContracts.md#find-the-best-fixed-width-sum)
-selects `window-min` or `window-max` in one question. Each entry in
+separates six operations in one question. The sums are `window-min`
+and `window-max`. The zero-based positions are `window-argmin-first`,
+`window-argmin-last`, `window-argmax-first` and `window-argmax-last`.
+A safe short input gives 0 for sums and −1 for positions. Each entry in
 `windows` has `sample`, `lemma`, `start`, `endExclusive`, `values`, `sum`
-and `role`. The earliest optimum has role `optimum`. The first interval
+and `role`. Role `optimum` identifies the returned start for a position
+query and the earliest winner for a sum query. The first interval
 that fails a signed check has role `overflow`. For a subtraction at
 index `i`, it ends just before `i`. For an addition, it includes `i`.
 The `exclusions` array records the operator and operands. An invalid
