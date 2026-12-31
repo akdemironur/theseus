@@ -5,6 +5,7 @@ sdk=$(realpath "${1:?pass the SDK directory}")
 # Check the distribution before restricting the tool search path. Unrelated
 # modules and experiment records in a developer build must stay in the checkout.
 for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean-dependencies,Boost-1.0}.txt \
+            lib/cmake/Theseus/TheseusConfig.cmake \
             lib/lean/Theseus/{KernelEq,Framework/ScalarWitness}.olean \
             docs/{Terminal,TerminalAPI,TerminalProof,TerminalTroubleshooting,CompilationDatabase,Selection,Calendar,Tasks,ContractAudit,Playback}.md; do
     test -s "$sdk/$file"

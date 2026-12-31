@@ -303,6 +303,44 @@ The [search limits](#find-a-counterexample-after-a-source-edit) apply only
 to the counterexample phase. Use the command below to skip the positive
 proof attempt and search directly. Its exit convention is different.
 
+## Run from CTest
+
+The installed SDK includes a CMake package. Start with the reviewed
+`bounds` target above. In the application's top-level `CMakeLists.txt`,
+register the check next to the existing tests.
+
+```cmake
+enable_testing()
+find_package(Theseus CONFIG REQUIRED)
+if(DEFINED REVIEWED_LOCK)
+  theseus_check_change(bounds LOCK "${REVIEWED_LOCK}")
+endif()
+```
+
+Use the same compiler and build directory as the reviewed project.
+Set `SDK` to the installed SDK prefix and `DIGEST` to the separately
+reviewed digest. Keep the project files in place for the test.
+
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$SDK" -DREVIEWED_LOCK="$DIGEST"
+ctest --test-dir build -L '^theseus$' --no-tests=error --output-on-failure
+```
+
+The conditional lets a developer configure the build before the first
+lock exists. The CI job should require the digest. `--no-tests=error`
+prevents an empty selection from passing. The package registers
+`theseus.bounds` with label `theseus`. It calls the CLI from that SDK
+and works in `PROJECT_SOURCE_DIR` by default. Use `WORKING_DIRECTORY dir`
+to select a different Theseus project root, or `FROM_EXAMPLES` to
+[shrink reviewed examples](#shrink-a-reviewed-example) if the proof fails.
+
+Only a checked positive theorem passes. The CTest command neither
+creates a lock in your project nor refreshes it. To save a refutation
+bundle, rerun `check-change` with `--out`. The original lock records
+absolute paths and compiler settings. A fresh machine or relocated
+checkout may require a new review. Never replace the reviewed digest
+automatically to clear a stale result.
+
 ## Find a counterexample after a source edit
 
 Use the reviewed `bounds` lock above. In a disposable checkout, replace

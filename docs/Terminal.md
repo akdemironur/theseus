@@ -20,6 +20,8 @@ For counts and binary searches, `theseus spec --json` can
 | `theseus inspect --function … --target NAME` | Locate a C++ declaration (or template instantiation) via Clang 22 and record its build settings. |
 | `theseus generate` | Emit `Imported.lean` (the C++ model), plus starter `Spec.lean` and `Proof.lean` files. |
 | `theseus lock` | Hash and pin the reviewed C++ source and `Spec.lean` so later drift is detected. |
+| `theseus check-change --expect-lock DIGEST` | Prove a reviewed query against a fresh translation or try to refute it. [Run in CTest](QueryContracts.md#run-from-ctest). |
+| `theseus counterexample --expect-lock DIGEST` | [Find a failing call](QueryContracts.md#find-a-counterexample-after-a-source-edit) and replay the proof of disagreement. |
 | `theseus session` | Open an interactive JSON-line session to test Lean tactics and probe concrete inputs. |
 | `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
 

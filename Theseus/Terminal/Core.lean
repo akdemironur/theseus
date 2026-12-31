@@ -165,6 +165,7 @@ private def sdkFiles : List String :=
     ("CMakeLists.txt" :: files).map fun f => s!"examples/terminal/{dir}/{f}"
   let proof := ["Proof.lean", "Spec.lean"]
   ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/Trust.lean",
+    "lib/cmake/Theseus/TheseusConfig.cmake",
     "examples/interface/decoder.cpp", "tests/repairability/bound.py",
     "tests/repairability/memory/buffers.cpp"] ++
   (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map

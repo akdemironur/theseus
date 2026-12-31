@@ -70,6 +70,10 @@ input and a replayable refutation. An open question blocks the change.
 theseus check-change --target search --expect-lock DIGEST --out evidence/search --json
 ```
 
+The installed SDK also supports [CTest](docs/QueryContracts.md#run-from-ctest).
+After `find_package(Theseus CONFIG REQUIRED)`, register a test with
+`theseus_check_change(search LOCK "${REVIEWED_LOCK}")`.
+
 Add `--preview --json` to `start` to inspect both files without writing.
 Each new target retains its own build entry. Run `theseus spec --json`
 to [distinguish eight contracts in two questions](docs/QueryContracts.md#choose-from-examples)
