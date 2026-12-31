@@ -53,10 +53,7 @@ private structure Baseline extends Query.Archive where
 
 private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseline := do
   let snap ← p.snapshot
-  let old ← Query.review p.rt p.dir digest timeout
-  unless old.selection == field (field p.cfg "targets") p.target &&
-      field (field old.source "build") "entry" == p.entry do
-    reject "stale" "The selected declaration or build entry differs from the reviewed one"
+  let old ← p.reviewedQuery digest timeout
   return {toArchive := old, snap}
 
 private def changes (before after : Json) : Array Json := Id.run do

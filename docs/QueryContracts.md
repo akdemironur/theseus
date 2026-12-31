@@ -43,14 +43,26 @@ the proof independently against the supplied digest. See the
 ## Reuse a reviewed query in another project
 
 Suppose a new implementation named `hits` must satisfy the `count-equal`
-requirement above. Take the original `verification/hits` directory, or a
-copy of just `contract.lock.json`, `source.json`, `Imported.lean` and
-`Spec.lean`. Keep its reviewed digest separately. The original checkout
-and compilation database can be offline. Use the same SDK.
+requirement above. In the original project, set `DIGEST` to the reviewed
+lock digest and export a single file.
 
-In the new project, configure the local compilation database. Set
-`QUERY` to the directory containing those four files and `DIGEST` to the
-original reviewed digest. Select the new definition explicitly.
+```sh
+theseus pack-query --target hits --expect-lock "$DIGEST" --out counts.query.json --json
+```
+
+Choose a new path. The `theseus.query/v1` file contains the reviewed lock
+with its spec, the original Lean translation and the source receipt.
+Review the contents before sharing. They include source expressions,
+absolute paths and build arguments. The author's proof is excluded.
+Keep the approved digest separately. Only use archives and digests from
+a trusted source, since statement review compiles Lean.
+
+In the new project, configure its own compilation database with the
+same SDK. Set `QUERY` to the transferred file and `DIGEST` to the
+original reviewed digest. You can also set `QUERY` to a directory
+containing `contract.lock.json`, `source.json`, `Imported.lean` and
+`Spec.lean`. The original checkout and build can be offline.
+Select the new definition explicitly.
 
 ```sh
 theseus start --target fresh --function hits --tu search.cpp \

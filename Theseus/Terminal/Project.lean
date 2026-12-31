@@ -103,6 +103,14 @@ def load (rt : Runtime) (target : Option String) : IO Project := do
 namespace Project
 
 def revision (p : Project) := str p.decl "translation"
+
+def reviewedQuery (p : Project) (digest : String) (timeout : Nat) : IO Query.Archive := do
+  let old ← Query.review p.rt p.dir digest timeout
+  unless old.selection == field (field p.cfg "targets") p.target &&
+      field (field old.source "build") "entry" == p.entry do
+    reject "stale" "The selected declaration or build entry differs from the reviewed one"
+  return old
+
 def summary (p : Project) : Json := obj <|
   [("target",js p.target),("entry",p.entry)] ++
   ["signature","file","line","result","key","translation"].map fun k => (k,field p.decl k)

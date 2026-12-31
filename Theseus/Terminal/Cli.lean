@@ -9,7 +9,7 @@ namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","trust","counterexample","check-change","profile","task","session","cancel","audit","playback","help"] ++
+  "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
@@ -18,7 +18,8 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
-    Use --from-query DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
+    Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
+  theseus pack-query --target NAME --expect-lock DIGEST --out NEW_FILE
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus generate [--apply]                   create or refresh Imported.lean
@@ -54,6 +55,7 @@ structure Options where
   contract : Option Query.Operation := none
   examples : Option String := none
   fromQuery : Option FilePath := none
+  packFile : Option FilePath := none
   preview : Bool := false
   apply : Bool := false
   fresh : Bool := false
@@ -77,10 +79,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with bundle := some v} xs
   | "--from-query" :: v :: xs => do
     unless op == "start" && !v.isEmpty && !v.startsWith "--" do
-      reject "invalid_input" "Use start --from-query DIR --expect-lock DIGEST"
+      reject "invalid_input" "Use start --from-query FILE_OR_DIR --expect-lock DIGEST"
     parse op {o with fromQuery := some v} xs
   | "--expect-lock" :: v :: xs => do
-    unless ["start","trust","verify","replay","counterexample","check-change"].contains op && v.length == 64 &&
+    unless ["start","trust","verify","replay","pack-query","counterexample","check-change"].contains op && v.length == 64 &&
         v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
       reject "invalid_input" "Expected --expect-lock followed by a lowercase SHA-256 digest"
     parse op {o with expectedLock := some v} xs
@@ -131,7 +133,11 @@ private def parse (op : String) (o : Options) : List String → IO Options
     unless ["counterexample","check-change"].contains op do reject "invalid_input" guide
     parse op {o with search := {o.search with inputs := .boundaries}} xs
   | a :: xs =>
-    if ["counterexample","check-change"].contains op then do
+    if op == "pack-query" && a == "--out" then do
+      let value :: rest := xs | reject "invalid_input" "Use --out NEW_FILE"
+      if value.isEmpty || value.startsWith "--" then reject "invalid_input" "Use --out NEW_FILE"
+      parse op {o with packFile := some value} rest
+    else if ["counterexample","check-change"].contains op then do
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
       parse op {o with search := ← o.search.set a value} rest
     else if Repair.commands.contains op then do
@@ -185,12 +191,16 @@ def dispatch (op : String) (o : Options) : IO Json := do
         if o.contract.isSome || o.examples.isSome then
           reject "invalid_input" "A reviewed query already includes the contract and examples"
         pure (some (← Query.review rt folder digest o.timeout))
-      | _, _ => reject "invalid_input" "Use start --from-query DIR and --expect-lock DIGEST together"
+      | _, _ => reject "invalid_input" "Use start --from-query FILE_OR_DIR and --expect-lock DIGEST together"
     return ← Project.start rt target query o.file o.unit o.index (← Query.resolve o.contract o.examples) o.preview archive
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
   let p ← load rt o.target
+  if op == "pack-query" then
+    let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
+    let some dst := o.packFile | reject "invalid_input" "Use --out NEW_FILE"
+    return ← (← p.reviewedQuery digest o.timeout).pack dst
   if ["counterexample","check-change"].contains op then
     let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
     let mode := if op == "check-change" then Counterexample.Mode.checkChange else .find
@@ -227,7 +237,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   return result
 
 def exitCode (code : String) : UInt32 :=
-  if ["ready","installed","initialized","selected","candidates","preview","generated","locked",
+  if ["ready","installed","initialized","selected","candidates","preview","generated","locked","packed",
       "verified","counterexample","checked","context","suggestions","graph","exported","compared","conditional",
       "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information"].contains code
     then 0 else if ["open","inconclusive"].contains code then 2 else 1

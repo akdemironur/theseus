@@ -51,6 +51,9 @@ checkout out of reach and leaves a broken proof in the archive. A
 renamed function in the second project receives the same statement and
 a fresh proof. Swapping the two integer roles or changing the slot
 budget stops generation before any project files are written.
+The [single-file transfer test](../tests/terminal/pack_query.py) excludes
+the author's proof and checks that changing the lock, translation or
+source receipt invalidates the package.
 
 ## Import a Mapnik specialization
 
