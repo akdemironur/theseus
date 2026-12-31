@@ -48,6 +48,20 @@ function(_theseus_register name root)
   set_tests_properties("theseus.${name}" PROPERTIES LABELS theseus)
 endfunction()
 
+# Replay any locked target, including a generated in-place contract.
+# A stale translation fails this test. Searching for a counterexample
+# is a separate diagnostic step with different exit codes.
+function(theseus_verify_target target)
+  set(fields LOCK WORKING_DIRECTORY)
+  cmake_parse_arguments(PARSE_ARGV 1 check "" "${fields}" "")
+  if(DEFINED check_UNPARSED_ARGUMENTS OR DEFINED check_KEYWORDS_MISSING_VALUES OR
+     NOT DEFINED check_LOCK)
+    message(FATAL_ERROR "Use theseus_verify_target(target LOCK digest [WORKING_DIRECTORY dir])")
+  endif()
+  _theseus_prepare("${target}" "${ARGC}" "${fields}" "")
+  _theseus_register("${target}" "${root}" verify --target "${target}" --expect-lock "${check_LOCK}")
+endfunction()
+
 function(theseus_check_change target)
   set(fields LOCK WORKING_DIRECTORY PROOF)
   set(switches FROM_EXAMPLES FROM_BOUNDARIES)

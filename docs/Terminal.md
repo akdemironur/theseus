@@ -156,6 +156,34 @@ and pass the reviewed digest to
 The `library` profile replays the project modules with `leanchecker`.
 The semantic `trust` command and query archives require a different profile.
 
+### Run a locked target in CTest
+
+Once the target is registered, lock it and retain the reviewed digest in
+your CI configuration. The installed CMake package registers
+`theseus verify --target compact --expect-lock DIGEST` as a CTest test.
+This works for other registered proof targets too.
+
+```cmake
+enable_testing()
+find_package(Theseus CONFIG REQUIRED)
+if(DEFINED COMPACT_LOCK)
+  theseus_verify_target(compact LOCK "${COMPACT_LOCK}")
+endif()
+```
+
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$sdk" -DCOMPACT_LOCK="$DIGEST"
+ctest --test-dir build -R '^theseus\.compact$' --no-tests=error --output-on-failure
+```
+
+The guard permits initial configuration before the first lock. Require
+the digest in CI and fail if no test is selected. The test runs in
+`PROJECT_SOURCE_DIR` by default. An optional `WORKING_DIRECTORY` is
+relative to the CMake directory registering it. A stale translation,
+wrong digest or failed proof fails the test. The helper leaves the
+reviewed files unchanged. Use `refute-transform` separately for diagnosis
+because finding a counterexample is a successful search.
+
 ### Refute a changed transformation
 
 Keep the digest from the `compact` lock. In the example copy of
