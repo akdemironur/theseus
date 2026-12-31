@@ -335,6 +335,12 @@ def exercise(root, exe):
         spec = root / "verification" / name / "Spec.lean"
         assert spec.read_text() == preview["spec"]
         assert preview["spec"].count("theorem Audit.sample") == len(rows)
+        if name.startswith("mark-"):
+            assert result["contract"]["missingComparisons"] == []
+            assert "theorem Audit.countOnes" in preview["spec"]
+            assert "theorem Audit.comparisons" in preview["spec"]
+        else:
+            assert "missingComparisons" not in result["contract"]
         assert cli("generate", *target, "--transform", name, *examples,
                    expect="generated")["created"] == []
         save([sample])

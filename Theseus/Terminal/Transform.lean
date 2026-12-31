@@ -1,6 +1,6 @@
 import Theseus.Framework.MutableFlow
 import Theseus.Framework.TransformCheck
-import Theseus.Framework.TransformMap
+import Theseus.Framework.PairCoverage
 import Theseus.Framework.TransformUpdate
 import Theseus.Terminal.Query
 
@@ -162,6 +162,15 @@ def frame : Transform → String
   | .update .clampMax => "(fun xs k j => k < cell xs j)"
   | _ => "allCells"
 
+/-- Each detector has a read-only query counting the marked pairs.
+    The query compares the right operand to the left one. -/
+def pairRule? : Transform → Option (Query.CountWhere.Op × String)
+  | .mapped .markRise => some (.gt, "count_rises")
+  | .mapped .markFall => some (.lt, "count_falls")
+  | .mapped .markChange => some (.ne, "count_changes")
+  | .mapped .markEqual => some (.eq, "count_repeats")
+  | _ => none
+
 def metadata (kind : Transform) : List (String × Json) :=
   let role := match kind with
     | .update .zeroPrefix | .update .zeroSuffix | .update .indexPrefix | .update .indexSuffix => "limit"
@@ -169,7 +178,8 @@ def metadata (kind : Transform) : List (String × Json) :=
     | .update .fill => "value"
     | _ => "comparison"
   [("modifies",js kind.frame), ("returnsBoundary",toJson kind.returnsBoundary)] ++
-    if kind.isKeyed then [("keyRole",js role)] else []
+    (if kind.isKeyed then [("keyRole",js role)] else []) ++
+    kind.pairRule?.toList.map fun (op,_) => ("countContract",js (Query.CountWhere.pairCountName op))
 
 def selects : Query.CountWhere.Op → Int → Int → Bool
   | .ne, k, x => decide (x ≠ k)
@@ -199,8 +209,19 @@ def accepts (kind : Transform) (sample : Sample) : Bool :=
 def unchangedAllowed (kind : Transform) (samples : List Sample) : Bool :=
   samples.all fun s => kind.accepts {s with after := s.xs}
 
+private def comparisonName : Ordering → String
+  | .lt => "rise"
+  | .eq => "tie"
+  | .gt => "fall"
+
+private def gaps (samples : List Sample) : List Ordering :=
+  Mutable.PairCoverage.missing (samples.map Sample.xs)
+
 def exampleMetadata (kind : Transform) (samples : List Sample) : List (String × Json) :=
-  if samples.isEmpty then [] else [("unchangedAllowed",toJson (kind.unchangedAllowed samples))]
+  if samples.isEmpty then [] else
+    [("unchangedAllowed",toJson (kind.unchangedAllowed samples))] ++
+    if kind.pairRule?.isSome then [("missingComparisons",toJson ((gaps samples).map comparisonName))]
+    else []
 
 def comparison (op : Query.CountWhere.Op) (key : String := "k") : String :=
   match op with
@@ -351,6 +372,26 @@ private def sampleText (kind : Transform) (s : Sample) (i : Nat) : String :=
   simpa only [{splitRules op}] using h.2.2.2"
   | _, _ => ""
 
+/-- The query bridge concerns the mathematical output. Proving the actual
+    C++ implementation still requires App.result. -/
+private def pairLemmas (kind : Transform) (samples : List Sample) : String := Id.run do
+  let some (op,lemmaName) := kind.pairRule? | return ""
+  let count := s!"
+
+theorem Audit.countOnes (xs : List Int) :
+    ({kind.voidUpdate} xs).count 1 = {Query.CountWhere.pairCountObjective op} :=
+  PairCoverage.{lemmaName} xs"
+  if samples.isEmpty then return count
+  let codes := (gaps samples).map fun
+    | .lt => ".lt"
+    | .eq => ".eq"
+    | .gt => ".gt"
+  let inputs := (toJson (samples.map Sample.xs)).compress
+  return count ++ s!"
+
+theorem Audit.comparisons :
+    PairCoverage.missing {inputs} = [{String.intercalate ", " codes}] := by decide"
+
 /-- Render a query-independent mutable statement. -/
 private def statement (kind : Transform) (samples : List Sample) (slots : Nat) (args : String) : String :=
   let header := "import Imported
@@ -385,12 +426,13 @@ def Claim (p : Program) : Prop :=
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide"
   let bridge := match kind with
     | .sort012 => "import Theseus.Framework.MutableBridge\n"
-    | .mapped _ => "import Theseus.Framework.TransformMap\n"
+    | .mapped _ => if kind.pairRule?.isSome then "import Theseus.Framework.PairCoverage\n"
+      else "import Theseus.Framework.TransformMap\n"
     | .update _ => "import Theseus.Framework.TransformUpdate\n"
     | _ => ""
   let lemmas := String.join (samples.zipIdx.map fun (s,i) => kind.sampleText s i)
   let checks := if kind.returnsBoundary && !samples.isEmpty then "import Theseus.Framework.TransformExamples\n" else ""
-  bridge ++ checks ++ header ++ body ++ lemmas ++ "\n\nend App\n"
+  bridge ++ checks ++ header ++ body ++ lemmas ++ kind.pairLemmas samples ++ "\n\nend App\n"
 
 private def proof (kind : Transform) (symbol : String) : String :=
   let key := if !kind.isKeyed then "_" else "k"
@@ -456,7 +498,10 @@ def prepare (kind : Transform) (samples : List Sample) (decl : Json) (fn : Func)
   let warning := if !samples.isEmpty && kind.unchangedAllowed samples then
       [s!"These examples allow the original buffer with the stated return. Review effectExample from spec --transform {kind.name} --json."]
     else []
-  return ⟨kind.statement samples plan.slots args, kind.proof (str decl "key"), report, warning ++ [
+  let missing := if !samples.isEmpty && kind.pairRule?.isSome then gaps samples else []
+  let coverage := if missing.isEmpty then [] else
+    [s!"Untested adjacent comparisons ({String.intercalate ", " (missing.map comparisonName)}). Review effectExample from spec --transform {kind.name} --json."]
+  return ⟨kind.statement samples plan.slots args, kind.proof (str decl "key"), report, warning ++ coverage ++ [
     s!"Review {kind.name} for ({String.intercalate ", " roles}) with {plan.slots} private slots.",
     kind.description,
     "Require an allocated slice even at length zero.",

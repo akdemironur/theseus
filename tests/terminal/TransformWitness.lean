@@ -107,7 +107,7 @@ theorem distinguishing_outputs : Transform.all.all hasEffect = true := by
     simp only [hasEffect, Transform.all, Transform.effectExample, Transform.representative,
       Transform.accepts, unchangedAllowed, List.all_cons, List.all_nil, List.filter_cons,
       List.filter_nil, probe]
-    simp [List.mergeSort]
+    simp [pairRule?, Framework.Buffer.Mutable.PairCoverage.completeProbe, List.mergeSort]
     <;> decide +kernel
 
 -- The search runs each complete input exactly once, within the same

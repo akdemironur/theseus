@@ -80,7 +80,7 @@ def effectExample (kind : Transform) : Sample :=
   let xs := match kind with
     | .update _ => updateEffectProbe
     | .mapped .rectify => kind.searchValues
-    | _ => probe
+    | _ => if kind.pairRule?.isSome then Framework.Buffer.Mutable.PairCoverage.completeProbe else probe
   kind.representative xs kind.questionKey
 
 private def questionCells : Transform → List Int

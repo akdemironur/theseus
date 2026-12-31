@@ -171,6 +171,18 @@ return. For a partition this can hold even when the supplied example
 reordered some cells. Review the extra example independently. Theseus
 does not insert it into the specification.
 
+For `mark-rise`, `mark-fall`, `mark-change` and `mark-equal`,
+`countContract` names the corresponding read-only count of adjacent
+pairs. With examples, `missingComparisons` lists the unobserved members
+of `["rise","tie","fall"]` in that order. A unique choice may still miss
+a tie. Review `effectExample` for an input covering all three. Empty
+arrays and singletons contribute no pairs. Read these fields on the
+chosen `spec` result or the preview or generated `contract`.
+`Audit.countOnes` connects the mathematical output to the count
+objective. `Audit.comparisons` checks the reported gaps when examples
+are supplied. The coverage theorem concerns only flags
+determined by the order of neighbors.
+
 To narrow the interview in an existing project, use
 `theseus spec --infer-transform --function clamp_min --json`. With
 `--function`, either transform selector accepts `--compile-commands`,

@@ -50,6 +50,17 @@ the inputs to pair `i+1` available. The two extrema preserve the final cell.
 The four flags write zero there. Check a tie in addition to the three-cell
 interview input to exercise equality.
 
+For a flag determined solely by the order of the two inputs, a rule
+assigns a bit to each of rise, tie and fall. The
+[coverage theorem](../Theseus/Framework/PairCoverage.lean) proves that
+example outputs distinguish all eight rules exactly when the inputs
+exercise all three cases. An absent case lets two rules disagree only
+on that case. No pair crosses from one example to the next. A single
+input needs at least four cells. The suggested `[0,2,1,1]` achieves this.
+This guarantee assumes a trailing zero and says nothing about an
+implementation that also depends on the index, magnitudes or history.
+The proof of `App.result` checks the implementation separately.
+
 For a void call with a scalar, ask instead about `[1,3,4]` with key 2.
 For example, a floor gives `[2,3,4]`, a cap gives `[1,2,2]`, and stamping
 the suffix with its indices gives `[1,3,2]`. The [minimality proof](../tests/terminal/TransformProbe.lean)

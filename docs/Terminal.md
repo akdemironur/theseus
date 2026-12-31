@@ -220,6 +220,13 @@ theseus start --target rises --function mark_rise --infer-transform --examples r
 theseus check --target rises
 ```
 
+With only the first row, `theseus spec --infer-transform --examples rises.json --json`
+reports a unique contract and `"missingComparisons":["tie"]`. With both
+rows the list is empty. Inspect `Audit.comparisons` in `Spec.lean`.
+A single `[0,2,1,1]` input also covers a rise, fall and tie.
+`Audit.countOnes` proves that counting the marks recovers the value of
+the `pair-rises` query on the original input.
+
 `pair-min` on `[3,2,1]` gives `[2,1,1]`. Traversing the same assignments
 backwards reads updated neighbors and produces `[1,1,1]`. The
 [regression test](../tests/terminal/refute_void.py) gets a counterexample at

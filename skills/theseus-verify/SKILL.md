@@ -52,7 +52,9 @@ an adjacent operation, a scalar update, a stable filter or an unordered
 partition. For adjacent pairs use `pair-min` or `pair-max` to preserve the
 last value. Use `mark-rise`, `mark-fall`, `mark-change` or `mark-equal` for
 flags with a trailing zero. Include a tie and check that pairs use the
-original inputs. For scalar void
+original inputs. For flags, inspect `missingComparisons` even on a unique
+match. Review `effectExample` to cover a missing rise, tie or fall.
+`countContract` names the related pair count. For scalar void
 updates choose `zero-prefix`, `zero-suffix`, `index-prefix`, `index-suffix`,
 `zero-key`, `fill`, `classify`, `clamp-min` or `clamp-max`. Filters
 `remove-key`, `keep-key`, `keep-lt`, `keep-le`, `keep-gt` and `keep-ge`

@@ -135,6 +135,25 @@ def exercise(root, exe):
     assert shown["contract"]["unchangedAllowed"] is False
     assert not any("effectExample" in note for note in shown["choices"])
 
+    # A rise and a fall identify one named detector but leave <= possible.
+    rise = answers["mirror_samples"]["mark-rise"]
+    cases.write_text(json.dumps([rise]))
+    partial = cli(*infer, "mark_rise", *examples)
+    assert partial["countContract"] == "pair-rises" and partial["missingComparisons"] == ["tie"]
+    shown = preview(partial, "unique", "mark-rise", 1)
+    assert shown["contract"]["missingComparisons"] == ["tie"]
+    assert "theorem Audit.countOnes" in shown["spec"]
+    assert "PairCoverage.missing [[0,2,1]] = [.eq]" in shown["spec"]
+    assert any("tie" in note and "effectExample" in note for note in shown["choices"])
+    strong = partial["effectExample"]
+    assert strong == dict(xs=[0, 2, 1, 1], after=[1, 0, 0, 0], expected=None)
+    cases.write_text(json.dumps([strong]))
+    full = cli(*infer, "mark_rise", *examples)
+    assert full["missingComparisons"] == []
+    shown = preview(full, "unique", "mark-rise", 1)
+    assert "PairCoverage.missing [[0,2,1,1]] = []" in shown["spec"]
+    assert not any("effectExample" in note for note in shown["choices"])
+
     cases.write_text(json.dumps([answers["mirror_samples"]["reverse"]]))
     mismatch = cli(*infer, "clamp_min", *examples, expect="inconsistent", code=1)
     assert mismatch["index"] == 0 and len(mismatch["predictions"]) == 9
