@@ -103,7 +103,12 @@ private def filterQuestion (values : List Int) (options : List Hypothesis) (join
     let others := ([k, k-1, k+1, x-1, x+1, 0, -2147483648, 2147483647] ++ values).eraseDups
     let ys := others.filter fun y => y != x && -2147483648 ≤ y && y ≤ 2147483647
     ys.flatMap fun y => [([x,y],k), ([y,x],k)]
-  for (xs,key) in singles ++ pairs do
+  let runs := if options.any (·.scan == .longest) then
+      pairs.filterMap fun (xs,k) => match xs with
+        | [x,y] => some ([x,y,x],k)
+        | _ => none
+    else []
+  for (xs,key) in singles ++ pairs ++ runs do
     let results := options.map (·.predict xs key)
     let groups := (List.range (xs.length+1)).map fun n => (n,results.count n)
     let worst := groups.foldl (fun m g => max m g.2) 0

@@ -1,6 +1,6 @@
 """Cross-check the scan interview without a project, source or compiler."""
 from collections import Counter
-from itertools import combinations
+from itertools import combinations, groupby
 import json
 import operator
 from pathlib import Path
@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 
-NAMES = ("count-where", "find-where", "since-last-where", "last-end-where")
+NAMES = ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where")
 OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
        "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 RANGE = '[[">=",0],["<=","key"]]'
@@ -26,7 +26,9 @@ def predict(scan, xs, key):
             if all(OPS[op](x, key if rhs == "key" else rhs) for op, rhs in clauses)]
     end = hits[-1] + 1 if hits else 0
     return {"count-where": len(hits), "find-where": hits[0] if hits else len(xs),
-            "since-last-where": len(xs) - end, "last-end-where": end}[name]
+            "since-last-where": len(xs) - end, "last-end-where": end,
+            "longest-run-where": max((len(list(g)) for hit, g in groupby(
+                i in hits for i in range(len(xs))) if hit), default=0)}[name]
 
 
 def exercise(root, exe):
@@ -80,31 +82,32 @@ def exercise(root, exe):
     for flag, value in [("--infer-count", "[]"), ("--infer-scan", "[]"), ("--find-where", RANGE)]:
         cli("--infer-scan", "[0]", flag, value, expect="invalid_input")
     initial = interview([-2**31, -1, 1, 2**31 - 1])
-    assert initial["considered"] == 1860 and initial["question"]
+    assert initial["considered"] == 2325 and initial["question"]
     interview([-2**31, 2**31 - 1], [([-2**31, 2**31 - 1], 2**31 - 1, 1)])
     for impossible in (None, 3):
         interview([0], [([], 0, 0), ([-2**31, 2**31 - 1], 0, impossible)])
 
-    # These three calls suffice for any of the four scans over 0 <= x <= key.
-    calls = [([-1, 0], 1, (1, 1, 0, 2)), ([1, -1], 1, (1, 0, 1, 1)),
-             ([1, -1], 0, (0, 2, 2, 0))]
+    # These four calls suffice for any of the five scans over 0 <= x <= key.
+    calls = [([-1, 0], 1, (1, 1, 0, 2, 1)), ([1, -1], 1, (1, 0, 1, 1, 1)),
+             ([1, -1], 0, (0, 2, 2, 0, 0)), ([1, -1, 1], 1, (2, 0, 0, 3, 1))]
     for i, name in enumerate(NAMES):
         result = interview([0, 42], [(xs, k, answers[i]) for xs, k, answers in calls])
         assert result["scans"] == [dict(name=name, filter=RANGE)]
 
     # Singletons pin the filter but cannot distinguish first from since-last,
-    # or count from last-end. Answer the CLI's separating pair in both ways.
+    # or count from last-end and longest. Try every answer to a separating question.
     for invert in (False, True):
         rows = [([x], k, int((0 <= x <= k) != invert))
                 for x, k in [(-1, 1), (0, 0), (0, -1), (1, 1), (0, 1)]]
         q = interview([0], rows)["question"]
-        assert len(q["xs"]) == 2 and q["maxRemaining"] == 1
+        assert len(q["xs"]) == (2 if invert else 3) and q["maxRemaining"] == 1
         for answer in q["answers"]:
             refined = interview([0], [*rows, (q["xs"], q["key"], answer["expected"])])
             assert refined["decision"] == "unique"
 
     # Equivalent spellings of equality remain distinct even after fixing the scan.
-    tied = interview([], [([-1], 0, 0), ([0], 0, 1), ([1], 0, 0), ([0, 1], 0, 1), ([1, 0], 0, 1)])
+    tied = interview([], [([-1], 0, 0), ([0], 0, 1), ([1], 0, 0), ([0, 1], 0, 1), ([1, 0], 0, 1),
+                          ([0, 1, 0], 0, 2)])
     assert tied["decision"] == "ambiguous" and tied["question"] is None
     assert {s["name"] for s in tied["scans"]} == {"count-where"}
     assert set(root.iterdir()) == {cases}

@@ -82,7 +82,7 @@ For a unique result, review `countWhere` before passing `arguments` to
 
 [`spec --infer-scan '[0]'`](QueryContracts.md#infer-both-the-operation-and-the-filter)
 uses the same literals and grammar across counts, first hits, trailing
-misses and last endpoints. Each entry in `scans` carries a `name` and
+misses, last endpoints and longest matching runs. Each entry in `scans` carries a `name` and
 a JSON string `filter`. A unique result provides `arguments` for review.
 For ambiguity, inspect `question` and each answer's `remaining`.
 For `inconsistent`, inspect the failing `index` and `possibleResults`.
@@ -95,7 +95,8 @@ combined with `--examples` and checked after a change. Use
 [`coverage` and `suggestedExamples`](QueryContracts.md#review-the-boundaries-before-importing-c)
 to inspect equality and single-comparison failures before import.
 [Unsorted searches](QueryContracts.md#search-unsorted-data) accept
-`--find-where`, `--since-last-where` or `--last-end-where` with the same
+`--find-where`, `--since-last-where`, `--last-end-where` or
+[`--longest-run-where`](QueryContracts.md#prove-the-longest-stretch-of-valid-readings) with the same
 grammar and response fields. Their suggested examples include an empty
 list and, when available, mixed pairs and repeated hits. The
 `coverage` indices refer to predicate satisfaction, even when a

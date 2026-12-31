@@ -22,6 +22,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
     Use the same comparisons with --find-where (first index), --since-last-where (trailing misses)
     or --last-end-where (one past the last match). On a miss they return length, length and zero.
+    Use --longest-run-where for the longest contiguous matching run (zero on a miss).
   theseus start --target NEW --function SIGNATURE [--contract NAME] [--examples FILE] [--preview]
     Accepts --compile-commands, --tu and --entry as for init.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.

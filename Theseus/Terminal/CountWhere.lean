@@ -6,16 +6,17 @@ namespace Theseus.Terminal.Query
 open Lean (Json toJson)
 
 inductive Scan where
-  | count | find | sinceLast | lastEnd
+  | count | find | sinceLast | lastEnd | longest
   deriving BEq, Inhabited
 
-def scans : List Scan := [.count, .find, .sinceLast, .lastEnd]
+def scans : List Scan := [.count, .find, .sinceLast, .lastEnd, .longest]
 
 def Scan.name : Scan → String
   | .count => "count-where"
   | .find => "find-where"
   | .sinceLast => "since-last-where"
   | .lastEnd => "last-end-where"
+  | .longest => "longest-run-where"
 
 def Scan.flag (s : Scan) := "--" ++ s.name
 
@@ -74,12 +75,14 @@ def objective (clauses : List Clause) (scan : Scan := .count) : String :=
       | .literal n => s!"({n} : Int)"
     s!"x {c.op.spelling.2} {rhs}"
   let pred := if terms.isEmpty then "True" else String.intercalate " ∧ " terms
-  let op := match scan with
-    | .count => "xs.countP"
-    | .find => "xs.findIdx"
-    | .sinceLast => "xs.reverse.findIdx"
-    | .lastEnd => "xs.length - xs.reverse.findIdx"
-  s!"{op} (fun x => decide ({pred}))"
+  let hit := s!"(fun x => decide ({pred}))"
+  match scan with
+  | .count => "xs.countP " ++ hit
+  | .find => "xs.findIdx " ++ hit
+  | .sinceLast => "xs.reverse.findIdx " ++ hit
+  | .lastEnd => "xs.length - xs.reverse.findIdx " ++ hit
+  | .longest =>
+    s!"((List.range (xs.length + 1)).map fun i => (xs.take i).reverse.findIdx (fun x => !(decide ({pred})))).foldl max 0"
 
 private def Clause.bound (c : Clause) (key : Int) : Int :=
   match c.rhs with
@@ -106,6 +109,9 @@ def answer (scan : Scan) (clauses : List Clause) (xs : List Int) (key : Int) : N
   | .find => xs.findIdx hit
   | .sinceLast => xs.reverse.findIdx hit
   | .lastEnd => xs.length - xs.reverse.findIdx hit
+  | .longest =>
+    ((List.range (xs.length + 1)).map fun i =>
+      (xs.take i).reverse.findIdx (fun x => !(hit x))).foldl max 0
 
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
@@ -140,7 +146,8 @@ def probes (clauses : List Clause) : List (Int × Int) :=
 
 /-- One hit and one miss at a common key expose order dependence.
     Try both orders, since a sorted contract can exclude one of them. -/
-def orderProbes (clauses : List Clause) : List (List Int × Int) := Id.run do
+def orderProbes (scan : Scan) (clauses : List Clause) : List (List Int × Int) := Id.run do
+  if scan == .count then return []
   let pairs := probes clauses
   let values := (pairs.map Prod.fst).eraseDups
   let mut result := []
@@ -150,6 +157,8 @@ def orderProbes (clauses : List Clause) : List (List Int × Int) := Id.run do
     let some x := xs.find? hit | continue
     let some y := xs.find? (!hit ·) | continue
     result := ([x,y],k) :: ([y,x],k) :: result
+    -- A run length and a count first disagree on two hits separated by a miss.
+    if scan == .longest then result := ([x,y,x],k) :: result
   return result.reverse
 
 private def sampleJson (scan : Scan) (clauses : List Clause) (p : List Int × Int) : Json :=
@@ -172,7 +181,8 @@ def review (clauses : List Clause) (scan : Scan := .count) : Json :=
     Json.mkObj [("index",toJson i), ("isolatedFailure",index a), ("boundary",index b)]
   let singles := selected.map fun (x,k) => ([x],k)
   let extra := if scan == .count then [] else
-    [([],0)] ++ (orderProbes clauses).take 2 ++ accepted.toList.map (fun (x,k) => ([x,x],k))
+    [([],0)] ++ (orderProbes scan clauses).take (if scan == .longest then 3 else 2) ++
+      accepted.toList.map (fun (x,k) => ([x,x],k))
   Json.mkObj [("suggestedExamples",toJson ((singles ++ extra).map (sampleJson scan clauses))),
     ("coverage",Json.mkObj [("probed",toJson pairs.length), ("accepted",index accepted),
       ("clauses",toJson details)])]

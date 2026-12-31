@@ -183,6 +183,7 @@ private def sdkFiles : List String :=
     "Intent.lean.in", "LessEqual.lean", "LessEqual.lean.in", "Search.lean", "Strong.lean",
     "check.sh", "search.cpp"] ++
   sample "readings" ["readings.cpp", "cases.json", "Reviewed.lean", "demo.py"] ++
+  sample "streaks" ["streaks.cpp", "cases.json"] ++
   sample "restock" ("restock.cpp" :: proof) ++
   sample "ring" ("selector.cpp" :: proof) ++
   sample "search" (["search.cpp", "invariant/Model.lean", "invariant/Proof.lean", "invariant/run.py",

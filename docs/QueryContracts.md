@@ -129,7 +129,7 @@ For these named and count queries the return probes detect every difference on l
 values and signed 32-bit keys **admitted by both predictors**.
 This includes empty lists, duplicates and both integer endpoints.
 Sortedness remains a separate precondition for binary search. For
-`find-where`, `since-last-where` and `last-end-where`, a missing witness
+`find-where`, `since-last-where`, `last-end-where` and `longest-run-where`, a missing witness
 means only that the probes found no difference.
 
 These theorems do not establish the correctness of file parsing, C++
@@ -322,6 +322,7 @@ and returns zero for an empty log.
 | `--last-end-where` | Offset at which to resume after the last marker | 4 | 0 |
 | `--since-last-where` | Events since the last marker | 2 | length |
 | `--count-where` | Number of markers | 2 | 0 |
+| `--longest-run-where` | Longest uninterrupted sequence of markers | 1 | 0 |
 
 For example, consider two functions in a translation unit listed in
 the project's compilation database.
@@ -383,7 +384,7 @@ the number of events since the latest valid reading.
 theseus spec --infer-scan '[0]' --examples age.json --json
 ```
 
-Among 312 combinations of an operation and a filter, only
+Among 390 combinations of an operation and a filter, only
 `--since-last-where '[[">=",0],["<=","key"]]'` remains. Inspect the
 returned `objective` and `suggestedExamples`. For example, verify that
 two invalid readings after a valid one should return 2. Pass the
@@ -391,12 +392,44 @@ returned `arguments` as separate arguments to `start --preview` for
 the selected C++ function after review.
 
 If several candidates fit, `scans` lists them. The CLI asks about
-singletons and mixed pairs at comparison boundaries, choosing the
+singletons, mixed pairs and triples at comparison boundaries, choosing the
 question that minimizes the largest remaining group among the inputs
 tried. Answer from the requirement and rerun. A null question means
 these probes cannot separate the remaining candidates. Equivalent
 spellings of a predicate stay separate. No C++ is inspected during
 this interview.
+
+## Prove the longest stretch of valid readings
+
+How long did a sensor stay within its operating range without an
+interruption? On `[0,2,4,1,0,3,4,2]` with limit 3, six readings are
+valid. The longest uninterrupted stretch is `[1,0,3]`, so return 3.
+
+Copy the [streaks example](../examples/terminal/streaks) from the SDK
+to a new directory. Run these commands there.
+
+```sh
+theseus spec --infer-scan '[0]' --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+theseus start --target streak --function longest_valid \
+  --longest-run-where '[[">=",0],["<=","key"]]' --examples cases.json
+theseus check --target streak --json
+```
+
+The generated objective takes the maximum matching suffix length
+over all prefixes, including the empty prefix. This describes every
+contiguous run. The proof infers two facts at the loop head. The
+current streak describes the suffix of the consumed prefix, and the
+best streak describes its longest matching slice. The result is zero
+when there are no matching elements. Review the claim, then
+[lock it and require replay](#start-with-an-existing-project).
+
+Try removing the reset on negative values after locking. Use
+`check-change --target streak --expect-lock DIGEST --from-boundaries --json`.
+At limit 0, `[0,-1,0]` exposes the error. Expected 1, observed 2.
+Single-element and two-element tests cannot distinguish counting
+all valid readings from finding the longest run.
 
 ## Infer a count filter from requirements
 
@@ -993,7 +1026,8 @@ and its neighbors. Duplicates and out-of-range values are skipped. Named
 queries compare only with the key, so they add no literals. There are
 at most 68 singleton probes. For order-sensitive scans, the search then
 tries two-element inputs with a hit and miss at the same key in both
-orders when available. It can still miss longer lists and empty inputs. A clean search remains `inconclusive`.
+orders when available. Longest-run probes also try a hit, miss and hit.
+The search can still miss longer lists and empty inputs. A clean search remains `inconclusive`.
 
 Use this option with either `counterexample` or `check-change`. Omit
 `--from-examples`, `--max-length` and `--values`. The positive proof

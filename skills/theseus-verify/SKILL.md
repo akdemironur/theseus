@@ -36,6 +36,9 @@ For unsorted data, pass the same comparisons with `--find-where` for
 the first matching index or `--since-last-where` for the number of
 trailing misses. Both return the length when no element matches.
 `--last-end-where` returns one past the last hit or zero on a miss.
+For a maximum uninterrupted streak use `--longest-run-where`. Check
+two hits separated by a miss. The longest run is 1 and the count is 2.
+The SDK example in `examples/terminal/streaks` exercises this case.
 
 When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the

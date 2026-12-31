@@ -67,7 +67,7 @@ def Operation.clauses : Operation → List CountWhere.Clause
   | .filtered _ cs => cs
 
 def Operation.orderProbes : Operation → List (List Int × Int)
-  | .filtered scan cs => if scan == .count then [] else CountWhere.orderProbes cs
+  | .filtered scan cs => CountWhere.orderProbes scan cs
   | .named _ => []
 
 structure Intent where
