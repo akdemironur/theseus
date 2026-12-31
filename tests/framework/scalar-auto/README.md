@@ -68,6 +68,12 @@ operational contract on the selected program.
    the current run or resets it to one, then preserves or improves
    the maximum. `longestPairRun_spec` relates that maximum to contiguous
    slices of the original list.
+   [ScalarSubarray](../../../Theseus/Framework/ScalarSubarray.lean)
+   relates each running sum after a restart to the best nonempty suffix.
+   The planner checks the sign test, the addition and the selection
+   independently. Initializing both locals from the first element
+   requires a nonempty domain. Starting at zero admits the empty interval.
+   The overall optimum is an actual interval sum in either case.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
    the prefix update for a fold and shows that seeded minima and maxima
    fit a signed integer when the seed and all elements fit. For an
@@ -211,7 +217,7 @@ and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
 bash verify-auto.sh /absolute/path/to/theseus
 ```
 
-[verify-auto.sh](verify-auto.sh) checks [sixteen source hashes](inference.sha256),
+[verify-auto.sh](verify-auto.sh) checks [seventeen source hashes](inference.sha256),
 builds the modules once, checks the same object hashes around each consumer
 and compares three translations using the native importer. Lean tracing in
 `Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,
@@ -222,8 +228,8 @@ invariants and proof scripts. [Command hashes](commands.sha256) and
 and objective use, required dependencies and axiom closures before the
 manual proofs are built. [Parity.lean](Parity.lean) then checks both
 original contracts, two framed calls and two empty calls. Its dependency
-checks exclude the earlier solutions. The script checks eighteen named
-kernel acknowledgements for `LoopSyntax`, nine scalar inference modules
+checks exclude the earlier solutions. The script checks nineteen named
+kernel acknowledgements for `LoopSyntax`, ten scalar inference modules
 and eight example and audit modules. The six base modules and `Program` are inputs
 to those checks.
 

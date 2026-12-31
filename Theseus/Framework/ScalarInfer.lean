@@ -5,6 +5,7 @@ import Theseus.Framework.ScalarStops
 import Theseus.Framework.ScalarSuffix
 import Theseus.Framework.ScalarRunLength
 import Theseus.Framework.ScalarExtrema
+import Theseus.Framework.ScalarSubarray
 import Theseus.Framework.ScalarFor
 
 /-! Infer read-only loop annotations from an imported definition and an
@@ -92,6 +93,7 @@ private structure Candidate where
   streak : Option String
   previous : Option String
   balance : Option String
+  subarray : Option (String × String)
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -134,7 +136,7 @@ private def Candidate.lastIndex (c : Candidate) : Bool :=
 private def Candidate.signed (c : Candidate) : Bool :=
   match c.scan with
   | some (.returns _ signedFallback) => signedFallback
-  | _ => c.seeded || c.headFold || c.sumWhere || c.lastIndex
+  | _ => c.subarray.isSome || c.seeded || c.headFold || c.sumWhere || c.lastIndex
 
 /-- A flag starts at zero or one and can only keep its value or
     switch to the other constant. Check the requested prefix law on
@@ -188,6 +190,25 @@ private def balance? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.all fun q => q.values.lookup id == next)
   return id
 
+/-- Two accumulators start together at zero or the first element.
+    A comparison with zero suggests which suffix sum survives. The
+    guard, reset, addition and selection still require path proofs. -/
+private def subarray? (p : Plan) (fields : List String) : Option (String × String) := do
+  guard (p.hi == p.len)
+  let [id] := fields.erase p.lo | none
+  let some seed := p.locals.lookup id | none
+  guard (p.locals.lookup p.result == some seed)
+  guard ((seed == .lit 0 && p.locals.lookup p.lo == some (.lit 0)) ||
+    (seed == .op "[]" (.var p.ptr) (.lit 0) && p.locals.lookup p.lo == some (.lit 1)))
+  let x := Val.op "[]" (.var p.ptr) (.var p.lo)
+  guard (p.paths.any fun q => q.values.lookup id == some (.op "+" (.var id) x))
+  let some q := p.paths.find? fun q => q.values.lookup id == some (.op "+" (.lit 0) x) | none
+  let some (.op op a b, yes) := q.resolved.head? | none
+  guard (["<", "<=", ">", ">="].contains op)
+  guard ((a == .var id && b == .lit 0) || (a == .lit 0 && b == .var id))
+  let negative := (a == .var id) == (op == "<" || op == "<=")
+  return (id, if negative == yes then "max" else "min")
+
 private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
   let (p, scan, isFor) := input
   let ids := p.locals.map Prod.fst
@@ -199,8 +220,10 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let streak := if fold then streak? p fields else none
   let previous := if fold && streak.isNone then previous? p fields else none
   let balance := if fold && streak.isNone && previous.isNone then balance? p fields else none
-  let coords := fields.filter (fun id => some id != streak && some id != previous && some id != balance)
-  return ⟨p, coords, fold, scan, isFor, streak, previous, balance⟩
+  let subarray := if fold then subarray? p fields else none
+  let coords := fields.filter fun id =>
+    ![streak, previous, balance, subarray.map Prod.fst].contains (some id)
+  return ⟨p, coords, fold, scan, isFor, streak, previous, balance, subarray⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -236,8 +259,14 @@ private def Candidate.record (c : Candidate) : Bool := Id.run do
   let some id := c.previous | return false
   return c.flow.paths.any fun q => q.values.lookup id == some (.var id)
 
-private def runningTotal (xs i : String) : String :=
-  "((" ++ xs ++ ".take " ++ i ++ ").foldl (· + ·) key)"
+private def runningTotal (c : Candidate) (xs i : String) : String :=
+  let op := match c.subarray with
+    | some (_, pick) => "(fun a x => " ++ pick ++ " 0 a + x) 0"
+    | none => "(· + ·) key"
+  "((" ++ xs ++ ".take " ++ i ++ ").foldl " ++ op ++ ")"
+
+private def Candidate.running (c : Candidate) (id : String) : Bool :=
+  c.balance == some id || c.subarray.map Prod.fst == some id
 
 private def previousValue (c : Candidate) (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ (if c.record then ").foldl recordBest key)" else ").getLastD key)")
@@ -296,7 +325,7 @@ private def annotation (c : Candidate) : Except String String := do
   let slots ← order.mapM fun id => do
     if id == p.arg then return "key"
     if c.previous == some id then return previousValue c "xs" l
-    if c.balance == some id then return runningTotal "xs" l
+    if c.running id then return runningTotal c "xs" l
     if c.fold && id == p.result then
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
@@ -315,13 +344,16 @@ private def annotation (c : Candidate) : Except String String := do
 private def value (c : Candidate) : Val → Except String String
   | .lit n => return (if n < 0 then "(" else "(↑") ++ toString n ++ " : Int)"
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
+  | .op "+" (.lit 0) (.op "[]" _ i) => do
+    unless c.subarray.isSome do throw "expected a restarted sum"
+    return "(0 + c.xs[" ++ (← number c "c.xs" i) ++ "])"
   | .op "+" (.var id) (.op "[]" _ i) => do
-    unless c.balance == some id do throw "expected a running sum of adjustments"
-    let current := runningTotal "c.xs" (← coord c c.flow.lo)
+    unless c.running id do throw "expected a running sum of adjustments"
+    let current := runningTotal c "c.xs" (← coord c c.flow.lo)
     return "(" ++ current ++ " + c.xs[" ++ (← number c "c.xs" i) ++ "])"
   | .var id => do
     if id == c.flow.arg then return "key"
-    if c.balance == some id then return runningTotal "c.xs" (← coord c c.flow.lo)
+    if c.running id then return runningTotal c "c.xs" (← coord c c.flow.lo)
     if c.previous == some id then return previousValue c "c.xs" (← coord c c.flow.lo)
     if c.signed && id == c.flow.result then
       return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
@@ -351,6 +383,15 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "  | (rw [Int.min_eq_left (by omega)]; rfl)",
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
       "  | fail \"running record or count disagrees with the path\""]
+  if let some (id, pick) := c.subarray then
+    let current := runningTotal c "c.xs" "w"
+    let reset := q.values.lookup id == some (.op "+" (.lit 0) (.op "[]" (.var c.flow.ptr) (.var c.flow.lo)))
+    let side := if q.values.lookup c.flow.result == some (.var c.flow.result) then "left" else "right"
+    return [step, "unfold objective at *",
+      if c.headFold then "rw [subarrayHeadStep _ _ positive inRange, foldStep _ _ _ inRange]"
+      else "rw [subarrayStep _ _ _ inRange, foldStep _ _ _ inRange]",
+      "rw [show " ++ pick ++ " 0 " ++ current ++ " = " ++ (if reset then "0" else current) ++ " by omega]",
+      "rw [Int." ++ pick ++ "_eq_" ++ side ++ " (by omega)]", "rfl"]
   if c.seeded || c.headFold then
     return [step, "unfold objective at *",
       if c.balance.isSome then "rw [balanceStep _ _ _ inRange, foldStep _ _ _ inRange]"
@@ -480,6 +521,13 @@ private def propagate (c : Candidate) : Except String (List String) := do
         l ++ " + (c.xs.length - " ++ r ++ ") := by",
       "  unfold objective", "  refine Nat.le_trans (by first | apply countBound | apply countPBound) ?_",
       "  rw [List.length_append, List.length_take, List.length_drop]; omega"]
+  else if c.subarray.isSome then
+    if c.headFold then lines := lines ++ ["have positive : 1 ≤ w := valid.1"]
+    lines := lines ++ [
+      "have inputAt := List.getElem?_eq_getElem inRange",
+      "have nextFits := foldPrefixFits c.xs _ 0 domain.2.2 (Nat.succ_le_of_lt inRange)",
+      "rw [foldStep _ _ _ inRange] at nextFits",
+      "unfold Fits at nextFits"]
   else if c.headFold then
     lines := lines ++ ["have positive : 1 ≤ w := valid.1"]
   else if c.argIndex then
@@ -596,6 +644,8 @@ private def proof (c : Candidate) : Except String String := do
     exit := exit ++ ["have atEnd : " ++ (← coord c p.lo) ++ " = c.xs.length := by omega",
       "cpp_scalar_run", "rw [atEnd, List.take_length]"]
   else exit := exit ++ ["cpp_scalar_run"]
+  let subarrayBound := if c.headFold then "subarraySeedFits _ domain.2.1.1 domain.2.1.2"
+    else "show Fits 0 by unfold Fits; decide"
   let actions := [
     "cpp_scalar_enter selected",
     "intro c key domain room",
@@ -609,6 +659,9 @@ private def proof (c : Candidate) : Except String String := do
     else if c.record then "  apply recordBound"
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
+    else if let some (_, pick) := c.subarray then
+      "  exact " ++ (if pick == "max" then "foldMaxFits" else "foldMinFits") ++
+        " _ _ (" ++ subarrayBound ++ ") (fun z hz => domain.2.2 z (List.mem_of_mem_tail hz))"
     else if c.headFold then "  first | exact headMinFits _ domain.2.1 domain.2.2 | exact headMaxFits _ domain.2.1 domain.2.2"
     else if c.balance.isSome then "  first | exact balanceMaxFits _ _ domain.2.2 | exact balanceMinFits _ _ domain.2.2"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
@@ -621,13 +674,18 @@ private def proof (c : Candidate) : Except String String := do
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
     "have arity : (layout c.base c.xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "cpp_scalar_body"] ++
-    (if c.headFold then ["have nonempty : 0 < c.xs.length := domain.2.1",
+    (if c.headFold then ["have nonempty : 0 < c.xs.length := " ++
+      (if c.subarray.isSome then "domain.2.1.1" else "domain.2.1"),
       "have firstRead := List.getElem?_eq_getElem nonempty"] else []) ++ [
     if c.lastIndex then "scalar_sweep" else "cpp_scalar_run",
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.argIndex then ["all_goals try solve | rw [argObjective, argIndexStart]; rfl"]
      else if c.balance.isSome then ["all_goals try solve | rw [show objective (c.xs.take 0) key = key by simp [objective]]; rfl"]
+     else if c.headFold && c.subarray.isSome then
+       let pick := c.subarray.get!.2
+       ["all_goals try solve | have start := subarrayStart c.xs " ++ pick ++
+         " (by intro x; omega) nonempty; unfold objective; rw [start.1, start.2]; rfl"]
      else if c.headFold then ["all_goals try solve | unfold objective; (first | rw [headMinStart _ nonempty] | rw [headMaxStart _ nonempty]); rfl"]
      else if c.pairCount then ["all_goals try solve | unfold objective; rw [pairCountStart]; rfl"]
      else if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [
