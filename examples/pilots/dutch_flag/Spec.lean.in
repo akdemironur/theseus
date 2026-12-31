@@ -1,0 +1,47 @@
+import Imported
+import Theseus.Behavior
+
+namespace App
+open Theseus
+
+def allowed (xs : List Int) : Prop :=
+  xs.length ≤ 2147483647 ∧ ∀ x ∈ xs, 0 ≤ x ∧ x ≤ 2
+
+-- Permutation preserves the count of every value, including duplicates.
+def sorted (xs ys : List Int) : Prop := ys.Pairwise (· ≤ ·) ∧ ys.Perm xs
+
+-- Storage and call setup.
+-- include intArray
+
+def privateSlots : Nat := 6
+
+-- include frame
+
+def arguments (a : Addr) (xs : List Int) : Stack := [.ptr a, .num xs.length]
+
+def callReady (m : Memory) (a : Addr) (xs : List Int)
+    (order : List Nat) (stack vs : Stack) : Prop :=
+  m.constantFloor = none ∧ a.block < m.blocks.size ∧ intArray m a xs ∧
+  m.blocks.size + privateSlots ≤ 2^31 ∧ gather order stack = (arguments a xs, vs)
+
+def Claim (p : Program) : Prop :=
+  (∃ xs, allowed xs) ∧
+  (∀ xs, allowed xs → ∃ m a stack, callReady m a xs [0,1] stack []) ∧
+  ∀ m a xs i k vs order stack,
+    allowed xs → callReady m a xs order stack vs →
+    ∃ out ys, sorted xs ys ∧ intArray out a ys ∧ frame m out a xs.length ∧
+      Behavior.MustReach p (.live (.invoke i symbol order :: k) stack m)
+        (.live k (.unit :: vs) out) (fun x y => RollbackTrace.observe x y = [])
+
+-- Independent proof tasks. Neither lemma is a premise of Claim.
+def swap (ys : List Int) (i j : Nat) :=
+  (ys.set i (ys[j]?.getD 0)).set j (ys[i]?.getD 0)
+
+def Exchange : Prop := ∀ (ys : List Int) i j,
+  i < ys.length → j < ys.length → (swap ys i j).Perm ys
+
+def Preserve : Prop := ∀ (xs ys : List Int) i j,
+  allowed xs → ys.Perm xs → i < ys.length → j < ys.length →
+  (swap ys i j).Perm xs ∧ allowed (swap ys i j)
+
+end App

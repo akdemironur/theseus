@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "tasks": {
+    "Exchange": {"needs": [], "site": "flag.cpp:9-11 swap, even when lo == mid"},
+    "Preserve": {"needs": ["Exchange"], "site": "flag.cpp:9-11,18-20 keep the input counts and bounds"}
+  }
+}
