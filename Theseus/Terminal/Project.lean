@@ -120,39 +120,43 @@ def summary (p : Project) : Json := obj <|
   [("target",js p.target),("entry",p.entry)] ++
   ["signature","file","line","result","key","translation"].map fun k => (k,field p.decl k)
 
-private def selectLive (entry : Json) (query : String) : IO (Json × Func × Json) := do
+private def selectLive (entry : Json) (query : String) (expectedBuild : Option String) : IO (Json × Func × Json) := do
   let ev ← Database.evidence entry
+  if let some expected := expectedBuild then
+    unless (← sha ev.compress) == expected do
+      reject "stale" "Build inputs changed since discovery. Rerun catalog and review the selection."
   let (raw, fn) ← Frontend.Project.selectFunction entry query
   if (← Database.evidence entry) != ev then reject "stale" "Build changed during translation"
   return (raw,fn,ev)
 
-private def translate (p : Project) (query : String) : IO (Project × Func) := do
-  let (raw,fn,ev) ← selectLive p.entry query
+private def translate (p : Project) (query : String) (expectedBuild : Option String := none) : IO (Project × Func) := do
+  let (raw,fn,ev) ← selectLive p.entry query expectedBuild
   let decl := (without raw ["source"]).mergeObj (obj [("build",ev),("schema",js schema)])
   let code := "-- Theseus source " ++ (← sha decl.compress) ++ "\n" ++ str raw "source" ++
     "\ndef App.symbol : String := " ++ reprStr (str raw "key") ++ "\n"
   return ({p with code, decl := decl.setObjVal! "translation" (js (← sha code))}, fn)
 
-def selectionArguments (entry decl : Json) : List String :=
+def selectionArguments (entry decl : Json) (build : String) : List String :=
   ["--function",str decl "signature","--compile-commands",str entry "database",
-   "--entry",toString (num entry "index"),"--tu",str entry "file"]
+   "--entry",toString (num entry "index"),"--tu",str entry "file","--expect-build",build]
 
 /-- Narrow an interview without opening or registering a target. Inspect the
     layout, never use the current function's outputs as specification answers. -/
 def suggestTransform (query : String) (path unit : Option String) (index : Option Nat)
-    (kind : Option Transform) (examples : Option String) : IO Json := do
+    (kind : Option Transform) (examples expectedBuild : Option String) : IO Json := do
   let entry ← Database.selectEntry path unit index none
-  let (decl,fn,_) ← selectLive entry query
+  let (decl,fn,ev) ← selectLive entry query expectedBuild
+  let build ← sha ev.compress
   if let some why := kind.bind (·.signatureError? decl) then reject "unsupported" why
   let pool := Transform.all.filter fun k => (k.signatureError? decl).isNone
   if pool.isEmpty then reject "unsupported" "No in-place contract matches this C++ signature."
   let (plan,roles) ← Transform.discoverLayout fn
   let report ← Transform.suggest kind examples pool
-  let source := obj ([("roles",toJson roles), ("slots",toJson plan.slots), ("entry",entry)] ++
+  let source := obj ([("roles",toJson roles), ("slots",toJson plan.slots), ("entry",entry), ("build",js build)] ++
     ["signature","file","line","result","parameters"].map fun k => (k,field decl k))
   let report := report.setObjVal! "source" source
   let .ok args := report.getObjValAs? (List String) "arguments" | return report
-  let preview := ["--preview"] ++ selectionArguments entry decl ++ args
+  let preview := ["--preview"] ++ selectionArguments entry decl build ++ args
   return report.setObjVal! "previewArguments" (toJson preview)
 
 private def selection (d : Json) := obj (["signature","key","result","file"].map fun k => (k,field d k))
@@ -331,14 +335,15 @@ def forQuery (rt : Runtime) (work : FilePath) (old : Query.Archive) (query : Str
 /-- Translate once, before creating a target. A failed selection or unsupported
     contract must not change the active target or the shared build entry. -/
 def start (rt : Runtime) (name query : String) (path unit : Option String) (index : Option Nat)
-    (contract : Selection) (preview : Bool) (archive : Option Query.Archive := none) : IO Json := do
+    (contract : Selection) (preview : Bool) (archive : Option Query.Archive := none)
+    (expectedBuild : Option String := none) : IO Json := do
   checkTarget name
   let dir := (← IO.currentDir)/"verification"/name
   let before ← newTargetConfig name dir
   let entry ← Database.selectEntry path unit index none
   let cfg ← configure before entry name
   let initial : Project := {rt, cfg, target := name, dir, entry}
-  let (p, fn) ← initial.translate query
+  let (p, fn) ← initial.translate query expectedBuild
   let template ← match archive with
     | none => p.prepare fn contract
     | some old => transfer old p.decl fn

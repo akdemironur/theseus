@@ -37,7 +37,7 @@ def catalog : Thunk Json := Thunk.mk fun _ =>
 
 /-- Translate a body only after its declaration matches a supported shape.
     The result describes the layout. It cannot select a requirement. -/
-private def candidate (entry decl : Json) (translateBody : IO Func) : IO Json := do
+private def candidate (entry : Json) (build : String) (decl : Json) (translateBody : IO Func) : IO Json := do
   let skip := fun reason msg => decl.mergeObj (obj
     [("supported",toJson false), ("reason",js reason), ("message",js msg)])
   let readOnly := Query.fitsSignature decl
@@ -54,7 +54,7 @@ private def candidate (entry decl : Json) (translateBody : IO Func) : IO Json :=
     else do
       let (plan,roles) ← Transform.discoverLayout fn
       pure (roles,plan.slots,"--infer-transform",mutableKinds.map (·.name))
-    let selection := Project.selectionArguments entry decl
+    let selection := Project.selectionArguments entry decl build
     let spec := if readOnly then [] else selection
     return decl.mergeObj (obj [("supported",toJson true),
       ("family",js (if readOnly then "query" else "transform")),
@@ -70,10 +70,11 @@ private def candidate (entry decl : Json) (translateBody : IO Func) : IO Json :=
 def forUnit (path : Option String) (unit : String) (index : Option Nat) : IO Json := do
   let entry ← Database.selectEntry path (some unit) index none
   let before ← Database.evidence entry
-  let items ← Frontend.Project.mapDefinitions entry (candidate entry)
+  let build ← sha before.compress
+  let items ← Frontend.Project.mapDefinitions entry (candidate entry build)
   unless (← Database.evidence entry) == before do reject "stale" "Build changed during catalog discovery"
   let count := (items.filter fun item => field item "supported" == toJson true).size
-  return status "candidates" [("entry",entry), ("candidates",.arr items),
+  return status "candidates" [("entry",entry), ("build",js build), ("candidates",.arr items),
     ("count",toJson items.size), ("compatible",toJson count),
     ("message",js s!"{count} of {items.size} definitions have a supported layout. No proof has been checked.")]
 

@@ -54,7 +54,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --infer-run '[0,42]' for a matching prefix (--prefix-where), suffix (--suffix-where),
     longest contiguous run anywhere (--longest-run-where) or total (--count-where).
   theseus start --target NEW --function SIGNATURE [--contract NAME | --infer-slice | --infer-keyed | --infer-subarray | --infer-excursion | --infer-window | --infer-distance | --infer-crossing] [--examples FILE] [--preview]
-    Accepts --compile-commands, --tu and --entry as for init.
+    Accepts --compile-commands, --tu and --entry as for init. Replay catalog selections with --expect-build DIGEST.
     Use --from-query FILE_OR_DIR --expect-lock DIGEST to reuse a reviewed query on a new implementation.
   theseus pack-query --target NAME --expect-lock DIGEST --out NEW_FILE
   theseus replay-query --from-query FILE_OR_DIR --expect-lock DIGEST --bundle DIR --expect-bundle-lock DIGEST
@@ -137,6 +137,7 @@ structure Options where
   timeout : Nat := 240
   lock : String := "lock"
   expectedLock : Option String := none
+  expectedBuild : Option String := none
   bundleLock : Option String := none
   bundle : Option String := none
   repair : Repair.Options := {}
@@ -157,6 +158,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
     unless ["start","check-query","match-query","replay-query"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use --from-query FILE_OR_DIR --expect-lock DIGEST"
     parse op {o with fromQuery := some v} xs
+  | "--expect-build" :: v :: xs => do
+    unless ["start","spec"].contains op && validDigest v do
+      reject "invalid_input" "Use --expect-build with a lowercase SHA-256 digest from catalog"
+    parse op {o with expectedBuild := some v} xs
   | "--expect-lock" :: v :: xs => do
     unless ["start","trust","verify","replay","pack-query","counterexample","check-change","check-query",
         "match-query","replay-query","refute-transform"].contains op && validDigest v do
@@ -339,7 +344,7 @@ private def options (op : String) (args : List String) : IO Options := do
       | _ => reject "invalid_input" usage
     if [a,b].any (fun path => path.isEmpty || path.startsWith "--") then reject "invalid_input" usage
     return {args := [a,b]}
-  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
+  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock","--expect-build",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
       "--max-length","--values","--fuel","--from-examples","--from-boundaries",
       "--proof","--proofs","--from-query","--infer-count","--expect-bundle-lock"] do
@@ -366,7 +371,7 @@ private def options (op : String) (args : List String) : IO Options := do
     (["check-change","check-query"].contains op && !args.contains "--max-length"))
   let initial : Options := if auto then {search := {inputs := .automatic}} else {}
   let o ← parse op initial args
-  if op == "spec" && (o.index.isSome || o.unit.isSome || o.file.isSome || o.query.isSome) then
+  if op == "spec" && (o.expectedBuild.isSome || o.index.isSome || o.unit.isSome || o.file.isSome || o.query.isSome) then
     let mutableSpec := if let some .transform := o.inference then true else o.transform.isSome
     unless mutableSpec && o.query.isSome do
       reject "invalid_input" "Project options require spec --function SIGNATURE with --infer-transform or --transform NAME."
@@ -390,7 +395,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     return ← Query.diffQuery a b
   if op == "spec" then
     if let some query := o.query then
-      return ← Project.suggestTransform query o.file o.unit o.index o.transform o.examples
+      return ← Project.suggestTransform query o.file o.unit o.index o.transform o.examples o.expectedBuild
     if o.transform.isSome then return ← Transform.suggest o.transform o.examples
     match o.inference with
     | some .transform => return ← Transform.suggest none o.examples
@@ -447,7 +452,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
           reject "invalid_input" "A reviewed query already includes the contract and examples"
         pure (some (← Query.review rt folder digest o.timeout))
       | _, _ => reject "invalid_input" "Use --from-query FILE_OR_DIR and --expect-lock DIGEST together"
-    return ← Project.start rt target query o.file o.unit o.index (← o.intent) o.preview archive
+    return ← Project.start rt target query o.file o.unit o.index (← o.intent) o.preview archive o.expectedBuild
   if op == "init" then return ← init o.file o.unit o.index o.target
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""

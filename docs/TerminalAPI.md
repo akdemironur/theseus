@@ -51,6 +51,15 @@ with Clang, checks each concrete definition and creates no target. It returns
   The [mixed-unit test](../tests/terminal/catalog_source.py) exercises this
   even when five functions share a name.
 
+Keep the generated `--expect-build DIGEST` in source-bound commands, including
+when removing `--preview` to register a target. The digest covers the build
+evidence for the selected unit, including the compilation database, compiler,
+flags and dependencies. A changed build returns `stale` before translation if
+the entry is still selectable. Rerun discovery and review the new selection.
+A source-bound transform interview also returns `source.build` and pins its
+preview. Pure query interviews take no build options. The build pin does
+not establish correctness or replace a reviewed proof lock.
+
 Compatibility covers translation and loop layout. It says nothing about
 whether a function implements a particular contract. Recheck the selected
 build and review the generated statement before locking.
