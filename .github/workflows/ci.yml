@@ -112,6 +112,7 @@ jobs:
           python3 -B tests/terminal/transitions.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/adjacent.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/order_flags.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/neighbors.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/extrema.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/for_loop.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/sum.py "$RUNNER_TEMP/sdk/bin/theseus"

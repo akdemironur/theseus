@@ -80,6 +80,12 @@ roles. The suggested inputs include empty lists with nonzero seeds.
 These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
+[`spec --infer-neighbors`](QueryContracts.md#infer-a-query-about-neighbors)
+combines the two families below. It considers 24 contracts and asks
+at most four questions of length zero or two. `question.answers`
+can include 2 for a search that returns the length on a miss.
+Use `arguments` only when `decision` is `unique`.
+
 [`spec --infer-order`](QueryContracts.md#check-ordering-across-the-whole-slice)
 uses binary results for twelve predicates over adjacent elements.
 It asks at most four questions starting from the empty slice. Both this

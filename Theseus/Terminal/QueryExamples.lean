@@ -194,6 +194,11 @@ def inferAdjacent (file : Option String) : IO Json :=
 def inferOrder (file : Option String) : IO Json :=
   inferNamed file "--infer-order" orderModes (fun left => (orderQuestion left, 0))
 
+/-- A two-element input can return either endpoint, a flag or the miss
+    sentinel. All 24 contracts are separated by the same four inputs. -/
+def inferNeighbors (file : Option String) : IO Json :=
+  inferNamed file "--infer-neighbors" neighborModes (fun left => (orderQuestion left, 0))
+
 private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),
    ("next",js "Add the intended answer (replace a redundant example at the 32-row limit) or choose --contract when generating. Null excludes this input from the domain.")]

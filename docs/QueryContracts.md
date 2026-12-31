@@ -388,6 +388,44 @@ On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
 
+## Infer a query about neighbors
+
+When the requirement involves adjacent readings, start with
+
+```sh
+theseus spec --infer-neighbors --json
+```
+
+This combines 12 [endpoint searches](#find-the-first-matching-pair)
+and 12 [integer flags](#check-ordering-across-the-whole-slice). No
+implementation, key or prior choice of return convention is needed.
+The first question is about `[0,0]`. A result of 0 might mean that
+a pair was found at the start or that a test failed. A result of 1
+might be an index or a successful test. A result of 2 rules out all
+flags. Answer the next `question.xs` from the requirement.
+
+If the answers are already known, use this complete set of inputs.
+Here are four possible requirements for a timestamp reader.
+
+| Input | First drop starts | Sorted prefix ends | Is sorted | Has adjacent repeat |
+| --- | ---: | ---: | ---: | ---: |
+| `[]` | 0 | 0 | 1 | 0 |
+| `[0,0]` | 2 | 2 | 1 | 1 |
+| `[0,1]` | 2 | 2 | 1 | 0 |
+| `[1,0]` | 0 | 1 | 0 | 0 |
+
+For the third column of results, save the four examples in
+[`order.json`](#check-ordering-across-the-whole-slice) and run
+
+```sh
+theseus spec --infer-neighbors --examples order.json --json
+```
+
+The returned `arguments` select `--contract is-sorted`. The four
+inputs distinguish all 24 contracts. The adaptive interview stops
+as soon as only one remains. Review the domain and predicate before
+using `start`. Uniqueness is relative to this set of contracts.
+
 ## Find the first matching pair
 
 A log reader wants to know how many timestamps can be processed in order.
