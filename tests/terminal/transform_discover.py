@@ -115,6 +115,26 @@ def exercise(root, exe):
     explicit = cli("spec", "--function", "clamp_min", "--transform", "clamp-max")
     preview(explicit, "explicit", "clamp-max", 0)
 
+    # The shortest scalar probe identifies zero-key without ever
+    # hitting its branch. Keep the reviewed row intact and show a
+    # separate case that would distinguish a no-op.
+    unchanged = answers["clamp_min"]["zero-key"]
+    cases.write_text(json.dumps([unchanged]))
+    weak = cli(*infer, "redact", *examples)
+    assert weak["unchangedAllowed"] is True
+    hint = weak["effectExample"]
+    assert hint == dict(xs=[1, 3, 2, 4], after=[1, 3, 0, 4], key=2, expected=None)
+    shown = preview(weak, "unique", "zero-key", 1)
+    assert shown["contract"]["unchangedAllowed"] is True
+    assert any("effectExample" in note for note in shown["choices"])
+    assert shown["spec"].count("theorem Audit.sample") == 1
+    cases.write_text(json.dumps([unchanged, hint]))
+    strong = cli(*infer, "redact", *examples)
+    assert strong["unchangedAllowed"] is False
+    shown = preview(strong, "unique", "zero-key", 2)
+    assert shown["contract"]["unchangedAllowed"] is False
+    assert not any("effectExample" in note for note in shown["choices"])
+
     cases.write_text(json.dumps([answers["mirror_samples"]["reverse"]]))
     mismatch = cli(*infer, "clamp_min", *examples, expect="inconsistent", code=1)
     assert mismatch["index"] == 0 and len(mismatch["predictions"]) == 9

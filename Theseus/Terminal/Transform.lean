@@ -53,6 +53,7 @@ def probe : List Int := [1,0,2,1]
 def probeKey : Int := 1
 def updateKey : Int := 2
 def updateProbe : List Int := [1,3,4]
+def updateEffectProbe : List Int := [1,3,2,4]
 
 /-- The shared interview input must be legal for sort-012. Once we know
     the objective, exercise the negative branch of rectification too. -/
@@ -177,6 +178,14 @@ def accepts (kind : Transform) (sample : Sample) : Bool :=
     let check := if compacts mode then Mutable.matchesCompact else Mutable.matchesSplit
     check (selects op k) sample.xs sample.after n
   | _, _ => false
+
+/-- Keep each specified return value fixed. An unordered partition can
+    admit the original array even when the displayed example rearranges it. -/
+def unchangedAllowed (kind : Transform) (samples : List Sample) : Bool :=
+  samples.all fun s => kind.accepts {s with after := s.xs}
+
+def exampleMetadata (kind : Transform) (samples : List Sample) : List (String × Json) :=
+  if samples.isEmpty then [] else [("unchangedAllowed",toJson (kind.unchangedAllowed samples))]
 
 def comparison (op : Query.CountWhere.Op) (key : String := "k") : String :=
   match op with
@@ -408,10 +417,13 @@ def prepare (kind : Transform) (samples : List Sample) (decl : Json) (fn : Func)
   if let some why := kind.signatureError? decl then reject "unsupported" why
   let (plan,roles) ← discoverLayout fn
   let args := LoopSyntax.layoutArgs plan.params plan.ptr plan.len
-  let report := obj (kind.metadata ++ [("name", js kind.name), ("family", js "transform"), ("profile", js "library"),
+  let report := obj (kind.metadata ++ kind.exampleMetadata samples ++ [("name", js kind.name), ("family", js "transform"), ("profile", js "library"),
     ("roles", toJson roles), ("slots", toJson plan.slots), ("parameters", field decl "parameters"),
     ("examples", toJson samples.length), ("domain", js kind.domain), ("objective", js kind.description)])
-  return ⟨kind.statement samples plan.slots args, kind.proof (str decl "key"), report, [
+  let warning := if !samples.isEmpty && kind.unchangedAllowed samples then
+      [s!"These examples allow the original buffer with the stated return. Review effectExample from spec --transform {kind.name} --json."]
+    else []
+  return ⟨kind.statement samples plan.slots args, kind.proof (str decl "key"), report, warning ++ [
     s!"Review {kind.name} for ({String.intercalate ", " roles}) with {plan.slots} private slots.",
     kind.description,
     "Require an allocated slice even at length zero.",

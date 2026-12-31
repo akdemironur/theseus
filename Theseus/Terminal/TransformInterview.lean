@@ -26,7 +26,7 @@ def parseSample (row : Json) : Except String Sample := do
   unless n ≤ xs.length do throw "The returned boundary exceeds the buffer length"
   return ⟨xs,ys,.boundary key n⟩
 
-private def Sample.json (s : Sample) : Json :=
+def Sample.json (s : Sample) : Json :=
   let base := [("xs",toJson s.xs), ("after",toJson s.after)]
   match s.result with
   | .write k => obj (("key",toJson k) :: ("expected",.null) :: base)
@@ -69,6 +69,16 @@ def boundaryExamples (kind : Transform) : List Json :=
 private def questionKey : Transform → Int
   | .update _ => updateKey
   | _ => probeKey
+
+/-- A diagnostic input on which leaving the buffer alone would violate
+    the contract, even with the correct return. Never add it to a spec
+    without the author's choice. -/
+def effectExample (kind : Transform) : Sample :=
+  let xs := match kind with
+    | .update _ => updateEffectProbe
+    | .mapped .rectify => kind.searchValues
+    | _ => probe
+  kind.representative xs kind.questionKey
 
 private def questionCells : Transform → List Int
   | .update _ => updateProbe
@@ -158,9 +168,10 @@ def suggest (kind : Option Transform) (file : Option String) (pool := all) : IO 
   let a ← matchSamples kind file pool
   let [chosen] := a.choices | return status "suggestions" a.ask
   let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
-  return status "suggestions" (a.fields ++ chosen.metadata ++ [
+  return status "suggestions" (a.fields ++ chosen.metadata ++ chosen.exampleMetadata a.samples ++ [
     ("name",js chosen.name), ("decision",js (if kind.isSome then "explicit" else "unique")),
     ("domain",js chosen.domain), ("objective",js chosen.description), ("arguments",toJson args),
+    ("effectExample",chosen.effectExample.json),
     ("suggestedExamples",toJson chosen.suggestedExamples), ("boundaryExamples",toJson chosen.boundaryExamples),
     ("next",js s!"Review --transform {chosen.name} with start --preview and the same examples.")])
 

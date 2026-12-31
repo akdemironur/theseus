@@ -105,6 +105,12 @@ For a partition you can choose a different legal ordering. Lean verifies
 that [four cells are necessary](../tests/terminal/TransformProbe.lean) for
 the twelve boundary operations and three for the nine scalar void updates.
 
+A short example can identify the operation and still allow the original
+buffer as a result. For example, `zero-key` on `[1,3,4]` with key 2
+has no match. If `unchangedAllowed` is true, inspect `effectExample`.
+On `[1,3,2,4]` with key 2, `zero-key` must return `[1,3,0,4]`. Confirm
+the extra row against the requirement before adding it to the file.
+
 For example, both `keep-lt` and `partition-lt` return `1` on this input
 and move `0` to the front. The stable filter leaves the rest untouched,
 giving `[0,0,2,1]`. The partition has to preserve both copies of `1`.

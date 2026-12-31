@@ -156,6 +156,16 @@ cell. Both it and `contents` include the zero-based cell `index`,
 `expected` and `observed` in the prediction. Ambiguous requests
 to write a target return `ambiguous_contract` before project selection.
 
+For a chosen transform, `spec` and the static catalog include
+`effectExample`. This example uniquely selects the operation and rules
+out returning the original buffer with the specified return value. With
+at least one submitted example, `spec` and the preview or generated
+`contract` include `unchangedAllowed`. True means every submitted input
+can retain its initial contents under that contract with its stated
+return. For a partition this can hold even when the supplied example
+reordered some cells. Review the extra example independently. Theseus
+does not insert it into the specification.
+
 To narrow the interview in an existing project, use
 `theseus spec --infer-transform --function clamp_min --json`. With
 `--function`, either transform selector accepts `--compile-commands`,

@@ -61,6 +61,11 @@ def exercise(root, exe):
             if keyed:
                 assert entry["keyRole"] == spec["keyRole"], name
         if mutable:
+            effect = entry["effectExample"]
+            assert effect == spec["effectExample"] and effect["xs"] != effect["after"]
+            cases.write_text(json.dumps([effect]))
+            forced = cli("spec", "--infer-transform", "--examples", cases.name)
+            assert forced["candidates"] == [name] and forced["unchangedAllowed"] is False
             edges = entry["boundaryExamples"]
             assert edges == spec["boundaryExamples"] and 1 <= len(edges) <= 32, name
             assert len({(tuple(row["xs"]), row.get("key")) for row in edges}) == len(edges)

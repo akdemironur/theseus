@@ -47,6 +47,16 @@ On any array of zeros, ones and twos that limit makes filling the array
 and applying a floor indistinguishable. Three cells suffice for all nine
 operations and every shortest input requires key 2.
 
+Every shortest separating input also omits the key. A three-cell input
+containing 2 either lies on one side of the limit, so a clamp acts like
+a fill, or has a value on each side. In the latter case a suffix operation
+coincides with a clamp or with `zero-key`. To force an observable change
+for all nine operations as well, four cells are necessary and sufficient.
+Try `[1,3,2,4]` and key 2. The
+[diagnostic theorem](../tests/terminal/TransformWitness.lean) checks
+that every catalogued transform's `effectExample` selects it uniquely
+and excludes an unchanged buffer, even when the return value is correct.
+
 The [update theorem](../Theseus/Framework/TransformUpdate.lean) ties
 the same executable output to both parts of the claim. Cells inside the
 region follow their update rule. Cells outside retain their original

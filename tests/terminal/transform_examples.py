@@ -102,6 +102,7 @@ def exercise(root, exe):
         match = cli("spec", *infer, *examples)
         assert match["decision"] == "unique" and match["candidates"] == [name]
         assert match["arguments"] == ["--transform", name, *examples]
+        assert match["unchangedAllowed"] == (name in ("rectify", "zero-key")), name
         explicit = cli("spec", *match["arguments"])
         assert explicit["decision"] == "explicit" and explicit["name"] == name
         if name in ("clamp-min", "clamp-max"):
@@ -168,6 +169,15 @@ def exercise(root, exe):
         cli("spec", *infer, *examples, expect="invalid_input", code=1)
     for other in [infer, ["--infer-slice"], ["--transform", "reverse"], ["--contract", "count-lt"]]:
         cli("spec", *infer, *other, expect="invalid_input", code=1)
+
+    # The proposed partition did swap two cells. Both inputs were already
+    # on the correct side, so the swap is optional for this requirement.
+    save([row([0, -1, 2], [-1, 0, 2], 2)])
+    legal = cli("spec", "--transform", "partition-lt", *examples)
+    assert legal["unchangedAllowed"] is True
+    save([row([0, -1, 2], [-1, 0, 2], 2), legal["effectExample"]])
+    assert cli("spec", "--transform", "partition-lt", *examples)["unchangedAllowed"] is False
+    assert "unchangedAllowed" not in cli("spec", "--transform", "partition-lt")
 
     # An inverted suffix or a changed multiplicity can fool checks that
     # only compare the returned length or inspect the left-hand prefix.

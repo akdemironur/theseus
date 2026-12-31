@@ -67,6 +67,9 @@ presence of a scalar and `returnsBoundary`. Copy its `xs` and optional
 A void return always uses null. Include `key` for any extra scalar. Inspect
 `modifies` and the preservation condition on final values. For an
 `outside_frame` rejection, check which original cell had to be preserved.
+When `unchangedAllowed` is true, the examples allow leaving the buffer
+unchanged. Compare `effectExample` against the requirement and include it
+only if its expected result is intended.
 Pass `--infer-transform --examples FILE`
 to `spec`, then `start --preview` or `generate`. Check the argument roles,
 allocated range even at length zero, slot budget and permitted writes.

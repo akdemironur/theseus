@@ -93,6 +93,23 @@ private def proposal (tested : Nat) (w : Json) :=
 #guard (proposal 2 (lost.setObjVal! "xs" (toJson (xs.take 2)))).isNone
 #guard (scope.witness? (.keyed .partition .lt) (obj [("witness",lost)])).isNone
 
+-- A diagnostic example must both identify the transform and rule out a
+-- no-op with the same return, allowing every legal partition order.
+private def hasEffect (kind : Transform) : Bool :=
+  let s := kind.effectExample
+  (Transform.all.filter (·.accepts s)) == [kind] && !kind.unchangedAllowed [s]
+
+theorem distinguishing_outputs : Transform.all.all hasEffect = true := by
+  simp only [Transform.all, List.all_cons, List.all_nil, Bool.and_eq_true]
+  repeat' first | exact rfl | apply And.intro | decide +kernel
+  -- Reduce mergeSort on the concrete probe for the color-domain comparisons.
+  all_goals
+    simp only [hasEffect, Transform.all, Transform.effectExample, Transform.representative,
+      Transform.accepts, unchangedAllowed, List.all_cons, List.all_nil, List.filter_cons,
+      List.filter_nil, probe]
+    simp [List.mergeSort]
+    <;> decide +kernel
+
 -- The search runs each complete input exactly once, within the same
 -- signed integer and buffer bounds as a user-supplied example.
 #guard Transform.all.all fun kind =>

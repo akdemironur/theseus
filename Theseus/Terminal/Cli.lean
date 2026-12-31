@@ -599,6 +599,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     unless source.isNull do
       IO.println s!"{str source "signature"}  roles {(field source "roles").compress}  {num source "slots"} private slots"
     for row in rows r "suggestedExamples" do IO.println row.compress
+    if field r "unchangedAllowed" == toJson true then
+      IO.println "The original buffer would also satisfy every example with the stated return."
+      IO.println s!"Review a case that requires a change  {(field r "effectExample").compress}"
     for prediction in rows r "predictions" do
       let cell := if (field prediction "index").isNull then "" else
         s!" at cell {num prediction "index"}, expected {field prediction "expected"}, got {field prediction "observed"}"

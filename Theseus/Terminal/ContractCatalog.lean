@@ -25,7 +25,7 @@ private def transform (kind : Transform) : Json :=
     ("arguments",toJson ["--transform",kind.name]), ("requiresKey",toJson kind.isKeyed),
     ("interview",js "--infer-transform"), ("domain",js kind.domain),
     ("objective",js kind.description), ("suggestedExamples",toJson kind.suggestedExamples),
-    ("boundaryExamples",toJson kind.boundaryExamples)])
+    ("boundaryExamples",toJson kind.boundaryExamples), ("effectExample",kind.effectExample.json)])
 
 def catalog : Thunk Json := Thunk.mk fun _ =>
   let queries := (Query.keyedModes ++ Query.sliceModes).map query

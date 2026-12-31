@@ -223,6 +223,67 @@ theorem update_shortest_key (xs : List Int) (k : Int) (short : xs.length = 3)
   have := update_key_bounds xs k separatesAll
   omega
 
+/-- A triple containing the key either lies on one side of it or contains
+    one value on each side. In the first case a clamp fills the buffer.
+    In the second, the last cell determines which suffix update collides. -/
+private theorem update_collision (a b c : Int) (hit : (2 : Int) ∈ [a,b,c]) :
+    let xs := [a,b,c]
+    UpdateOp.zeroSuffix.output xs 2 = UpdateOp.zeroKey.output xs 2 ∨
+    UpdateOp.indexSuffix.output xs 2 = UpdateOp.clampMin.output xs 2 ∨
+    UpdateOp.indexSuffix.output xs 2 = UpdateOp.clampMax.output xs 2 ∨
+    UpdateOp.fill.output xs 2 = UpdateOp.clampMin.output xs 2 ∨
+    UpdateOp.fill.output xs 2 = UpdateOp.clampMax.output xs 2 := by
+  let floor := fun x : Int => if x < 2 then 2 else x
+  let cap := fun x : Int => if 2 < x then 2 else x
+  let zero := fun x : Int => if x = 2 then 0 else x
+  change [a,b,0] = [zero a, zero b, zero c] ∨
+    [a,b,2] = [floor a, floor b, floor c] ∨
+    [a,b,2] = [cap a, cap b, cap c] ∨
+    [2,2,2] = [floor a, floor b, floor c] ∨
+    [2,2,2] = [cap a, cap b, cap c]
+  simp at hit
+  simp [floor, cap, zero]
+  grind
+
+theorem update_shortest_omits_key (xs : List Int) (k : Int) (short : xs.length = 3)
+    (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) :
+    k ∉ xs := by
+  have key := update_shortest_key xs k short separatesAll
+  subst k
+  have distinct := (separates_updates xs 2).mp separatesAll
+  intro hit
+  match xs with
+  | [a,b,c] =>
+    rcases update_collision a b c hit with eq | eq | eq | eq | eq <;>
+      simp [updateOutputs, eq] at distinct
+  | [] | [_] | [_,_] | _::_::_::_::_ => simp at short
+
+/-- A fourth cell distinguishes all nine updates from one another and
+    from returning the input unchanged. -/
+theorem update_effect_disjoint :
+    let xs := updateEffectProbe
+    xs.length = 4 ∧
+    (∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write updateKey⟩)).count true ≤ 1) ∧
+    (Transform.all.map (·.accepts ⟨xs, xs, .write updateKey⟩)).count true = 0 :=
+  ⟨by decide, (separates_updates _ _).mpr (by decide), by decide⟩
+
+/-- Even requiring just zero-key to change the input forces a fourth cell. -/
+theorem update_effect_minimal (xs : List Int) (k : Int)
+    (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1)
+    (changed : UpdateOp.zeroKey.output xs k ≠ xs) : 4 ≤ xs.length := by
+  have lower := update_minimal xs k separatesAll
+  apply Nat.le_of_not_gt
+  intro short
+  have absent := update_shortest_omits_key xs k (by omega) separatesAll
+  apply changed
+  apply cell_ext (UpdateOp.output_length _ _ _)
+  intro j hj
+  rw [UpdateOp.output_length] at hj
+  rw [UpdateOp.output, cell, List.getElem?_map, List.getElem?_range hj]
+  change (if cell xs j = k then 0 else cell xs j) = cell xs j
+  have ne : cell xs j ≠ k := fun h => absent (h ▸ cell_mem hj)
+  simp [ne]
+
 /-- Every selector accepts a concrete response to its signature's probe. -/
 theorem all_have_answers :
     let void := fun ys => (⟨probe, ys, .plain⟩ : Transform.Sample)
