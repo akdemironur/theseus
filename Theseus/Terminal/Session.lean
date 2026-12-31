@@ -123,10 +123,10 @@ private def argument (s : String) : Bool :=
 
 private def tactic (text : String) : IO String := do
   if ["assumption","omega","rfl","decide","constructor","simp","contradiction","skip",
-      "cpp_scalar_body","cpp_scalar_run","cpp_scalar_step","cpp_vc_run","cpp_vc_auto",
-      "cpp_vc_step","cpp_vc_store","cpp_scope_cleanup","cpp_scope_step"].contains text then return text
+      "cpp_scalar_body","cpp_scalar_run","cpp_scalar_step","direct_command","direct_sweep",
+      "cpp_range_step","mut_unpack","mut_pointwise"].contains text then return text
   let cmd :: args := text.splitOn " " | reject "unsupported" "Missing tactic"
-  unless ["exact","apply","intro","unfold","cpp_scalar_enter","cpp_range_enter","cpp_vc_next"].contains cmd &&
+  unless ["exact","apply","intro","unfold","cpp_scalar_enter","cpp_range_enter"].contains cmd &&
       !args.isEmpty && args.length ≤ 12 && args.all argument do
     reject "unsupported" "Use one supported step or edit Proof.lean directly. See Terminal.md."
   return text
@@ -308,7 +308,7 @@ private def briefGoal (g : Json) : Json :=
     "bindings" (toJson ((rows g "locals").map (field · "name")))
 
 private def concise (r : Json) : Json := Id.run do
-  let mut out := without r ["entry","proposals","obligations","attempts","unchanged","profile","audit"]
+  let mut out := without r ["entry","proposals","attempts","unchanged","profile","audit"]
   for key in ["goals","contexts"] do
     unless (field r key).isNull || str r "status" == "compared" do
       out := out.setObjVal! key (toJson ((rows r key).map briefGoal))

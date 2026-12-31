@@ -29,7 +29,7 @@ def cli(app, expected, *args):
     return observe(app, args, p.stdout, expected)
 
 
-def project(name, signature, fixture):
+def project(name, signature):
     app = root/name
     app.mkdir()
     for f in ('CMakeLists.txt',name+'.cpp'):
@@ -42,7 +42,7 @@ def project(name, signature, fixture):
     cli(app,'generated','generate')
     target = app/'verification'/name
     for f in ('Spec.lean','Proof.lean'):
-        shutil.copy(fixtures/name/fixture/f, target)
+        shutil.copy(fixtures.parent/'pilots/lower_bound'/f, target)
     cli(app,'locked','lock')
     return app, target/'Proof.lean'
 
@@ -64,9 +64,14 @@ def session(app):
 
 
 def search():
-    app, proof = project('search','lower_bound(int const*, int, int)','manual')
-    start = proof.read_text()
-    proof.write_text(start.split('theorem result : Claim program')[0] + """
+    app, proof = project('search','lower_bound(int const*, int, int)')
+    clean = proof.read_text()
+    start = clean.replace('import Spec', 'import Spec\nimport Theseus.Framework.Inspect')
+    start = start.replace('    have pos := partition','    cpp_inspect -- @7 before\n    have pos := partition')
+    for branch, line in [('positive', 8), ('negative', 10)]:
+        label = f'    case {branch} =>'
+        start = start.replace(label, f'{label}\n      cpp_inspect -- @{line} before')
+    proof.write_text(clean.replace('import Spec','import Spec\nimport Theseus.Framework.Inspect').split('theorem result : Claim program')[0] + """
 @[theseus_law] theorem known (h : Claim program ∧ True) : Claim program := h.1
 @[theseus_law] theorem irrelevant : True := trivial
 
@@ -84,6 +89,9 @@ end App
         branch = send('try','open',tactic='apply App.known')
         split = send('step','open',tactic='constructor',**{'from':branch['fork']})
         required, other = split['goals']
+        compact = send('state','open',compact=True,**{'from':split['fork']})
+        assert [x['id'] for x in compact['goals']] == [required['id'],other['id']]
+        assert compact['goals'][0]['siblings'] == [other['id']]
         assert required['siblings'] == [other['id']]
         result = send('try','open',tactic='exact True.intro',goal=other['id'],**{'from':split['fork']})
         assert [x['target'] for x in result['goals']] == ['Claim program']
@@ -110,13 +118,13 @@ end App
         assert any(x['name']==good['reference'] for x in observed['goals'][0]['locals'])
         send('ask','unknown',goal=read['id'],question='c.xs[m] < key')
         for g, status in [(yes,'proved'),(no,'refuted')]:
-            answer = send('ask',status,goal=g['id'],question='m < answer key c.xs')
+            answer = send('ask',status,goal=g['id'],question='m < objective c.xs key')
             assert answer['scope']['id'] == g['id']
         assert send('state','checked') == state and proof.read_text() == start
         send('abandon','abandoned',**{'from':good['fork']})
         send('state','stale',**{'from':good['fork']})
         proof.write_text(start.replace('cpp_scalar_body','invalid'))
-        proof.write_text(start.replace('    cpp_scalar_run\n\nend App','    (cpp_scalar_run)\n\nend App'))
+        proof.write_text(start.replace('    cpp_scalar_run\n\ntheorem ready','    (cpp_scalar_run)\n\ntheorem ready'))
         latest = send('state','checked')
         assert latest['snapshot'] != state['snapshot']
         assert 'cpp_scalar_run' in send('diff','compared')['diff']
@@ -131,36 +139,9 @@ end App
         src.write_text(original)
         cli(app,'generated','generate','--apply')
         send('reload','checked')
-    proof.write_text(start)
+    proof.write_text(clean)
     cli(app,'verified','replay')
 
 
-def restock():
-    app, proof = project('restock','restock(int*, int)','')
-    full = proof.read_text()
-    state = cli(app,'checked','goals')
-    a, b, c = state['goals']
-    assert a['siblings']==[b['id']] and b['siblings']==[a['id']]
-    assert a['first']=='restock.cpp:4:5' and c['point']['position']=='after'
-    assert '.set' in c['target']
-    weak = full.replace('valid k := k ≤ xs.length','valid k := k ≤ 2147483647')
-    weak = weak.replace('· simp [pending, contents]','· simp [pending, contents] <;> omega')
-    weak = weak.split('    cpp_vc_next')[0].replace('rw [size]; omega','rw [size]; simp')
-    proof.write_text(weak+'    cpp_inspect -- @4 before\n\nend App\n')
-    with session(app) as send:
-        weak = send('state','open')
-        target = next(g for g in weak['goals'] if g['target']=='k < xs.length')
-        assert target['siblings']
-        result = send('try','failed_attempt',goal=target['id'],tactic='omega')
-        assert {'schema':weak['schema'], **result['unchanged']} == weak
-        suggestions = send('suggest','suggestions',goal=target['id'])
-        assert not any(x['accepted'] for x in suggestions['alternatives'])
-        proof.write_text(full)
-        send('state','checked')
-        send('diff','compared')
-    cli(app,'verified','verify')
-
-
 if __name__ == '__main__':
-    for name in sys.argv[2:] or ['search','restock']:
-        {'search':search,'restock':restock}[name]()
+    search()

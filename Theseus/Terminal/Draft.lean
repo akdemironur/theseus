@@ -1,75 +1,67 @@
 import Theseus.Terminal.Core
 
 namespace Theseus.Terminal
-open Lean System
+open Lean
+
+structure Template where
+  spec : String
+  proof : String
+  report : Json
+  review : List String
 
 def draftMarker := "THESEUS_DRAFT"
 
-private def readModel := "def selected := cpp_select% (definition program symbol)
-def layout : Buffer.Scalar.Layout Int := Buffer.Scalar.layoutOf selected fun a n k =>
-  [.ptr a, .int n, .int k]
-def allowed (xs : List Int) (_ : Int) := xs.length ≤ 2147483647
-def objective (_ : List Int) (_ : Int) : Nat := 0
+-- Deliberately impossible. A new declaration has no default behavior.
+def draft : Template := {
+  spec := "import Imported\nimport Theseus.Behavior
 
+namespace App
+open Theseus
+
+-- THESEUS_DRAFT
+-- Define the allowed inputs and show that each admits a call.
+-- State the return, permitted writes, preserved cells and lifetime events.
+-- Require Behavior.MustReach for the selected symbol at every permitted order.
+def Claim (p : Program) : Prop :=
+  p.funcs.any (·.name == symbol) = true ∧ False
+
+end App
 "
-
-private def stub := "import Spec
+  proof := "import Spec\nimport Theseus.Framework.Inspect
 
 namespace App
 theorem result : Claim program := by
-  unfold Claim
   cpp_inspect
 
 end App
 "
+  report := .null
+  review := ["Replace the placeholder in Spec.lean and remove THESEUS_DRAFT before locking."]
+}
 
-private def scalarStub := "import Spec
+/-- These two starting points keep the original statement bytes. The
+    proof scripts still have to match the concrete translated body. -/
+private def searchProof :=
+  -- Share the loop proof. The archived contract has a different frame packaging.
+  ((include_str "../../examples/pilots/lower_bound/Proof.lean").splitOn "theorem ready ").headD ""
 
-namespace App
-open Theseus Framework Framework.Buffer.Scalar Logic
-
-abbrev spec := Claim program
-cpp_readonly_plan selected
-
-theorem result : Claim program := by
-  unfold Claim
-  cpp_inspect
-
-end App
-"
-
-def draft (d : Json) : String × String × List String := Id.run do
-  let args := (rows d "parameters").toList.map fun p => (str p "type").replace " " ""
-  let result := str d "result"
-  let slots := args.length + ((rows d "occurrences").filter (str · "kind" == "VarDecl")).size
-  let mut imports := "import Imported\nimport Theseus.Framework.Inspect\n"
-  let mut setup := ""
-  let mut choices := ["Choose the domain, result, cost, exits and frame. Replace placeholders before locking."]
-  let mut claim := "p.funcs.any (·.name == symbol) = true ∧ False"
-  let mut proof := stub
-  let ordinary := (field d "receiver").isNull
-  if ordinary && args == ["int"] && ["int","bool"].contains result then
-    imports := imports ++ "import Theseus.Framework.UnaryCall\n"
-    let val := if result == "bool" then "boolean false" else ".num 0"
-    claim := s!"Unary.Contract p symbol (fun _ => True) (fun _ => {val}) 1"
-    choices := choices ++ ["Signed input, normal return, preserve prior blocks, one retired slot."]
-  else if ordinary && args == ["constint*","int","int"] && result == "int" then
-    imports := imports ++ "import Theseus.Framework.ScalarInfer\n"
-    setup := readModel
-    claim := s!"Buffer.Scalar.Contract p symbol layout allowed (fun _ => {slots}) (fun xs k => objective xs k)"
-    proof := scalarStub
-    choices := choices ++ ["Confirm length vs key order or swap the bindings. Borrow the live input slice.",
-      "Every original block is unchanged. Confirm the private slot count."]
-  else if ordinary && args == ["int*","int"] && result == "void" then
-    imports := imports ++ "import Theseus.Framework.VCMode\n"
-    claim := s!"Buffer.Contract p symbol (fun xs => xs.length ≤ 2147483647) (fun _ => {slots}) (fun xs => xs)"
-    choices := choices ++ ["Confirm that the second argument is the length. Own and return the same slice.",
-      "Replace the identity update and check the permitted writes and slot count."]
-  else
-    choices := choices ++ ["No default effect for this signature. Replace False with a semantic claim."]
-  let spec := imports ++ "\nopen Theseus Theseus.Framework\nnamespace App\n\n-- " ++ draftMarker ++
-    "\n-- " ++ String.intercalate "\n-- " choices ++ "\n" ++ setup ++
-    "def Claim (p : Program) : Prop :=\n  " ++ claim ++ "\n\nend App\n"
-  return (spec,proof,choices)
+def prepare (decl : Json) (contract : Option String) : IO Template := do
+  let some name := contract | return draft
+  let (header, proof, slots) ← match name with
+    | "lower-bound" => pure (include_str "Search/LowerBound.lean.in",
+        searchProof, 6)
+    | "count-equal" => pure (include_str "Search/CountEqual.lean.in",
+        include_str "Search/CountEqualProof.lean.in", 5)
+    | _ => reject "invalid_input" "Choose --contract lower-bound or count-equal, or omit it to write a spec."
+  let types := (rows decl "parameters").toList.map fun p => str p "type"
+  let locals := (rows decl "occurrences").filter (str · "kind" == "VarDecl")
+  unless (field decl "receiver").isNull && str decl "result" == "int" &&
+      types == ["const int *", "int", "int"] && 3 + locals.size == slots do
+    reject "unsupported" s!"{name} expects int(const int*, int, int) with {slots} private slots."
+  let report := obj [("name", js name), ("roles", toJson ["data","length","key"]),
+    ("parameters", field decl "parameters"), ("slots", toJson slots)]
+  return ⟨header ++ include_str "Search/Claim.lean.in", proof ++ include_str "Search/Result.lean.in",
+    report, [s!"Review {name} with arguments (data, length, key) and {slots} private slots.",
+      "Read Spec.lean and check the proof against this body."]⟩
 
 end Theseus.Terminal

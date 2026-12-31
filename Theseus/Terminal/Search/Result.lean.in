@@ -1,0 +1,39 @@
+theorem ready (xs : List Int) (key : Int) :
+    callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]
+      (arguments Witness.base xs key).reverse [] :=
+  ⟨rfl, by change 1 < 2; decide, Witness.live xs,
+    by change 2 + privateSlots ≤ 2^31; decide, rfl⟩
+
+theorem result : Claim program := by
+  refine ⟨⟨_, _, nonempty⟩, fun xs key _ => ⟨_, _, _, ready xs key⟩, ?_⟩
+  intro m a xs key i k vs order stack valid premises
+  obtain ⟨runtime, within, live, room, gathered⟩ := premises
+  let view : View := ⟨m, a, xs, runtime, within, by
+    intro j x h
+    obtain ⟨b, nz, present, bound, ty, phase, stored, scalar⟩ := live j x h
+    exact ⟨b, b.generation,
+      ⟨nz, present, bound, ty, rfl, phase, stored, trivial, runtime⟩, scalar⟩⟩
+  obtain ⟨fits, out, frame, run⟩ := correct view key valid room i k vs order stack gathered
+  exact ⟨fits.1, fits.2, out,
+    ⟨frame.visible.scopes, frame.size, frame.same, frame.visible.retired⟩, run.sound⟩
+
+-- Realize every premise of result on a particular caller and argument order.
+def ReturnsOn (xs : List Int) (key : Int) (n : Nat) : Prop :=
+  ∃ out : Memory, preservesCaller (Witness.caller xs) out ∧
+    Behavior.MustReach program
+      (.live [.invoke ⟨.int, .prvalue, "query"⟩ symbol [0, 1, 2]]
+        (arguments Witness.base xs key).reverse (Witness.caller xs))
+      (.live [] [.num n] out) (fun x y => RollbackTrace.observe x y = [])
+
+theorem Audit.allCalls (xs : List Int) (key : Int) (valid : allowed xs key) :
+    ReturnsOn xs key (objective xs key) := by
+  exact (result.2.2 (Witness.caller xs) Witness.base xs key ⟨.int, .prvalue, "query"⟩
+    [] [] [0, 1, 2] (arguments Witness.base xs key).reverse valid (ready xs key)).2.2
+
+theorem Audit.empty : ReturnsOn [] 0 0 :=
+  Audit.allCalls [] 0 (by unfold allowed; decide)
+
+theorem Audit.duplicates : ReturnsOn [2, 2] 2 (objective [2, 2] 2) :=
+  Audit.allCalls [2, 2] 2 (by unfold allowed; decide)
+
+end App

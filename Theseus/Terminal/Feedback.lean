@@ -174,7 +174,7 @@ def suggest (g : Json) (proposals : Array Json := #[]) : Json := Id.run do
   if ty.contains "Contract" then
     rules := (if (str g "expanded").contains "Scalar.Contract" then ["cpp_scalar_enter selected"]
       else ["cpp_range_enter selected"]) ++ rules
-  if ty.contains "Runs" || ty.contains "Expression" then rules := ["cpp_vc_step","cpp_vc_auto"] ++ rules
+  if ty.contains "Direct.Runs" then rules := ["direct_command","direct_sweep"] ++ rules
   let mut notes := #[]
   if inductionGoal then
     rules := ["constructor"]
@@ -189,18 +189,16 @@ def suggest (g : Json) (proposals : Array Json := #[]) : Json := Id.run do
         notes := notes.push s!"Use simp only [{str law "name"}] to expose the learned predicate."
   if ty.contains "length" && ty.contains "<" then
     notes := notes.push "Consider bounding the index by the original length. Check entry and preservation."
-  let index := if inductionGoal then
-      [("Theseus.Interface.Induction","examples/terminal/search/discovery/Proof.lean")]
-    else if ty.contains "Runs" || ty.contains "VC." || ty.contains "contents" then
-      [("Theseus.Framework.VCMode","examples/terminal/restock/Proof.lean")]
+  let index := if ty.contains "Runs" || ty.contains "contents" then
+      [("Theseus.Framework.DirectCall","examples/pilots/overlap/Proof.lean")]
     else if ty.contains "Run " || ty.contains "answer" || ty.contains "Claim" then
-      [("Theseus.Framework.ScalarCall","examples/terminal/search/manual/Proof.lean")]
+      [("Theseus.Framework.ScalarCall","examples/pilots/lower_bound/Proof.lean")]
     else [("Theseus.Framework.Inspect","docs/TerminalProof.md")]
   return status "suggestions" [("goal",g),("untried",toJson rules),("candidates",toJson notes),
     ("rewrites",toJson rewrites),
     ("typeMatches",field g "matches"),
     ("examples",toJson (index.map fun (name,path) => obj [("module",js name),("path",js path)])),
-    ("imports",toJson ["Theseus.Framework.Inspect","Theseus.Framework.ScalarCall","Theseus.Framework.VCMode"]),
+    ("imports",toJson ["Theseus.Framework.Inspect","Theseus.Framework.ScalarCall","Theseus.Framework.DirectCall"]),
     ("guide",js "docs/Terminal.md"),("evidence",js "Candidate only. Try it in this context to expose premises.")]
 
 end Theseus.Terminal

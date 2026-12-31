@@ -53,7 +53,7 @@ theorem half {lo hi : Nat} (ordered : lo ≤ hi) (fits : hi ≤ 2147483647) :
 set_option maxRecDepth 8192
 set_option maxHeartbeats 4000000
 
-theorem search : Contract program symbol layout allowed (fun _ => 6)
+theorem correct : Contract program symbol layout allowed (fun _ => 6)
     (fun xs key => objective xs key) := by
   cpp_scalar_enter selected
   intro c key valid room
@@ -98,7 +98,7 @@ theorem result : Claim program := by
     obtain ⟨b, nz, present, bound, ty, phase, stored, scalar⟩ := live j x h
     exact ⟨b, b.generation,
       ⟨nz, present, bound, ty, rfl, phase, stored, trivial, runtime⟩, scalar⟩⟩
-  obtain ⟨fits, out, frame, run⟩ := search view key valid room i k vs order stack gathered
+  obtain ⟨fits, out, frame, run⟩ := correct view key valid room i k vs order stack gathered
   exact ⟨fits.1, fits.2, out,
     ⟨rfl, frame.visible.scopes, fun j h => (frame.same j h).symm⟩,
     ⟨frame.size, frame.visible.retired⟩, run.sound⟩

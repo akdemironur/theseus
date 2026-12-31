@@ -1,4 +1,4 @@
-"""Verify a locked mutable contract through CTest using the installed SDK."""
+"""Verify a semantic search contract through CTest using the installed SDK."""
 import json
 import os
 from pathlib import Path
@@ -11,8 +11,8 @@ import tempfile
 def exercise(root, sdk):
     checks = root / "ci checks"
     checks.mkdir(parents=True)
-    fixture = sdk / "examples/terminal/transform"
-    for name in ["CMakeLists.txt", "transform.cpp"]:
+    fixture = sdk / "examples/terminal/search"
+    for name in ["CMakeLists.txt", "search.cpp"]:
         shutil.copyfile(fixture / name, root / name)
     with (root / "CMakeLists.txt").open("a") as cmake:
         cmake.write("""
@@ -23,9 +23,9 @@ add_subdirectory("ci checks")
     (checks / "CMakeLists.txt").write_text("""
 if(DEFINED REVIEWED_LOCK)
   if(DEFINED CHECK_ROOT)
-    theseus_verify_target(spin LOCK "${REVIEWED_LOCK}" WORKING_DIRECTORY "${CHECK_ROOT}" ${EXTRA})
+    theseus_verify_target(search LOCK "${REVIEWED_LOCK}" WORKING_DIRECTORY "${CHECK_ROOT}" ${EXTRA})
   else()
-    theseus_verify_target(spin LOCK "${REVIEWED_LOCK}" ${EXTRA})
+    theseus_verify_target(search LOCK "${REVIEWED_LOCK}" ${EXTRA})
   endif()
 endif()
 """)
@@ -40,11 +40,11 @@ endif()
     configure = ["cmake", "-S", ".", "-B", "build", "-G", "Ninja",
                  f"-DCMAKE_CXX_COMPILER={compiler}", f"-DCMAKE_PREFIX_PATH={sdk}"]
     run(*configure)
-    run(exe, "start", "--target", "spin", "--function", "rotate_left", "--transform", "rotate-left")
-    lock = json.loads(run(exe, "lock", "--target", "spin", "--json"))
-    assert lock["boundary"]["profile"] == "library"
+    run(exe, "start", "--target", "search", "--function", "lower_bound", "--contract", "lower-bound")
+    lock = json.loads(run(exe, "lock", "--target", "search", "--json"))
+    assert lock["boundary"]["profile"] == "semantic"
     digest = lock["lock"]
-    source = root / "transform.cpp"
+    source = root / "search.cpp"
     original = source.read_text()
 
     def snapshot():
@@ -57,25 +57,25 @@ endif()
 
     def registration(directory, expected):
         test, = json.loads(run(*ctest, "--show-only=json-v1"))["tests"]
-        assert test["name"] == "theseus.spin"
-        assert test["command"] == [str(exe), "verify", "--target", "spin", "--expect-lock", expected], test
+        assert test["name"] == "theseus.search"
+        assert test["command"] == [str(exe), "trust", "--target", "search", "--expect-lock", expected], test
         props = {p["name"]: p["value"] for p in test["properties"]}
         assert props["WORKING_DIRECTORY"] == str(directory), props
 
     def check(text, status):
         report = run(*ctest, "-V", fails=status != "verified")
-        assert "theseus.spin" in report and status in report, report[-3000:]
+        assert "theseus.search" in report and status in report, report[-3000:]
         if status == "verified":
-            assert "Contract library" in report and digest in report
+            assert "Contract semantic" in report and digest in report
         assert source.read_text() == text and snapshot() == before
-        print("theseus.spin", status, flush=True)
+        print("theseus.search", status, flush=True)
 
     # The default is the project root even when registration is in a subdirectory.
     reviewed = [*configure, f"-DREVIEWED_LOCK={digest}"]
     run(*reviewed)
     registration(root, digest)
     check(original, "verified")
-    edited = original.replace("line[dst] = first;", "line[dst] = 0;")
+    edited = original.replace("data[mid] < key", "data[mid] <= key")
     assert edited != original
     source.write_text(edited)
     check(edited, "stale")
@@ -98,4 +98,4 @@ endif()
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        exercise(Path(directory).resolve() / "rotation project", Path(sys.argv[1]).resolve(strict=True))
+        exercise(Path(directory).resolve() / "search project", Path(sys.argv[1]).resolve(strict=True))

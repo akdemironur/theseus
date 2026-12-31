@@ -1,0 +1,33 @@
+def arguments (a : Addr) (xs : List Int) (key : Int) : Stack := [.ptr a, .num xs.length, .num key]
+
+-- An empty slice needs no live cells and may start at null.
+def liveInput (m : Memory) (a : Addr) (xs : List Int) : Prop :=
+  ∀ (j : Nat) (x : Int), xs[j]? = some x →
+    ∃ b : Block, a.block ≠ 0 ∧ m.blocks[a.block]? = some (some b) ∧
+      a.index + j < b.size ∧ b.ty = some .int ∧
+      Memory.cellPhase b (a.index + j) = .live ∧
+      b.cells.getD (a.index + j) b.fill = .num x ∧ b.elements = none
+
+def preservesCaller (m out : Memory) : Prop :=
+  out.scopes = m.scopes ∧ out.blocks.size = m.blocks.size + privateSlots ∧
+  (∀ j, j < m.blocks.size → m.blocks[j]? = out.blocks[j]?) ∧
+  (∀ j, m.blocks.size ≤ j → j < out.blocks.size → out.blocks[j]? = some none)
+
+def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
+    (order : List Nat) (stack vs : Stack) : Prop :=
+  m.constantFloor = none ∧ a.block < m.blocks.size ∧ liveInput m a xs ∧
+  m.blocks.size + privateSlots ≤ 2^31 ∧ gather order stack = (arguments a xs key, vs)
+
+def Claim (p : Program) : Prop :=
+  (∃ xs key, allowed xs key) ∧
+  (∀ xs key, allowed xs key → ∃ m a stack, callReady m a xs key [0, 1, 2] stack []) ∧
+  ∀ (m : Memory) (a : Addr) (xs : List Int) (key : Int)
+      (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
+      allowed xs key → callReady m a xs key order stack vs →
+      let answer : Int := objective xs key
+      (-2147483648 : Int) ≤ answer ∧ answer ≤ 2147483647 ∧
+      ∃ out : Memory, preservesCaller m out ∧
+        Behavior.MustReach p (.live (.invoke i symbol order :: k) stack m)
+          (.live k (.num answer :: vs) out) (fun x y => RollbackTrace.observe x y = [])
+
+end App
