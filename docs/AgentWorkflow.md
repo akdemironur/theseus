@@ -62,6 +62,11 @@ then changes equality to inequality. The failed example shrinks to
 `[-7]`, key −7, expected 1 and observed 0. Both outcomes require independent
 replay against the receiving project's translation.
 
+For CMake, register [a portable CTest check](QueryContracts.md#use-a-portable-requirement-on-a-new-build).
+The [two-project fixture](../tests/terminal/ctest_query.py) exports the
+package from one CMake build, moves it out of reach and checks a renamed
+function in a fresh build. The receiving project needs no local target.
+
 ## Import a Mapnik specialization
 
 The [Mapnik Source Over method](https://github.com/mapnik/mapnik/blob/83956155128ab61b7292eedd0a623e21dd6d5b2f/deps/agg/include/agg_pixfmt_rgba.h#L842-L858)

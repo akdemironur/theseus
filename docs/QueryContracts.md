@@ -449,7 +449,45 @@ the proposal. Treat this feedback as editing guidance only.
 
 ## Run from CTest
 
-The installed SDK includes a CMake package. Start with the reviewed
+The installed SDK provides two CMake functions. Both register tests
+with the label `theseus`. Only a verified theorem passes.
+
+### Use a portable requirement on a new build
+
+For a fresh CI checkout, [pack the reviewed requirement](#reuse-a-reviewed-query-in-another-project)
+once. Place `counts.query.json` under `contracts/` in the receiving
+project. Supply the separately approved digest to the CI job. Add the
+following to the receiving project's top-level `CMakeLists.txt`.
+
+```cmake
+enable_testing()
+find_package(Theseus CONFIG REQUIRED)
+theseus_check_query(counts
+  FUNCTION "hits(const int *, int, int)"
+  QUERY "contracts/counts.query.json"
+  LOCK "${REVIEWED_LOCK}"
+  TU "search.cpp"
+  COMPILE_COMMANDS "${CMAKE_BINARY_DIR}/compile_commands.json")
+```
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_PREFIX_PATH="$SDK" \
+  -DREVIEWED_LOCK="$DIGEST"
+ctest --test-dir build -R '^theseus[.]counts$' --no-tests=error --output-on-failure
+```
+
+Here `counts` only names the CTest test. `FUNCTION` selects the local
+declaration. `TU`, `COMPILE_COMMANDS` and the zero-based `ENTRY` are
+optional when the compilation database selection is unambiguous.
+`WORKING_DIRECTORY` defaults to `PROJECT_SOURCE_DIR`. The helper
+resolves relative paths to the package, translation unit and database
+from that directory. See the [check-query rules](#check-a-fresh-checkout-without-registering-a-target)
+for the scope of the resulting theorem and how to save a bundle.
+
+### Enforce a registered target's build settings
+
+Start with the reviewed
 `bounds` target above. In the application's top-level `CMakeLists.txt`,
 register the check next to the existing tests.
 
