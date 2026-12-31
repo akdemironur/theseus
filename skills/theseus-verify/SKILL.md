@@ -103,7 +103,24 @@ directory for each saved result. The package contains paths and build data.
 
 ## Integrate with CTest
 
-For a portable query, set `CMAKE_PREFIX_PATH` to the SDK and supply
+To keep the source tree untouched, use a separate build and the SDK
+include. For a top-level `project(Metrics)` with no existing include hook,
+keep the application's flags and configure with
+
+```sh
+cmake -S . -B ../contract-build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 \
+  -DCMAKE_PROJECT_Metrics_INCLUDE="$SDK/lib/cmake/Theseus/TheseusTests.cmake" \
+  -DTHESEUS_QUERY="$QUERY" -DTHESEUS_LOCK="$DIGEST" -DTHESEUS_TU=query.cpp \
+  '-DTHESEUS_FUNCTIONS=hits(const int *, int, int)'
+ctest --test-dir ../contract-build -L '^theseus$' --no-tests=error --output-on-failure
+```
+
+Use CTest 3.20 or newer for `--test-dir`. Supply the actual project name,
+installed SDK prefix and packed query.
+Separate multiple signatures with semicolons inside one quoted argument.
+Check the test list with `ctest --test-dir ../contract-build -N -V`.
+
+For explicit registration, set `CMAKE_PREFIX_PATH` to the SDK and supply
 `REVIEWED_LOCK` separately when configuring the build. In the project's
 CTest setup, register the exact selected definition.
 
@@ -115,10 +132,6 @@ theseus_check_query(hits FUNCTION "hits(const int *, int, int)"
   COMPILE_COMMANDS "${CMAKE_BINARY_DIR}/compile_commands.json")
 ```
 
-To preserve a project's CMake files, place that snippet in an external
-file. For a top-level `project(Metrics)`, pass
-`-DCMAKE_PROJECT_Metrics_INCLUDE=/absolute/path/TheseusTests.cmake`
-when configuring a separate build. Preserve any existing include hooks.
 For an existing registered target, use `theseus_check_change(hits LOCK
 "${REVIEWED_LOCK}")` instead. Run `ctest --test-dir build -L '^theseus$'
 --no-tests=error --output-on-failure`. Only a positive proof passes.

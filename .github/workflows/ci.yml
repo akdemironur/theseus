@@ -68,6 +68,7 @@ jobs:
           lake env lean -DwarningAsError=true tests/terminal/ArchivedWitness.lean
           python3 -B "$RUNNER_TEMP/sdk/examples/terminal/readings/demo.py" "$RUNNER_TEMP/first proof"
           python3 -B tests/terminal/replay_query.py "$RUNNER_TEMP/sdk/bin/theseus" "$RUNNER_TEMP/first proof"
+          python3 -B tests/terminal/ctest_include.py "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/first proof"
 
       - name: Check project configuration changes and replay
         run: |

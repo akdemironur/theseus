@@ -166,7 +166,7 @@ private def sdkFiles : List String :=
   let proof := ["Proof.lean", "Spec.lean"]
   ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/Trust.lean",
     "skills/theseus-verify/SKILL.md", "skills/theseus-verify/agents/openai.yaml",
-    "lib/cmake/Theseus/TheseusConfig.cmake",
+    "lib/cmake/Theseus/TheseusConfig.cmake", "lib/cmake/Theseus/TheseusTests.cmake",
     "examples/interface/decoder.cpp", "tests/repairability/bound.py",
     "tests/repairability/memory/buffers.cpp"] ++
   (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map

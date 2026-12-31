@@ -634,8 +634,49 @@ positive script. A file change detected during the run prevents export.
 
 ## Run from CTest
 
-The installed SDK provides two CMake functions. Both register tests
-with the label `theseus`. Only a verified theorem passes.
+These examples use [CTest 3.20 or newer](https://cmake.org/cmake/help/v3.20/manual/ctest.1.html)
+for `--test-dir`. The installed SDK provides two CMake functions and an optional project
+include. All register tests with the label `theseus`. Only a verified
+theorem passes.
+
+### Add tests without editing CMakeLists.txt
+
+Use the [SDK include](../lib/cmake/Theseus/TheseusTests.cmake) for
+one packed query and one or more selected definitions in the same
+translation unit. Configure a separate build with the application's
+usual flags. Set `SDK` to the installed prefix, `QUERY` to the full
+package path and `DIGEST` to the independently approved query digest.
+For the [demo](#try-a-proof-and-a-counterexample-in-one-run), run from
+`my-first-proof/application` with `QUERY` pointing to the file one
+directory above it.
+
+```sh
+cmake -S . -B ../contract-build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 \
+  -DCMAKE_PROJECT_Readings_INCLUDE="$SDK/lib/cmake/Theseus/TheseusTests.cmake" \
+  -DTHESEUS_QUERY="$QUERY" -DTHESEUS_LOCK="$DIGEST" -DTHESEUS_TU=readings.cpp \
+  '-DTHESEUS_FUNCTIONS=inclusive(const int *, int, int);strict(const int *, int, int)'
+ctest --test-dir ../contract-build -L '^theseus$' --no-tests=error --output-on-failure
+```
+
+The demo deliberately fails the second test. Inspect the witness at
+zero. Run `ctest --test-dir ../contract-build -N -V` to inspect the
+selected commands. To check a single function, supply just its signature.
+Use `match-query` first when unsure of a spelling. The test names include
+the one-based selection position so overloads have distinct names.
+
+Replace `Readings` with the exact top-level name from `project(...)`.
+[CMake's project include](https://cmake.org/cmake/help/latest/variable/CMAKE_PROJECT_PROJECT-NAME_INCLUDE.html)
+runs for that name. A typo can skip the include, so keep `--no-tests=error`
+and verify the expected test names. Preserve existing include hooks.
+If the project already relies on one, the explicit registration below
+may be more appropriate.
+
+The include enables testing and compilation database export. Use Ninja
+or a Makefiles generator and build any generated inputs first. Paths are
+relative to the top-level source directory unless absolute. Omit
+`THESEUS_TU` for an unambiguous build. Set `THESEUS_ENTRY` to a zero-based
+compilation database index if needed. These checks leave the query and
+application files alone. CMake stores the options in the build cache.
 
 ### Use a portable requirement on a new build
 
