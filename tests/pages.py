@@ -15,8 +15,6 @@ ARCHIVE = "fe4cee39cd5c8c4568048d37e15b8c733781ac5e"
 ARTICLES = ["alpha", "order", "parentheses"]
 DOWNLOADS = ["parentheses/proofs.zip", "parentheses/orbit.gif"]
 FILES = {"index.html", "style.css", "article.css", "catalog/index.html", *DOWNLOADS}
-if (ROOT / "site/app.js").is_file():
-    FILES.add("app.js")
 for article in ARTICLES:
     FILES.update([f"{article}/index.html", f"{article}/{article}.css", f"{article}/{article}.js"])
 
