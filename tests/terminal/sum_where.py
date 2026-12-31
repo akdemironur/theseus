@@ -18,6 +18,15 @@ SOURCE = """int sum_from(const int *p, int n, int key) {
     return total;
 }
 
+int sum_outside(const int *p, int n, int key) {
+    int total = 0;
+    for (int i = 0; i < n; ++i) {
+        if (p[i] < key || p[i] > 5) {}
+        else total = p[i] + total;
+    }
+    return total;
+}
+
 int sum_band(int key, const int *p, int n) {
     int i = 0;
     int total = 0;
@@ -87,6 +96,7 @@ def exercise(root, exe):
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
     for fn, predicate, ceiling, roles in [
+        ("sum_outside", band, 5, ["data", "length", "key"]),
         ("sum_band", band, 5, ["key", "data", "length"]),
         ("sum_from", lower, HI, ["data", "length", "key"]),
     ]:
@@ -131,6 +141,7 @@ def exercise(root, exe):
         assert w["after"] == (b if b >= LO else None)
         assert w["before"] != w["after"]
     cli("check", "--target", "sum_band", expect="checked")
+    cli("check", "--target", "sum_outside", expect="checked")
     target = ["--target", "sum_from"]
     digest = cli("lock", *target, expect="locked")["lock"]
     approved = [*target, "--expect-lock", digest]

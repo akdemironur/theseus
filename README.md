@@ -75,6 +75,15 @@ theseus spec --infer-scan '[0]' --examples examples/terminal/streaks/cases.json
 The examples pick the longest run of readings from zero through the
 limit. See [how to prove it and catch a missing reset](docs/QueryContracts.md#prove-the-longest-stretch-of-valid-readings).
 
+To sum just the entries in a range, try the [adjustments example](docs/QueryContracts.md#try-the-adjustments-example-in-the-sdk).
+Two answers select the inclusive range from 78 candidate filters.
+The proof checks every partial sum, including when later adjustments
+would cancel an overflow.
+
+```bash
+theseus spec --infer-sum '[5]' --examples examples/terminal/adjustments/cases.json
+```
+
 For a signed accumulator, run `theseus spec --infer-fold`. A single
 example distinguishes minimum, maximum, sum and [product](docs/QueryContracts.md#multiply-in-order). The [balance example](docs/QueryContracts.md#add-signed-adjustments-to-a-starting-value)
 shows how Theseus proves that every intermediate addition fits, even

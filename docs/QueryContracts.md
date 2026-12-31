@@ -570,6 +570,33 @@ answers and `null` are both meaningful. A `null` question with
 `int32Aliases` means the remaining spellings produce the same sequence
 of totals on all signed inputs. Review the proposed filter before use.
 
+### Try the adjustments example in the SDK
+
+Copy the [adjustments project](../examples/terminal/adjustments)
+into a writable directory. The C++ function uses a scoped `for` loop,
+a short-circuit `&&` test and `+=`. The planner also handles nested
+conditions and a rejected range written as `x < key || x > 5` with
+the addition in the `else` branch. Both comparisons must be safe to
+read at the current index. The proof follows C++ short-circuit order.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/adjustments" ./adjustments
+cd adjustments
+theseus spec --infer-sum '[5]' --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+theseus start --target adjustments --function adjustment_total \
+  --sum-where '[["<=",5],[">=","key"]]' --examples cases.json
+theseus check --target adjustments --json
+```
+
+After [review and locking](#start-with-an-existing-project), change
+`<= 5` to `< 5` and use `check-change --target adjustments --expect-lock
+DIGEST --from-examples --json`. With key 4 and input `[5]` the changed
+function returns 0 and the approved sum is 5. The test in
+`tests/terminal/adjustments.py` exercises the installed copy.
+
 ## Search unsorted data
 
 Suppose a log contains the events `[9,-2,8,-2,5,4]` and the marker is

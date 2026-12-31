@@ -102,7 +102,10 @@ This procedure currently targets one pointer to integers and two by-value
 integer parameters in any order, integer locals, one `while` or `for` loop
 and a final return of a local. The guard compares two bounds strictly. A linear
 scan can follow that comparison with `&&` and a test of the current
-element. The procedure proposes one candidate
+element. In the body, `&&` and `||` can combine comparisons when
+both operands can be proved safe at the current index. The machine
+executes the right operand only on its short-circuit path.
+The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
 partition laws are deliberately limited. The syntax analysis uses fuel
 128 and permits at most 256 paths. These bounds limit proof construction.

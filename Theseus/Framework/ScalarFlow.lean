@@ -67,8 +67,18 @@ private def update (c : Context) (s : Store) (e : Expr) : Except String Store :=
   let value := subst s rhs
   return s.map fun (key,v) => (key, if key == id then value else v)
 
+/-- A body test may combine read-only comparisons. Keep the tree intact
+    so that each short-circuit branch is executed in the source order. -/
+private def condition (c : Context) (s : Store) : Expr → Except String Val
+  | e@(.binary i op left right) => do
+    if op == "&&" || op == "||" then
+      shape i .bool .prvalue
+      return .op op (← condition c s left) (← condition c s right)
+    test c s none e
+  | e => test c s none e
+
 private def fork (c : Context) (p : Path) (e : Expr) : Except String (Bool → Path) := do
-  let cond ← test c p.values none e
+  let cond ← condition c p.values e
   let actual := subst p.values cond
   return fun b => { p with tests := p.tests ++ [(cond,b)], resolved := p.resolved ++ [(actual,b)] }
 

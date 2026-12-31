@@ -103,6 +103,7 @@ jobs:
           python3 -B tests/terminal/sum.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/product.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/sum_where.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/adjustments.py "$RUNNER_TEMP/sdk"
           python3 -B tests/terminal/boundaries.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/boundary_search.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/auto_search.py "$RUNNER_TEMP/sdk/bin/theseus"

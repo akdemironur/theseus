@@ -41,4 +41,39 @@ theorem Reads.scan {p : Program} {c : View} {ρ : Env} {i : Info} {l r : Expr}
     rw [decide_eq_false inside, decide_eq_false done]
     exact (To.choose (b := false) rfl).trans (Segment.one rfl rfl)
 
+-- Both comparisons are known safe at this index. The short-circuit
+-- machine still visits the right operand only on the required branch.
+variable {p : Program} {c : View} {ρ : Env} {i : Info} {l r : Expr}
+  {P Q : Prop} [Decidable P] [Decidable Q]
+
+theorem Reads.both (left : Reads p c ρ l (boolean (decide P)))
+    (right : Reads p c ρ r (boolean (decide Q))) :
+    Reads p c ρ (.binary i "&&" l r) (boolean (decide (P ∧ Q))) := by
+  rintro _ cur _ frame ⟨rfl, _⟩ k vs
+  let branch := Instr.choose i [.eval r] [.push (.num 0)]
+  refine To.step (u := .live (.eval l :: branch :: k) vs cur) rfl rfl ?_
+  refine (left.eval frame _ _).trans ?_
+  by_cases h : P
+  · have same : P ∧ Q ↔ Q := ⟨And.right, fun q => ⟨h, q⟩⟩
+    rw [decide_eq_true h, decide_eq_decide.mpr same]
+    exact (To.choose (b := true) rfl).trans (right.eval frame _ _)
+  · have stop : ¬(P ∧ Q) := fun pq => h pq.1
+    rw [decide_eq_false h, decide_eq_false stop]
+    exact (To.choose (b := false) rfl).trans (Segment.one rfl rfl)
+
+theorem Reads.either (left : Reads p c ρ l (boolean (decide P)))
+    (right : Reads p c ρ r (boolean (decide Q))) :
+    Reads p c ρ (.binary i "||" l r) (boolean (decide (P ∨ Q))) := by
+  rintro _ cur _ frame ⟨rfl, _⟩ k vs
+  let branch := Instr.choose i [.push (.num 1)] [.eval r]
+  refine To.step (u := .live (.eval l :: branch :: k) vs cur) rfl rfl ?_
+  refine (left.eval frame _ _).trans ?_
+  by_cases h : P
+  · have stop : P ∨ Q := Or.inl h
+    rw [decide_eq_true h, decide_eq_true stop]
+    exact (To.choose (b := true) rfl).trans (Segment.one rfl rfl)
+  · have same : P ∨ Q ↔ Q := ⟨fun pq => pq.resolve_left h, Or.inr⟩
+    rw [decide_eq_false h, decide_eq_decide.mpr same]
+    exact (To.choose (b := false) rfl).trans (right.eval frame _ _)
+
 end Theseus.Framework.Buffer.Scalar

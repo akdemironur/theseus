@@ -37,6 +37,8 @@ macro "cpp_scalar_for " ann:term:arg start:term:arg : tactic =>
 
 macro "scalar_sweep" : tactic =>
   `(tactic| repeat' first
+    | apply Reads.both
+    | apply Reads.either
     | apply halfDiff
     | apply (less (t := .bool))
     | apply (equal (t := .bool))
@@ -194,6 +196,11 @@ private def value (c : Candidate) : Val → Except String String
     return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
   | x => return "(↑" ++ (← number c "c.xs" x) ++ " : Int)"
 
+private def conditionText (c : Candidate) : Val → Except String String
+  | .op "&&" a b => return "(" ++ (← conditionText c a) ++ " ∧ " ++ (← conditionText c b) ++ ")"
+  | .op "||" a b => return "(" ++ (← conditionText c a) ++ " ∨ " ++ (← conditionText c b) ++ ")"
+  | test => predicate (value c) test
+
 private def closeStep (c : Candidate) (q : Path) : Except String (List String) := do
   let next ← values c q.values
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
@@ -263,7 +270,7 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
       return before ++ ["scalar_sweep"] ++ (← closeStep c q)
     let (test,yes,no) ← splitPaths paths Path.resolved fun q tail => {q with resolved := tail}
     let mut lines := []
-    let cond ← predicate (value c) test
+    let cond ← conditionText c test
     for (index,j) in (accesses test).eraseDups.zipIdx do
       let i ← number c "c.xs" index
       let h := "inside" ++ toString j
