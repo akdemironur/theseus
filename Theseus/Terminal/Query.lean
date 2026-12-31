@@ -24,11 +24,6 @@ def Kind.name : Kind → String
   | .lower => "lower-bound"
   | .upper => "upper-bound"
 
-def parse (name : String) : IO Kind := do
-  let some kind := kinds.find? (·.name == name)
-    | reject "invalid_input" s!"Unknown contract {name}. Choose one of {String.intercalate ", " (kinds.map Kind.name)}."
-  return kind
-
 def Kind.sorted (kind : Kind) := kind == .lower || kind == .upper
 
 def Kind.objective : Kind → String
@@ -44,30 +39,63 @@ def Kind.objective : Kind → String
 structure Sample where
   xs : List Int
   key : Int
-  expected : Option Nat
+  expected : Option Int
+
+inductive Extremum where
+  | minimum | maximum
+  deriving BEq
+
+def Extremum.value (op : Extremum) (xs : List Int) (seed : Int) : Int :=
+  match op with
+  | .minimum => xs.foldl min seed
+  | .maximum => xs.foldl max seed
+
+/-- Empty and paired inputs separate seeding from initialization at zero,
+    and comparing with the accumulator from comparing with the seed. -/
+def extremumProbes : List (List Int × Int) :=
+  [([], -1), ([], 1), ([2,1], 0), ([-2,-1], 0), ([1,2], 0), ([-1,-2], 0),
+   ([-2147483648,2147483647], 0), ([2147483647,-2147483648], 0)]
 
 /-- The default interview still distinguishes the eight named queries.
     Filtered scans require an explicit choice at generation time. -/
 inductive Operation where
   | named (kind : Kind)
+  | extremum (kind : Extremum)
   | filtered (scan : Scan) (clauses : List CountWhere.Clause)
 
 def Operation.countWhere := Operation.filtered .count
 
 def Operation.name : Operation → String
   | .named k => k.name
+  | .extremum .minimum => "seeded-min"
+  | .extremum .maximum => "seeded-max"
   | .filtered scan _ => scan.name
+
+private def contracts : List Operation :=
+  kinds.map Operation.named ++ [.extremum .minimum, .extremum .maximum]
+
+def parse (name : String) : IO Operation := do
+  let some op := contracts.find? (·.name == name)
+    | reject "invalid_input" s!"Unknown contract {name}. Choose one of {String.intercalate ", " (contracts.map Operation.name)}."
+  return op
+
+def Operation.signed : Operation → Bool
+  | .extremum _ => true
+  | _ => false
 
 def Operation.objective : Operation → String
   | .named k => k.objective
+  | .extremum .minimum => "xs.foldl min key"
+  | .extremum .maximum => "xs.foldl max key"
   | .filtered scan clauses => CountWhere.objective clauses scan
 
 def Operation.clauses : Operation → List CountWhere.Clause
-  | .named _ => []
   | .filtered _ cs => cs
+  | _ => []
 
 def Operation.orderProbes : Operation → List (List Int × Int)
   | .filtered scan cs => CountWhere.orderProbes scan cs
+  | .extremum _ => extremumProbes
   | .named _ => []
 
 structure Intent where
@@ -86,8 +114,9 @@ private def Sample.lemmaText (row : Sample) (i : Nat) : String :=
 private def Sample.callText (row : Sample) (i : Nat) : String := Id.run do
   let some n := row.expected | return ""
   let args := s!"{(toJson row.xs).compress} ({row.key})"
+  let value := if n < 0 then s!"({n})" else toString n
   return s!"
-theorem Audit.call{i} : ReturnsOn {args} {n} := by
+theorem Audit.call{i} : ReturnsOn {args} {value} := by
   rw [← Audit.sample{i}.2]
   exact Audit.allCalls _ _ Audit.sample{i}.1
 "
@@ -99,27 +128,30 @@ structure Template where
   review : List String
 
 def Operation.domain (op : Operation) : String :=
-  let ordered := match op with
-    | .named k => k.sorted
-    | .filtered .. => false
-  "xs.length ≤ 2147483647" ++ if ordered then " ∧ xs.Pairwise (· ≤ ·)" else ""
+  "xs.length ≤ 2147483647" ++ match op with
+    | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
+    | .filtered .. => ""
+    | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
+        " ∧ ∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647"
 
 private def marker (scan : Scan) := "-- Theseus " ++ scan.name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ => ("", "key")
+    | .named _ | .extremum _ => ("", "key")
     | .filtered scan clauses =>
       (marker scan ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")
+  let domainKey := if op.signed then "key" else "_"
+  let result := if op.signed then "Int" else "Nat"
   metadata ++ s!"import Imported
 import Theseus.Behavior
 
 namespace App
 open Theseus
 
-def allowed (xs : List Int) (_ : Int) : Prop := {op.domain}
-def objective (xs : List Int) ({binder} : Int) : Nat := {op.objective}
+def allowed (xs : List Int) ({domainKey} : Int) : Prop := {op.domain}
+def objective (xs : List Int) ({binder} : Int) : {result} := {op.objective}
 
 theorem nonempty : allowed [1] 2 := by unfold allowed; decide
 "
@@ -146,16 +178,18 @@ abbrev spec := Contract program symbol layout allowed (fun _ => {slots}) (fun xs
 
 cpp_readonly_plan selected
 cpp_readonly_prove selected
-" ++ QueryBridge.proof ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
+" ++ QueryBridge.proof intent.op.signed ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.callText i) ++
     "\nend App\n"
 
 -- Recover only literal arguments. The final round trip checks the theorem
 -- names, both occurrences of the arguments and the entire proof text.
-private def readLemma (line : String) : Option Sample := do
+private def readLemma (signed : Bool) (line : String) : Option Sample := do
   guard (line.length ≤ 600)
   let (list, arg, expected) ← match line.splitOn " " with
     | _ :: _ :: _ :: "allowed" :: xs :: k :: "∧" :: "objective" :: _ :: _ :: "=" :: n :: _ =>
-      pure (xs, k, some (← n.toNat?))
+      let value ← n.toInt?
+      guard (if signed then -2147483648 ≤ value && value ≤ 2147483647 else 0 ≤ value)
+      pure (xs, k, some value)
     | _ :: _ :: _ :: "¬" :: "allowed" :: xs :: k :: _ => pure (xs, k, none)
     | _ => none
   let items ← (← list.dropPrefix? "[").dropSuffix? "]"
@@ -169,7 +203,7 @@ private def reconstruct (source : String) : Option (Intent × Nat × List String
       let marked ← source.dropPrefix? (marker scan)
       let data := (marked.toString.splitOn "\n").headD ""
       pure (Operation.filtered scan (← (CountWhere.parse data).toOption))
-    else Operation.named <$> kinds.find? (fun k => source.startsWith (header (.named k)))
+    else contracts.find? (fun candidate => source.startsWith (header candidate))
   let tail ← source.dropPrefix? (header op)
   let [examples, body] := tail.toString.splitOn "\ndef privateSlots : Nat := " | none
   let digits :: _ :: arguments :: _ := body.splitOn "\n" | none
@@ -181,7 +215,7 @@ private def reconstruct (source : String) : Option (Intent × Nat × List String
   guard (values.length == 3 && [".ptr a", ".num xs.length", ".num key"].all values.contains)
   let lines := (examples.splitOn "\n").dropLast
   guard (lines.length ≤ 32)
-  let samples ← lines.mapM readLemma
+  let samples ← lines.mapM (readLemma op.signed)
   let intent : Intent := ⟨op, samples⟩
   guard (renderSpec intent slots (String.intercalate ", " values) == source)
   return (intent, slots, values)
@@ -214,7 +248,7 @@ def generatedProof? (source : String) : Option String :=
 /-- A test predicate for the application's own test runner. Only fixed C++
     tokens and integer literals are emitted. Supply the function at the call
     site so no symbol spelling, linkage or header location has to be guessed. -/
-def Reviewed.regression (query : Reviewed) (xs : List Int) (key : Int) (expected : Nat) : String :=
+def Reviewed.regression (query : Reviewed) (xs : List Int) (key expected : Int) : String :=
   let types := query.arguments.map fun arg => if arg == ".ptr a" then "const int*" else "int"
   let actuals := query.arguments.map fun arg =>
     if arg == ".ptr a" then "xs" else if arg == ".num xs.length" then toString xs.length else toString key

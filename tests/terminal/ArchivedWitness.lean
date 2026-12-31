@@ -4,13 +4,16 @@ namespace Theseus.Terminal.QueryBridge
 
 private def original := include_str "../../examples/terminal/readings/Reviewed.lean"
 
-private def testRoundTrip (xs : List Int) (key : Int) (expected : Nat) (observed : Int) : Bool :=
-  let stmt := (refutation? original "reviewed" xs key expected observed).getD ""
-  witness? original "reviewed" stmt == some (xs, key, expected, observed) &&
-  witness? original "another" stmt == none &&
-  witness? original "reviewed" (stmt.replace "¬ Expected p" "True") == none &&
-  witness? original "reviewed" (stmt.replace "observedValue : Int" "observedValue : Nat") == none &&
-  witness? original "reviewed" (stmt ++ "\n") == none
+private def testRoundTrip (xs : List Int) (key expected observed : Int)
+    (source : String := original) (signed : Bool := false) : Bool :=
+  let stmt := (refutation? source "reviewed" xs key expected observed signed).getD ""
+  let read := fun s => witness? source "reviewed" s signed
+  read stmt == some (xs, key, expected, observed) &&
+  witness? source "reviewed" stmt (!signed) == none &&
+  witness? source "another" stmt signed == none &&
+  read (stmt.replace "¬ Expected p" "True") == none &&
+  read (stmt.replace "observedValue : Int" "observedValue : Nat") == none &&
+  read (stmt ++ "\n") == none
 
 #guard testRoundTrip [] (-7) 0 1
 #guard testRoundTrip [-3, 0, 1] 1 2 (-1)
@@ -18,5 +21,35 @@ private def testRoundTrip (xs : List Int) (key : Int) (expected : Nat) (observed
 #guard witness? original "reviewed" original == none
 #guard witness? original "reviewed" ((refutation? original "reviewed" [0] 0 1 1).getD "") == none
 #guard witness? original "reviewed" ((refutation? original "reviewed" [2147483648] 0 0 1).getD "") == none
+#guard refutation? original "reviewed" [0] 0 (-1) 1 == none
+#guard refutation? original "reviewed" [0] 0 2 1 == none
+
+private def folded (op : String) : String :=
+  s!"def objective (xs : List Int) (key : Int) : Int := xs.foldl {op} key\n" ++
+    spec 5 ".ptr a, .num xs.length, .num key" ++ "\nend App\n"
+
+#guard testRoundTrip [] (-7) (-7) 0 (folded "max") true
+#guard testRoundTrip [-8, -3] (-5) (-3) (-8) (folded "max") true
+#guard testRoundTrip [-2147483648, 0] 1 (-2147483648) 1 (folded "min") true
+#guard testRoundTrip [-1, 0] 2147483647 2147483647 0 (folded "max") true
+#guard refutation? (folded "min") "reviewed" [] (-2147483649) (-2147483649) 0 true == none
+
+private def minimum :=
+  (refutation? (folded "min") "reviewed" [-5, 7] 2 (-5) 2 true).getD ""
+
+private def tampered (fromText toText : String) : Bool :=
+  witness? (folded "min") "reviewed" (minimum.replace fromText toText) true == none
+
+#guard minimum.contains "def expectedValue : Int := -5"
+#guard tampered "foldl min" "foldl max"
+#guard tampered "expectedValue : Int" "expectedValue : Nat"
+#guard tampered "expectedValue : Int := -5" "expectedValue : Int := -4"
+#guard tampered "expectedValue : Int := -5" "expectedValue : Int := -05"
+#guard tampered "observedValue : Int := 2" "observedValue : Int := -5"
+#guard tampered "-5" "-2147483649"
+
+#guard (proof false).contains "(n : Nat)"
+#guard proof true == (proof false).replace "(n : Nat)" "(n : Int)"
+#guard (proof true).contains "theorem Audit.empty : ReturnsOn [] 0 0"
 
 end Theseus.Terminal.QueryBridge

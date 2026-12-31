@@ -16,11 +16,23 @@ private def claim := "def Claim (p : Program) : Prop :=
           (.live k (.num answer :: vs) out) (fun x y => RollbackTrace.observe x y = [])
 "
 
+private def resultType (signed : Bool) : String := if signed then "Int" else "Nat"
+
+private def expectedPrefix (signed : Bool) : String := s!"def expectedValue : {resultType signed} := "
+
+private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
+
 /-- Keep the original definitions, examples and parameter order. Pin the
     actual mismatch in the statement so even a different proof must
     establish this particular input and both results. -/
-def refutation? (original digest : String) (xs : List Int) (key : Int)
-    (expected : Nat) (observed : Int) : Option String := do
+def refutation? (original digest : String) (xs : List Int) (key expected observed : Int)
+    (signed : Bool := false) : Option String := do
+  -- A seeded extremum selects the seed or an element. The other queries
+  -- return a count, index or length between zero and the input length.
+  if signed then
+    guard (inRange expected && (key :: xs).contains expected)
+  else
+    guard (0 ≤ expected && expected ≤ xs.length)
   let suffix := claim ++ "\nend App\n"
   let pre ← original.dropSuffix? suffix
   return pre.toString ++ (claim.replace "def Claim (" "def Expected (") ++
@@ -28,7 +40,7 @@ def refutation? (original digest : String) (xs : List Int) (key : Int)
 -- Refutation of reviewed query {digest}
 def input : List Int := {xs}
 def queryKey : Int := {key}
-def expectedValue : Nat := {expected}
+{expectedPrefix signed}{expected}
 def observedValue : Int := {observed}
 
 def Claim (p : Program) : Prop :=
@@ -44,18 +56,18 @@ end App
 
 /- Parse only the four generated literals. Accept them only if rebuilding
    the entire negative theorem gives exactly the archived statement. -/
-def witness? (original digest statement : String) : Option (List Int × Int × Nat × Int) := do
+def witness? (original digest statement : String) (signed : Bool := false) :
+    Option (List Int × Int × Int × Int) := do
   let [_, tail] := statement.splitOn s!"\n-- Refutation of reviewed query {digest}\n" | none
   let input :: key :: expected :: observed :: _ := tail.splitOn "\n" | none
   guard (input.length ≤ 256 && [key, expected, observed].all (·.length ≤ 64))
   let items ← (← input.dropPrefix? "def input : List Int := [").dropSuffix? "]"
   let xs ← if items.isEmpty then pure [] else (items.toString.splitOn ", ").mapM String.toInt?
   let key ← (← key.dropPrefix? "def queryKey : Int := ").toString.toInt?
-  let expected ← (← expected.dropPrefix? "def expectedValue : Nat := ").toString.toNat?
+  let expected ← (← expected.dropPrefix? (expectedPrefix signed)).toString.toInt?
   let observed ← (← observed.dropPrefix? "def observedValue : Int := ").toString.toInt?
-  guard (xs.length ≤ 16 && (key :: xs).all (fun n => -2147483648 ≤ n && n ≤ 2147483647))
-  guard (expected ≤ xs.length && observed != (expected : Int))
-  guard (refutation? original digest xs key expected observed == some statement)
+  guard (xs.length ≤ 16 && (key :: xs).all inRange && observed != expected)
+  guard (refutation? original digest xs key expected observed signed == some statement)
   return (xs, key, expected, observed)
 
 /-- `values` lists the modeled arguments in declaration order. -/
@@ -84,7 +96,7 @@ def callReady (m : Memory) (a : Addr) (xs : List Int) (key : Int)
 
 " ++ claim
 
-def proof : String := "
+def proof (signed : Bool := false) : String := s!"
 theorem ready (xs : List Int) (key : Int) :
     callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]
       (arguments Witness.base xs key).reverse [] :=
@@ -105,7 +117,7 @@ theorem result : Claim program := by
     ⟨frame.visible.scopes, frame.size, frame.same, frame.visible.retired⟩, run.sound⟩
 
 -- Realize every premise of result on a particular caller and argument order.
-def ReturnsOn (xs : List Int) (key : Int) (n : Nat) : Prop :=
+def ReturnsOn (xs : List Int) (key : Int) (n : {resultType signed}) : Prop :=
   ∃ out : Memory, preservesCaller (Witness.caller xs) out ∧
     Behavior.MustReach program
       (.live [.invoke ⟨.int, .prvalue, \"query\"⟩ symbol [0, 1, 2]]

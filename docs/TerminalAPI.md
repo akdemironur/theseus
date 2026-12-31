@@ -73,6 +73,13 @@ they report `ambiguous_contract` unless a matching `--contract` was supplied.
 `inconsistent` identifies the first zero-based `index` eliminating the
 remaining candidates and their `predictions`. Both errors exit 1.
 
+Use `spec --contract NAME` to check an explicit named objective.
+[`seeded-min` and `seeded-max`](QueryContracts.md#reduce-signed-values-with-a-seed)
+return signed results. `key` denotes the seed in examples and argument
+roles. The suggested inputs include empty lists with nonzero seeds.
+These two operations require the explicit name for generation. They
+leave the default eight-candidate interview unchanged.
+
 [`spec --infer-count '[0]'`](QueryContracts.md#infer-a-count-filter-from-requirements)
 uses a separate family of single comparisons and pairs joined by AND.
 `considered` counts initial candidates, `filters` lists surviving JSON
@@ -93,7 +100,9 @@ Agreement covers signed 32-bit elements and keys only.
 
 For generated drafts, `diff-query` classifies `returnComparison` as
 `different`, `same_on_shared_int32` or `unresolved`. Domain changes
-remain separate. See [coverage](QueryContracts.md#catch-a-change-in-the-requirement-before-proving-it).
+remain separate. A `domain` of `incomparable` reports one input lost
+in `domainWitness` and one gained in `reverseDomainWitness`. Such an
+input can exceed signed C++ limits. See [coverage](QueryContracts.md#catch-a-change-in-the-requirement-before-proving-it).
 
 With [`--count-where`](QueryContracts.md#count-elements-matching-a-predicate),
 `spec` checks an explicit conjunction and returns `decision: explicit`

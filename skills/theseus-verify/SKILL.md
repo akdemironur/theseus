@@ -28,7 +28,7 @@ Use `theseus doctor --json` for missing dependencies. Pass
 `--compile-commands PATH`, `--tu FILE` and `--entry INDEX` as needed.
 
 For an array query returning int with a const int pointer, length and key,
-choose the contract from intent. The eight names are `count-equal`,
+choose the contract from intent. The default interview covers `count-equal`,
 `count-ne`, `count-lt`, `count-le`, `count-gt`, `count-ge`, `lower-bound`
 and `upper-bound`. The two searches require sorted input. A conjunction
 such as `--count-where '[[">=",0],["<=","key"]]'` counts an inclusive range.
@@ -39,6 +39,13 @@ trailing misses. Both return the length when no element matches.
 For a maximum uninterrupted streak use `--longest-run-where`. Check
 two hits separated by a miss. The longest run is 1 and the count is 2.
 The SDK example in `examples/terminal/streaks` exercises this case.
+
+For a signed minimum or maximum with an initial value, select
+`--contract seeded-min` or `--contract seeded-max` explicitly. The `key`
+is the seed. It competes with every element and is the empty result.
+Confirm that the seed and all elements fit signed 32-bit integers. Test
+negative answers and a case where the winner precedes a smaller value
+for maximum or a larger value for minimum.
 
 When examples clarify the requirement, use a JSON array of records such
 as `{"xs":[1,1],"key":1,"expected":2}`. A null expectation excludes the

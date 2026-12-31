@@ -112,7 +112,7 @@ def replayQuery (rt : Runtime) (path : FilePath) (digest : String)
   let outcome ← if spec == old.spec then
       pure <| status "verified" [("message",js "The archived model satisfies the reviewed query.")]
     else do
-      let some (xs, key, expected, observed) := QueryBridge.witness? old.spec digest spec
+      let some (xs, key, expected, observed) := QueryBridge.witness? old.spec digest spec old.query.op.signed
         | reject "rejected" "The bundle proves neither this reviewed statement nor its generated refutation"
       let witness := obj [("xs",toJson xs), ("key",toJson key), ("expected",toJson expected),
         ("observed",toJson observed)]

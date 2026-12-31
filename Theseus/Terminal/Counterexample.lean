@@ -196,7 +196,7 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
     (dir : FilePath) : IO Json := do
   let xs ← IO.ofExcept (row.getObjValAs? (List Int) "xs")
   let key ← IO.ofExcept (row.getObjValAs? Int "key")
-  let expected ← IO.ofExcept (row.getObjValAs? Nat "expected")
+  let expected ← IO.ofExcept (row.getObjValAs? Int "expected")
   let observed ← IO.ofExcept (row.getObjValAs? Int "observed")
   let inputs ← if opts.inputs == .automatic then do
       let some phase := (rows row "phases").back? | reject "rejected" "Missing candidate phase"
@@ -219,8 +219,8 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
   else
     unless xs.length ≤ opts.maxLength && (key :: xs).all opts.values.contains do
       reject "rejected" "Candidate outside search bounds"
-  if observed == (expected : Int) then reject "rejected" "Expected a different return"
-  let some negative := QueryBridge.refutation? old.spec old.digest xs key expected observed
+  if observed == expected then reject "rejected" "Expected a different return"
+  let some negative := QueryBridge.refutation? old.spec old.digest xs key expected observed old.query.op.signed
     | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
   let certificate ← certify p negative (Refutation.proof opts.fuel) timeout dir
   let witness := obj [("xs", toJson xs), ("key", toJson key), ("expected", toJson expected),

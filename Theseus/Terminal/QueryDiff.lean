@@ -5,10 +5,7 @@ import Theseus.Terminal.QueryExamples
 namespace Theseus.Terminal.Query
 open Lean System
 
-private def answer (op : Operation) (xs : List Int) (key : Int) : Option Nat :=
-  match op with
-  | .named kind => predict xs key kind
-  | .filtered scan clauses => some (CountWhere.answer scan clauses xs key)
+open Operation (answer)
 
 private def readDraft (path : FilePath) : IO Reviewed := do
   unless ← path.pathExists do reject "missing_input" s!"Missing {path}"
@@ -34,13 +31,25 @@ private def observation (before after : Operation) (xs : List Int) (key : Int) :
 
 /-- Named queries reduce to counts on their own domain. For another
     scan, singleton coverage applies only within that same operation. -/
-private def comparisonClass : Operation → Scan
-  | .named _ => .count
-  | .filtered mode _ => mode
+private def comparisonClass : Operation → Scan ⊕ Extremum
+  | .named _ => .inl .count
+  | .filtered mode _ => .inl mode
+  | .extremum kind => .inr kind
 
-/-- Sortedness is the only optional input condition in this grammar.
-    Return probes stay in the common domain. No result here proves
-    equivalence or says anything about a selected C++ implementation. -/
+/-- An inversion separates sorted and unsorted domains. A key just
+    outside the int32 range separates bounded and unbounded modeled
+    arguments. These are specification probes, never C++ calls. -/
+private def domainChanges (before after : Operation) : String × Json × Json := Id.run do
+  let probes : List (List Int × Int) := [([1,0],0), ([],2147483648)]
+  let lost := probes.find? fun (xs,k) => (before.answer xs k).isSome && (after.answer xs k).isNone
+  let gained := probes.find? fun (xs,k) => (before.answer xs k).isNone && (after.answer xs k).isSome
+  let report := fun (p : List Int × Int) => observation before after p.1 p.2
+  match lost, gained with
+  | some x, some y => return ("incomparable", report x, report y)
+  | some x, none => return ("narrower", report x, .null)
+  | none, some y => return ("wider", report y, .null)
+  | none, none => return ("same", .null, .null)
+
 def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   let before ← readDraft beforeFile
   let after ← readDraft afterFile
@@ -49,9 +58,7 @@ def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   let fields := ["domain","objective","roles","slots","examples"]
   let changes := fields.filter fun k => field a k != field b k ||
     (k == "objective" && before.op.name != after.op.name)
-  let domain := if before.op.domain == after.op.domain then "same"
-    else if (answer after.op [1,0] 0).isNone then "narrower" else "wider"
-  let domainWitness := if domain == "same" then Json.null else observation before.op after.op [1,0] 0
+  let (domain,domainWitness,reverseWitness) := domainChanges before.op after.op
   let probes := CountWhere.probes (before.op.clauses ++ after.op.clauses)
   let singles := probes.map fun (x,k) => ([x],k)
   let inputs := singles ++ before.op.orderProbes ++ after.op.orderProbes
@@ -73,7 +80,8 @@ def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
     else s!"Review changes to {String.intercalate ", " changes}. No proof was checked."
   return status (if changes.isEmpty then "query_unchanged" else "query_changed")
     [("scope",js "spec-only"), ("changes",toJson changes), ("domain",js domain),
-     ("before",a), ("after",b), ("domainWitness",domainWitness), ("returnWitness",returnWitness),
+     ("before",a), ("after",b), ("domainWitness",domainWitness), ("reverseDomainWitness",reverseWitness),
+     ("returnWitness",returnWitness),
      ("returnComparison",js comparison), ("slotDelta",toJson delta),
      ("exampleConflicts",toJson conflicts), ("message",js message)]
 

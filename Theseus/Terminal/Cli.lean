@@ -16,7 +16,7 @@ def commands := ["doctor","install","spec","diff-query","start","init","inspect"
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
-  theseus spec [--examples FILE]             narrow query contracts before import
+  theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
     Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
@@ -34,6 +34,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus generate [--apply]                   create or refresh Imported.lean
   theseus generate [--contract NAME] [--examples FILE]  write a query spec and proof for review
     count-equal, count-ne, count-lt, count-le, count-gt, count-ge, lower-bound, upper-bound
+    seeded-min, seeded-max   return the minimum or maximum including the signed key as the seed
   theseus check [--changed | --fresh]         feedback only
   theseus goals | explain ID | suggest ID | profile
   theseus lock [--update-source | --revision] freeze the reviewed claim
@@ -125,8 +126,8 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--preview" :: xs =>
     if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
   | "--contract" :: v :: xs => do
-    unless ["start","generate"].contains op do reject "invalid_input" "Use start or generate --contract NAME"
-    parse op {o with contract := some (.named (← Query.parse v))} xs
+    unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
+    parse op {o with contract := some (← Query.parse v)} xs
   | "--infer-count" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-count '[0]' before choosing --count-where"
     parse op {o with inference := some (v,false)} xs
@@ -319,7 +320,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for k in ["domain","objective","roles","slots","examples"] do
       if (rows r "changes").contains (js k) then
         IO.println s!"  {k}  {(field (field r "before") k).compress} → {(field (field r "after") k).compress}"
-    for k in ["domainWitness","returnWitness"] do
+    for k in ["domainWitness","reverseDomainWitness","returnWitness"] do
       unless (field r k).isNull do IO.println s!"  {k}  {(field r k).compress}"
     if (rows r "changes").contains (js "objective") && (field r "returnWitness").isNull then
       if str r "returnComparison" == "same_on_shared_int32" then
@@ -367,7 +368,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
       IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"
     let coverage := field r "coverage"
-    if (field coverage "accepted").isNull then
+    if !coverage.isNull && (field coverage "accepted").isNull then
       IO.println "  No passing element found in these probes."
     for c in rows coverage "clauses" do
       IO.println s!"  Clause {num c "index"}  fails alone {field c "isolatedFailure"}  at equality {field c "boundary"}"

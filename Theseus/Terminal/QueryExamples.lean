@@ -5,23 +5,27 @@ import Theseus.Terminal.Query
 namespace Theseus.Terminal.Query
 open Lean
 
-private def parseSample (j : Json) : Except String Sample := do
+private def parseSample (j : Json) (signed : Bool) : Except String Sample := do
   unless (← j.getObj?).size == 3 do throw "Expected exactly xs, key and expected"
   let xs : List Int ← fromJson? (← j.getObjVal? "xs")
   let key ← (← j.getObjVal? "key").getInt?
   let result ← j.getObjVal? "expected"
-  let expected ← if result.isNull then pure none else some <$> result.getNat?
+  let expected ← if result.isNull then pure none else some <$> result.getInt?
+  if let some n := expected then
+    if signed then
+      unless -2147483648 ≤ n && n ≤ 2147483647 do throw "Expected a signed 32-bit result"
+    else unless 0 ≤ n do throw "Expected a nonnegative result"
   unless xs.length ≤ 16 do throw "Use at most 16 elements per example"
   unless (key :: xs).all (fun n => -2147483648 ≤ n && n ≤ 2147483647) do
     throw "Elements and key must be signed 32-bit integers"
   return ⟨xs, key, expected⟩
 
-private def readSamples (file : Option String) : IO (List Sample) := do
+private def readSamples (file : Option String) (signed : Bool := false) : IO (List Sample) := do
   let some path := file | return []
   let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
   unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
   data.toList.zipIdx.mapM fun (j,i) => do
-    match parseSample j with
+    match parseSample j signed with
     | .ok row => return row
     | .error why => reject "invalid_input" s!"Example {i}. {why}" [("index",toJson i)]
 
@@ -36,6 +40,14 @@ def predict (xs : List Int) (key : Int) (kind : Kind) : Option Nat := do
     | .ge => xs.countP (· ≥ key)
     | .lower => xs.findIdx (key ≤ ·)
     | .upper => xs.findIdx (key < ·)
+
+def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int := do
+  match op with
+  | .named kind => return (← predict xs key kind : Nat)
+  | .filtered scan clauses => return CountWhere.answer scan clauses xs key
+  | .extremum kind =>
+    guard ((key :: xs).all fun x => -2147483648 ≤ x && x ≤ 2147483647)
+    return kind.value xs key
 
 private def probes : Nat → List (List Int)
   | 0 => [[]]
@@ -64,7 +76,7 @@ private def question (options : List Kind) : Json := Id.run do
 private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) := do
   let mut left := options
   for (row,i) in samples.zipIdx do
-    let matchesRow := left.filter fun k => predict row.xs row.key k == row.expected
+    let matchesRow := left.filter fun k => (predict row.xs row.key k).map Int.ofNat == row.expected
     if matchesRow.isEmpty then
       let predictions := left.map fun k => obj [("name",js k.name),("expected",toJson (predict row.xs row.key k))]
       reject "inconsistent" s!"Example {i} rules out every remaining contract. Check the examples or write a custom spec."
@@ -76,13 +88,16 @@ private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),
    ("next",js "Add the intended answer (replace a redundant example at the 32-row limit) or choose --contract when generating. Null excludes this input from the domain.")]
 
-private def checkFilter (scan : Scan) (clauses : List CountWhere.Clause) (samples : List Sample) : IO Unit := do
+private def checkExplicit (op : Operation) (samples : List Sample) : IO Unit := do
+  if let .named kind := op then
+    discard (compatible [kind] samples)
+    return
   for (row, i) in samples.zipIdx do
-    let predicted := CountWhere.answer scan clauses row.xs row.key
-    if row.expected != some predicted then
-      reject "inconsistent" s!"Example {i} disagrees with {scan.name}"
+    let predicted := op.answer row.xs row.key
+    if row.expected != predicted then
+      reject "inconsistent" s!"Example {i} disagrees with {op.name}"
         [("index",toJson i), ("expected",toJson row.expected),
-         ("predictions",.arr #[obj [("name",js scan.name),("result",toJson predicted)]])]
+         ("predictions",.arr #[obj [("name",js op.name),("result",toJson predicted)]])]
 
 private structure Hypothesis where
   scan : Scan
@@ -150,7 +165,7 @@ def inferFilters (text : String) (file : Option String) (joint : Bool) : IO Json
   let mut left := all
   for (row,i) in samples.zipIdx do
     let predictRow := fun (h : Hypothesis) => h.predict row.xs row.key
-    let rest := left.filter fun h => some (predictRow h) == row.expected
+    let rest := left.filter fun h => some (Int.ofNat (predictRow h)) == row.expected
     if rest.isEmpty then
       let field := if joint then "possibleResults" else "possibleCounts"
       reject "inconsistent" s!"Example {i} rules out every remaining candidate. Check the examples or widen the family."
@@ -181,13 +196,19 @@ def inferFilters (text : String) (file : Option String) (joint : Bool) : IO Json
   return base.mergeObj (obj [("decision",js "ambiguous"),("question",q),("next",js next)])
 
 def suggest (file : Option String) (op : Option Operation := none) : IO Json := do
-  let samples ← readSamples file
-  if let some (.filtered scan clauses) := op then
-    checkFilter scan clauses samples
-    return (status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
-      ("objective",js (CountWhere.objective clauses scan)), ("candidates",toJson [scan.name]),
-      ("next",js "Compare suggestedExamples with the requirement before using them with --examples.")]).mergeObj
-        (CountWhere.review clauses scan)
+  let samples ← readSamples file (op.any (·.signed))
+  if let some chosen := op then
+    checkExplicit chosen samples
+    let base := status "suggestions" [("decision",js "explicit"), ("examples",toJson samples.length),
+      ("domain",js chosen.domain), ("objective",js chosen.objective), ("candidates",toJson [chosen.name]),
+      ("next",js "Review the domain, objective and examples before using start --preview.")]
+    match chosen with
+    | .filtered scan clauses => return base.mergeObj (CountWhere.review clauses scan)
+    | .extremum kind =>
+      let rows := extremumProbes.map fun (xs,k) =>
+        obj [("xs",toJson xs),("key",toJson k),("expected",toJson (kind.value xs k))]
+      return base.setObjVal! "suggestedExamples" (toJson rows)
+    | .named _ => return base
   let options ← compatible kinds samples
   let fields := if let [kind] := options then
       [("decision",js "unique"),("candidates",toJson [kind.name]),("objective",js kind.objective),
@@ -197,11 +218,11 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
 
 def resolve (op : Option Operation) (file : Option String) : IO (Option Intent) := do
   if op.isNone && file.isNone then return none
-  let samples ← readSamples file
-  if let some (.filtered scan clauses) := op then
-    checkFilter scan clauses samples
-    return some ⟨.filtered scan clauses, samples⟩
-  let options ← compatible (if let some (.named k) := op then [k] else kinds) samples
+  let samples ← readSamples file (op.any (·.signed))
+  if let some chosen := op then
+    checkExplicit chosen samples
+    return some ⟨chosen, samples⟩
+  let options ← compatible kinds samples
   let [chosen] := options
     | reject "ambiguous_contract" "Several contracts match. No files generated." (choices options)
   return some ⟨.named chosen,samples⟩

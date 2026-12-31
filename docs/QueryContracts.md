@@ -103,7 +103,7 @@ Inspect `changes` and the normalized `before` and `after` records.
 
 | Output | Review question |
 | --- | --- |
-| `domain`, `domainWitness` | Did sortedness become required or optional? A null prediction means excluded input. |
+| `domain`, `domainWitness`, `reverseDomainWitness` | Did the assumptions on order or signed range change? A null prediction means excluded input. |
 | `returnComparison`, `returnWitness` | Do the predictors agree on their shared 32-bit inputs? When they differ, what does each return? |
 | `exampleConflicts` | Which original examples would now have a different answer or domain membership, even if the draft dropped them? |
 | `roles`, `slots`, `slotDelta` | Did parameters switch meaning? How did the number of private blocks and the caller's room requirement change? |
@@ -112,6 +112,12 @@ For example, changing `count-lt` to `lower-bound` excludes `[1,0]`
 with key 0. The old contract returns 0 and the new one excludes this
 input. Changing a count threshold from `>= 42` to `> 42` can change
 the count on `[42]` while keeping the domain identical.
+
+When `domain` is `incomparable`, the first witness is admitted only
+by the old spec and the reverse witness only by the new one. An
+unsorted slice and a key outside the signed 32-bit range separate
+a sorted search from a seeded extremum. The latter key is an input
+to the mathematical specification only. Never pass it to a C++ call.
 
 `scope: "spec-only"` is a review aid. Return probes use singletons at
 and around literal and key boundaries. For an order-sensitive scan, they
@@ -317,6 +323,55 @@ use [check-change](#check-a-change-in-ci).
 On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
+
+## Reduce signed values with a seed
+
+Use `--contract seeded-max` for the largest of the seed and all
+elements, or `--contract seeded-min` for the smallest. The seed
+participates even for a nonempty list. For example, on `[-8,-3,-6]`
+a maximum seeded with −4 gives −3. Seeding with zero gives zero.
+An empty slice always returns the seed.
+
+```cpp
+int peak(int seed, const int *p, int n) {
+    int i = 0;
+    int best = seed;
+    while (i < n) {
+        if (p[i] > best) best = p[i];
+        ++i;
+    }
+    return best;
+}
+```
+
+Save these examples as `peak.json`. The field `key` supplies the seed.
+
+```json
+[
+  {"xs":[], "key":-7, "expected":-7},
+  {"xs":[-8,-3,-6], "key":-4, "expected":-3},
+  {"xs":[43,42], "key":0, "expected":43}
+]
+```
+
+```sh
+theseus spec --contract seeded-max --examples peak.json --json
+theseus start --target peak --function peak --contract seeded-max --examples peak.json
+theseus check --target peak --json
+```
+
+Check the reported roles `["key","data","length"]` for this signature.
+The objective is `xs.foldl max key`. The loop invariant records the
+maximum on the processed prefix. The spec bounds the seed and every
+element to the signed 32-bit range, along with the existing length
+bound. Lean proves the result fits because each step selects one of
+its operands. Negative expected results remain signed in a refutation,
+a replayed archive and the emitted native regression.
+
+Compare `p[i]` with `best` on every iteration. Changing it to compare
+with `seed` instead can return 42 on the last example. After
+[review and locking](#start-with-an-existing-project), use
+`check-change --target peak --expect-lock DIGEST --json` to test an edit.
 
 ## Search unsorted data
 
@@ -598,8 +653,9 @@ with limit 5. The correct count is 1 and the changed code returns 0.
 
 ## Choose from examples
 
-Run `theseus spec --json` anywhere. It starts with the eight contracts
-above and proposes a question. You can also begin with examples from a
+Run `theseus spec --json` anywhere. It starts with the eight count
+and sorted search contracts and proposes a question. Seeded extrema
+use an explicit `--contract`. You can also begin with examples from a
 requirement or test suite. For example, save this array as `cases.json`.
 
 ```json
@@ -657,7 +713,10 @@ different follow-up questions as it narrows the candidates.
 
 Use 1 to 32 objects, each with exactly `xs` (up to 16 signed 32-bit
 integers), `key` (signed 32-bit integer) and `expected` (a natural number
-or null). These limits bound the example checks only.
+or null for the default interview). For seeded extrema, expected results
+are signed 32-bit integers. Null always means that the spec excludes the
+input. These limits on examples leave proof obligations for all allowed
+inputs.
 
 ## What the theorem says
 
@@ -1044,7 +1103,9 @@ queries compare only with the key, so they add no literals. There are
 at most 68 singleton probes. For order-sensitive scans, the search then
 tries two-element inputs with a hit and miss at the same key in both
 orders when available. Longest-run probes also try a hit, miss and hit.
-The search can still miss longer lists and empty inputs. A clean search remains `inconclusive`.
+For seeded extrema, the search includes nonzero seeds on the empty list
+and pairs in both orders. The search can still miss differences. A clean
+search remains `inconclusive`.
 
 Use this option with either `counterexample` or `check-change`. Omit
 `--from-examples`, `--max-length` and `--values`. The positive proof
