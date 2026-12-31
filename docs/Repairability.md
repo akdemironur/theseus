@@ -32,6 +32,44 @@ disjoint pairs. The packing algorithm makes no claim to find the largest
 such collection. One wrong execution per pair is enough. Different inputs
 can require different evaluation orders.
 
+## Derive the answers from C++
+
+Use a reference function already in the target's imported call graph. In
+[the three-pixel filter](../examples/order/README.md), direct application of
+the original `blur` defines the intended answer. The caller reads each value
+through a shared cursor. The same function is eligible for replacement
+inside the caller. The proof keeps the reference in the original program.
+
+```json
+{"reference":"blur","permutations":[0,100,200]}
+```
+
+For a selected `filter(int, int, int)` target and this request in `reference.json`, run
+
+```sh
+theseus repairability --editable blur --request reference.json --out conflict
+theseus requirements --editable blur --request reference.json --out bits
+```
+
+Alternatively use `{"reference":"blur","inputs":[[0,100,200],[100,0,200]]}`
+for explicit argument lists. Choose exactly one of `inputs` and
+`permutations`. Seed length is bounded by `--arity` and at most seven.
+Duplicate permutations are collapsed. The entry and reference must accept
+the same supplied integral argument values, and their results must fit the
+entry type. This mode uses scalar observations and unrestricted integer
+replies. Other request options, including `cases`, are excluded.
+
+Theseus proposes labels by executing the reference. It requires quiet
+normal returns with that value in **every** modeled evaluation order.
+Inconclusive exploration or order-dependent answers yield `unknown`.
+The public theorem checks the labels, coverage of the seed's permutations
+when supplied, and the edit or information claim together. If the original
+entry has a concrete numeric mismatch, the checker can include its execution
+in the same proof. When all original executions agree, it can instead
+include correctness of the original entry. Review `Claim` and `EditClaim`
+in the bundle. JSON fields `derivedCases`, `counterexample` and
+`originalMatches` summarize these checks.
+
 ## What happens after the call
 
 The caller can transform the answer. Theseus handles direct returns and

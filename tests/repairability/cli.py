@@ -48,6 +48,12 @@ def exercise(app):
     (app / "bad.json").write_text(json.dumps(impossible_labels))
     run(*ask, "--request", "bad.json", expect="invalid_input", fail=True)
     for invalid in [
+        dict(request, reference="in_range"),
+        dict(reference="in_range", inputs=[], permutations=[224, 128]),
+        dict(reference="in_range", inputs=[[224]]),
+        dict(reference="in_range", inputs=[[224, 2**31]]),
+        dict(reference="in_range", permutations=list(range(8))),
+        dict(reference="not_imported", inputs=[[224, 128]]),
         dict(request, memory=dict(regions=[dict(arg=0)])),
         dict(request, returns=[]),
         dict(request, actions=[dict(result=0, writes=[1])]),
@@ -62,6 +68,22 @@ def exercise(app):
     assert "lock" not in unknown and "trust" not in unknown
     assert not (app / "cut/Proof.lean").exists()
     run("trust", "--bundle", "cut", expect="missing_input", fail=True)
+
+    # The original accept has two normal answers on this input. Using its
+    # first schedule as a reference would certify the wrong contract.
+    ref = app / "reference.json"
+    ref.write_text(json.dumps(dict(reference="accept", inputs=[[224, 128]])))
+    inconclusive = run(*ask, "--request", ref, expect="unknown")
+    assert "lock" not in inconclusive
+    ref.write_text(json.dumps(dict(reference="in_range", inputs=[[224, 128], [225, 128]])))
+    run(*ask, "--request", ref, "--nodes", "1", expect="unknown")
+    comparison = run(*ask, "--request", ref, "--out", "compared", expect="impossible")
+    assert comparison["derivedCases"] == [[[224, 128], 0], [[225, 128], 1]]
+    assert comparison["counterexample"]["actual"] == 1
+    assert comparison["counterexample"]["expected"] == 0
+    assert comparison["trust"]["replay"] == "empty-kernel"
+    assert "Correct p referenceCases" in (app / "compared/Spec.lean").read_text()
+    assert before == snapshot()
 
     report = run(*ask, "--out", "answer", expect="impossible")
     dst = app / "answer"

@@ -1,3 +1,5 @@
+import Theseus.Grouping.Emit
+import Theseus.Repairability.Reference
 import Theseus.Repairability.Localization
 import Theseus.Repairability.Requirements
 import Theseus.Repairability.Pairs
@@ -245,14 +247,24 @@ private def information (p : Program) (symbol : String) (r : Request) : Json := 
     ("spec",.str (baseStatement r ++ expand (include_str "Channel.lean") ++ requirementsClaim w)),
     ("proof",.str (requirementsProof w r.limits))]
 
+private def analyze (p : Program) (symbol mode : String) (r : Request) : Json :=
+  match mode with
+  | "repairability" => report p r
+  | "localize" => localize p r
+  | "requirements" => information p symbol r
+  | _ => unknown "Unknown analysis mode."
+
 def emit (p : Program) (symbol : String) (query : Json) : IO Json := do
+  let invalid := fun msg => obj [("status",.str "invalid_input"), ("message",.str msg)]
+  let mode := str query "mode"
+  if mode == "grouping" then return Grouping.emit p symbol query
+  if ((field query "request").getObjVal? "reference").isOk then
+    match Reference.prepare p symbol query with
+    | .error msg => return invalid msg
+    | .ok none => return unknown "Could not establish one reference result in every order within the limits."
+    | .ok (some c) => return Reference.attach p c (analyze p symbol mode c.request)
   match parse p symbol query with
-  | .ok r =>
-    match str query "mode" with
-    | "repairability" => return report p r
-    | "localize" => return localize p r
-    | "requirements" => return information p symbol r
-    | _ => return unknown "Unknown analysis mode."
-  | .error msg => return obj [("status",.str "invalid_input"), ("message",.str msg)]
+  | .ok r => return analyze p symbol mode r
+  | .error msg => return invalid msg
 
 end Theseus.Repairability

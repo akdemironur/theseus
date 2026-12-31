@@ -5,7 +5,7 @@ import Theseus.Terminal.Feedback
 namespace Theseus.Terminal.Repair
 open Lean System
 
-def commands := ["repairability", "localize", "requirements"]
+def commands := ["repairability", "localize", "requirements", "grouping"]
 
 structure Options where
   request : Option String := none
@@ -74,7 +74,8 @@ private def validate (mode : String) (r : Json) : IO Unit := do
     unless names.eraseDups == names && names.all (!·.isEmpty) do
       reject "rejected" "Expected distinct, nonempty function keys"
     return
-  let allowed := if mode == "requirements" then ["minimum_information"]
+  let allowed := if mode == "grouping" then ["grouping_limit"]
+    else if mode == "requirements" then ["minimum_information"]
     else if mode == "repairability" then ["impossible","verified_repair"] else []
   unless allowed.contains code && !has r "reports" && !has r "mandatory" &&
       !(str r "spec").isEmpty && !(str r "proof").isEmpty do

@@ -104,6 +104,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     check-change and check-query try examples, comparison boundaries and short lists in order if the proof fails.
     Choose one with --from-examples, --from-boundaries, or explicit --max-length / --values.
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
+  theseus grouping --request FILE [--out NEW_DIRECTORY]
   theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
     Search limits: --arity 0..7 --depth N --nodes N. Default input: verification/TARGET/repair.json
   theseus verify | replay | trust --bundle DIRECTORY [--expect-lock DIGEST]
@@ -536,7 +537,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
 def exitCode (code : String) : UInt32 :=
   if ["ready","installed","initialized","selected","candidates","preview","generated","locked","packed","query_unchanged",
       "verified","counterexample","checked","context","suggestions","graph","exported","compared","conditional",
-      "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information"].contains code
+      "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information","grouping_limit"].contains code
     then 0 else if ["open","inconclusive"].contains code then 2 else 1
 
 def envelope (answer : Json) := answer.setObjVal! "schema" (js schema)
