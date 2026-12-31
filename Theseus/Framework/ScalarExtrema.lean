@@ -226,4 +226,60 @@ theorem headMax_argIndex (xs : List Int) (h : 0 < xs.length) (last : Bool) :
     (by cases last <;> simp; intros; omega) (by cases last <;> simp; intros; omega) h
   exact Int.le_antisymm (eq ▸ best i hi) (upper _ (List.getElem_mem _))
 
+/-- Compare each reading with the accumulated record *before* that
+    reading. The final record has no corresponding reading in this batch. -/
+def recordCount (xs : List Int) (key : Int) (combine : Int → Int → Int)
+    (hit : Int → Int → Bool) : Nat :=
+  ((xs.scanl combine key).zip xs).countP (fun pair => hit pair.2 pair.1)
+
+theorem recordBound (xs : List Int) (key : Int) (combine : Int → Int → Int)
+    (hit : Int → Int → Bool) :
+    recordCount xs key combine hit ≤ xs.length :=
+  Nat.le_trans List.countP_le_length (by simp)
+
+theorem recordPrefix (xs : List Int) (key : Int) (combine : Int → Int → Int)
+    (hit : Int → Int → Bool) (i : Nat) :
+    recordCount (xs.take i) key combine hit ≤ i :=
+  Nat.le_trans (recordBound _ _ _ _) (List.length_take_le i xs)
+
+/-- To count records across a batch boundary, pass the final record
+    from the first batch to the next one. -/
+theorem recordAppend (xs ys : List Int) (key : Int) (combine : Int → Int → Int)
+    (hit : Int → Int → Bool) :
+    recordCount (xs ++ ys) key combine hit =
+      recordCount xs key combine hit + recordCount ys (xs.foldl combine key) combine hit := by
+  unfold recordCount
+  induction xs generalizing key with
+  | nil => simp
+  | cons a xs ih =>
+    simp only [List.cons_append, List.scanl_cons, List.zip_cons_cons, List.countP_cons, List.foldl_cons]
+    rw [ih, Nat.add_right_comm]
+
+theorem recordStep (xs : List Int) (key : Int) (combine : Int → Int → Int)
+    (hit : Int → Int → Bool) {i : Nat} (h : i < xs.length) :
+    recordCount (xs.take (i+1)) key combine hit =
+      if hit xs[i] ((xs.take i).foldl combine key)
+      then recordCount (xs.take i) key combine hit + 1
+      else recordCount (xs.take i) key combine hit := by
+  rw [List.take_succ_eq_append_getElem h, recordAppend]
+  simp only [recordCount, List.scanl_cons, List.zip_cons_cons, List.countP_cons]
+  split <;> rfl
+
+/-- A strict or inclusive comparison with the running extremum tests
+    the caller's initial record and every earlier reading. -/
+theorem recordStep_iff (xs : List Int) (key : Int) (combine : Int → Int → Int)
+    (hit : Int → Int → Bool) (both : ∀ x a b, hit x (combine a b) = (hit x a && hit x b))
+    {i : Nat} (h : i < xs.length) :
+    recordCount (xs.take (i+1)) key combine hit = recordCount (xs.take i) key combine hit + 1 ↔
+      ∀ z ∈ key :: xs.take i, hit xs[i] z = true := by
+  have earlier (ys : List Int) (seed : Int) :
+      hit xs[i] (ys.foldl combine seed) = true ↔ ∀ z ∈ seed :: ys, hit xs[i] z = true := by
+    induction ys generalizing seed with
+    | nil => simp
+    | cons a ys ih =>
+      rw [List.foldl_cons, ih]
+      simp [both, and_assoc]
+  rw [recordStep xs key combine hit h, ← earlier]
+  split <;> simp [*]
+
 end Theseus.Framework.Buffer.Scalar
