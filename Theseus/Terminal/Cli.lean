@@ -4,14 +4,14 @@ import Theseus.Terminal.Playback
 import Theseus.Terminal.Repair
 import Theseus.Terminal.QueryDiff
 import Theseus.Terminal.Counterexample
-import Theseus.Terminal.TransformInterview
+import Theseus.Terminal.TransformSearch
 
 namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","spec","diff-query","start","init","inspect","generate","check","goals","explain",
   "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","match-query",
-  "replay-query","profile","task","session","cancel","audit","playback","help"] ++
+  "replay-query","refute-transform","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
@@ -82,6 +82,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus check-change --target NAME --expect-lock DIGEST [--proof FILE] [--out NEW_DIRECTORY]
     Both checks can compare up to eight proof files with --proofs JSON_ARRAY.
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
+  theseus refute-transform --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
+    Check a keyed transform for wrong returns and writes. Use --max-length, --values and --fuel 1..1024.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
     check-change and check-query try examples, comparison boundaries and short lists in order if the proof fails.
@@ -146,7 +148,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with fromQuery := some v} xs
   | "--expect-lock" :: v :: xs => do
     unless ["start","trust","verify","replay","pack-query","counterexample","check-change","check-query",
-        "match-query","replay-query"].contains op && validDigest v do
+        "match-query","replay-query","refute-transform"].contains op && validDigest v do
       reject "invalid_input" "Expected --expect-lock followed by a lowercase SHA-256 digest"
     parse op {o with expectedLock := some v} xs
   | "--expect-bundle-lock" :: v :: xs => do
@@ -297,7 +299,8 @@ private def parse (op : String) (o : Options) : List String → IO Options
       let value :: rest := xs | reject "invalid_input" "Use --out NEW_FILE"
       if value.isEmpty || value.startsWith "--" then reject "invalid_input" "Use --out NEW_FILE"
       parse op {o with packFile := some value} rest
-    else if ["counterexample","check-change","check-query"].contains op then do
+    else if ["counterexample","check-change","check-query"].contains op ||
+        (op == "refute-transform" && ["--out","--values","--max-length","--fuel"].contains a) then do
       if a == "--proofs" && op == "counterexample" then reject "invalid_input" "Use check-change or check-query --proofs"
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
       parse op {o with search := ← o.search.set a value} rest
@@ -424,6 +427,9 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
     let some dst := o.packFile | reject "invalid_input" "Use --out NEW_FILE"
     return ← (← p.reviewedQuery digest o.timeout).pack dst
+  if op == "refute-transform" then
+    let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
+    return ← Transform.refute p digest o.search o.timeout
   if ["counterexample","check-change"].contains op then
     let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
     let mode := if op == "check-change" then Counterexample.Mode.checkChange else .find
@@ -494,6 +500,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       else IO.println "  No differing return on the probes. Equivalence remains unproved."
     unless (rows r "exampleConflicts").isEmpty do
       IO.println s!"  Conflicting original examples  {(field r "exampleConflicts").compress}"
+  if op == "refute-transform" && code == "counterexample" then
+    IO.println s!"Library replay passed. Refutation lock {str r "refutationLock"}"
   if ["counterexample","check-change","check-query"].contains op then
     for trial in rows r "proofAttempts" do
       let tag := if field trial "index" == field r "selectedProof" then " (selected)" else ""

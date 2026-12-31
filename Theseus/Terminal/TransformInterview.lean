@@ -5,7 +5,7 @@ import Theseus.Terminal.Transform
 namespace Theseus.Terminal.Transform
 open Lean
 
-private def parseSample (row : Json) : Except String Sample := do
+def parseSample (row : Json) : Except String Sample := do
   let xs : List Int ← fromJson? (← row.getObjVal? "xs")
   let ys : List Int ← fromJson? (← row.getObjVal? "after")
   let value ← row.getObjVal? "expected"

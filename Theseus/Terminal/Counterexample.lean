@@ -138,11 +138,11 @@ private def tryProof (p : Project) (old : Query.Archive) (base : Build) (item : 
   return (ok, info.mergeObj (obj [("index",toJson index), ("file",toJson (item.file.map (·.toString))),
     ("proofHash",js item.hash), ("script",js item.script), ("elapsedMs",toJson ((← IO.monoMsNow)-start))]))
 
-private def inconclusive (reason : String) (data : List (String × Json) := []) : Json :=
+def inconclusive (reason : String) (data : List (String × Json) := []) : Json :=
   status "inconclusive" ([("reason",js reason),
     ("message",js s!"{reason}. No verified counterexample. This does not establish correctness.")] ++ data)
 
-private def unconfirmed (e : IO.Error) : IO Json := do
+def unconfirmed (e : IO.Error) : IO Json := do
   let error := diagnostic e
   if str error "status" == "stale" then throw e
   return inconclusive (str error "status") [("failure",error)]
@@ -178,14 +178,19 @@ private def discover (p : Project) (old : Query.Archive) (items : List Proposal)
     return report.mergeObj attempt
   catch e => return (← unconfirmed e).mergeObj attempt
 
-/-- Use the same source checks and empty-kernel replay for both outcomes. -/
-private def certify (p : Project) (spec proof : String) (timeout : Nat) (dir : FilePath) : IO Json := do
+/-- Lock a separate evidence bundle without writing into the author's project. -/
+def lockEvidence (p : Project) (spec proof : String) (timeout : Nat) (dir : FilePath) : IO Json := do
   let target := {p with dir}
   save (dir/"Imported.lean") p.code
   write (dir/"source.json") p.decl
   save (dir/"Spec.lean") spec
   save (dir/"Proof.lean") proof
-  let derived ← target.check "lock" true timeout
+  target.check "lock" true timeout
+
+/-- Use the same source checks and empty-kernel replay for both outcomes. -/
+private def certify (p : Project) (spec proof : String) (timeout : Nat) (dir : FilePath) : IO Json := do
+  let target := {p with dir}
+  let derived ← lockEvidence p spec proof timeout dir
   unless str derived "status" == "locked" && str (field derived "boundary") "profile" == "semantic" do
     reject "rejected" "Expected a semantic statement" [("diagnostics",field derived "diagnostics")]
   let digest := str derived "lock"
@@ -233,11 +238,11 @@ private def refute (p : Project) (old : Query.Archive) (row : Json) (opts : Opti
   let certificate ← certify p negative (Refutation.proof (opts.fuelFor old.query.op) old.query.keyed) timeout dir
   return certificate.mergeObj (old.query.refuted xs key expected observed)
 
-private def requireNew (dir : FilePath) : IO Unit := do
+def requireNew (dir : FilePath) : IO Unit := do
   if ← dir.pathExists then reject "invalid_input" s!"Choose a new --out directory. {dir} already exists."
 
 /-- Publish only the independently checked files. A partial copy has no lock. -/
-private def publish (src dst : FilePath) : IO String := do
+def publish (src dst : FilePath) : IO String := do
   requireNew dst
   IO.FS.createDirAll (dst.parent.getD ".")
   IO.FS.createDir dst
@@ -311,7 +316,7 @@ private def evaluate (live : Project) (old : Query.Archive) (snap : String) (mod
       return report.setObjVal! "directory" (js (← publish dir dst))
   return report
 
-private def withinBudget (action : IO Json) : IO Json := do
+def withinBudget (action : IO Json) : IO Json := do
   try action
   catch e =>
     let error := diagnostic e

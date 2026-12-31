@@ -71,7 +71,7 @@ def accepts (kind : Transform) (sample : Sample) : Bool :=
     check (selects op k) sample.xs sample.after n
   | _, _ => false
 
-private def comparison (op : Query.CountWhere.Op) (key : String := "k") : String :=
+def comparison (op : Query.CountWhere.Op) (key : String := "k") : String :=
   match op with
   | .ne => s!"x ≠ {key}"
   | .eq => s!"x = {key}"

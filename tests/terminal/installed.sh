@@ -17,10 +17,11 @@ for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean
             examples/terminal/records/{CMakeLists.txt,cases.json,records.cpp} \
             examples/terminal/extrema/{CMakeLists.txt,cases.json,extrema.cpp} \
             examples/terminal/transitions/{CMakeLists.txt,cases.json,transitions.cpp} \
+            examples/terminal/transform/{CMakeLists.txt,cases.json,transform.cpp} \
             examples/terminal/streaks/{CMakeLists.txt,cases.json,singletons.json,streaks.cpp} \
             skills/theseus-verify/{SKILL.md,agents/openai.yaml} \
             lib/cmake/Theseus/{TheseusConfig,TheseusTests}.cmake \
-            lib/lean/Theseus/{KernelEq,Framework/ScalarWitness}.olean \
+            lib/lean/Theseus/{KernelEq,Framework/ScalarWitness,Framework/TransformBoundary,Framework/DiscoverConcrete}.olean \
             docs/{Terminal,TerminalAPI,TerminalProof,TerminalTroubleshooting,CompilationDatabase,Selection,Calendar,Tasks,ContractAudit,Playback}.md; do
     test -s "$sdk/$file"
 done

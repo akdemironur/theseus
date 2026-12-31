@@ -38,15 +38,18 @@ private def readQuery (folder : FilePath) : IO (Json × Json × String × String
   return (← read (folder/"contract.lock.json"), ← read (folder/"source.json"),
           ← IO.FS.readFile (folder/"Imported.lean"), ← IO.FS.readFile (folder/"Spec.lean"))
 
-private def checkedInputs (rt : Runtime) (path : FilePath) (digest label : String) :
+def checkedInputs (rt : Runtime) (path : FilePath) (digest label : String)
+    (library : Bool := false) :
     IO (Json × Json × String × String) := do
   let (lock, source, code, suppliedSpec) ← readQuery path
   unless (← sha lock.compress) == digest do
     reject "stale" s!"{label} lock digest does not match"
-  unless str (field lock "boundary") "profile" == "semantic" && (field lock "tasks").isNull do
-    reject "unsupported" "Expected a locked semantic query without proof tasks"
-  unless str lock "tools" == (← rt.semanticTools) do
-    reject "stale" "Use the same translator and checkers as the reviewed query"
+  let profile := if library then "library" else "semantic"
+  unless str (field lock "boundary") "profile" == profile && (field lock "tasks").isNull do
+    reject "unsupported" s!"Expected a locked {profile} contract without proof tasks"
+  let tools ← if library then rt.toolId true else rt.semanticTools
+  unless str lock "tools" == tools do
+    reject "stale" "Use the same verification tools as the reviewed contract"
   let selection := field lock "selection"
   let spec := str lock "spec"
   let translation := str lock "translation"
