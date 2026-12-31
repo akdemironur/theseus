@@ -20,7 +20,8 @@ import Theseus.Framework.MutableInfer
 import Theseus.Framework.InvokePlan
 import Theseus.Framework.Discover
 import Theseus.Framework.RegionDiscover
-import Theseus.Framework.TransformExamples
+import Theseus.Framework.TransformBoundary
+import Theseus.Framework.DiscoverConcrete
 import Theseus.Framework.MutableBridge
 import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.UnaryCall
