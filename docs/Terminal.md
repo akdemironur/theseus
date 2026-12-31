@@ -169,10 +169,27 @@ does not require the C++ code to produce that exact order.
 
 For keyed transforms the preview reports argument roles in declaration
 order. Here `split_below` takes the key first. Review the inferred length
-and the number of private slots. The planner expects a single supported
-`while` loop with initialized integer locals and a final return for integer
-results. Index limits are signed. A negative limit selects an empty prefix
-and the entire suffix. A generated file still needs a proof check.
+and the number of private slots. Index limits are signed. A negative limit
+selects an empty prefix and the entire suffix. A generated file still
+needs a proof check.
+
+The planner accepts a single supported `while` or `for` loop with
+initialized integer locals. For example, this loop implements `clamp-min`.
+
+```cpp
+void raise_floor(int* data, int n, int limit) {
+    for (int i = 0; i < n; ++i) {
+        if (data[i] < limit) data[i] = limit;
+    }
+}
+```
+
+A cursor can also be declared before `for (; i < n; i++)`. The proof
+runs the increment on each path through the body before checking progress.
+Use `i++` or `i--` only where the old value is discarded. Integer results
+need a final return outside the loop. Mutable `break` and `continue` are
+unsupported. See the [five checked examples](../tests/terminal/transform_for.py)
+for countdown, compaction and an off-by-one regression.
 
 The claim needs an allocated slice even for zero elements, a length up
 to `2147483647` and space for the private slots. It returns ownership of

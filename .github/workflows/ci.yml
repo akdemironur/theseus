@@ -129,6 +129,7 @@ jobs:
           python3 -B tests/terminal/transform.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/transform_examples.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/transform_discover.py "$RUNNER_TEMP/sdk/bin/theseus"
+          python3 -B tests/terminal/transform_for.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/refute_transform.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/refute_void.py "$RUNNER_TEMP/sdk/bin/theseus"
           python3 -B tests/terminal/refute_update.py "$RUNNER_TEMP/sdk/bin/theseus"

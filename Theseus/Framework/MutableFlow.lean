@@ -36,6 +36,7 @@ structure Plan where
   paths : List Path
   slots : Nat
   ret : Option Val
+  isFor : Bool := false
   deriving Repr, BEq, Inhabited, Lean.ToExpr
 
 /-- Both the user-supplied invariant and discovery use this positional
@@ -89,7 +90,7 @@ private def fork (c : Context) (p : Path) (e : Expr) : Except String (Bool → P
   let v ← test c p.values (some p.writes.length) e
   return fun b => {p with tests := p.tests ++ [(v,b)]}
 
-private def update (c : Context) (p : Path) (e : Expr) : Except String Path := do
+private def update (c : Context) (allowPostfix : Bool) (p : Path) (e : Expr) : Except String Path := do
   if let .binary i "=" (.binary j "[]" ptr index) rhs := e then
     shape i .int .lvalue
     base c j ptr
@@ -101,8 +102,10 @@ private def update (c : Context) (p : Path) (e : Expr) : Except String Path := d
       shape i .int .lvalue
       shape h .int .lvalue
       pure (id, ← value c p rhs)
-    | .unary i op false (.var h id) => do
-      shape i .int .lvalue
+    | .unary i op post (.var h id) => do
+      -- Only an expression statement discards the value before the update.
+      if post && !allowPostfix then throw s!"unsupported update at {e.info.atLoc}"
+      shape i .int (if post then .prvalue else .lvalue)
       shape h .int .lvalue
       unless op == "++" || op == "--" do throw s!"unsupported update {op}"
       let some old := p.values.lookup id | throw s!"unknown local {id}"
@@ -130,9 +133,17 @@ private def inferCore (f : Theseus.Func) (lengthIndex : Nat) (many : Bool) : Exc
     | .void, _ => pure (items, none)
     | .int, some (.ret (some e)) => pure (items.dropLast, some e)
     | _, _ => throw "expected void fallthrough or a final integer return"
-  let some (.loop guard body .skip true) := before.getLast? | throw "expected one while loop"
+  let (setup, guard, iteration, isFor) ← match before.getLast? with
+    | some (.loop guard body .skip true) => pure ([], guard, body, false)
+    | some (.block [pre, .loop guard body incr true]) => do
+      if many then throw "expected one while loop"
+      -- Only symbolic execution joins these statements. Each body path
+      -- carries its own locals and write history into the increment.
+      pure (← sequence 128 [pre], guard, Stmt.seq [body, incr], true)
+    | _ => throw (if many then "expected one while loop" else "expected one while or for loop")
+  let outer := before.dropLast
   let mut locals := []
-  for stmt in before.dropLast do
+  for stmt in outer ++ setup do
     let .decl d init := stmt | throw "expected initialized locals before the loop"
     unless d.ty == .int && !d.isRef do throw "expected a local integer"
     if d.id.isEmpty || d.id == "this" || params.contains d.id || (locals.lookup d.id).isSome then
@@ -141,10 +152,11 @@ private def inferCore (f : Theseus.Func) (lengthIndex : Nat) (many : Bool) : Exc
     locals := locals ++ [(d.id,v)]
   let head : Path := ⟨[],locals.map (fun (id,_) => (id, Val.var id)),[]⟩
   let cond ← test c head.values (some 0) guard
-  let paths ← step (update c) (fork c) 128 body head
-  let result ← ret.mapM (value c head)
+  let paths ← step (update c (!many)) (fork c) 128 iteration head
+  -- A return after the loop can read only locals from the enclosing block.
+  let result ← ret.mapM (value c {head with values := head.values.take outer.length})
   return ⟨params, ptr.id, len, (ints.erase len).head?, locals, cond, paths,
-    params.length + locals.length, result⟩
+    params.length + locals.length, result, isFor⟩
 
 /-- Original mutable fragment with one or two integer arguments. -/
 def infer (f : Theseus.Func) (lengthIndex : Nat := 0) : Except String Plan :=

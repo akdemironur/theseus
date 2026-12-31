@@ -179,7 +179,7 @@
       ],
       [
         "tests/framework/mutable/verify.sh",
-        "Theseus.Framework.Mutable{Call,Flow,Laws,VC,Infer,Bridge}"
+        "Theseus.Framework.Mutable{Call,Flow,For,Laws,VC,Infer,Bridge}"
       ],
       [
         "verification/deterministic/scalar-cost/mutable.py",

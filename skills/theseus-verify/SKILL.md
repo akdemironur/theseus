@@ -73,6 +73,9 @@ only if its expected result is intended.
 Pass `--infer-transform --examples FILE`
 to `spec`, then `start --preview` or `generate`. Check the argument roles,
 allocated range even at length zero, slot budget and permitted writes.
+Mutable loops can use `while` or `for`, including `for (int i = 0; i < n; i++)`.
+Count the loop variable in the slot budget. Check for unsupported `break`,
+`continue` or uses of the old value in a postfix update.
 Review the statement, lock and run
 `verify --expect-lock DIGEST` for the library profile. If the requirement
 calls for semantic `trust`, report that the generated proof has a different

@@ -15,7 +15,7 @@ out=$(mktemp -d)
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(ScalarBind RangeCall RangeMode ScalarOrders ScalarRead ScalarCall ScalarLaws
-        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer MutableBridge)
+        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC DiscoverLoop MutableFor MutableInfer MutableBridge)
 # Resolve base dependencies in place, keeping the current modules separate.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
@@ -51,7 +51,7 @@ for m in Flag Reverse Partition Remove Fill Frame AuditMutable Consumer; do
   build "$src" "$m" ${opts[@]+"${opts[@]}"} | tee "$out/$m.log"
 done
 (cd "$out" && sha256sum -c "$src/emitted.sha256" "$src/downstream.sha256")
-modules=(Theseus.Framework.LoopSyntax Theseus.Framework.Mutable{Call,Flow,Laws,VC,Infer,Bridge}
+modules=(Theseus.Framework.LoopSyntax Theseus.Framework.DiscoverLoop Theseus.Framework.Mutable{Call,Flow,For,Laws,VC,Infer,Bridge}
          FlagProgram TransferProgram FrameProgram Flag Reverse Partition Remove Fill Frame AuditMutable Consumer)
 leanchecker -v "${modules[@]}" > "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"

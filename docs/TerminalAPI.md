@@ -118,6 +118,11 @@ Obtain actual names, IDs and fingerprints from the current response.
 
 For [mutable slices](Terminal.md#verify-an-in-place-transformation), use
 `--infer-transform` or `--transform NAME` with `spec`, `start` or `generate`.
+Source selection supports a single mutable `while` or `for` loop. The
+reported `slots` include an integer cursor declared in the initializer.
+A mutable loop containing `break` or `continue` yields an unsupported
+layout in the [catalog](#find-a-starting-point-in-a-c-file).
+
 Both modes accept `--examples FILE`. Supply 1 to 32 rows, each with two
 equal-length arrays of up to 16 signed 32-bit integers. Include the entire
 buffer even when only a prefix is live. The following rows illustrate

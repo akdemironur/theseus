@@ -94,6 +94,7 @@ def proof (s : Space) (points : List String) : Except String String := do
   let p := s.plan
   let (_,start) ← s.state "xs" ⟨[],p.locals,[]⟩
   let simpSet := String.intercalate ", " (["outside","writes","allCells"] ++ points)
+  let loop := if p.isFor then "Runs.discoverFor" else "Runs.discover"
   let actions := [
     "apply Mutable.implement selected (by decide) (by decide)",
     "intro c xs key len dom room", "unfold allowed at dom"] ++
@@ -101,7 +102,7 @@ def proof (s : Space) (points : List String) : Except String String := do
     "have arity : (layout c.base xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "refine ⟨rfl, of_decide_eq_true rfl, of_decide_eq_true rfl, ?_⟩",
     "discover_steps writes xs key", "mut_ready \"loop\"",
-    "apply Runs.discover (inferred xs key) " ++ start,
+    "apply " ++ loop ++ " (inferred xs key) " ++ start,
     "all_goals try rfl",
     "all_goals simp only [inferred, " ++ simpSet ++ "]",
     "· mut_unpack", "  discovery_pure",

@@ -22,8 +22,8 @@ echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(RangeFrame RangeRules ScalarBind RangeCall RangeLocals RangeReads RangeMode
         ScalarOrders ScalarRead ScalarCall ScalarLaws
-        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC MutableInfer
-        DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
+        MutableCall LoopSyntax MutableFlow MutableLaws MutableVC DiscoverLoop MutableFor MutableInfer
+        DiscoverFM DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 # Resolve base dependencies in place, keeping the current modules separate.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
@@ -99,7 +99,7 @@ for compiler in g++ clang++-22; do
     "$out/third" > "$out/$compiler.third"
     grep -Fx '3' "$out/$compiler.third"
 done
-mods=(Theseus.Framework.{DiscoverFM,DiscoverLoop,DiscoverSpace,DiscoverResidue,DiscoverDivision,DiscoverQuery,DiscoverSearch,DiscoverPost,DiscoverCut,DiscoverOps,DiscoverRender,DiscoverPaths,DiscoverRegion,DiscoverObserve,Discover}
+mods=(Theseus.Framework.{DiscoverFM,DiscoverLoop,MutableFor,DiscoverSpace,DiscoverResidue,DiscoverDivision,DiscoverQuery,DiscoverSearch,DiscoverPost,DiscoverCut,DiscoverOps,DiscoverRender,DiscoverPaths,DiscoverRegion,DiscoverObserve,Discover}
       Development StrengthProgram Coordinates Program Exploration Strength Cut Observe Signed
       Conserved ResidueChecks CaptureChecks Projection Unseen Positive{1..7} DiscoveryAudit AuditDiscovery AuditTransfer)
 trial=(Second TrialPositive{1..8} AuditSecond)

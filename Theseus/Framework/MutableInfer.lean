@@ -1,5 +1,6 @@
 import Theseus.Framework.MutableCall
 import Theseus.Framework.MutableFlow
+import Theseus.Framework.MutableFor
 import Theseus.Framework.MutableVC
 import Theseus.Framework.ScalarLaws
 
@@ -74,6 +75,7 @@ macro "mut_effect_step " rights:ident xs:term:arg k:term:arg : tactic =>
 macro "mut_buffer_step" : tactic =>
   `(tactic| first
     | cpp_range_command
+    | cpp_range_postfix
     | cpp_range_read_step
     | (apply cell_eq; try simp only [List.length_set])
     | cpp_range_pure)
@@ -111,11 +113,11 @@ private def optional {α : Type} (read : Lean.Expr → MetaM α) (e : Lean.Expr)
 private def analyzeWith (label : String) (d : Ident) (many : Bool) : CommandElabM Plan := do
   let t ← if many then `(discoverScalars (Definition.fn $d)) else `(discover (Definition.fn $d))
   analyzePlanTerm label "mutable" t fun e => do
-    let a ← fields e ``Plan.mk 9
+    let a ← fields e ``Plan.mk 10
     return ⟨← evalListExpr evalStringExpr a[0]!, ← evalStringExpr a[1]!,
       ← evalStringExpr a[2]!, ← optional evalStringExpr a[3]!, ← readStore a[4]!,
       ← readVal a[5]!, ← evalListExpr readPath a[6]!, ← evalNatExpr a[7]!,
-      ← optional readVal a[8]!⟩
+      ← optional readVal a[8]!, ← evalBoolExpr a[9]!⟩
 
 def analyzePlan (label : String) (d : Ident) : CommandElabM Plan :=
   analyzeWith label d false
@@ -187,12 +189,14 @@ private def discharge (c : Coordinates) :=
 private def proof (c : Coordinates) : Except String String := do
   let p := c.plan
   let (_,start) ← Path.renderState ⟨[],p.locals,[]⟩ "xs" c.ints (out c)
+  let loop := if p.isFor then "cpp_range_for " else "cpp_range_loop "
   let actions := [
     "apply Mutable.implement selected (by decide) (by decide)",
     "intro c xs key len dom room", "unfold allowed at dom",
     "have arity : (layout c.base xs.length key).length = " ++ toString p.params.length ++ " := rfl",
     "refine ⟨rfl, of_decide_eq_true rfl, of_decide_eq_true rfl, ?_⟩",
-    "mut_sweep writes xs key", "mut_ready \"loop\"", "cpp_range_loop (inferred xs key) " ++ start,
+    "mut_sweep writes xs key", "mut_ready \"loop\"",
+    loop ++ "(inferred xs key) " ++ start,
     "all_goals simp only [inferred, inv, measure, outside, writes, allCells]",
     "· mut_unpack", "  mut_pure",
     "· intro s valid", "  mut_unpack", "  mut_sweep writes xs key",
