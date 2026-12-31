@@ -86,6 +86,14 @@ misses, last endpoints and longest matching runs. Each entry in `scans` carries 
 a JSON string `filter`. A unique result provides `arguments` for review.
 For ambiguity, inspect `question` and each answer's `remaining`.
 For `inconsistent`, inspect the failing `index` and `possibleResults`.
+Both filter interviews can return `int32Aliases` on an ambiguous result
+with no separating question. It contains a proposed `name`, `filter` and
+`arguments`, plus a count of other spellings in `alternatives`.
+Agreement covers signed 32-bit elements and keys only.
+
+For generated drafts, `diff-query` classifies `returnComparison` as
+`different`, `same_on_shared_int32` or `unresolved`. Domain changes
+remain separate. See [coverage](QueryContracts.md#catch-a-change-in-the-requirement-before-proving-it).
 
 With [`--count-where`](QueryContracts.md#count-elements-matching-a-predicate),
 `spec` checks an explicit conjunction and returns `decision: explicit`

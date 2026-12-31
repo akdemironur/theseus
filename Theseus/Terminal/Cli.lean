@@ -322,7 +322,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     for k in ["domainWitness","returnWitness"] do
       unless (field r k).isNull do IO.println s!"  {k}  {(field r k).compress}"
     if (rows r "changes").contains (js "objective") && (field r "returnWitness").isNull then
-      IO.println "  No differing return on the probes. Equivalence remains unproved."
+      if str r "returnComparison" == "same_on_shared_int32" then
+        IO.println "  The predictors agree on shared inputs with signed 32-bit elements and keys."
+      else IO.println "  No differing return on the probes. Equivalence remains unproved."
     unless (rows r "exampleConflicts").isEmpty do
       IO.println s!"  Conflicting original examples  {(field r "exampleConflicts").compress}"
   if ["counterexample","check-change","check-query"].contains op then
@@ -358,6 +360,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     IO.println s!"{(rows r "scans").size} of {num r "considered"} scans remain."
     if let #[chosen] := rows r "scans" then
       IO.println s!"--{str chosen "name"} '{str chosen "filter"}'"
+  if op == "spec" && !(field r "int32Aliases").isNull then
+    let proposed := field r "int32Aliases"
+    IO.println s!"Review --{str proposed "name"} '{str proposed "filter"}'"
   if op == "spec" && str r "decision" == "explicit" then
     for (row,i) in (rows r "suggestedExamples").toList.zipIdx do
       IO.println s!"  [{i}] {(field row "xs").compress}  key {field row "key"}  expected {field row "expected"}"

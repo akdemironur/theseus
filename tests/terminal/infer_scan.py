@@ -1,6 +1,6 @@
 """Cross-check the scan interview without a project, source or compiler."""
 from collections import Counter
-from itertools import combinations, groupby
+from itertools import combinations, groupby, product
 import json
 import operator
 from pathlib import Path
@@ -110,6 +110,22 @@ def exercise(root, exe):
                           ([0, 1, 0], 0, 2)])
     assert tied["decision"] == "ambiguous" and tied["question"] is None
     assert {s["name"] for s in tied["scans"]} == {"count-where"}
+    equal = '[["==","key"]]'
+    for name in NAMES:
+        scan = (name, [("==", "key")])
+        rows = [(xs, 0, predict(scan, xs, 0)) for xs in product([-1, 0, 1], repeat=3)]
+        result = interview([], rows)
+        aliases = result["int32Aliases"]
+        assert aliases["name"] == name and aliases["filter"] == equal
+        assert aliases["alternatives"] == len(result["scans"]) - 1 > 0
+        assert aliases["arguments"] == ["--" + name, equal, "--examples", cases.name]
+        assert cli(*aliases["arguments"])["decision"] == "explicit"
+
+    # Several operations return zero when the predicate is impossible.
+    # Same-operation coverage cannot justify an alias across operations.
+    mixed = interview([], [([x], 0, 0) for x in (-1, 0, 1)])
+    assert mixed["question"] is None and "int32Aliases" not in mixed
+    assert len({s["name"] for s in mixed["scans"]}) > 1
     assert set(root.iterdir()) == {cases}
 
 

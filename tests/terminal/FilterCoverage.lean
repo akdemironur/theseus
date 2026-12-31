@@ -1,8 +1,9 @@
 import Theseus.Terminal.QueryExamples
 
 /-! Coverage of the actual singleton probes used by diff-query.
-These statements compare two custom filters or one custom filter and
-a named query on signed 32-bit inputs. They assume no C++ behavior. -/
+These statements compare two filters under the same scan or a count
+filter and a named query on signed 32-bit inputs. They assume no C++
+behavior. -/
 namespace Theseus.Terminal.Query.CountWhere.Coverage
 
 def Signed (x : Int) : Prop := -2147483648 ≤ x ∧ x ≤ 2147483647
@@ -150,15 +151,57 @@ private theorem probe_signed {cs : List Clause} {p : Int × Int} (hp : p ∈ pro
   change (decide (-2147483648 ≤ k) && decide (k ≤ 2147483647)) = true at b
   simpa [Signed] using And.intro a b
 
-/-- Exact coverage of the singleton search for two custom count filters.
-    The user-facing return comparison wraps the two counts in Option.some. -/
-theorem no_mismatch_iff (a b : List Clause) :
-    ((probes (a ++ b)).find? fun (x,k) => some (count a [x] k) != some (count b [x] k)) = none ↔
-    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k → count a xs k = count b xs k := by
+-- On a singleton, find and sinceLast return zero on a hit. The other
+-- scans return one. Within any fixed mode either encoding detects a hit.
+private theorem singleton_iff (mode : Scan) (a b : List Clause) (x k : Int) :
+    answer mode a [x] k = answer mode b [x] k ↔ count a [x] k = count b [x] k := by
+  cases mode <;>
+    simp [answer, count, show List.range 2 = [0,1] by rfl, -List.all_eq_true, -List.all_eq_false] <;>
+    grind only
+
+private theorem find_congr {xs : List Int} {p q : Int → Bool}
+    (agree : ∀ x ∈ xs, p x = q x) : xs.findIdx p = xs.findIdx q := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.findIdx_cons, agree x (by simp), ih (fun y hy => agree y (by simp [hy]))]
+
+/-- Filters with identical probe results in the same mode are aliases on
+    every signed input. The agreement covers arbitrary lengths and orders. -/
+theorem scan_probes_complete (mode : Scan) (a b : List Clause)
+    (agree : ∀ p ∈ probes (a ++ b), answer mode a [p.1] p.2 = answer mode b [p.1] p.2)
+    (xs : List Int) (k : Int) (sx : ∀ x ∈ xs, Signed x) (sk : Signed k) :
+    answer mode a xs k = answer mode b xs k := by
+  have counts := probes_complete a b fun p hp => (singleton_iff mode a b p.1 p.2).mp (agree p hp)
+  have hit (x : Int) (hx : x ∈ xs) :
+      (a.all fun c => eval c x k) = (b.all fun c => eval c x k) := by
+    have eq := counts [x] k (by simpa using sx x hx) sk
+    simp only [count_eq, List.countP_singleton] at eq
+    grind only
+  have rev := fun x (hx : x ∈ xs.reverse) => hit x (List.mem_reverse.mp hx)
+  cases mode with
+  | count => exact counts xs k sx sk
+  | find => exact find_congr hit
+  | sinceLast => exact find_congr rev
+  | lastEnd => exact congrArg (xs.length - ·) (find_congr rev)
+  | longest =>
+    apply congrArg (fun ns : List Nat => ns.foldl max 0)
+    apply List.map_congr_left
+    intro i _
+    apply find_congr
+    intro x hx
+    exact congrArg Bool.not (hit x (List.mem_of_mem_take (List.mem_reverse.mp hx)))
+
+/-- Exact coverage of the singleton return comparison for a common scan. -/
+theorem scan_no_mismatch_iff (mode : Scan) (a b : List Clause) :
+    ((probes (a ++ b)).find? fun (x,k) =>
+      some (answer mode a [x] k) != some (answer mode b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k →
+      answer mode a xs k = answer mode b xs k := by
   rw [List.find?_eq_none]
   constructor
   · intro h
-    apply probes_complete
+    apply scan_probes_complete
     rintro ⟨x,k⟩ mem
     simpa using h (x,k) mem
   · intro h p mem
@@ -166,6 +209,12 @@ theorem no_mismatch_iff (a b : List Clause) :
     have same := h [p.1] p.2 (by simpa using hx) hk
     cases p
     simpa using same
+
+/-- Exact coverage of the singleton search for two custom count filters. -/
+theorem no_mismatch_iff (a b : List Clause) :
+    ((probes (a ++ b)).find? fun (x,k) => some (count a [x] k) != some (count b [x] k)) = none ↔
+    ∀ (xs : List Int) (k : Int), (∀ x ∈ xs, Signed x) → Signed k → count a xs k = count b xs k :=
+  scan_no_mismatch_iff .count a b
 
 -- A named search counts the prefix preceding its stopping point. This
 -- equality requires a sorted list, unlike the corresponding count.

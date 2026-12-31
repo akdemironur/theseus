@@ -48,7 +48,9 @@ Use `--infer-scan '[0,42]'` instead to infer the operation as well.
 Include mixed pairs in both orders. First index and trailing misses
 agree on every singleton. Answer questions from the requirement. A unique filter
 is unique within the proposed grammar. Check its meaning before using
-the returned arguments. For explicit filters, `coverage.accepted` is a
+the returned arguments. If the question is null, inspect `int32Aliases`
+for a proposed spelling. Confirm it against the entire Lean domain.
+For explicit filters, `coverage.accepted` is a
 zero-based index into `suggestedExamples`. Zero selects the first row.
 A null index means the probe did not find a passing example.
 

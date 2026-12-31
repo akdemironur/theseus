@@ -32,6 +32,12 @@ private def observation (before after : Operation) (xs : List Int) (key : Int) :
   obj [("xs",toJson xs), ("key",toJson key),
     ("before",toJson (answer before xs key)), ("after",toJson (answer after xs key))]
 
+/-- Named queries reduce to counts on their own domain. For another
+    scan, singleton coverage applies only within that same operation. -/
+private def comparisonClass : Operation → Scan
+  | .named _ => .count
+  | .filtered mode _ => mode
+
 /-- Sortedness is the only optional input condition in this grammar.
     Return probes stay in the common domain. No result here proves
     equivalence or says anything about a selected C++ implementation. -/
@@ -56,6 +62,9 @@ def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   let returnWitness := match mismatch with
     | some (xs,k) => observation before.op after.op xs k
     | none => Json.null
+  let comparison := if mismatch.isSome then "different"
+    else if comparisonClass before.op == comparisonClass after.op then "same_on_shared_int32"
+    else "unresolved"
   let conflicts := before.samples.zipIdx.filterMap fun (row,i) =>
     if answer after.op row.xs row.key == row.expected then none
     else some ((observation before.op after.op row.xs row.key).setObjVal! "index" (toJson i))
@@ -65,6 +74,7 @@ def diffQuery (beforeFile afterFile : FilePath) : IO Json := do
   return status (if changes.isEmpty then "query_unchanged" else "query_changed")
     [("scope",js "spec-only"), ("changes",toJson changes), ("domain",js domain),
      ("before",a), ("after",b), ("domainWitness",domainWitness), ("returnWitness",returnWitness),
-     ("slotDelta",toJson delta), ("exampleConflicts",toJson conflicts), ("message",js message)]
+     ("returnComparison",js comparison), ("slotDelta",toJson delta),
+     ("exampleConflicts",toJson conflicts), ("message",js message)]
 
 end Theseus.Terminal.Query

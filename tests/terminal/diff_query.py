@@ -38,6 +38,7 @@ def check_named_queries(exe, specs):
         domain = "same" if (a in searches) == (b in searches) else "wider" if a in searches else "narrower"
         assert row["domain"] == domain and (row["domainWitness"] is None) == (domain == "same")
         assert (row["returnWitness"] is None) == same_return, (a, b, row)
+        assert row["returnComparison"] == ("same_on_shared_int32" if same_return else "different")
         for kind in ("domainWitness", "returnWitness"):
             w = row[kind]
             if w is not None:
@@ -155,6 +156,23 @@ def exercise(root, exe):
     less = named.replace(expr, "xs.countP (fun x => decide (x < key))")
     lower = named.replace(expr, "xs.findIdx (fun x => decide (key ≤ x))").replace(
         "xs.length ≤ 2147483647", "xs.length ≤ 2147483647 ∧ xs.Pairwise (· ≤ ·)")
+    def filtered(name, clauses):
+        scan = subprocess.check_output([exe, "spec", "--" + name, clauses, "--json"],
+                                       cwd=root, text=True, timeout=20, env=dict(os.environ, PATH=""))
+        return f"-- Theseus {name} {clauses}\n" + named.replace(expr, json.loads(scan)["objective"])
+
+    for mode in ("count-where", "find-where", "since-last-where", "last-end-where", "longest-run-where"):
+        a = filtered(mode, '[["==","key"]]')
+        b = filtered(mode, '[[">=","key"],["<=","key"]]')
+        c = filtered(mode, '[[">=","key"]]')
+        assert compare(a, b, ["objective"])["returnComparison"] == "same_on_shared_int32"
+        assert compare(a, c, ["objective"])["returnComparison"] == "different"
+
+    # These agree on all sorted calls. Coverage for a single operation
+    # cannot establish that result for two different scan families.
+    last_end = filtered("last-end-where", '[["<","key"]]')
+    limited = compare(lower, last_end, ["domain", "objective"], "wider")
+    assert limited["returnWitness"] is None and limited["returnComparison"] == "unresolved"
     for left, right, domain in [(less, lower, "narrower"), (lower, less, "wider")]:
         data = compare(left, right, ["domain", "objective"], domain)
         assert data["returnWitness"] is None

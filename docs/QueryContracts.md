@@ -104,7 +104,7 @@ Inspect `changes` and the normalized `before` and `after` records.
 | Output | Review question |
 | --- | --- |
 | `domain`, `domainWitness` | Did sortedness become required or optional? A null prediction means excluded input. |
-| `returnWitness` | On a shared input, what does each objective return? |
+| `returnComparison`, `returnWitness` | Do the predictors agree on their shared 32-bit inputs? When they differ, what does each return? |
 | `exampleConflicts` | Which original examples would now have a different answer or domain membership, even if the draft dropped them? |
 | `roles`, `slots`, `slotDelta` | Did parameters switch meaning? How did the number of private blocks and the caller's room requirement change? |
 
@@ -115,22 +115,31 @@ the count on `[42]` while keeping the domain identical.
 
 `scope: "spec-only"` is a review aid. Return probes use singletons at
 and around literal and key boundaries. For an order-sensitive scan, they
-also try a hit and a miss at the same key in both orders. Only inputs
+also try a hit and a miss at the same key in both orders. Longest-run
+comparisons include a hit, a miss and another hit. Only inputs
 admitted by both sides can supply a return witness. For example, for
 key 0, first equality and counting unequal values agree on every
 singleton but return 0 and 1 on `[0,1]`. Neither outcome checks C++ code,
 a lock or a Lean proof.
 
-Separate Lean theorems in the repository establish coverage of the
-mathematical predictors. For named queries, see
-`tests/terminal/Interview.lean`. For two `count-where` filters or one
-filter paired with a named query, see `tests/terminal/FilterCoverage.lean`.
-For these named and count queries the return probes detect every difference on lists of signed 32-bit
-values and signed 32-bit keys **admitted by both predictors**.
-This includes empty lists, duplicates and both integer endpoints.
-Sortedness remains a separate precondition for binary search. For
-`find-where`, `since-last-where`, `last-end-where` and `longest-run-where`, a missing witness
-means only that the probes found no difference.
+Read `returnComparison` together with `domain`.
+
+- `different` includes a concrete `returnWitness` admitted by both sides.
+- `same_on_shared_int32` means the mathematical predictors agree on
+  **every list of signed 32-bit elements and every signed 32-bit key
+  admitted by both**. The result includes empty lists, duplicates and
+  both integer endpoints. A change to sortedness can still exclude calls.
+- `unresolved` means the comparison found no witness and has no coverage
+  guarantee for that combination of operations.
+
+The coverage arguments are Lean theorems in the repository. The
+eight named queries reduce to counts on their own domains. See
+`tests/terminal/Interview.lean` and `tests/terminal/FilterCoverage.lean`.
+The latter also proves `scan_no_mismatch_iff` for two filters using the
+same operation, including the longest run. On a singleton, matching and
+missing give distinct results for each of the five operations. Agreement
+on the comparison boundaries implies the predicates select the same
+elements, which preserves the result at every list length.
 
 These theorems do not establish the correctness of file parsing, C++
 translation, arbitrary predicates or behavior outside that numeric
@@ -398,6 +407,14 @@ tried. Answer from the requirement and rerun. A null question means
 these probes cannot separate the remaining candidates. Equivalent
 spellings of a predicate stay separate. No C++ is inspected during
 this interview.
+
+When all remaining candidates use one operation and agree on the
+signed 32-bit domain, `int32Aliases` suggests one spelling, preferring
+a single comparison. For example, `x == key` agrees with
+`x >= key` together with `x <= key`. The response still reports
+`ambiguous` and keeps every alternative. Check the full mathematical
+domain before using `int32Aliases.arguments`. The generated Lean
+objective can also take arbitrary integers outside that range.
 
 ## Prove the longest stretch of valid readings
 

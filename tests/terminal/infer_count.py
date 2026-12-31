@@ -54,6 +54,9 @@ def exercise(root, exe):
     cases.write_text(json.dumps([dict(xs=[x], key=0, expected=int(x == 0)) for x in [-1, 0, 1]]))
     tied = cli("spec", "--infer-count", "[]", "--examples", cases.name)
     assert tied["decision"] == "ambiguous" and tied["question"] is None
+    assert tied["int32Aliases"]["arguments"] == [
+        "--count-where", '[["==","key"]]', "--examples", cases.name]
+    assert "arguments" not in tied and "int32Aliases" not in initial
     for impossible in [0, None]:
         cases.write_text(json.dumps([dict(xs=[0], key=0, expected=n) for n in [1, impossible]]))
         assert cli(*refine, expect="inconsistent", code=1)["index"] == 1

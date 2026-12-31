@@ -91,6 +91,22 @@ private structure Hypothesis where
 private def Hypothesis.predict (h : Hypothesis) (xs : List Int) (key : Int) :=
   CountWhere.answer h.scan h.clauses xs key
 
+private def Hypothesis.arguments (h : Hypothesis) (file : Option String) : List String :=
+  [h.scan.flag, CountWhere.encode h.clauses] ++ file.toList.flatMap (fun f => ["--examples",f])
+
+/-- The scan_no_mismatch_iff theorem in tests/terminal/FilterCoverage.lean
+    covers these exact pairs of predicates within a single operation.
+    Do not use this observation to rewrite the author's unbounded Lean spec. -/
+private def aliasReview (left : List Hypothesis) (file : Option String) : Option Json := do
+  let first :: rest := left | none
+  for h in rest do
+    guard (h.scan == first.scan)
+    let pairs := CountWhere.probes (first.clauses ++ h.clauses)
+    guard ((pairs.find? fun (x,k) => some (first.predict [x] k) != some (h.predict [x] k)).isNone)
+  -- hypotheses enumerates single comparisons before conjunctions.
+  return obj [("name",js first.scan.name),("filter",js (CountWhere.encode first.clauses)),
+    ("arguments",toJson (first.arguments file)),("alternatives",toJson rest.length)]
+
 /-- Compare hypotheses on signed boundary values. Trying both orders of
     a mixed pair distinguishes searches that agree on every singleton.
     The first question wins a tie, so prefer shorter inputs. -/
@@ -148,13 +164,18 @@ def inferFilters (text : String) (file : Option String) (joint : Bool) : IO Json
     ("considered",toJson all.length),candidates]
   if let [chosen] := left then
     let encoded := CountWhere.encode chosen.clauses
-    let args := [chosen.scan.flag,encoded] ++ file.toList.flatMap (fun f => ["--examples",f])
+    let args := chosen.arguments file
     let extra := if joint then [] else [("countWhere",js encoded)]
     return (base.mergeObj (CountWhere.review chosen.clauses chosen.scan)).mergeObj (obj (extra ++ [
       ("decision",js "unique"),("arguments",toJson args),
       ("objective",js (CountWhere.objective chosen.clauses chosen.scan)),
       ("next",js "One candidate remains in the requested family. Review it before using the arguments with start --preview.")]))
   let q := filterQuestion values left joint
+  if q.isNull then
+    if let some review := aliasReview left file then
+      return base.mergeObj (obj [("decision",js "ambiguous"),("question",Json.null),
+        ("int32Aliases",review),
+        ("next",js "All remaining filters agree for signed 32-bit elements and keys. Review the proposed spelling and the full Lean domain before using it.")])
   let next := if q.isNull then "No separating probe found. Review the remaining candidates explicitly."
     else "Answer from the requirement and rerun with the updated examples."
   return base.mergeObj (obj [("decision",js "ambiguous"),("question",q),("next",js next)])
