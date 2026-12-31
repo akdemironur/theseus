@@ -130,6 +130,44 @@ def exercise(root, exe):
         for field in ("roles", "slots", "parameters"):
             assert contract[field] == row[field]
 
+    # Compile the SDK array examples together under a real multi-file
+    # database. Discovery must also work away from the first build entry.
+    units = ["adjacent", "adjustments", "balances", "crossing", "distance",
+             "excursions", "extrema", "lookup", "readings", "records", "search",
+             "streaks", "subarrays", "transform", "transitions", "windows"]
+    fixtures = [f"{name}/{name}.cpp" for name in units] + ["windows/indices.cpp"]
+    for rel in fixtures:
+        dest = root / rel
+        dest.parent.mkdir(exist_ok=True)
+        shutil.copyfile(sdk / "examples/terminal" / rel, dest)
+    (root / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.20)\n"
+        "project(Catalog LANGUAGES CXX)\n"
+        "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n"
+        f"add_library(slices OBJECT {' '.join(fixtures)})\n"
+        "target_compile_features(slices PRIVATE cxx_std_20)\n")
+    subprocess.run(["cmake", "-S", ".", "-B", "build", "-G", "Ninja",
+                    f"-DCMAKE_CXX_COMPILER={compiler}"], cwd=root, check=True, timeout=120)
+    subprocess.run(["cmake", "--build", "build", "--parallel", "2"],
+                   cwd=root, check=True, timeout=120)
+    database = "build/compile_commands.json"
+    entries = json.loads((root / database).read_text())
+    assert len(entries) == len(fixtures)
+    totals = {"query": 0, "transform": 0}
+    for rel in fixtures:
+        found = cli("catalog", "--compile-commands", database, "--tu", rel, "--json",
+                    expect="candidates")
+        entry = found["entry"]
+        assert Path(entries[entry["index"]]["file"]).resolve() == root / rel
+        assert found["count"] == found["compatible"] == len(found["candidates"]) > 0
+        for row in found["candidates"]:
+            family = "transform" if rel == "transform/transform.cpp" else "query"
+            assert row["supported"] and row["family"] == family, (rel, row)
+            assert row["contracts"] and set(row["contracts"]) <= contracts.keys()
+            totals[family] += 1
+    assert totals == {"query": 51, "transform": 34}, totals
+    print(len(entries), "C++ files catalogued", totals)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="theseus catalog ") as directory:
