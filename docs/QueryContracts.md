@@ -80,6 +80,43 @@ The lock freezes the statement. Only the final command above checks
 the proof independently against the supplied digest. See the
 [trust boundary](Trust.md) for translation and toolchain assumptions.
 
+## Catch a change in the requirement before proving it
+
+Keep the reviewed `Spec.lean` and save the proposed draft separately.
+If you saved the JSON from a new `start --preview`, extract the spec
+without adding a newline. Use a fresh destination for the draft.
+
+```sh
+jq -ej '.spec | strings' preview.json > proposed.lean
+theseus diff-query --before verification/hits/Spec.lean --after proposed.lean --json
+```
+
+This works without a project, Lean installation or compiler on PATH.
+The CLI treats both files as data. It reconstructs each generated
+statement in full and checks the examples against its operation. A
+manual edit outside the supported templates gives `unsupported`. An
+example contradicting its own operation gives `inconsistent`.
+
+Only identical generated specs give `query_unchanged` and exit 0.
+`query_changed` exits 1 even if the only change is to the examples.
+Inspect `changes` and the normalized `before` and `after` records.
+
+| Output | Review question |
+| --- | --- |
+| `domain`, `domainWitness` | Did sortedness become required or optional? A null prediction means excluded input. |
+| `returnWitness` | On a shared input, what does each objective return? |
+| `exampleConflicts` | Which original examples would now have a different answer or domain membership, even if the draft dropped them? |
+| `roles`, `slots`, `slotDelta` | Did parameters switch meaning? How did the number of private blocks and the caller's room requirement change? |
+
+For example, changing `count-lt` to `lower-bound` excludes `[1,0]`
+with key 0. The old contract returns 0 and the new one excludes this
+input. Changing a count threshold from `>= 42` to `> 42` can change
+the count on `[42]` while keeping the domain identical.
+
+`scope: "spec-only"` is a review aid. Return probes use singletons at
+and around literal and key boundaries. A missing witness proves no
+equivalence. Neither outcome checks C++ code, a lock or a Lean proof.
+
 ## Reuse a reviewed query in another project
 
 Suppose a new implementation named `hits` must satisfy the `count-equal`

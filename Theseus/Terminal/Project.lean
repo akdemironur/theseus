@@ -226,8 +226,7 @@ def matchQuery (rt : Runtime) (archive : FilePath) (digest : String) (path unit 
   let entry ← Database.selectEntry path unit index none
   let before ← Database.evidence entry
   let file ← IO.FS.realPath archive
-  let roles := old.query.arguments.map fun a =>
-    if a == ".ptr a" then "data" else if a == ".num key" then "key" else "length"
+  let roles := old.query.roles
   let expected := obj [("name",js old.query.op.name), ("roles",toJson roles), ("slots",toJson old.query.slots)]
   let candidates ← Frontend.Project.mapDefinitions entry fun decl translateBody => do
     try

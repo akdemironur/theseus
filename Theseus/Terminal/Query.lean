@@ -88,7 +88,7 @@ structure Template where
   report : Json
   review : List String
 
-private def Operation.domain (op : Operation) : String :=
+def Operation.domain (op : Operation) : String :=
   let ordered := match op with
     | .named k => k.sorted
     | .countWhere _ => false
@@ -186,6 +186,10 @@ structure Reviewed where
   samples : List Sample
   arguments : List String
   slots : Nat
+
+def Reviewed.roles (query : Reviewed) : List String :=
+  query.arguments.map fun a =>
+    if a == ".ptr a" then "data" else if a == ".num key" then "key" else "length"
 
 /-- Recover the positive proof from the reviewed specification alone. A changed
     body must satisfy the original argument order, examples and slot budget. -/

@@ -54,6 +54,13 @@ where applicable. For a new target drop `--preview`, compare the generated
 `verification/hits/Spec.lean` with the reviewed draft, then lock the
 reviewed agreement. Use explicit target names in shared projects.
 
+When a draft replaces a generated spec, run `theseus diff-query --before
+Spec.lean --after proposed.lean --json` on both full files. Preserve exact
+newlines when extracting a preview with `jq -ej '.spec | strings'`.
+Inspect domain and return witnesses, argument roles, slots and conflicting
+examples even if the proposed proof succeeds. Only `query_unchanged` exits
+0. This comparison does not certify an implementation.
+
 ```sh
 theseus lock --target hits --json
 # DIGEST is the independently retained approved lock.

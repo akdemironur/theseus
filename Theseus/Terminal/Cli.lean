@@ -2,19 +2,20 @@ import Theseus.Terminal.Audit
 import Theseus.Terminal.Session
 import Theseus.Terminal.Playback
 import Theseus.Terminal.Repair
-import Theseus.Terminal.QueryExamples
+import Theseus.Terminal.QueryDiff
 import Theseus.Terminal.Counterexample
 
 namespace Theseus.Terminal
 open Lean System
 
-def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
+def commands := ["doctor","install","spec","diff-query","start","init","inspect","generate","check","goals","explain",
   "suggest","lock","verify","replay","trust","pack-query","counterexample","check-change","check-query","match-query",
   "replay-query","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
+  theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--examples FILE]             narrow query contracts before import
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
@@ -171,6 +172,13 @@ private def parse (op : String) (o : Options) : List String → IO Options
     else reject "invalid_input" s!"Unexpected argument {a}. Run theseus help."
 
 private def options (op : String) (args : List String) : IO Options := do
+  if op == "diff-query" then
+    let usage := "Use diff-query --before FILE --after FILE"
+    let (a,b) ← match args with
+      | ["--before",a,"--after",b] | ["--after",b,"--before",a] => pure (a,b)
+      | _ => reject "invalid_input" usage
+    if [a,b].any (fun path => path.isEmpty || path.startsWith "--") then reject "invalid_input" usage
+    return {args := [a,b]}
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
       "--max-length","--values","--fuel","--from-examples","--from-boundaries","--count-where",
@@ -197,6 +205,9 @@ private def options (op : String) (args : List String) : IO Options := do
 
 def dispatch (op : String) (o : Options) : IO Json := do
   unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
+  if op == "diff-query" then
+    let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
+    return ← Query.diffQuery a b
   if op == "spec" then
     if let some values := o.inferCount then return ← Query.inferCount values o.examples
     return ← Query.suggest o.examples o.contract
@@ -283,7 +294,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   return result
 
 def exitCode (code : String) : UInt32 :=
-  if ["ready","installed","initialized","selected","candidates","preview","generated","locked","packed",
+  if ["ready","installed","initialized","selected","candidates","preview","generated","locked","packed","query_unchanged",
       "verified","counterexample","checked","context","suggestions","graph","exported","compared","conditional",
       "composed","played","cancelling","audited","unknown","analyzed","impossible","verified_repair","minimum_information"].contains code
     then 0 else if ["open","inconclusive"].contains code then 2 else 1
@@ -296,6 +307,17 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
   if Repair.commands.contains op then Repair.display r
+  if code == "query_changed" then
+    IO.println s!"  {(str (field r "before") "name")} → {(str (field r "after") "name")}  domain {str r "domain"}"
+    for k in ["domain","objective","roles","slots","examples"] do
+      if (rows r "changes").contains (js k) then
+        IO.println s!"  {k}  {(field (field r "before") k).compress} → {(field (field r "after") k).compress}"
+    for k in ["domainWitness","returnWitness"] do
+      unless (field r k).isNull do IO.println s!"  {k}  {(field r k).compress}"
+    if (rows r "changes").contains (js "objective") && (field r "returnWitness").isNull then
+      IO.println "  No differing return on the probes. Equivalence remains unproved."
+    unless (rows r "exampleConflicts").isEmpty do
+      IO.println s!"  Conflicting original examples  {(field r "exampleConflicts").compress}"
   if ["counterexample","check-change","check-query"].contains op then
     for trial in rows r "proofAttempts" do
       let tag := if field trial "index" == field r "selectedProof" then " (selected)" else ""
