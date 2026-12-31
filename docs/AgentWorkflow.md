@@ -78,6 +78,16 @@ a witness at equality. The [run interview](QueryContracts.md#ask-which-run-to-me
 uses a five-element question to separate four operations that agree
 on all singletons.
 
+## From element filters to adjacent readings
+
+The C++ draft's [adjacent search](https://eel.is/c++draft/alg.adjacent.find)
+compares neighboring elements. Its [sorted-prefix operation](https://eel.is/c++draft/is.sorted)
+reports the end of a sorted prefix. These operations motivate tracking
+a predecessor in the loop invariant. The first implementation in
+Theseus counts transitions across batches. It takes an explicit seed so
+that the first reading in each batch also has a predecessor. See the
+[six comparison contracts](QueryContracts.md#count-transitions-between-readings).
+
 ## Operating loop for an agent
 
 1. Extract requirements and expected results independently of implementation

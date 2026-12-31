@@ -90,6 +90,7 @@ private structure Candidate where
   scan : Option Scan
   isFor : Bool
   streak : Option String
+  previous : Option String
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -154,6 +155,19 @@ private def streak? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.any fun q => q.values.lookup id == next && q.values.lookup p.result == next)
   return id
 
+/-- A count of transitions starts with the caller's seed as the
+    previous value. Propose the last consumed element for this local,
+    then check the assignment on both hits and misses. -/
+private def previous? (p : Plan) (fields : List String) : Option String := do
+  guard (p.hi == p.len && p.locals.lookup p.result == some (.lit 0))
+  let [id] := fields.erase p.lo | none
+  guard (p.locals.lookup id == some (.var p.arg))
+  let current := some (Val.op "[]" (.var p.ptr) (.var p.lo))
+  guard (p.paths.any fun q => q.values.lookup id == current)
+  let next := some (Val.op "+" (.var p.result) (.lit 1))
+  guard (p.paths.any fun q => q.values.lookup p.result == next)
+  return id
+
 private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
   let (p, scan, isFor) := input
   let ids := p.locals.map Prod.fst
@@ -163,7 +177,9 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let fold := p.result != p.lo && p.result != p.hi
   let fields := if fold then ids.erase p.result else ids
   let streak := if fold then streak? p fields else none
-  return ⟨p, fields.filter (fun id => some id != streak), fold, scan, isFor, streak⟩
+  let previous := if fold && streak.isNone then previous? p fields else none
+  let coords := fields.filter (fun id => some id != streak && some id != previous)
+  return ⟨p, coords, fold, scan, isFor, streak, previous⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -177,6 +193,9 @@ private def coord (c : Candidate) (id : String) : Except String String := do
     independently of the condition tested by the implementation. -/
 private def currentRun (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ ").reverse.findIdx (fun x => !(objective [x] key == 1)))"
+
+private def previousValue (xs i : String) : String :=
+  "((" ++ xs ++ ".take " ++ i ++ ").getLastD key)"
 
 private def number (c : Candidate) (xs : String) : Val → Except String String
   | .var id => do
@@ -209,6 +228,7 @@ private def annotation (c : Candidate) : Except String String := do
   let order := ints.reverse ++ (p.params.erase p.ptr).reverse
   let slots ← order.mapM fun id => do
     if id == p.arg then return "key"
+    if c.previous == some id then return previousValue "xs" l
     if c.fold && id == p.result then
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
@@ -233,6 +253,7 @@ private def value (c : Candidate) : Val → Except String String
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
   | .var id => do
     if id == c.flow.arg then return "key"
+    if c.previous == some id then return previousValue "c.xs" (← coord c c.flow.lo)
     if c.signed && id == c.flow.result then
       return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
     return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
@@ -273,7 +294,9 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "first | rw [countOutsideLeft _ _ _ inRange] | rw [countOutsideRight _ _ _ positive last, Theseus.Framework.Buffer.predIndex positive]",
       "try simp only [beq_iff_eq, decide_eq_true_eq]",
       "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"endpoint count disagrees with the path\""]
-  let update := if c.flag then
+  let update := if c.previous.isSome then
+      "rw [transitionStep _ _ _ inRange, previousStep _ _ inRange]; simp only [decide_eq_true_eq]"
+    else if c.flag then
       "(first | rw [anyStep _ _ inRange] | rw [allStep _ _ inRange]); simp only [decide_eq_true_eq]"
     else if c.lastIndex then
       "rw [lastIndexStep _ _ inRange]; simp only [decide_eq_true_eq]"
@@ -383,7 +406,9 @@ private def propagate (c : Candidate) : Except String (List String) := do
   else if c.fold && !c.lastIndex then
     lines := lines ++ [
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
-      "  unfold objective", if c.suffix then "  first | apply lastEndPrefix | apply sinceLastPrefix"
+      "  unfold objective",
+      if c.previous.isSome then "  apply transitionPrefix"
+      else if c.suffix then "  first | apply lastEndPrefix | apply sinceLastPrefix"
       else "  first | apply countPrefix | apply countPPrefix"]
   return lines ++ (← discharge c 128 p.paths)
 
@@ -459,6 +484,7 @@ private def proof (c : Candidate) : Except String String := do
     else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.flag then "  apply flagBound"
+    else if c.previous.isSome then "  apply transitionBound"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",

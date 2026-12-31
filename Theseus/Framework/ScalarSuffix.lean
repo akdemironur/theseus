@@ -52,6 +52,36 @@ theorem lastIndexStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.len
   rw [lastEndStep xs p h]
   split <;> omega
 
+/-- Each sample has a predecessor. For the first sample this is the
+    caller's seed. The final sample has no successor in this slice. -/
+theorem transitionBound (xs : List α) (seed : α) (p : α × α → Bool) :
+    ((seed :: xs).zip xs).countP p ≤ xs.length := by
+  exact Nat.le_trans List.countP_le_length (by simp)
+
+theorem transitionPrefix (xs : List α) (seed : α) (p : α × α → Bool) (i : Nat) :
+    ((seed :: xs.take i).zip (xs.take i)).countP p ≤ i :=
+  Nat.le_trans (transitionBound _ _ _) (List.length_take_le i xs)
+
+theorem previousStep (xs : List α) (seed : α) {i : Nat} (h : i < xs.length) :
+    (xs.take (i+1)).getLastD seed = xs[i] := by
+  rw [List.take_succ_eq_append_getElem h, List.getLastD_eq_getLast?, List.getLast?_append]
+  rfl
+
+private theorem transitionAppend (xs : List α) (seed x : α) (p : α × α → Bool) :
+    ((seed :: (xs ++ [x])).zip (xs ++ [x])).countP p =
+      ((seed :: xs).zip xs).countP p + if p (xs.getLastD seed, x) then 1 else 0 := by
+  induction xs generalizing seed with
+  | nil => simp
+  | cons a xs ih =>
+    simp only [List.cons_append, List.zip_cons_cons, List.countP_cons, List.getLastD_cons]
+    rw [ih a, Nat.add_right_comm]
+
+theorem transitionStep (xs : List α) (seed : α) (p : α × α → Bool) {i : Nat} (h : i < xs.length) :
+    ((seed :: xs.take (i+1)).zip (xs.take (i+1))).countP p =
+      ((seed :: xs.take i).zip (xs.take i)).countP p +
+        if p ((xs.take i).getLastD seed, xs[i]) then 1 else 0 := by
+  rw [List.take_succ_eq_append_getElem h, transitionAppend]
+
 /-- An integer flag can summarize a prefix by existence or universality.
     The empty universal prefix already has value one. -/
 theorem flagBound (b : Bool) : b.toNat ≤ 1 := by cases b <;> decide

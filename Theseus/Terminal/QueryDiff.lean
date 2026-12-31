@@ -35,6 +35,7 @@ private inductive ReturnClass where
   | arithmetic (kind : QueryBridge.Arithmetic)
   | sumWhere
   | indexWhere
+  | transition
   deriving BEq
 
 /-- Named queries reduce to counts on their own domain. For another
@@ -46,11 +47,12 @@ private def comparisonClass : Operation → ReturnClass
   | .arithmetic kind => .arithmetic kind
   | .sumWhere _ => .sumWhere
   | .indexWhere _ | .lastIndexWhere _ => .indexWhere
+  | .transition _ => .transition
 
 -- Every admitted filtered sum has signed inputs and a valid length.
 private def admitsAllSigned : Operation → Bool
   | .named k => !k.sorted
-  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ => true
+  | .filtered .. | .extremum _ | .indexWhere _ | .lastIndexWhere _ | .transition _ => true
   | _ => false
 
 /-- An inversion separates sorted and unsorted domains. A key just

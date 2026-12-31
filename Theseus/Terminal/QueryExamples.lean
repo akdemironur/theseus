@@ -45,6 +45,7 @@ def Operation.answer (op : Operation) (xs : List Int) (key : Int) : Option Int :
   match op with
   | .named kind => return (← predict xs key kind : Nat)
   | .filtered scan clauses => return CountWhere.answer scan clauses xs key
+  | .transition op => return CountWhere.transitions op xs key
   | .indexWhere cs => return CountWhere.indexAnswer cs xs key
   | .lastIndexWhere cs => return CountWhere.lastIndexAnswer cs xs key
   | .sumWhere cs => CountWhere.sumAnswer? cs xs key
@@ -130,26 +131,32 @@ private def matching {α : Type} (name : α → String) (answer : α → List In
 private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) :=
   matching Kind.name (fun k xs key => (predict xs key k).map Int.ofNat) options samples
 
-/-- All four folds return the seed on an empty list. With seed 3 and
-    element -2, the minimum, maximum, sum and product are -2, 3, 1 and -6. -/
-def inferFold (file : Option String) : IO Json := do
-  let samples ← readSamples file true
-  let options ← matching Operation.name Operation.answer folds samples overflow?
+/-- Each family supplies one call whose answers separate every pair.
+    The probes are checked in Interview.lean and Transitions.lean. -/
+private def inferSeparated (file : Option String) (flag : String) (modes : List Operation)
+    (probe : List Int × Int) : IO Json := do
+  let samples ← readSamples file (modes.any (·.signed))
+  let options ← matching Operation.name Operation.answer modes samples overflow?
   let base := status "suggestions" [("examples",toJson samples.length),
-    ("considered",toJson folds.length), ("candidates",toJson (options.map Operation.name))]
+    ("considered",toJson modes.length), ("candidates",toJson (options.map Operation.name))]
   if let [chosen] := options then
     let args := ["--contract",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
     return (withExclusions chosen samples base).mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
       ("domain",js chosen.domain), ("objective",js chosen.objective),
       ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
-  let xs : List Int := [-2]
-  let key : Int := 3
+  let (xs, key) := probe
   let answers := options.map fun op => obj [
     ("expected",toJson (op.answer xs key)), ("contracts",toJson [op.name])]
   let q := obj [("xs",toJson xs), ("key",toJson key), ("answers",toJson answers),
     ("maxRemaining",toJson 1)]
   return base.mergeObj (obj [("decision",js "ambiguous"), ("question",q),
-    ("next",js "Supply the intended answer and rerun spec --infer-fold with the updated examples.")])
+    ("next",js s!"Supply the intended answer and rerun spec {flag} with the updated examples.")])
+
+def inferFold (file : Option String) : IO Json :=
+  inferSeparated file "--infer-fold" folds ([-2],3)
+
+def inferTransition (file : Option String) : IO Json :=
+  inferSeparated file "--infer-transition" transitionModes transitionProbe
 
 private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),
@@ -407,7 +414,7 @@ def suggest (file : Option String) (op : Option Operation := none) : IO Json := 
     | .lastIndexWhere cs => return base.mergeObj (CountWhere.review cs .find (indexWhere := some .last))
     | .sumWhere cs =>
       return (withExclusions chosen samples base).mergeObj (CountWhere.review cs (sumWhere := true))
-    | .extremum _ | .arithmetic _ =>
+    | .transition _ | .extremum _ | .arithmetic _ =>
       let rows := chosen.orderProbes.map fun (xs,k) =>
         obj [("xs",toJson xs),("key",toJson k),("expected",toJson (chosen.answer xs k))]
       return (withExclusions chosen samples base).setObjVal! "suggestedExamples" (toJson rows)

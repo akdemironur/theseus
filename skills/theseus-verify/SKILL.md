@@ -70,7 +70,13 @@ A leading `if (hit) return 1;` and fallback 0 suggest
 `--any-where`. For `--all-where`, return 0 on the first miss and 1
 on exhaustion. Review the branch and fallback separately.
 
-If the caller supplies a signed initial value, try
+When each reading is compared to the previous reading, use
+`theseus spec --infer-transition --json`. Here `key` is the predecessor
+of the first element. On `[1,1]` with key 0, `count-rises` returns 1
+and `count-gt` returns 2. Confirm that the loop saves the current reading
+on both paths. See the SDK project `examples/terminal/transitions`.
+
+If the caller supplies a signed initial accumulator, try
 `theseus spec --infer-fold --examples cases.json --json`. For `[-2]`
 with seed 3, the minimum is −2, the maximum is 3, the sum is 1 and
 the product is −6.

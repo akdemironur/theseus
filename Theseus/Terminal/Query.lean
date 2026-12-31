@@ -84,6 +84,7 @@ inductive Operation where
   | sumWhere (clauses : List CountWhere.Clause)
   | indexWhere (clauses : List CountWhere.Clause)
   | lastIndexWhere (clauses : List CountWhere.Clause)
+  | transition (op : CountWhere.Op)
 
 def Operation.countWhere := Operation.filtered .count
 
@@ -97,11 +98,18 @@ def Operation.name : Operation → String
   | .sumWhere _ => "sum-where"
   | .indexWhere _ => "index-where"
   | .lastIndexWhere _ => "last-index-where"
+  | .transition op => CountWhere.transitionName op
 
 def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
 
-private def contracts : List Operation := kinds.map Operation.named ++ folds
+def transitionModes : List Operation :=
+  ([.gt, .lt, .eq, .ne, .ge, .le] : List CountWhere.Op).map Operation.transition
+
+/-- One rise, four ties and two falls give six distinct answers. -/
+def transitionProbe : List Int × Int := ([1,1,1,1,1,0,-1], 0)
+
+private def contracts : List Operation := kinds.map Operation.named ++ folds ++ transitionModes
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
@@ -135,6 +143,7 @@ def Operation.objective : Operation → String
   | .extremum .maximum => "xs.foldl max key"
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
+  | .transition op => CountWhere.transitionObjective op
   | .indexWhere cs =>
     s!"let i := {CountWhere.objective cs .find}; if i < xs.length then (i : Int) else -1"
   | .lastIndexWhere cs => s!"(({CountWhere.objective cs .lastEnd} : Nat) : Int) - 1"
@@ -152,6 +161,9 @@ def Operation.orderProbes : Operation → List (List Int × Int)
       -- distinguish existence from a count, even for a tautology.
       [([], 0)] ++ CountWhere.repeatedHits cs ++ mixed
     else mixed
+  | .transition _ =>
+    [([],0), ([1,1],0), ([-1,-1],0), ([1,0],0), ([-1,0],0), transitionProbe,
+      ([-2147483648,2147483647],2147483647)]
   | .sumWhere cs => CountWhere.sumProbes cs
   | .indexWhere cs | .lastIndexWhere cs =>
     [([], 0)] ++ CountWhere.repeatedHits cs ++ CountWhere.orderProbes .find cs
@@ -192,7 +204,7 @@ structure Template where
 def Operation.domain (op : Operation) : String :=
   "xs.length ≤ 2147483647" ++ match op with
     | .named k => if k.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-    | .filtered .. | .indexWhere _ | .lastIndexWhere _ => ""
+    | .filtered .. | .indexWhere _ | .lastIndexWhere _ | .transition _ => ""
     | .sumWhere cs => " ∧ (∀ x ∈ key :: xs, -2147483648 ≤ x ∧ x ≤ 2147483647)" ++
         s!" ∧ ∀ z ∈ xs.scanl {CountWhere.sumStep cs} 0, -2147483648 ≤ z ∧ z ≤ 2147483647"
     | .extremum _ => " ∧ (-2147483648 ≤ key ∧ key ≤ 2147483647)" ++
@@ -204,7 +216,7 @@ private def marker (name : String) := "-- Theseus " ++ name ++ " "
 
 private def header (op : Operation) : String :=
   let (metadata, binder) := match op with
-    | .named _ | .extremum _ | .arithmetic _ => ("", "key")
+    | .named _ | .extremum _ | .arithmetic _ | .transition _ => ("", "key")
     | .filtered _ clauses | .sumWhere clauses | .indexWhere clauses | .lastIndexWhere clauses =>
       (marker op.name ++ CountWhere.encode clauses ++ "\n",
         if clauses.any (fun c => c.rhs == CountWhere.Operand.key) then "key" else "_")

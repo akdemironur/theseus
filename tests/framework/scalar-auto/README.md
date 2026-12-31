@@ -141,6 +141,13 @@ element replaces the saved value with the current index and every miss
 preserves it. The invariant converts the exclusive endpoint to a signed
 integer before subtraction. See the [last index test](../../terminal/last_index.py).
 
+For [transition counts](../../../examples/terminal/transitions), a local
+initialized from the scalar argument and overwritten by the current
+element suggests the predecessor `(xs.take i).getLastD key`.
+`previousStep` checks the overwrite. `transitionStep` checks the
+conditional increment against the zipped pairs on every path.
+Only the index remains as an induction coordinate.
+
 The procedure proposes one candidate
 using the rules above. The supported arithmetic, tests, prefix and
 partition laws are deliberately limited. The syntax analysis uses fuel

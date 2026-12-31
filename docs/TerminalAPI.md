@@ -80,6 +80,13 @@ roles. The suggested inputs include empty lists with nonzero seeds.
 These two operations require the explicit name for generation. They
 leave the default eight-candidate interview unchanged.
 
+[`spec --infer-transition`](QueryContracts.md#count-transitions-between-readings)
+uses `key` as the immediate predecessor of the first element. The
+six count contracts have distinct answers on the supplied question.
+The `question.answers` rows contain `expected` and `contracts`.
+For a unique result, review `objective` and `domain`, then use
+`arguments` with `start`. The default interview stays separate.
+
 [`spec --infer-count '[0]'`](QueryContracts.md#infer-a-count-filter-from-requirements)
 uses a separate family of single comparisons and pairs joined by AND.
 `considered` counts initial candidates, `filters` lists surviving JSON

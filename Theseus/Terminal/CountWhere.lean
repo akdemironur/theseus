@@ -126,6 +126,22 @@ private def Clause.holds (c : Clause) (x key : Int) : Bool :=
 
 def «matches» (cs : List Clause) (x key : Int) : Bool := cs.all (·.holds x key)
 
+/-- Compare each reading with its predecessor, using the scalar argument
+    for the predecessor of the first reading. -/
+def transitions (op : Op) (xs : List Int) (key : Int) : Nat :=
+  ((key :: xs).zip xs).countP fun pair => «matches» [⟨op,.key⟩] pair.2 pair.1
+
+def transitionObjective (op : Op) : String :=
+  s!"((key :: xs).zip xs).countP (fun pair => decide (pair.2 {op.spelling.2} pair.1))"
+
+def transitionName : Op → String
+  | .gt => "count-rises"
+  | .lt => "count-falls"
+  | .eq => "count-repeats"
+  | .ne => "count-changes"
+  | .ge => "count-nondecreasing"
+  | .le => "count-nonincreasing"
+
 def count (clauses : List Clause) (xs : List Int) (key : Int) : Nat :=
   xs.countP fun x => clauses.all (·.holds x key)
 

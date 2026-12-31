@@ -388,6 +388,74 @@ On `[2, 4, 4, 8]` with key 4, the two searches return 1 and 3.
 On sorted inputs, `count-lt` and `lower-bound` always return the same
 number. Choosing `lower-bound` restricts the guarantee to sorted inputs.
 
+## Count transitions between readings
+
+A stream arrives in batches. Count each rise relative to the preceding
+reading, including the transition into the batch. In the examples
+`key` supplies the last reading from the preceding batch. The counter
+starts at zero. For `[1,1]` with key 0 there is one rise, even though
+both readings exceed zero.
+
+Run `theseus spec --infer-transition --json` without any source files.
+It asks about `[1,1,1,1,1,0,-1]` after a previous reading of 0. There
+is one rise, four equal steps and two falls. The intended count picks
+one contract.
+
+| Answer | Comparison of current to previous | Contract |
+| ---: | --- | --- |
+| 1 | `>` | `count-rises` |
+| 2 | `<` | `count-falls` |
+| 3 | `!=` | `count-changes` |
+| 4 | `==` | `count-repeats` |
+| 5 | `>=` | `count-nondecreasing` |
+| 6 | `<=` | `count-nonincreasing` |
+
+These are counts of individual steps. A repeated reading contributes
+to the two non-strict comparisons. The repository theorem
+`transition_question_minimal` in `tests/terminal/Transitions.lean`
+shows that no shorter single input can distinguish all six contracts,
+regardless of seed.
+
+The [transitions example](../examples/terminal/transitions) contains
+a `for` loop for rises and a `while` loop for repeats. The supplied
+answer of 1 selects the first function's contract.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/transitions" ./transitions
+cd transitions
+theseus spec --infer-transition --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+cmake --build build
+theseus start --target rises --function rises --contract count-rises --examples cases.json
+theseus check --target rises
+theseus start --target repeats --function repeats --contract count-repeats
+theseus check --target repeats
+```
+
+The generated objective pairs `key :: xs` with `xs` and counts pairs
+matching the comparison. The first component is the predecessor, the
+second is the current reading. For an empty input the count is zero.
+The proof tracks the most recent consumed value, or the seed when
+the prefix is empty. It checks that the saved value advances on hits
+and misses and that the count never exceeds the number of consumed
+elements. Each example uses six private slots.
+
+The repository theorem `transitions_append` proves that the counts of
+two batches add up to the count of their concatenation when the second
+batch starts with the last reading of the first. An empty batch leaves
+the predecessor unchanged. For `[4,7]` followed by `[7,2]` with seed 0,
+the rise counts are 2 and 0. Restarting the second batch with seed 0
+would introduce a spurious rise. This law concerns the mathematical
+counts. A C++ caller accumulating batch totals must also ensure its
+own addition fits.
+
+After [review and locking](#start-with-an-existing-project), delete
+`prev = p[i];` from `rises` and run `theseus check-change --target rises
+--expect-lock DIGEST --from-boundaries --json`. Every singleton still
+works. The pair `[1,1]` with key 0 reveals the stale predecessor. The
+edited function returns 2 instead of 1.
+
 ## Reduce signed values with a seed
 
 Use `--contract seeded-max` for the largest of the seed and all
