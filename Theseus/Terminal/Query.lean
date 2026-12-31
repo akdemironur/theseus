@@ -73,6 +73,63 @@ structure Template where
   report : Json
   review : List String
 
+private def Kind.domain (kind : Kind) : String :=
+  "xs.length ≤ 2147483647" ++ if kind.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
+
+private def header (kind : Kind) : String := s!"import Imported
+import Theseus.Behavior
+
+namespace App
+open Theseus
+
+def allowed (xs : List Int) (_ : Int) : Prop := {kind.domain}
+def objective (xs : List Int) (key : Int) : Nat := {kind.objective}
+
+theorem nonempty : allowed [1] 2 := by unfold allowed; decide
+"
+
+/-- Render a query for a checked layout. The caller supplies the three Lean
+    argument expressions in declaration order, separated by comma and space. -/
+def renderSpec (intent : Intent) (slots : Nat) (values : String) : String :=
+  header intent.kind ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
+    QueryBridge.spec slots values ++ "\nend App\n"
+
+-- Recover only literal arguments. The final round trip checks the theorem
+-- names, both occurrences of the arguments and the entire proof text.
+private def readLemma (line : String) : Option Sample := do
+  guard (line.length ≤ 600)
+  let (list, arg, expected) ← match line.splitOn " " with
+    | _ :: _ :: _ :: "allowed" :: xs :: k :: "∧" :: "objective" :: _ :: _ :: "=" :: n :: _ =>
+      pure (xs, k, some (← n.toNat?))
+    | _ :: _ :: _ :: "¬" :: "allowed" :: xs :: k :: _ => pure (xs, k, none)
+    | _ => none
+  let items ← (← list.dropPrefix? "[").dropSuffix? "]"
+  let xs ← if items.isEmpty then pure [] else (items.toString.splitOn ",").mapM String.toInt?
+  let key ← (← (← arg.dropPrefix? "(").dropSuffix? ")").toString.toInt?
+  guard (xs.length ≤ 16 && (key :: xs).all (fun n => -2147483648 ≤ n && n ≤ 2147483647))
+  return ⟨xs, key, expected⟩
+
+private def reconstruct (source : String) : Option String := do
+  let kind ← kinds.find? fun k => source.startsWith (header k)
+  let tail ← source.dropPrefix? (header kind)
+  let [examples, body] := tail.toString.splitOn "\ndef privateSlots : Nat := " | none
+  let digits :: _ :: arguments :: _ := body.splitOn "\n" | none
+  guard (digits.length ≤ 10)
+  let slots ← digits.toNat?
+  guard (4 ≤ slots && slots ≤ 2^31 - 2)
+  let [_, operands] := arguments.splitOn " := [" | none
+  let values := (← operands.dropSuffix? "]").toString.splitOn ", "
+  guard (values.length == 3 && [".ptr a", ".num xs.length", ".num key"].all values.contains)
+  let lines := (examples.splitOn "\n").dropLast
+  guard (lines.length ≤ 32)
+  let samples ← lines.mapM readLemma
+  return renderSpec ⟨kind, samples⟩ slots (String.intercalate ", " values)
+
+/-- Refuse arbitrary Lean prefixes. A custom objective can read App.program,
+    so unchanged source alone need not preserve its meaning after an edit. -/
+def generatedSpec (source : String) : Bool :=
+  reconstruct source == some source
+
 def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let kind := intent.kind
   let types := (rows decl "parameters").toList.map fun p => str p "type"
@@ -89,19 +146,8 @@ def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let values := String.intercalate ", " <| plan.params.map fun id =>
     if id == plan.ptr then ".ptr a" else if id == plan.len then ".num xs.length" else ".num key"
   let args := LoopSyntax.layoutArgs plan.params plan.ptr plan.len
-  let domain := "xs.length ≤ 2147483647" ++ if kind.sorted then " ∧ xs.Pairwise (· ≤ ·)" else ""
-  let spec := s!"import Imported
-import Theseus.Behavior
-
-namespace App
-open Theseus
-
-def allowed (xs : List Int) (_ : Int) : Prop := {domain}
-def objective (xs : List Int) (key : Int) : Nat := {kind.objective}
-
-theorem nonempty : allowed [1] 2 := by unfold allowed; decide
-" ++ String.join (intent.samples.zipIdx.map fun (row,i) => row.lemmaText i) ++
-    QueryBridge.spec plan.slots values ++ "\nend App\n"
+  let domain := kind.domain
+  let spec := renderSpec intent plan.slots values
   let proof := s!"import Spec
 import Theseus.Framework.ScalarInfer
 import Theseus.Framework.ScalarWitness

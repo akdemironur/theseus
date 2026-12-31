@@ -33,4 +33,25 @@ theorem two_suffice :
   intro a b h
   cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
 
+-- The claim suffix alone cannot pin a query across a change of App.program.
+-- Round-trip the actual generator, including every argument order.
+#guard kinds.all fun kind =>
+  let a := ".ptr a"
+  let n := ".num xs.length"
+  let k := ".num key"
+  [[a,n,k], [a,k,n], [n,a,k], [n,k,a], [k,a,n], [k,n,a]].all fun order =>
+    generatedSpec (renderSpec ⟨kind, []⟩ 5 (String.intercalate ", " order))
+
+private def sampled : String :=
+  let rows : List Sample := [⟨[], 0, some 0⟩, ⟨[-3,-3,1], -3, some 0⟩, ⟨[1,0], 0, none⟩]
+  renderSpec ⟨.lower, rows⟩ 6 ".num key, .ptr a, .num xs.length"
+
+#guard generatedSpec sampled
+#guard !generatedSpec (sampled.replace "xs.findIdx" "program.funcs.length + xs.findIdx")
+#guard !generatedSpec (sampled.replace "xs.length ≤" "0 < program.funcs.length ∧ xs.length ≤")
+#guard !generatedSpec (sampled.replace ".num key," ".num xs.length,")
+#guard !generatedSpec (sampled.replace "privateSlots : Nat := 6" "privateSlots : Nat := 3")
+#guard !generatedSpec (sampled.replace "Audit.sample1" "Audit.sample4")
+#guard !generatedSpec (sampled ++ "\n")
+
 end Theseus.Terminal.Query.Interview
