@@ -85,6 +85,19 @@ private def Candidate.seeded (c : Candidate) : Bool :=
   c.fold && c.flow.hi == c.flow.len && c.streak.isNone && c.coordinates == [c.flow.lo] &&
     c.flow.locals.lookup c.flow.result == some (.var c.flow.arg)
 
+/-- A zero-initialized total updated by adding the current element.
+    Whether that addition is required is proved on each branch. -/
+private def Candidate.sumWhere (c : Candidate) : Bool :=
+  let p := c.flow
+  let x := Val.op "[]" (.var p.ptr) (.var p.lo)
+  let acc := Val.var p.result
+  c.fold && p.hi == p.len && c.streak.isNone && c.coordinates == [p.lo] &&
+    p.locals.lookup p.result == some (.lit 0) && p.paths.any fun q =>
+      let v := q.values.lookup p.result
+      v == some (.op "+" acc x) || v == some (.op "+" x acc)
+
+private def Candidate.signed (c : Candidate) : Bool := c.seeded || c.sumWhere
+
 /-- A reset or a saved endpoint suggests a suffix statistic. Each path
     still has to implement the requested recurrence. -/
 private def Candidate.suffix (c : Candidate) : Bool :=
@@ -176,7 +189,7 @@ private def value (c : Candidate) : Val → Except String String
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
   | .var id => do
     if id == c.flow.arg then return "key"
-    if c.seeded && id == c.flow.result then
+    if c.signed && id == c.flow.result then
       return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
     return "(↑" ++ (← number c "c.xs" (.var id)) ++ " : Int)"
   | x => return "(↑" ++ (← number c "c.xs" x) ++ " : Int)"
@@ -186,6 +199,7 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   let step := "refine ⟨" ++ next ++ ", by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"invariant preservation\", " ++
     "by (try dsimp); first | omega | (unfold objective at *; omega) | fail \"strict decrease\", ?_, rfl⟩"
   if !c.fold then return [step, "rfl"]
+  if c.sumWhere then return [step, "rw [advance]", "rfl"]
   if c.seeded then
     return [step, "unfold objective at *", "rw [foldStep _ _ _ inRange]",
       "first",
@@ -215,6 +229,29 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
   return [step, "unfold objective", update,
     "split <;> first | contradiction | rfl | (exfalso; omega) | fail \"prefix update disagrees with the path\""]
 
+/-- Establish the exact next total before executing a checked addition.
+    In particular, skipping a zero is allowed even if the filter accepts it. -/
+private def sumStep (c : Candidate) (q : Path) : Except String (List String) := do
+  let p := c.flow
+  let i ← coord c p.lo
+  let total := "objective (c.xs.take " ++ i ++ ") key"
+  let x := "c.xs[" ++ i ++ "]"
+  let rhs ← match q.values.lookup p.result with
+    | some (.var id) => do
+      unless id == p.result do throw "expected the previous total"
+      pure total
+    | some (.op "+" (.var _) _) => pure (total ++ " + " ++ x)
+    | some (.op "+" _ (.var _)) => pure (x ++ " + " ++ total)
+    | _ => throw "expected a conditional sum of the current element"
+  let lines := [
+    "have advance : objective (c.xs.take (" ++ i ++ " + 1)) key = " ++ rhs ++ " := by",
+    "  unfold objective",
+    "  rw [foldStep _ _ _ inRange]",
+    "  split <;> first | rfl | omega | fail \"conditional sum disagrees with the path\""]
+  if rhs == total then return lines
+  return lines ++ ["have addFits : Fits (" ++ rhs ++ ") := by",
+    "  rw [← advance]", "  exact foldPrefixFits c.xs _ 0 domain.2.2 (Nat.succ_le_of_lt inRange)"]
+
 /-- Rebuild the branch tree from the substituted paths. Each recursive
     call consumes a comparison. Both sides must have at least one path. -/
 private def discharge (c : Candidate) : Nat → List Path → Except String (List String)
@@ -222,7 +259,8 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
   | fuel+1, paths => do
     if let [q] := paths then
       unless q.resolved.isEmpty do throw "uncovered path"
-      return ["scalar_sweep"] ++ (← closeStep c q)
+      let before ← if c.sumWhere then sumStep c q else pure []
+      return before ++ ["scalar_sweep"] ++ (← closeStep c q)
     let (test,yes,no) ← splitPaths paths Path.resolved fun q tail => {q with resolved := tail}
     let mut lines := []
     let cond ← predicate (value c) test
@@ -248,9 +286,13 @@ private def discharge (c : Candidate) : Nat → List Path → Except String (Lis
           "first", "  | " ++ cut ++ cond ++ " := by"] ++ indent byOrder ++
           ["  | " ++ cut ++ "¬ " ++ cond ++ " := by"] ++ indent byOrder ++
           ["  | fail \"the result predicate must partition the observed comparison at the read index\""]
-    return lines ++ ["scalar_sweep", "scalar_split " ++ cond, "case positive =>"] ++
-      indent (← discharge c fuel yes) ++ ["case negative =>"] ++
-      indent (← discharge c fuel no)
+    let branch := if c.sumWhere then
+        ["apply Run.branch (" ++ cond ++ ")", "case guard => scalar_sweep", "case positive =>"]
+      else ["scalar_split " ++ cond, "case positive =>"]
+    let enter := if c.sumWhere then ["intro"] else []
+    return lines ++ ["scalar_sweep"] ++ branch ++
+      indent (enter ++ (← discharge c fuel yes)) ++ ["case negative =>"] ++
+      indent (enter ++ (← discharge c fuel no))
 
 private def propagate (c : Candidate) : Except String (List String) := do
   let p := c.flow
@@ -271,6 +313,8 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "have current : " ++ currentRun "c.xs" l ++ " ≤ " ++ l ++ " := sinceLastPrefix _ _ _",
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
       "  unfold objective", "  apply longestRunPrefix"]
+  else if c.sumWhere then
+    lines := lines ++ ["have inputAt := List.getElem?_eq_getElem inRange"]
   else if c.seeded then
     -- A straight-line fold reads without first testing the element.
     -- A scan bound yields the precise checked arithmetic premise.
@@ -301,10 +345,11 @@ private def proof (c : Candidate) : Except String String := do
     "cpp_scalar_enter selected",
     "intro c key domain room",
     "unfold allowed at domain",
-    if c.seeded then "have bounded : Fits (objective c.xs key) := by"
+    if c.signed then "have bounded : Fits (objective c.xs key) := by"
     else "have bounded : objective c.xs key ≤ c.xs.length := by",
     "  unfold objective",
-    if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
+    if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
+    else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",
@@ -340,7 +385,7 @@ elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " po
   let c ← LoopSyntax.requirePlan "scalar inference" (propose (← analyze selected))
   let p := c.flow
   elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
-  if c.seeded then
+  if c.signed then
     elabCommand (← `(def $objective : List Int → Int → Int := $post))
   else
     elabCommand (← `(def $objective : List Int → Int → Nat := $post))

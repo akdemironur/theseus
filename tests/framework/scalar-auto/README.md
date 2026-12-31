@@ -65,6 +65,10 @@ operational contract on the selected program.
    fit a signed integer when the seed and all elements fit. Ordered
    addition and multiplication use the result of each prefix in `List.scanl` to check
    the intermediate arithmetic, including when later terms cancel.
+   A conditional addition starts at zero. The planner proves the
+   prefix recurrence under each branch condition before using its
+   range fact to discharge the checked addition. The comparison may
+   differ on zero because contributing zero leaves the total unchanged.
    [ScalarFor](../../../Theseus/Framework/ScalarFor.lean) checks the
    loop body and increment in execution order. Each path through the
    body must decrease the rank by the end of the increment.
