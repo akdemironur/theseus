@@ -46,7 +46,11 @@ updates choose `zero-prefix`, `zero-suffix`, `index-prefix`, `index-suffix`,
 `remove-key`, `keep-key`, `keep-lt`, `keep-le`, `keep-gt` and `keep-ge`
 preserve the original suffix. For partitions use `partition-` followed by
 `lt`, `le`, `gt`, `ge`, `eq` or `ne`. For selection from examples, run
-`theseus spec --infer-transform --json`. Answer from the requirement with
+`theseus spec --infer-transform --json`. In an existing build add
+`--function SIGNATURE` to narrow by signature and inspect `source.roles`
+without creating files. For a unique choice pass `previewArguments`
+as individual arguments to `theseus start --target NAME --json`.
+Answer from the requirement with
 the full buffer before and after the call. Choose `question.inputs` by
 presence of a scalar and `returnsBoundary`. Copy its `xs` and optional
 `key`. Use a JSON array of rows such as

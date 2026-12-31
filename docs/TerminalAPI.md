@@ -129,6 +129,23 @@ cell. Both it and `contents` include the zero-based cell `index`,
 `expected` and `observed` in the prediction. Ambiguous requests
 to write a target return `ambiguous_contract` before project selection.
 
+To narrow the interview in an existing project, use
+`theseus spec --infer-transform --function clamp_min --json`. With
+`--function`, either transform selector accepts `--compile-commands`,
+`--tu` and `--entry`. This reads the selected compilation database entry
+and translates the function to discover the layout. It creates no target
+or configuration. `source` includes the signature, location, build entry,
+parameters, result, roles and slots. The candidates depend on the signature
+and your examples. The tool does not use the function's output as evidence
+of intent. Unsupported signatures or layouts return `unsupported`.
+
+For a unique or explicit choice, append the returned `previewArguments`
+as separate arguments to `theseus start --target NAME` in the same working
+directory. Add `--json` for structured output. This selects the same build
+entry and signature with `--preview`. Review the fresh translation and
+examples again if inputs changed. An ambiguous response offers one
+`question.inputs` entry and omits `previewArguments`.
+
 Both `preview` and `generated` report
 `contract.family = "transform"`, `profile = "library"`, `name`, `roles`,
 `parameters`, `slots`, `domain`, `examples` and a human-readable `objective` in the

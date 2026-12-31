@@ -1,6 +1,6 @@
 import Theseus.Frontend.Project
 import Theseus.Terminal.Draft
-import Theseus.Terminal.Transform
+import Theseus.Terminal.TransformInterview
 import Theseus.Terminal.Review
 import Theseus.Terminal.Tasks
 
@@ -120,14 +120,37 @@ def summary (p : Project) : Json := obj <|
   [("target",js p.target),("entry",p.entry)] ++
   ["signature","file","line","result","key","translation"].map fun k => (k,field p.decl k)
 
+private def selectLive (entry : Json) (query : String) : IO (Json × Func × Json) := do
+  let ev ← Database.evidence entry
+  let (raw, fn) ← Frontend.Project.selectFunction entry query
+  if (← Database.evidence entry) != ev then reject "stale" "Build changed during translation"
+  return (raw,fn,ev)
+
 private def translate (p : Project) (query : String) : IO (Project × Func) := do
-  let ev ← Database.evidence p.entry
-  let (raw, fn) ← Frontend.Project.selectFunction p.entry query
-  if (← Database.evidence p.entry) != ev then reject "stale" "Build changed during translation"
+  let (raw,fn,ev) ← selectLive p.entry query
   let decl := (without raw ["source"]).mergeObj (obj [("build",ev),("schema",js schema)])
   let code := "-- Theseus source " ++ (← sha decl.compress) ++ "\n" ++ str raw "source" ++
     "\ndef App.symbol : String := " ++ reprStr (str raw "key") ++ "\n"
   return ({p with code, decl := decl.setObjVal! "translation" (js (← sha code))}, fn)
+
+/-- Narrow an interview without opening or registering a target. Inspect the
+    layout, never use the current function's outputs as specification answers. -/
+def suggestTransform (query : String) (path unit : Option String) (index : Option Nat)
+    (kind : Option Transform) (examples : Option String) : IO Json := do
+  let entry ← Database.selectEntry path unit index none
+  let (decl,fn,_) ← selectLive entry query
+  if let some why := kind.bind (·.signatureError? decl) then reject "unsupported" why
+  let pool := Transform.all.filter fun k => (k.signatureError? decl).isNone
+  if pool.isEmpty then reject "unsupported" "No in-place contract matches this C++ signature."
+  let (plan,roles) ← Transform.discoverLayout fn
+  let report ← Transform.suggest kind examples pool
+  let source := obj ([("roles",toJson roles), ("slots",toJson plan.slots), ("entry",entry)] ++
+    ["signature","file","line","result","parameters"].map fun k => (k,field decl k))
+  let report := report.setObjVal! "source" source
+  let .ok args := report.getObjValAs? (List String) "arguments" | return report
+  let preview := ["--preview","--function",str decl "signature","--compile-commands",str entry "database",
+    "--entry",toString (num entry "index"),"--tu",str entry "file"] ++ args
+  return report.setObjVal! "previewArguments" (toJson preview)
 
 private def selection (d : Json) := obj (["signature","key","result","file"].map fun k => (k,field d k))
 

@@ -96,6 +96,10 @@ requirement. One example selects among 28 contracts.
 | Integer boundary with an extra scalar | `[1,0,2,1]` | `1` | Returned boundary |
 | Void with an extra scalar | `[1,3,4]` | `2` | `null` |
 
+In a C++ project with a compilation database, add `--function NAME` to
+inspect the signature and loop layout first. Theseus asks only the question
+for that signature. It reports the buffer, length and scalar argument
+positions without registering a target. Review those roles before answering.
 Each answer includes an example you can copy if it matches your requirement.
 For a partition you can choose a different legal ordering. Lean verifies
 that [four cells are necessary](../tests/terminal/TransformProbe.lean) for
@@ -127,6 +131,7 @@ theseus start --target filter --function keep_below --transform keep-lt
 theseus check --target filter
 theseus start --target turn --function rotate_left --transform rotate-left
 theseus check --target turn
+theseus spec --infer-transform --function clamp_min --json
 printf '%s\n' '[{"xs":[1,3,4],"key":2,"after":[2,3,4],"expected":null}]' > floor.json
 theseus start --target floor --function clamp_min --infer-transform --examples floor.json
 theseus check --target floor

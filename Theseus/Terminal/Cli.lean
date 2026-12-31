@@ -61,6 +61,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus init [--target NAME] [--compile-commands PATH] [--tu FILE] [--entry INDEX]
   theseus inspect [--function SIGNATURE] [--target NAME]
   theseus spec --infer-transform [--examples FILE]   select a mutable contract by the before/after arrays
+    Add --function SIGNATURE [--tu FILE] to narrow by C++ signature and inspect the argument roles.
     Supply xs, after and expected (null for void). Include key for any scalar argument.
     Use --infer-transform or --transform NAME with spec, start or generate and the same examples.
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
@@ -170,13 +171,13 @@ private def parse (op : String) (o : Options) : List String → IO Options
     parse op {o with timeout := t} xs
   | "--entry" :: v :: xs => do
     let some n := v.toNat? | reject "invalid_input" "Use a numeric --entry"
-    unless ["init","start","check-query","match-query"].contains op do reject "invalid_input" "Use init, start, match-query or check-query --entry INDEX"
+    unless ["init","start","spec","check-query","match-query"].contains op do reject "invalid_input" "Use init, start, spec --infer-transform --function, match-query or check-query --entry INDEX"
     parse op {o with index := n} xs
-  | "--tu" :: v :: xs => if ["init","start","check-query","match-query"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
+  | "--tu" :: v :: xs => if ["init","start","spec","check-query","match-query"].contains op then parse op {o with unit := v} xs else reject "invalid_input" guide
   | "--compile-commands" :: v :: xs =>
-    if ["init","start","check-query","match-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
+    if ["init","start","spec","check-query","match-query"].contains op then parse op {o with file := v} xs else reject "invalid_input" guide
   | "--function" :: v :: xs =>
-    if ["inspect","start","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
+    if ["inspect","start","spec","check-query"].contains op then parse op {o with query := v} xs else reject "invalid_input" guide
   | "--preview" :: xs =>
     if op == "start" then parse op {o with preview := true} xs else reject "invalid_input" guide
   | "--infer-transform" :: xs => do
@@ -356,7 +357,12 @@ private def options (op : String) (args : List String) : IO Options := do
   let auto := !args.contains "--values" && (op == "refute-transform" ||
     (["check-change","check-query"].contains op && !args.contains "--max-length"))
   let initial : Options := if auto then {search := {inputs := .automatic}} else {}
-  parse op initial args
+  let o ← parse op initial args
+  if op == "spec" && (o.index.isSome || o.unit.isSome || o.file.isSome || o.query.isSome) then
+    let mutableSpec := if let some .transform := o.inference then true else o.transform.isSome
+    unless mutableSpec && o.query.isSome do
+      reject "invalid_input" "Project options require spec --function SIGNATURE with --infer-transform or --transform NAME."
+  return o
 
 private def Options.intent (o : Options) : IO Selection := do
   if o.transform.isSome then return ← Transform.resolve o.transform o.examples
@@ -373,6 +379,8 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
     return ← Query.diffQuery a b
   if op == "spec" then
+    if let some query := o.query then
+      return ← Project.suggestTransform query o.file o.unit o.index o.transform o.examples
     if o.transform.isSome then return ← Transform.suggest o.transform o.examples
     match o.inference with
     | some .transform => return ← Transform.suggest none o.examples
@@ -578,6 +586,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       s!"{field fault "accumulator"} {str fault "operator"} {field fault "operand"} = {str fault "exactResult"} is outside int32."
   let mutableExamples := str r "family" == "transform"
   if mutableExamples then
+    let source := field r "source"
+    unless source.isNull do
+      IO.println s!"{str source "signature"}  roles {(field source "roles").compress}  {num source "slots"} private slots"
     for row in rows r "suggestedExamples" do IO.println row.compress
     for prediction in rows r "predictions" do
       let cell := if (field prediction "index").isNull then "" else

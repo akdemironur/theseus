@@ -381,23 +381,32 @@ theorem result : Claim program :=
 end App
 "
 
-def prepare (kind : Transform) (samples : List Sample) (decl : Json) (fn : Func) : IO Query.Template := do
-  unless samples.all kind.accepts do reject "inconsistent" "Transformation contradicts a supplied example"
+/-- Shared by project discovery and generation. The signature only narrows
+    the possible contracts, it says nothing about which one is intended. -/
+def signatureError? (kind : Transform) (decl : Json) : Option String :=
   let types := (rows decl "parameters").toList.map fun p => str p "type"
   let ordinary := (field decl "receiver").isNull
   if !kind.isKeyed then
-    unless ordinary && str decl "result" == "void" && types == ["int *", "int"] do
-      reject "unsupported" s!"{kind.name} requires a void function taking int* and int length in that order."
+    if ordinary && str decl "result" == "void" && types == ["int *", "int"] then none
+    else some s!"{kind.name} requires a void function taking int* and int length in that order."
   else
     let result := if kind.returnsBoundary then "int" else "void"
-    unless ordinary && str decl "result" == result && types.count "int" == 2 &&
-        types.filter (· != "int") == ["int *"] do
-      reject "unsupported" s!"{kind.name} requires a {result} return, one int* and two int parameters."
+    if ordinary && str decl "result" == result && types.count "int" == 2 &&
+        types.filter (· != "int") == ["int *"] then none
+    else some s!"{kind.name} requires a {result} return, one int* and two int parameters."
+
+def discoverLayout (fn : Func) : IO (Mutable.Flow.Plan × List String) := do
   let plan ← match Mutable.Flow.discover fn with
     | .ok plan => pure plan
     | .error why => reject "unsupported" s!"Cannot infer an in-place loop layout. {why}"
   let roles := plan.params.map fun id =>
     if id == plan.ptr then "data" else if id == plan.len then "length" else "key"
+  return (plan,roles)
+
+def prepare (kind : Transform) (samples : List Sample) (decl : Json) (fn : Func) : IO Query.Template := do
+  unless samples.all kind.accepts do reject "inconsistent" "Transformation contradicts a supplied example"
+  if let some why := kind.signatureError? decl then reject "unsupported" why
+  let (plan,roles) ← discoverLayout fn
   let args := LoopSyntax.layoutArgs plan.params plan.ptr plan.len
   let report := obj (kind.metadata ++ [("name", js kind.name), ("family", js "transform"), ("profile", js "library"),
     ("roles", toJson roles), ("slots", toJson plan.slots), ("parameters", field decl "parameters"),

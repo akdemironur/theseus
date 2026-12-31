@@ -120,8 +120,8 @@ private structure Interview where
   choices : List Transform
   samples : List Sample
 
-private def matchSamples (kind : Option Transform) (file : Option String) : IO Interview := do
-  let mut choices := kind.map (fun op => [op]) |>.getD all
+private def matchSamples (kind : Option Transform) (file : Option String) (pool := all) : IO Interview := do
+  let mut choices := kind.map (fun op => [op]) |>.getD pool
   let some path := file | return ⟨choices, []⟩
   let .ok data := (← read path).getArr? | reject "invalid_input" "Expected a JSON array of examples"
   unless 0 < data.size && data.size ≤ 32 do reject "invalid_input" "Supply 1 to 32 examples"
@@ -154,8 +154,8 @@ def suggestedExamples (kind : Transform) : List Json :=
     | _ => [kind.questionCells]
   inputs.map fun xs => (kind.representative xs kind.questionKey).json
 
-def suggest (kind : Option Transform) (file : Option String) : IO Json := do
-  let a ← matchSamples kind file
+def suggest (kind : Option Transform) (file : Option String) (pool := all) : IO Json := do
+  let a ← matchSamples kind file pool
   let [chosen] := a.choices | return status "suggestions" a.ask
   let args := ["--transform",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
   return status "suggestions" (a.fields ++ chosen.metadata ++ [
