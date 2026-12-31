@@ -51,13 +51,25 @@ private def questionKey : Transform → Int
   | .update _ => updateKey
   | _ => probeKey
 
+private def questionCells : Transform → List Int
+  | .update _ => updateProbe
+  | _ => probe
+
+/-- A single array valid for sort-012 cannot distinguish every scalar
+    update. Choose the interview input by the signature, before seeing
+    the result or the implementation. -/
 private def question (choices : List Transform) : Json :=
-  let updates := choices.all fun kind => kind.isKeyed && !kind.returnsBoundary
-  let xs := if updates then updateProbe else probe
+  let inputs := (choices.map fun kind =>
+    let key := if kind.isKeyed then [("key",toJson kind.questionKey)] else []
+    obj ([("xs",toJson kind.questionCells), ("returnsBoundary",toJson kind.returnsBoundary)] ++ key)).eraseDups
   let answers := choices.map fun kind =>
-    obj [("contracts",toJson [kind.name]), ("example",(kind.representative xs kind.questionKey).json)]
-  let keyed := if choices.all isKeyed then [("key",toJson (if updates then updateKey else probeKey))] else []
-  obj ([("xs",toJson xs), ("answers",toJson answers), ("maxRemaining",toJson 1)] ++ keyed)
+    let sample := kind.representative kind.questionCells kind.questionKey
+    obj [("contracts",toJson [kind.name]), ("example",sample.json)]
+  -- Retain the original fields for clients asking about the two older signatures.
+  let current := match inputs with
+    | [single] => without single ["returnsBoundary"]
+    | _ => obj [("xs",toJson probe)]
+  current.mergeObj (obj [("inputs",toJson inputs), ("answers",toJson answers), ("maxRemaining",toJson 1)])
 
 /-- Explain a rejection against the *remaining* candidates. A representative
     partition is never reported as the only possible output. -/
@@ -114,10 +126,13 @@ private def Interview.fields (a : Interview) : List (String × Json) :=
 
 private def Interview.ask (a : Interview) : List (String × Json) :=
   [("decision",js "ambiguous"), ("question",question a.choices),
-   ("next",js "Supply the full resulting array and return value. Each partition shows one legal ordering.")] ++ a.fields
+   ("next",js "Choose question.inputs by signature. Supply the full resulting array and return value. Each partition shows one legal ordering.")] ++ a.fields
 
 def suggestedExamples (kind : Transform) : List Json :=
-  let inputs := if kind == .mapped .rectify then [probe,kind.searchValues] else [probe]
+  let inputs := match kind with
+    | .mapped .rectify => [probe,kind.searchValues]
+    | .update .zeroKey => [updateProbe,[updateKey,1,updateKey]]
+    | _ => [kind.questionCells]
   inputs.map fun xs => (kind.representative xs kind.questionKey).json
 
 def suggest (kind : Option Transform) (file : Option String) : IO Json := do

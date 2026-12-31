@@ -1,7 +1,7 @@
 import Theseus.Terminal.Transform
 
-/-! A single before/after example separates the mutable contracts even
-    though a partition may reorder elements on either side. -/
+/-! Each signature needs only one before/after example. The keyed writes
+    need an input outside the domain of sort-012. -/
 namespace Theseus.Terminal.TransformProbe
 open Framework.Buffer.Mutable Transform
 
@@ -65,7 +65,7 @@ private theorem keyedCount (xs ys : List Int) (key : Int) (n : Nat) :
       choices.countP (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, .boundary key n⟩) := by
   change (false :: false ::
     (choices.map (fun c => (keyed c.1 c.2).accepts ⟨xs, ys, .boundary key n⟩)) ++
-    (List.replicate 12 false)).count true = _
+    (List.replicate 14 false)).count true = _
   simp [List.count_eq_countP, Function.comp_def]
 
 /-- Every answer with a returned boundary selects at most one contract. -/
@@ -153,7 +153,8 @@ theorem void_disjoint (ys : List Int) :
 private def updateOutputs (xs : List Int) (k : Int) : List (List Int) :=
   [UpdateOp.zeroPrefix.output xs k, UpdateOp.zeroSuffix.output xs k,
    UpdateOp.indexPrefix.output xs k, UpdateOp.indexSuffix.output xs k,
-   UpdateOp.fill.output xs k, UpdateOp.zeroKey.output xs k, UpdateOp.classify.output xs k]
+   UpdateOp.fill.output xs k, UpdateOp.zeroKey.output xs k, UpdateOp.classify.output xs k,
+   UpdateOp.clampMin.output xs k, UpdateOp.clampMax.output xs k]
 
 private theorem separates_updates (xs : List Int) (k : Int) :
     (∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) ↔
@@ -162,12 +163,6 @@ private theorem separates_updates (xs : List Int) (k : Int) :
   simp only [Transform.all, List.map, Transform.accepts, updateOutputs,
     List.count_cons, List.count_nil, beq_true, Bool.false_eq_true, ite_false, Nat.add_zero,
     BEq.comm (α := List Int)]
-
-/-- All contracts can share the original four cells when the signature
-    determines which scalar to use. -/
-theorem shared_update_disjoint (ys : List Int) :
-    (Transform.all.map (·.accepts ⟨probe, ys, .write updateKey⟩)).count true ≤ 1 :=
-  (separates_updates probe updateKey).mpr (by decide) ys
 
 /-- For keyed writes with no returned boundary, three cells suffice. -/
 theorem update_disjoint (ys : List Int) :
@@ -199,6 +194,22 @@ theorem update_key_bounds (xs : List Int) (k : Int)
       split <;> omega
     simp [updateOutputs, eq] at distinct
 
+/-- On a legal sort-012 input every possible separating key would make
+    clamping from below identical to filling the whole buffer. -/
+theorem no_shared_update_probe (xs : List Int) (k : Int) (small : ∀ x ∈ xs, x ≤ 2) :
+    ¬ ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1 := by
+  intro separatesAll
+  have lower := (update_key_bounds xs k separatesAll).1
+  have distinct := (separates_updates xs k).mp separatesAll
+  have eq : UpdateOp.fill.output xs k = UpdateOp.clampMin.output xs k := by
+    unfold UpdateOp.output
+    apply List.map_congr_left
+    intro j hj
+    have bound := small _ (cell_mem (List.mem_range.mp hj))
+    change k = if cell xs j < k then k else cell xs j
+    split <;> omega
+  simp [updateOutputs, eq] at distinct
+
 theorem update_minimal (xs : List Int) (k : Int)
     (separatesAll : ∀ ys, (Transform.all.map (·.accepts ⟨xs, ys, .write k⟩)).count true ≤ 1) :
     3 ≤ xs.length := by
@@ -212,18 +223,18 @@ theorem update_shortest_key (xs : List Int) (k : Int) (short : xs.length = 3)
   have := update_key_bounds xs k separatesAll
   omega
 
-/-- Every selector accepts at least one concrete response to the probe. -/
+/-- Every selector accepts a concrete response to its signature's probe. -/
 theorem all_have_answers :
     let void := fun ys => (⟨probe, ys, .plain⟩ : Transform.Sample)
     let keyed := fun ys n => (⟨probe, ys, .boundary probeKey n⟩ : Transform.Sample)
-    let write := fun ys => (⟨probe, ys, .write updateKey⟩ : Transform.Sample)
+    let write := fun ys => (⟨updateProbe, ys, .write updateKey⟩ : Transform.Sample)
     let examples := [void [1,2,0,1], void [0,1,1,2], keyed [0,2,2,1] 2, keyed [1,1,2,1] 2,
       keyed [0,1,2,1] 1, keyed [1,0,1,2] 3, keyed [2,1,0,1] 1, keyed [1,2,1,0] 3,
       keyed [0,0,2,1] 1, keyed [1,0,1,1] 3, keyed [2,0,2,1] 1, keyed [1,2,1,1] 3,
       keyed [1,1,0,2] 2, keyed [0,2,1,1] 2, void [1,1,0,2], void [0,2,1,1],
       void [1,0,2,1], void [1,2,3,4], void [1,0,0,1],
-      write [0,0,2,1], write [1,0,0,0], write [0,1,2,1], write [1,0,2,3],
-      write [2,2,2,2], write [1,0,0,1], write [0,0,1,0]]
+      write [0,0,4], write [1,3,0], write [0,1,4], write [1,3,2],
+      write [2,2,2], write [1,3,4], write [0,1,1], write [2,3,4], write [1,2,2]]
     (Transform.all.zipWith Transform.accepts examples).count true = Transform.all.length := by
   simp only [Transform.all, List.zipWith, Transform.accepts, sorted]
   decide

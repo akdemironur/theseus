@@ -324,3 +324,21 @@ void classify(int n, int* data, int key) {
         ++at;
     }
 }
+
+void clamp_min(int* data, int length, int limit) {
+    int i = 0;
+    while (i < length) {
+        if (data[i] < limit)
+            data[i] = limit;
+        ++i;
+    }
+}
+
+void clamp_max(int* data, int length, int limit) {
+    int i = 0;
+    while (i < length) {
+        if (data[i] > limit)
+            data[i] = limit;
+        ++i;
+    }
+}

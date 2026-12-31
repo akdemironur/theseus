@@ -65,6 +65,7 @@ def exercise(root, exe):
     # At limit 1 the prefix is correct, but the next cell must still hold 7.
     edit("cursor < limit", "cursor <= limit")
     outside = refute("--from-examples", "--out", "evidence")
+    assert outside["region"] == "preserved" and outside["modifies"] == contract["modifies"]
     assert outside["search"] == "examples" and outside["origin"] == {"sample": 0}
     assert outside["witness"] == {"kind": "cell", "xs": [8, 7, 9], "key": 1,
                                   "index": 1, "expected": [7], "observed": 1}
@@ -79,10 +80,31 @@ def exercise(root, exe):
     assert missed["reason"] == "no_mismatch" and missed["tested"] == 1
     assert not {"witness", "refutationLock", "regression_cpp"} & missed.keys()
     inside = refute("--values", "[3]", "--max-length", "2")
+    assert inside["region"] == "updated" and inside["keyRole"] == "limit"
     assert inside["search"] == "bounded" and inside["tested"] == inside["pairs"] == 3
     assert inside["refutationLock"] != outside["refutationLock"]
     assert inside["witness"] == {"kind": "cell", "xs": [3, 3], "key": 3,
                                  "index": 1, "expected": [1], "observed": 0}
+
+    # This time the protected region depends on input values, and the
+    # scalar comes last. A reversed comparison lowers a value above the floor.
+    source.write_text(baseline)
+    cases.write_text(json.dumps([dict(xs=[4, -5, -1], key=-1, after=[4, -1, -1], expected=None)]))
+    target = ["--target", "floor"]
+    started = cli("start", *target, "--function", "clamp_min", "--infer-transform",
+                  "--examples", cases.name, expect="generated")
+    assert started["contract"]["roles"] == ["data", "length", "key"]
+    assert started["contract"]["name"] == "clamp-min"
+    floor = cli("lock", *target, expect="locked")["lock"]
+    assert baseline.count("if (data[i] < limit)") == 1
+    source.write_text(baseline.replace("if (data[i] < limit)", "if (data[i] > limit)"))
+    report = cli("refute-transform", *target, "--expect-lock", floor, "--from-examples",
+                 expect="counterexample")
+    assert report["region"] == "preserved" and report["origin"] == {"sample": 0}
+    assert report["witness"] == {"kind": "cell", "xs": [4, -5, -1], "key": -1,
+                                 "index": 0, "expected": [4], "observed": -1}
+    alias = "\nconstexpr auto lower_bound = clamp_min;\n"
+    check_regression(compiler, report["regression_cpp"], baseline + alias, source.read_text() + alias)
 
 
 if __name__ == "__main__":

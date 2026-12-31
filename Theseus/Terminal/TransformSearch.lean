@@ -78,8 +78,13 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
       let certificate ← certify live negative proof dir timeout
       let row := w.json kind
       let key := if kind.isKeyed then s!" with key {w.key}" else ""
-      let msg := s!"On {w.xs}{key}, the model gave {w.observed} for {w.label}. Expected {field row "expected"}."
-      pure (certificate.mergeObj (status "counterexample" (origin ++ [("witness",row),
+      let (location,detail) := match kind,w.prediction with
+        | .update op, .cell j _ =>
+          if decide (op.writes w.xs w.key j) then ("updated ", [("region",js "updated")])
+          else ("preserved ", [("region",js "preserved")])
+        | _, _ => ("",[])
+      let msg := s!"On {w.xs}{key}, the model gave {w.observed} for {location}{w.label}. Expected {field row "expected"}."
+      pure (certificate.mergeObj (status "counterexample" (origin ++ detail ++ [("witness",row),
         ("regression_cpp",js (w.regression kind roles)), ("message",js msg)])))
   catch e => unconfirmed e
   unless (← live.snapshot) == snap && live.sameConfig (← read live.configPath) &&

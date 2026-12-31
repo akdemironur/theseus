@@ -66,7 +66,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus start --target NEW --function SIGNATURE --transform NAME [--preview]
   theseus generate --transform NAME            verify an allocated mutable slice
     Void operations include reverse, sort-012, delay, rotate-left, rectify, number-rows and reflect.
-    Void calls with key include zero-prefix, zero-suffix, index-prefix, index-suffix, fill, zero-key and classify.
+    Void calls with key include zero-prefix, zero-suffix, index-prefix, index-suffix, fill, zero-key,
+    classify, clamp-min and clamp-max.
     Filters include remove-key, keep-key, keep-lt, keep-le, keep-gt and keep-ge.
     Use partition-lt, partition-le, partition-gt, partition-ge, partition-eq or partition-ne for splits.
     Use lock and verify for these in-place library contracts. Query replay and trust are unavailable.
@@ -516,7 +517,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       IO.println s!"  {str trial "file"}  {str trial "status"}  {num trial "elapsedMs"} ms{tag}"
     let origin := field r "origin"
     unless origin.isNull do
-      IO.println s!"Reviewed example {num origin "sample"}  {(field origin "xs").compress} → {(field (field r "witness") "xs").compress}"
+      let before := if (field origin "xs").isNull then "" else s!"{(field origin "xs").compress} → "
+      IO.println s!"Reviewed example {num origin "sample"}  {before}{(field (field r "witness") "xs").compress}"
     for change in rows r "operatorChanges" do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
     if code == "counterexample" then
@@ -544,6 +546,8 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   | "previous" => IO.println "Use the key as the reading immediately before this batch."
   | "seed" => IO.println "Use the key as the initial accumulator."
   | "comparison" => IO.println "Use the key as a fixed comparison value."
+  | "limit" => IO.println "Use the key as the signed limit."
+  | "value" => IO.println "Use the key as the fill value."
   | _ => pure ()
   if op == "spec" && !(field r "filters").isNull then
     let name := if str r "family" == "sum-where" then "sum" else "count"
@@ -573,7 +577,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if mutableExamples then
     for row in rows r "suggestedExamples" do IO.println row.compress
     for prediction in rows r "predictions" do
-      IO.println s!"  {str prediction "name"}  {str prediction "reason"}"
+      let cell := if (field prediction "index").isNull then "" else
+        s!" at cell {num prediction "index"}, expected {field prediction "expected"}, got {field prediction "observed"}"
+      IO.println s!"  {str prediction "name"}  {str prediction "reason"}{cell}"
     for a in rows (field r "question") "answers" do
       IO.println s!"  {(field a "example").compress}  {(field a "contracts").compress}"
   if !mutableExamples && op == "spec" && str r "decision" == "explicit" then

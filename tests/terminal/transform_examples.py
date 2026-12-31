@@ -37,6 +37,8 @@ FUNCTIONS = {
     "fill": "fill_all",
     "zero-key": "redact",
     "classify": "classify",
+    "clamp-min": "clamp_min",
+    "clamp-max": "clamp_max",
 }
 
 
@@ -57,6 +59,8 @@ def updates(xs, k):
         "fill": [k] * len(xs),
         "zero-key": [0 if x == k else x for x in xs],
         "classify": [int(x >= k) for x in xs],
+        "clamp-min": [max(x, k) for x in xs],
+        "clamp-max": [min(x, k) for x in xs],
     }
     return {name: row(xs, after, key=k) for name, after in outputs.items()}
 
@@ -80,7 +84,16 @@ def exercise(root, exe):
     examples = ["--examples", cases.name]
     question = cli("spec", *infer)["question"]
     xs = [1, 0, 2, 1]
+    update_xs = [1, 3, 4]
+    plain = {"xs": xs, "returnsBoundary": False}
+    boundary = {"xs": xs, "key": 1, "returnsBoundary": True}
+    update = {"xs": update_xs, "key": 2, "returnsBoundary": False}
+    assert question["inputs"] == [plain, boundary, update]
     assert (question["xs"], question["maxRemaining"]) == (xs, 1) and "key" not in question
+    extra = {
+        "rectify": [row([-1, 0, 1], [0, 0, 1])],
+        "zero-key": [row([2, 1, 2], [0, 1, 0], key=2)],
+    }
     probes = {}
     for answer in question["answers"]:
         name, = answer["contracts"]
@@ -91,12 +104,12 @@ def exercise(root, exe):
         assert match["arguments"] == ["--transform", name, *examples]
         explicit = cli("spec", *match["arguments"])
         assert explicit["decision"] == "explicit" and explicit["name"] == name
-        expected = [answer["example"]]
-        if name == "rectify":
-            expected.append(row([-1, 0, 1], [0, 0, 1]))
+        if name in ("clamp-min", "clamp-max"):
+            assert explicit["keyRole"] == match["keyRole"] == "limit"
+        expected = [answer["example"], *extra.get(name, [])]
         assert explicit["suggestedExamples"] == match["suggestedExamples"] == expected
-    assert len(question["answers"]) == len(probes) == 26 and probes.keys() == FUNCTIONS.keys()
-    for name, sample in updates(xs, 2).items():
+    assert len(question["answers"]) == len(probes) == 28 and probes.keys() == FUNCTIONS.keys()
+    for name, sample in updates(update_xs, 2).items():
         assert probes[name] == sample, name
     assert probes["sort-012"] == row(xs, sorted(xs))
     assert probes["reverse"] == row(xs, xs[::-1])
@@ -122,27 +135,27 @@ def exercise(root, exe):
                     match = cli("spec", *infer, *examples)
                     assert match["decision"] == "unique" and match["candidates"] == [split], sample
 
-    for sample, left in [(row([], []), 7), (row([], [], 0), 12), (row([], [], key=0), 7),
-                         (row([1], [1]), 7), (row([-1], [-1]), 4),
-                         (row([0, 1], [0, 1], 1), 4)]:
+    for sample, left, probe in [(row([], []), 7, plain), (row([], [], 0), 12, boundary),
+                                (row([], [], key=0), 9, update), (row([1], [1]), 7, plain),
+                                (row([-1], [-1]), 4, plain), (row([0, 1], [0, 1], 1), 4, boundary)]:
         save([sample])
         result = cli("spec", *infer, *examples)
         assert result["decision"] == "ambiguous" and len(result["candidates"]) == left, result
         request = ["start", "--target", "undecided", "--function", "unknown", *infer, *examples]
         no = cli(*request, expect="ambiguous_contract", code=1)
         assert no["question"] == result["question"]
-        assert len(no["question"]["answers"]) == left
-        if "key" in sample and sample["expected"] is None:
-            shorter = no["question"]
-            assert (shorter["xs"], shorter["key"], shorter["maxRemaining"]) == ([1, 2, 4], 2, 1)
-            answers = {a["contracts"][0]: a["example"] for a in shorter["answers"]}
-            assert answers == updates([1, 2, 4], 2)
+        followup = no["question"]
+        assert followup["inputs"] == [probe]
+        assert followup["xs"] == probe["xs"] and followup.get("key") == probe.get("key")
+        assert len(followup["answers"]) == left and followup["maxRemaining"] == 1
+        if probe == update:
+            answers = {a["contracts"][0]: a["example"] for a in followup["answers"]}
+            assert answers == updates(update_xs, 2)
             for name, answer in answers.items():
                 save([sample, answer])
                 match = cli("spec", *infer, *examples)
                 assert match["decision"] == "unique" and match["candidates"] == [name]
-        else:
-            assert no["question"].get("key") == sample.get("key")
+                assert match["suggestedExamples"] == [answer, *extra.get(name, [])]
 
     for rows in [[], [None], [row([0], [])], [row([], [], 1)], [row([1], [1], -1)],
                  [dict(row([], []), key=None)], [row([], [], key="2")],
@@ -176,6 +189,10 @@ def exercise(root, exe):
             ("index-suffix", row([3, 5], [3, 0], key=1), "contents"),
             ("fill", row([3, 5], [1, 5], key=1), "contents"),
             ("classify", row([3, 5], [0, 0], key=5), "contents"),
+            ("clamp-min", row([1, 2, 4], [2, 3, 4], key=2), "outside_frame"),
+            ("clamp-max", row([1, 2, 4], [1, 1, 2], key=2), "outside_frame"),
+            ("clamp-min", row([1, 2, 4], [1, 2, 4], key=2), "contents"),
+            ("clamp-max", row([1, 2, 4], [1, 2, 4], key=2), "contents"),
             ("fill", row([3], [1], 1), "signature"),
             ("index-prefix", row([3], [0]), "signature"),
             ("reverse", row([3], [3], key=0), "signature"),
@@ -237,6 +254,8 @@ def exercise(root, exe):
         "fill": row([lo, hi, hi, 0], [lo] * 4, key=lo),
         "zero-key": row([lo, hi, lo, 0], [0, hi, 0, 0], key=lo),
         "classify": row([lo, -1, 0, hi], [0, 1, 1, 1], key=-1),
+        "clamp-min": row([lo, -1, 0, hi, lo], [-1, -1, 0, hi, -1], key=-1),
+        "clamp-max": row([hi, -1, 0, lo, hi], [-1, -1, -1, lo, -1], key=-1),
     }
     sdk = exe.parents[1]
     if sdk.name == "build" and sdk.parent.name == ".lake":
@@ -271,6 +290,8 @@ def exercise(root, exe):
             assert contract["returnsBoundary"] is False
             assert contract["keyRole"] == ({"fill": "value", "zero-key": "comparison",
                                             "classify": "comparison"}.get(name, "limit"))
+            if name in ("clamp-min", "clamp-max"):
+                assert contract["roles"] == ["data", "length", "key"]
             frame = contract["modifies"]
             assert (frame == "allCells") == (name in {"fill", "classify"})
             assert f"outside {frame} xs k a" in preview["spec"]

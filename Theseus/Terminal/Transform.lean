@@ -52,7 +52,7 @@ namespace Transform
 def probe : List Int := [1,0,2,1]
 def probeKey : Int := 1
 def updateKey : Int := 2
-def updateProbe : List Int := [1,2,4]
+def updateProbe : List Int := [1,3,4]
 
 /-- The shared interview input must be legal for sort-012. Once we know
     the objective, exercise the negative branch of rectification too. -/
@@ -67,7 +67,7 @@ def all : List Transform :=
    .keyed .partition .eq, .keyed .partition .ne,
    .mapped .delay, .mapped .rotateLeft, .mapped .rectify, .mapped .numberRows, .mapped .reflect,
    .update .zeroPrefix, .update .zeroSuffix, .update .indexPrefix, .update .indexSuffix,
-   .update .fill, .update .zeroKey, .update .classify]
+   .update .fill, .update .zeroKey, .update .classify, .update .clampMin, .update .clampMax]
 
 def name : Transform → String
   | .reverse => "reverse"
@@ -96,6 +96,8 @@ def name : Transform → String
   | .update .fill => "fill"
   | .update .zeroKey => "zero-key"
   | .update .classify => "classify"
+  | .update .clampMin => "clamp-min"
+  | .update .clampMax => "clamp-max"
 
 /-- Use constructor names from this closed enumeration in generated Lean. -/
 def mapId : Mutable.MapOp → String
@@ -113,6 +115,8 @@ def updateId : Mutable.UpdateOp → String
   | .fill => ".fill"
   | .zeroKey => ".zeroKey"
   | .classify => ".classify"
+  | .clampMin => ".clampMin"
+  | .clampMax => ".clampMax"
 
 def voidUpdate : Transform → String
   | .mapped op => s!"(MapOp.output {mapId op})"
@@ -138,11 +142,14 @@ def frame : Transform → String
   | .update .zeroPrefix | .update .indexPrefix => "(fun _ k j => (j : Int) < k)"
   | .update .zeroSuffix | .update .indexSuffix => "(fun _ k j => k ≤ (j : Int))"
   | .update .zeroKey => "(fun xs k j => cell xs j = k)"
+  | .update .clampMin => "(fun xs k j => cell xs j < k)"
+  | .update .clampMax => "(fun xs k j => k < cell xs j)"
   | _ => "allCells"
 
 def metadata (kind : Transform) : List (String × Json) :=
   let role := match kind with
     | .update .zeroPrefix | .update .zeroSuffix | .update .indexPrefix | .update .indexSuffix => "limit"
+    | .update .clampMin | .update .clampMax => "limit"
     | .update .fill => "value"
     | _ => "comparison"
   [("modifies",js kind.frame), ("returnsBoundary",toJson kind.returnsBoundary)] ++
@@ -201,6 +208,8 @@ def description : Transform → String
   | .update .zeroSuffix => "Zero cells with index j ≥ k and preserve all others. Return void."
   | .update .indexPrefix => "Write the zero-based index j where j < k and preserve all other cells. Return void."
   | .update .indexSuffix => "Write the zero-based index j where j ≥ k and preserve all other cells. Return void."
+  | .update .clampMin => "Raise values below k to k and preserve all others. Return void."
+  | .update .clampMax => "Lower values above k to k and preserve all others. Return void."
   | .update .zeroKey => "Zero cells originally equal to k and preserve all others. Return void."
   | .update .fill => "Set every cell to k and return void."
   | .update .classify => "Write 0 for values below k and 1 for all other values. Return void."
@@ -218,7 +227,7 @@ def description : Transform → String
       s!"Return the split. Preserve the multiset, with {comparison op} before the split and {comparison (opposite op)} after it. No stability guarantee."
 
 private def inputName : Transform → String
-  | .update .classify | .update .zeroKey => "xs"
+  | .update .classify | .update .zeroKey | .update .clampMin | .update .clampMax => "xs"
   | .update _ | .mapped .numberRows => "_"
   | _ => "xs"
 
@@ -230,6 +239,8 @@ private def post : Transform → String
       | .indexPrefix => "(j : Int) < k → x = j"
       | .indexSuffix => "k ≤ (j : Int) → x = j"
       | .zeroKey => "cell xs j = k → x = 0"
+      | .clampMin => "cell xs j < k → x = k"
+      | .clampMax => "k < cell xs j → x = k"
       | .fill => "x = k"
       | .classify => "(cell xs j < k → x = 0) ∧ (k ≤ cell xs j → x = 1)"
     let j := if op == .fill then "_" else "j"

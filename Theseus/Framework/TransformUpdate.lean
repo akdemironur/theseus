@@ -5,7 +5,7 @@ import Theseus.Framework.MutableInfer
 namespace Theseus.Framework.Buffer.Mutable
 
 inductive UpdateOp where
-  | zeroPrefix | zeroSuffix | indexPrefix | indexSuffix | fill | zeroKey | classify
+  | zeroPrefix | zeroSuffix | indexPrefix | indexSuffix | fill | zeroKey | classify | clampMin | clampMax
   deriving BEq
 
 namespace UpdateOp
@@ -16,6 +16,8 @@ def writes : UpdateOp → List Int → Int → Nat → Prop
   | .zeroPrefix | .indexPrefix => fun _ k j => (j : Int) < k
   | .zeroSuffix | .indexSuffix => fun _ k j => k ≤ (j : Int)
   | .zeroKey => fun xs k j => cell xs j = k
+  | .clampMin => fun xs k j => cell xs j < k
+  | .clampMax => fun xs k j => k < cell xs j
   | .fill | .classify => allCells
 
 instance (op : UpdateOp) (xs : List Int) (k : Int) (j : Nat) : Decidable (op.writes xs k j) := by
@@ -30,6 +32,8 @@ private def value (op : UpdateOp) (xs : List Int) (k : Int) (j : Nat) : Int :=
   | .fill => k
   | .zeroKey => if cell xs j = k then 0 else cell xs j
   | .classify => if cell xs j < k then 0 else 1
+  | .clampMin => if cell xs j < k then k else cell xs j
+  | .clampMax => if k < cell xs j then k else cell xs j
 
 def output (op : UpdateOp) (xs : List Int) (k : Int) : List Int :=
   (List.range xs.length).map (op.value xs k)
@@ -42,6 +46,7 @@ private def rule (op : UpdateOp) (xs : List Int) (k : Int) (j : Nat) (x : Int) :
   match op with
   | .zeroPrefix | .zeroSuffix | .zeroKey => op.writes xs k j → x = 0
   | .indexPrefix | .indexSuffix => op.writes xs k j → x = j
+  | .clampMin | .clampMax => op.writes xs k j → x = k
   | .fill => x = k
   | .classify => (cell xs j < k → x = 0) ∧ (k ≤ cell xs j → x = 1)
 
