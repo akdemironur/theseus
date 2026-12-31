@@ -72,7 +72,10 @@ operational contract on the selected program.
    a rolling total to all contiguous intervals of a given width. Its
    prefix laws distinguish filling the first window, recording its sum
    and sliding one position. Removing the outgoing element has its own
-   range obligation before adding the incoming element.
+   range obligation before adding the incoming element. `windowRank`
+   proves the first and last optimal starts for each direction. The
+   C++ contracts return the sum, which `windowStartBest` recovers from
+   either index.
    [ScalarExcursion](../../../Theseus/Framework/ScalarExcursion.lean)
    checks a largest rise or drop against every chronologically ordered
    pair of readings. A new low or high may bypass subtraction. For each

@@ -1110,6 +1110,32 @@ locates a full window reaching the answer, and `Audit.optimal` compares
 it with every other full window. Each admitted example also has an
 `Audit.callN` theorem about the translated function.
 
+### Recover the first or last optimal window
+
+On `[1,2,1]` with width 2, windows at starts 0 and 1 both sum to 3.
+An agent can use either position to describe a returned sum.
+Append this to the generated `verification/peak/Proof.lean` above and
+run `theseus check --target peak`.
+
+```lean
+open Theseus.Framework.Buffer.Scalar
+
+example (xs : List Int) (key : Int) (full : key.toNat ≤ xs.length)
+    (last : Bool) (valid : App.allowed xs key) :
+    App.ReturnsOn xs key (windowSum xs key.toNat
+      (windowStart xs key.toNat (windowBetter true last))) := by
+  rw [← windowStartBest xs key.toNat true last full]
+  exact App.Audit.allCalls xs key valid
+```
+
+The first argument of `windowBetter` selects a maximum (`true`) or
+minimum (`false`). The second selects the earliest (`false`) or latest
+(`true`) start on ties. `windowRank` proves the index is in range and
+beats every other full window under that ordering. `windowStartBest`
+connects it to the sum. This proof still describes a C++ call returning
+a sum. The start index is computed in Lean. Both laws require a full
+window to exist.
+
 ### Discharge the machine bounds from a sensor range
 
 Suppose a sensor produces signed 16-bit values. A window of 600

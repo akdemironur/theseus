@@ -232,4 +232,93 @@ theorem windowRangeFits (xs : List Int) (width lo hi : Int) (positive : 0 < widt
     · rw [List.length_drop, List.length_take]; omega
     · exact fun x mem => items x (List.mem_of_mem_take (List.mem_of_mem_drop mem))
 
+private theorem windowCount (xs : List Int) (k : Nat) :
+    (windowSums xs k).length = xs.length + 1 - k := by
+  simp only [windowSums, List.length_map, List.length_range]
+
+private theorem windowGet (xs : List Int) (k i : Nat) (h : i < (windowSums xs k).length) :
+    (windowSums xs k)[i] = windowSum xs k i := by
+  simp [windowSums, List.getElem_range]
+
+def windowStart (xs : List Int) (k : Nat) (better : Int → Int → Bool) : Nat :=
+  argIndex (windowSums xs k) better
+
+/-- On a short input, the first unused window number is zero. -/
+theorem windowStartShort (xs : List Int) (k : Nat) (better : Int → Int → Bool)
+    (short : xs.length < k) : windowStart xs k better = 0 := by
+  simp [windowStart, argIndex, windowSums, Nat.sub_eq_zero_of_le short]
+
+private theorem windowStart_spec (xs : List Int) (k : Nat) (better : Int → Int → Bool)
+    (R : Int → Nat → Int → Nat → Prop)
+    (refl : ∀ x i, R x i x i)
+    (trans : ∀ x i y j z m, R x i y j → R y j z m → R x i z m)
+    (takeNew : ∀ x i y j, j < i → better x y = true → R x i y j)
+    (keepOld : ∀ x i y j, j < i → ¬ better x y = true → R y j x i)
+    (full : k ≤ xs.length) :
+    let i := windowStart xs k better
+    i + k ≤ xs.length ∧ ∀ j : Nat, j+k ≤ xs.length →
+      R (windowSum xs k i) i (windowSum xs k j) j := by
+  obtain ⟨hi, best⟩ := argIndex_spec (windowSums xs k) better R refl trans takeNew keepOld
+    (by rw [windowCount]; omega)
+  have size := windowCount xs k
+  unfold windowStart
+  refine ⟨by omega, ?_⟩
+  intro j hj
+  have compare := best j (by omega)
+  rw [windowGet, windowGet] at compare
+  exact compare
+
+theorem windowStartFirst (xs : List Int) (k : Nat) (better : Int → Int → Bool)
+    (full : k ≤ xs.length) : windowStart (xs.take k) k better = 0 := by
+  rw [windowStart, windowSumsTake _ _ full, show k + 1 - k = 1 by omega]
+  exact argIndexStart [windowSum xs k 0] better
+
+/-- A later window replaces the incumbent only under the requested
+    comparison, including ties. -/
+theorem windowStartStep (xs : List Int) (k : Nat) (better : Int → Int → Bool)
+    {j : Nat} (full : k ≤ j) (inside : j < xs.length) :
+    windowStart (xs.take (j+1)) k better =
+      if better (windowSum xs k (j+1-k)) (windowSum xs k (windowStart (xs.take j) k better))
+      then j+1-k else windowStart (xs.take j) k better := by
+  have prefixes : ∀ i ≤ xs.length,
+      windowSums (xs.take i) k = (windowSums xs k).take (i + 1 - k) := by
+    intro i le
+    rw [windowSumsTake _ _ le, windowSums, ← List.map_take, List.take_range, Nat.min_eq_left (by omega)]
+  have bound : j+1-k < (windowSums xs k).length := by rw [windowCount]; omega
+  unfold windowStart
+  rw [prefixes _ inside, prefixes _ (Nat.le_of_lt inside),
+    show j+1+1-k = (j+1-k)+1 by omega, argIndexStep _ _ (by omega) bound,
+    windowGet, windowGet]
+
+/-- Resolve ties by the requested order on starts. -/
+def windowBetter (maximum last : Bool) (x y : Int) : Bool :=
+  if maximum then (if last then decide (x ≥ y) else decide (x > y))
+  else if last then decide (x ≤ y) else decide (x < y)
+
+/-- The chosen full window optimizes the sum. No equal-valued window
+    has an earlier start for first ties or a later start for last ties. -/
+theorem windowRank (xs : List Int) (k : Nat) (maximum last : Bool) (full : k ≤ xs.length) :
+    let i := windowStart xs k (windowBetter maximum last)
+    i + k ≤ xs.length ∧ ∀ j : Nat, j + k ≤ xs.length →
+      (if maximum then windowSum xs k j ≤ windowSum xs k i
+       else windowSum xs k i ≤ windowSum xs k j) ∧
+      (windowSum xs k j = windowSum xs k i → if last then j ≤ i else i ≤ j) := by
+  apply windowStart_spec xs k (windowBetter maximum last)
+    (fun x i y j => (if maximum then y ≤ x else x ≤ y) ∧
+      (y = x → if last then j ≤ i else i ≤ j)) _ _ _ _ full
+  all_goals cases maximum <;> cases last <;> simp [windowBetter] <;> intros <;> omega
+
+/-- Either tie convention recovers the same extremal value. -/
+theorem windowStartBest (xs : List Int) (k : Nat) (maximum last : Bool)
+    (full : k ≤ xs.length) :
+    windowBest xs k (if maximum then max else min) =
+      windowSum xs k (windowStart xs k (windowBetter maximum last)) := by
+  let sums := windowSums xs k
+  have usable : 0 < sums.length := by dsimp [sums]; rw [windowCount]; omega
+  have selected := windowGet xs k _ (argIndexLt sums (windowBetter maximum last) usable)
+  rw [windowStart, ← selected]
+  cases maximum
+  · exact headMin_argIndex sums usable last
+  · exact headMax_argIndex sums usable last
+
 end Theseus.Framework.Buffer.Scalar

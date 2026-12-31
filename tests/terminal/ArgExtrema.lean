@@ -1,4 +1,4 @@
-import Theseus.Framework.ScalarExtrema
+import Theseus.Framework.ScalarWindow
 import Theseus.Terminal.QueryExamples
 
 /-! A single slice distinguishes both the extremum and the tie rule. -/
@@ -48,6 +48,40 @@ theorem arg_question_minimal (xs : List Int) (key : Int)
     simp [argExtrema] at member
     rcases member with rfl | rfl | rfl | rfl <;> exact valid _
   simpa [argExtrema, positions] using separates.length_le_of_subset subset
+
+private def startAnswers (xs : List Int) (k : Nat) : List (Option Int) :=
+  [windowStart xs k (windowBetter false false), windowStart xs k (windowBetter false true),
+   windowStart xs k (windowBetter true false), windowStart xs k (windowBetter true true)].map
+    fun i => some (Int.ofNat i)
+
+theorem window_arg_answers (xs : List Int) (k : Nat) :
+    startAnswers xs k = argExtrema.map fun op => op.answer (windowSums xs k) 0 := by
+  rfl
+
+/-- At width two the sums are [-1,-1,4,4]. Both extrema have two
+    occurrences, and neither value can be mistaken for an index. -/
+theorem window_question_separates :
+    let xs := [0,-1,0,4,0]
+    let width := 2
+    let answers := startAnswers xs width ++
+      [(Operation.window .minimum).answer xs width, (Operation.window .maximum).answer xs width]
+    answers.Nodup ∧ answers = [some 0, some 1, some 2, some 3, some (-1), some 4] := by
+  decide +kernel
+
+/-- Four distinct index results require four full windows. -/
+theorem window_question_minimal (xs : List Int) (k : Nat)
+    (separates : (startAnswers xs k).Nodup) :
+    k + 3 ≤ xs.length := by
+  rw [window_arg_answers] at separates
+  have enough := arg_question_minimal (windowSums xs k) 0 separates
+  simp only [windowSums, List.length_map, List.length_range] at enough
+  omega
+
+#guard windowStart [1,2,1] 2 (windowBetter true false) == 0
+#guard windowStart [1,2,1] 2 (windowBetter true true) == 1
+#guard windowStart [1,2,1,4] 2 (windowBetter true true) == 2
+#guard windowStart [1,2,1,4] 2 (windowBetter false false) == 0
+#guard windowStart [1,2,1,4] 2 (windowBetter false true) == 1
 
 #guard extrema.map Operation.name ==
   ["argmin-first", "argmin-last", "argmax-first", "argmax-last", "min-value", "max-value"]

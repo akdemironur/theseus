@@ -159,6 +159,13 @@ removal and replays a reversed comparison on two negative window sums.
 A caller with an input range can [prove arithmetic safety once](QueryContracts.md#discharge-the-machine-bounds-from-a-sensor-range)
 for any stream length that fits the C++ interface.
 
+On `[1,2,1]` with width 2, both windows total 3. The
+[first maximum rule](https://eel.is/c++draft/alg.min.max) chooses index
+0. A last-maximum policy chooses 1. In Lean, [both choices](QueryContracts.md#recover-the-first-or-last-optimal-window)
+recover the same value. [A single probe](../tests/terminal/ArgExtrema.lean)
+with five readings at width 2 separates the four start policies and
+both sums. Four full windows are necessary to distinguish four indices.
+
 For an array and length, [the slice interview](QueryContracts.md#infer-a-slice-query)
 adds two extremal values, four extremum indices and four contiguous
 sum policies to the neighbor queries below. [Lean checks](../tests/terminal/Slice.lean) that every
