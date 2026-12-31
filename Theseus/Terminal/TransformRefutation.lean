@@ -15,7 +15,7 @@ private def readExample (line : String) : Option Sample := do
 
 /-- Re-render with the live layout and slot count. Even a custom suffix,
     different parameter order or new local must not change a reviewed claim. -/
-def reviewedOp (source : String) (decl : Json) (fn : Func) : IO Query.CountWhere.Op := do
+def reviewed (source : String) (decl : Json) (fn : Func) : IO (Query.CountWhere.Op × List String) := do
   let invalid := "Expected a generated keyed transform with the same argument layout and slot count."
   let lines := (source.splitOn "\n").filter (·.startsWith "    objective ")
   unless lines.length ≤ 32 do reject "unsupported" invalid
@@ -24,7 +24,8 @@ def reviewedOp (source : String) (decl : Json) (fn : Func) : IO Query.CountWhere
     let .keyed op := kind | continue
     unless samples.all kind.accepts do continue
     let template ← kind.prepare samples decl fn
-    if template.spec == source then return op
+    if template.spec == source then
+      return (op, ← IO.ofExcept (template.report.getObjValAs? (List String) "roles"))
   reject "unsupported" invalid
 
 structure Witness where
@@ -49,6 +50,23 @@ def Witness.json (w : Witness) (op : Query.CountWhere.Op) : Json :=
   match w.prediction op with
   | .inl n => obj (row ++ [("kind",js "boundary"),("expected",toJson n)])
   | .inr ns => obj (row ++ [("kind",js "cell"),("expected",toJson ns),("index",toJson w.index)])
+
+/-- A single regression predicate for the caller's test runner. Only the
+    witnessed projection is asserted. In particular a cell check must
+    accept every value on the permitted side of an unordered partition. -/
+def Witness.regression (w : Witness) (op : Query.CountWhere.Op) (roles : List String) : String :=
+  let types := roles.map fun role => if role == "data" then "int*" else "int"
+  let args := roles.map fun role =>
+    if role == "data" then "xs" else if role == "length" then toString w.xs.length else toString w.key
+  let data := if w.xs.isEmpty then "0" else String.intercalate ", " (w.xs.map toString)
+  let call := s!"transform({String.intercalate ", " args})"
+  let check := match w.prediction op with
+    | .inl n => s!"return {call} == {n};"
+    | .inr values =>
+      let cases := values.map fun x => s!"xs[{w.index.getD 0}] == {x}"
+      s!"{call};\n    return {String.intercalate " || " cases};"
+  "inline bool theseus_regression(int (*transform)(" ++ String.intercalate ", " types ++ ")) {\n" ++
+    "    int xs[] = {" ++ data ++ "};\n    " ++ check ++ "\n}\n"
 
 def Witness.read? (row : Json) (op : Query.CountWhere.Op) (limit : Nat) (values : List Int) :
     Option Witness := do

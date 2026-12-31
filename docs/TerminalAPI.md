@@ -59,6 +59,7 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `verify --target search --json` | `{"status":"verified","theorem":"App.result : App.Claim App.program","replayed":["Imported","Spec","Proof","TerminalAudit"]}` | Match the source, lock and named theorem. Inspect the audit. |
 | `trust --target validator --expect-lock DIGEST --json` | `{"status":"verified","boundary":{"profile":"semantic"},"trust":{"replay":"empty-kernel"}}` | Require a [semantic contract](Trust.md), the supplied lock and independent replay of the proof dependencies. |
 | `check-change --target bounds --expect-lock DIGEST --json` | `{"status":"refuted","reviewedLock":"…","lock":"…","trust":{"replay":"empty-kernel"}}` | [Check a change in CI](QueryContracts.md#check-a-change-in-ci). Accept only `verified`. Use the new `lock` for replay of a positive proof or refutation. |
+| `refute-transform --target compact --expect-lock DIGEST --json` | `{"status":"counterexample","witness":{"xs":[-2],"key":-2,"kind":"cell","index":0,"expected":[-2],"observed":7},"refutationLock":"…","boundary":{"profile":"library"}}` | [Refute a mutable call](#mutable-counterexamples) before refreshing the import. |
 | `counterexample --target bounds --expect-lock DIGEST --json` | `{"status":"counterexample","witness":{"xs":[0],"key":0,"expected":0,"observed":1},"refutationLock":"…","trust":{"replay":"empty-kernel"}}` | Before refreshing a changed import, [search the reviewed query](QueryContracts.md#find-a-counterexample-after-a-source-edit). Require independent replay of the refutation. |
 | `replay --json` | `{"status":"stale","diff":"…"}` | For changed source, review `generate` then `generate --apply`. Compare `lock` before `lock --update-source`. Replay again. |
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
@@ -101,6 +102,38 @@ signatures and loop layouts return `unsupported` before registration.
 A differing author file returns `conflict`. Require `verified` from
 `verify --expect-lock DIGEST` and check `boundary.profile = "library"`.
 These statements do not support `trust`, `check-change` or query archives.
+
+### Mutable counterexamples
+
+Run `refute-transform` against a locked, generated filter or partition.
+The six keyed templates support the original or changed body with the
+same build settings, tool installation, argument roles and private slot
+count. A custom statement, proof tasks or a void transform are unsupported.
+The command checks the locked import, reconstructs the statement including
+its examples and translates the live source. It ignores the working proof.
+
+- `--values` supplies 1 to 16 distinct signed 32-bit integers, default
+  `[0,-1,1]`. They supply both cells and keys. The search checks lengths
+  zero through `--max-length` (default 4, maximum 8) up to 10,000 pairs.
+  Each return or cell observation has its own `--fuel` (default 512, range
+  1 to 1024). No normal observation, no mismatch or a failed proof yields
+  `inconclusive` (exit 2). Inspect `reason` and any `failure`.
+- `counterexample` (exit 0) requires a new library lock and independent
+  `leanchecker` replay. The bundle's `Claim` includes the negation of
+  `Requested`, the expected observation and the execution witness.
+  `witness.kind` is `boundary` for a wrong integer return, or `cell` for
+  a wrong value at a zero-based `index`. For a cell, `expected` lists
+  all permitted values. This projection cannot detect all multiset errors.
+- Save `regression_cpp` to test that observation in the caller's own
+  test harness. `roles` preserves argument order. `operatorChanges` lists
+  matched source edits and may be empty. These fields are diagnostic aids.
+- `lock` identifies the reviewed requirement. Optional `--out NEW_DIRECTORY`
+  publishes the checked refutation only on success. Replay with
+  `verify --target NAME --bundle NEW_DIRECTORY --expect-lock REFUTATION_DIGEST`
+  using `refutationLock` and the same changed source. The result verifies
+  the negative claim in that bundle. The author files retain the positive claim.
+
+### Read-only queries
 
 For read-only queries, `spec` accepts zero or one `--examples FILE`. The automatic interview
 returns `decision: unique` or `ambiguous`. For ambiguity, `question.answers` maps

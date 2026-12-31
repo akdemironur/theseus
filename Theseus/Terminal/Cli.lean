@@ -500,9 +500,7 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       else IO.println "  No differing return on the probes. Equivalence remains unproved."
     unless (rows r "exampleConflicts").isEmpty do
       IO.println s!"  Conflicting original examples  {(field r "exampleConflicts").compress}"
-  if op == "refute-transform" && code == "counterexample" then
-    IO.println s!"Library replay passed. Refutation lock {str r "refutationLock"}"
-  if ["counterexample","check-change","check-query"].contains op then
+  if ["counterexample","check-change","check-query","refute-transform"].contains op then
     for trial in rows r "proofAttempts" do
       let tag := if field trial "index" == field r "selectedProof" then " (selected)" else ""
       IO.println s!"  {str trial "file"}  {str trial "status"}  {num trial "elapsedMs"} ms{tag}"
@@ -511,7 +509,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       IO.println s!"Reviewed example {num origin "sample"}  {(field origin "xs").compress} → {(field (field r "witness") "xs").compress}"
     for change in rows r "operatorChanges" do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
-    if code == "counterexample" then IO.println s!"Empty-kernel replay passed. Refutation lock {str r "refutationLock"}"
+    if code == "counterexample" then
+      let replay := if op == "refute-transform" then "Library" else "Empty-kernel"
+      IO.println s!"{replay} replay passed. Refutation lock {str r "refutationLock"}"
     if code == "refuted" then IO.println "Empty-kernel replay confirmed the counterexample."
   let boundary := field r "boundary"
   if !boundary.isNull then

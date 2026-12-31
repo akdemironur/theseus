@@ -61,7 +61,7 @@ def Options.set (o : Options) (flag value : String) : IO Options := do
     return {o with values := xs}
   | _ => reject "invalid_input" s!"Unexpected option {flag}"
 
-private def changes (before after : Json) : Array Json := Id.run do
+def changes (before after : Json) : Array Json := Id.run do
   let mut prior : Std.HashMap (String × String) Json := {}
   for p in rows before "occurrences" do
     if !(str p "opcode").isEmpty then prior := prior.insert (str p "key", str p "path") p

@@ -46,9 +46,10 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
   let settings := fun decl => without (field decl "build") ["dependencies","preprocessedHash"]
   unless field lock "selection" == field (field p.cfg "targets") p.target && settings source == settings live.decl do
     reject "stale" "Selected declaration or build settings changed since the transform was reviewed"
-  let op ← reviewedOp spec live.decl fn
+  let (op,roles) ← reviewed spec live.decl fn
   let answer ← discover live op opts fuel timeout
   let context := live.summary.mergeObj (obj [("lock",js digest), ("originalTranslation",field lock "translation"),
+    ("operatorChanges",.arr (changes source live.decl)), ("roles",toJson roles),
     ("transform",js (name (.keyed op))), ("tested",field answer "tested"), ("pairs",toJson total),
     ("values",toJson opts.values), ("maxLength",toJson opts.maxLength), ("fuel",toJson fuel)])
   let result ← try
@@ -61,7 +62,8 @@ def refute (p : Project) (digest : String) (opts : Counterexample.Options) (time
       let row := w.json op
       let label := if let some j := w.index then s!"cell {j}" else "return"
       let msg := s!"On {w.xs} with key {w.key}, the model produced {w.observed} at {label}. Expected {field row "expected"}."
-      pure (certificate.mergeObj (status "counterexample" [("witness",row), ("message",js msg)]))
+      pure (certificate.mergeObj (status "counterexample" [("witness",row),
+        ("regression_cpp",js (w.regression op roles)), ("message",js msg)]))
   catch e => unconfirmed e
   unless (← live.snapshot) == snap && live.sameConfig (← read live.configPath) &&
       (← Database.evidence live.entry) == field live.decl "build" do

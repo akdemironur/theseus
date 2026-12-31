@@ -41,6 +41,7 @@ in one pass. The default `theseus spec --json` still offers
 | `theseus generate` | Emit `Imported.lean` (the C++ model), plus starter `Spec.lean` and `Proof.lean` files. |
 | `theseus lock` | Hash and pin the reviewed C++ source and `Spec.lean` so later drift is detected. |
 | `theseus check-change --expect-lock DIGEST` | Prove a reviewed query against a fresh translation or try to refute it. [Run in CTest](QueryContracts.md#run-from-ctest). |
+| `theseus refute-transform --expect-lock DIGEST` | [Check the return and individual cells](#refute-a-changed-filter-or-partition) of a locked in-place filter or partition. |
 | `theseus counterexample --expect-lock DIGEST` | [Find a failing call](QueryContracts.md#find-a-counterexample-after-a-source-edit) and replay the proof of disagreement. |
 | `theseus session` | Open an interactive JSON-line session to test Lean tactics and probe concrete inputs. |
 | `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
@@ -140,11 +141,44 @@ and pass the reviewed digest to
 The `library` profile replays the project modules with `leanchecker`.
 The semantic `trust` command and query archives require a different profile.
 
-To check a regression, change `!= code` to `== code` in `drop_code`.
-Review the diff from `theseus check --target compact`, accept only the
-translation with `theseus generate --target compact --apply` and run
-`theseus check --target compact --fresh`. The old statement now leaves
-an open goal. An open goal alone does not establish a counterexample.
+### Refute a changed filter or partition
+
+Keep the digest from the `compact` lock. In the example copy of
+`transform.cpp`, add an `else` branch after the increment of `kept`
+inside `drop_code`. The function will still return the right count.
+
+```cpp
+if (values[read] != code) {
+    values[kept] = values[read];
+    ++kept;
+} else {
+    values[read] = 7;
+}
+```
+
+Run the search **before** refreshing the import. Substitute the original
+lock for `DIGEST`. For the second command use the new `refutationLock`
+from a `counterexample` response. Keep the changed source in place for replay.
+
+```sh
+theseus refute-transform --target compact --expect-lock DIGEST --values '[-2]' --max-length 1 --out evidence --json
+theseus verify --target compact --bundle evidence --expect-lock REFUTATION_DIGEST
+```
+
+On `[-2]` with key `-2`, the returned length is zero. Cell 0 must still
+hold `-2`. The proof shows the model can read `7` there after the call,
+which contradicts every permitted output. The bundle's `verified` status
+confirms the **refutation**. The original target stays untouched. The
+`regression_cpp` predicate tests just this observation and accepts a
+function pointer such as `theseus_regression(drop_code)`. Review the
+fixture before running it on native code.
+
+Try a second edit from the original source by changing `!= code` to
+`== code` and choosing another output directory. This time the return
+itself is wrong. For a partition the checker accepts any value belonging
+on the observed side. It can miss errors that require counting duplicates
+across several cells. An `inconclusive` search leaves correctness open.
+See the [search bounds and replay fields](TerminalAPI.md#mutable-counterexamples).
 
 ## Quickstart
 

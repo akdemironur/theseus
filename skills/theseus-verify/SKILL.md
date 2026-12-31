@@ -46,6 +46,13 @@ Review the statement, lock and run
 calls for semantic `trust`, report that the generated proof has a different
 boundary.
 
+For a changed keyed filter or partition, before refreshing the import run
+`theseus refute-transform --target NAME --expect-lock DIGEST --out NEW_DIR --json`.
+On `counterexample`, inspect the return or cell in `witness` and save
+`regression_cpp`. Replay with `verify --target NAME --bundle NEW_DIR --expect-lock REFUTATION_DIGEST`
+using `refutationLock`. This verifies a negative library claim. An
+`inconclusive` search cannot establish correctness.
+
 For a read-only int array and length, try `theseus spec --infer-slice --json`
 to select among 46 pair, order, run, extremum and contiguous sum contracts. Follow
 `question.xs` for up to four answers or label `batchInputs` in one pass.

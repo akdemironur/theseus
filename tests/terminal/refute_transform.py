@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from counterexample import check_regression
+
 
 def exercise(root, exe):
     def cli(*args, expect, code=0):
@@ -50,12 +52,15 @@ def exercise(root, exe):
         report = cli(*request, *args, expect="counterexample")
         assert report["boundary"]["profile"] == "library" and "trust" not in report
         assert len(report["refutationLock"]) == 64 and report["refutationLock"] != request[-1]
+        function = {"compact": "drop_code", "split": "split_below"}[report["target"]]
+        alias = f"\nconstexpr auto lower_bound = {function};\n"
+        check_regression(compiler, report["regression_cpp"], baseline + alias, source.read_text() + alias)
         return report
 
     def inconclusive(request, *args):
         report = cli(*request, *args, "--out", "unconfirmed", expect="inconclusive", code=2)
         assert not (root / "unconfirmed").exists()
-        assert not ({"refutationLock", "witness", "trust"} & report.keys())
+        assert not ({"refutationLock", "witness", "trust", "regression_cpp"} & report.keys())
 
     compact = lock("compact", "drop_code", "--infer-transform", "--examples", "cases.json")
     folder = root / "verification/compact"
@@ -82,6 +87,9 @@ def exercise(root, exe):
     inconclusive(compact, "--fuel", "1")
     singleton = ["--max-length", "1", "--values", "[-2]"]
     boundary = refute(compact, *singleton)
+    assert boundary["roles"] == ["data", "length", "key"]
+    edit, = boundary["operatorChanges"]
+    assert edit["before"] == "values[read] != code" and edit["after"] == "values[read] == code"
     row = boundary["witness"]
     assert (row["xs"], row["key"], row["kind"]) == ([-2], -2, "boundary")
     assert (row["expected"], row["observed"]) == (0, 1)
@@ -109,7 +117,9 @@ def exercise(root, exe):
     split = lock("split", "split_below", "--transform", "partition-lt")
     inconclusive(split, "--max-length", "3", "--values", "[-1,0,1]")
     change("values[scan] < pivot", "values[scan] <= pivot")
-    row = refute(split, *singleton)["witness"]
+    inclusive = refute(split, *singleton)
+    assert inclusive["roles"] == ["key", "data", "length"]
+    row = inclusive["witness"]
     assert (row["xs"], row["key"], row["kind"]) == ([-2], -2, "boundary")
     assert (row["expected"], row["observed"]) == (0, 1)
 
