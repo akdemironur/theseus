@@ -45,12 +45,17 @@ def exercise(root, exe):
     assert (q["xs"], q["key"], q["maxRemaining"]) == ([0, 0, 1], 0, 1)
     assert sorted((a["expected"], a["contracts"]) for a in q["answers"]) == sorted(
         (predict(name, q["xs"], q["key"]), [name]) for name in OPS)
-    assert json.loads((project / cases.name).read_text()) == [dict(xs=q["xs"], key=0, expected=1)]
+    shutil.copyfile(project / cases.name, cases)
+    first, second = json.loads(cases.read_text())
+    assert first == dict(xs=q["xs"], key=0, expected=1)
+    assert second == dict(xs=[4, 1, 2, 4], key=0, expected=1)
+    wide = cli("spec", "--infer-keyed", *examples)
+    assert wide["decision"] == "unique" and wide["candidates"] == ["record-high"]
     for extra in [["--infer-transition"], ["--infer-records"], ["--contract", "record-high"]]:
         cli(*interview, *extra, expect="invalid_input", code=1)
 
     # Only one new high, but two high-or-tie hits, three rises and four values above zero.
-    cases.write_text('[{"xs":[4,1,2,4],"key":0,"expected":1}]')
+    cases.write_text(json.dumps([second]))
     for other in ["record-high-or-tie", "count-rises", "count-gt"]:
         error = cli("spec", "--contract", other, *examples, expect="inconsistent", code=1)
         assert error["index"] == 0

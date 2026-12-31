@@ -17,8 +17,20 @@ Work at the root of a project that exports `compile_commands.json`.
 For a new target, `theseus start --target NAME --tu FILE --function SIGNATURE`
 combines the first three operations below. Add `--preview --json` to
 inspect the selection and both proposed author files without writing them.
-For counts and binary searches, `theseus spec --json` can
-[identify a contract from examples](QueryContracts.md#choose-from-examples).
+For a read-only array query, an agent can start from the caller's
+requirements before it reads the implementation. Pick the row matching
+the parameters. The pointer and length can appear in either order.
+
+| Inputs | Interview | What it can select |
+| --- | --- | --- |
+| Array and length | [`theseus spec --infer-slice --json`](QueryContracts.md#infer-a-slice-query) | 42 contracts for positions, values, runs, order checks and counts |
+| Array, length and an integer | [`theseus spec --infer-keyed --json`](QueryContracts.md#infer-the-role-of-an-integer-parameter) | 22 contracts for fixed comparisons, searches, folds, transitions and records |
+| Array with a filter involving constants | [`theseus spec --infer-where '[0]' --json`](QueryContracts.md#infer-a-filtered-operation-from-examples) | A predicate and operation from the caller's thresholds |
+
+Use `question` to answer one input at a time. For the first two rows,
+`batchInputs` also lets an independent reference supply all the answers
+in one pass. The default `theseus spec --json` still offers
+[eight count and search contracts](QueryContracts.md#choose-from-examples).
 
 | Command | What it does |
 | --- | --- |
@@ -32,6 +44,34 @@ For counts and binary searches, `theseus spec --json` can
 | `theseus verify` / `theseus replay` | Re-translate the C++, check the proof, and independently replay compiled modules in `leanchecker`. |
 
 After `generate`, you can also [check whether editing a helper can fix the program](Repairability.md) using input and output examples. The original proof can remain open.
+
+## First proof from two examples
+
+Start in a fresh directory with the SDK on PATH. The requirement is to
+count new highs, excluding ties. Given an initial high of zero, both
+`[0,0,1]` and `[4,1,2,4]` set exactly one record. These two answers in
+[`cases.json`](../examples/terminal/records/cases.json) select `record-high`
+from 22 possibilities. The function name is used to select the C++ body.
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/records" first-proof
+cd first-proof
+theseus spec --infer-keyed --examples cases.json --json
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus start --target highs --function record_high --infer-keyed --examples cases.json --preview
+# Review the objective, its domain and the tie rule.
+theseus start --target highs --function record_high --infer-keyed --examples cases.json
+theseus check --target highs
+```
+
+Read `verification/highs/Spec.lean` for the universal claim and the
+two example lemmas. In `Proof.lean`, `Audit.recordAt` explains when each
+reading contributes and `Audit.recordBatches` connects successive batches.
+The examples guide selection. The proof covers every input allowed by
+the [model and contract](Trust.md). For independent replay, review and
+[lock the statement](QueryContracts.md#start-with-an-existing-project)
+before running `theseus trust --target highs --expect-lock DIGEST`.
 
 ## Quickstart
 

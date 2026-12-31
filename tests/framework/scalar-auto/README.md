@@ -75,8 +75,13 @@ operational contract on the selected program.
    that the value occurs in the input. A loop tracking the index itself
    uses `argIndexInside` to establish the extra read at `p[best]`.
    `argIndex_spec` proves optimality and the requested tie rule together.
-   Ordered
-   addition and multiplication use the result of each prefix in `List.scanl` to check
+   In [record counters](../../../examples/terminal/records/records.cpp)
+   an update can preserve the prior record. The planner uses a prefix
+   minimum or maximum for that local. The generated `recordObjective`
+   connects the public scan to `recordStep`, so the proof has to check
+   both the new record and the count on each branch. `recordStep_iff`
+   compares the current reading with the key and every earlier reading.
+   Ordered addition and multiplication use the result of each prefix in `List.scanl` to check
    the intermediate arithmetic, including when later terms cancel.
    A conditional addition starts at zero. The planner proves the
    prefix recurrence under each branch condition before using its
