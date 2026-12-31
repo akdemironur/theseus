@@ -62,7 +62,12 @@ operational contract on the selected program.
    including on an empty prefix where the universal test is true.
    [ScalarRunLength](../../../Theseus/Framework/ScalarRunLength.lean)
    proves that the longest matching suffix across all prefixes gives the
-   length of the longest contiguous run.
+   length of the longest contiguous run. For adjacent comparisons,
+   the objective on two elements recovers the predicate. At index zero
+   both lengths become one without a read. Each later step extends
+   the current run or resets it to one, then preserves or improves
+   the maximum. `longestPairRun_spec` relates that maximum to contiguous
+   slices of the original list.
    [ScalarExtrema](../../../Theseus/Framework/ScalarExtrema.lean) proves
    the prefix update for a fold and shows that seeded minima and maxima
    fit a signed integer when the seed and all elements fit. Ordered

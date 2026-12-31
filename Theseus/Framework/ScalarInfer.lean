@@ -189,10 +189,24 @@ private def coord (c : Candidate) (id : String) : Except String String := do
   return "w" ++ String.join (List.replicate i ".2") ++
     (if i+1 == c.coordinates.length then "" else ".1")
 
-/-- The objective on a singleton recovers the requested hit predicate,
-    independently of the condition tested by the implementation. -/
-private def currentRun (xs i : String) : String :=
-  "((" ++ xs ++ ".take " ++ i ++ ").reverse.findIdx (fun x => !(objective [x] key == 1)))"
+private def accesses : Val → List Val
+  | .op "[]" _ i => [i]
+  | .op _ a b => accesses a ++ accesses b
+  | _ => []
+
+private def Candidate.readsPrevious (c : Candidate) : Bool :=
+  let prev := Val.op "-" (.var c.flow.lo) (.lit 1)
+  c.flow.paths.any fun path => path.resolved.any fun (test, _) => (accesses test).contains prev
+
+private def Candidate.pairRun (c : Candidate) : Bool :=
+  c.streak.isSome && c.readsPrevious
+
+/-- Recover the hit predicate from the objective on one element or, when
+    comparing neighbors, on two. The source only suggests the arity. -/
+private def currentRun (c : Candidate) (xs i : String) : String :=
+  if c.pairRun then
+    "(currentPairRun (" ++ xs ++ ".take " ++ i ++ ") (fun pair => objective [pair.1, pair.2] key == 2))"
+  else "((" ++ xs ++ ".take " ++ i ++ ").reverse.findIdx (fun x => !(objective [x] key == 1)))"
 
 private def previousValue (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ ").getLastD key)"
@@ -202,7 +216,7 @@ private def number (c : Candidate) (xs : String) : Val → Except String String
     if id == c.flow.len then return xs ++ ".length"
     if let some streak := c.streak then
       let i ← coord c c.flow.lo
-      if id == streak then return currentRun xs i
+      if id == streak then return currentRun c xs i
       if id == c.flow.result then return "(objective (" ++ xs ++ ".take " ++ i ++ ") key)"
     coord c id
   | .lit n => if n < 0 then throw "negative induction coordinate" else pure (toString n)
@@ -216,19 +230,13 @@ private def values (c : Candidate) (store : List (String × Val)) : Except Strin
     let some v := store.lookup id | throw s!"missing post-state for {id}"
     number c "c.xs" v)
 
-private def accesses : Val → List Val
-  | .op "[]" _ i => [i]
-  | .op _ a b => accesses a ++ accesses b
-  | _ => []
-
 /-- An unseeded pair count begins with the second reading. The empty
     input leaves the cursor one past the supplied length. -/
 private def Candidate.pairCount (c : Candidate) : Bool :=
   let p := c.flow
-  let prev := Val.op "-" (.var p.lo) (.lit 1)
   c.fold && p.hi == p.len && c.coordinates == [p.lo] && c.previous.isNone && c.streak.isNone &&
     p.locals.lookup p.lo == some (.lit 1) && p.locals.lookup p.result == some (.lit 0) &&
-    p.paths.any fun path => path.resolved.any fun (test, _) => (accesses test).contains prev
+    c.readsPrevious
 
 private def annotation (c : Candidate) : Except String String := do
   let p := c.flow
@@ -292,9 +300,16 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "  | (rw [Int.min_eq_right (by omega)]; rfl)",
       "  | fail \"seeded fold update disagrees with the path\""]
   if c.streak.isSome then
-    return [step, "unfold objective at *", "try simp only [longestRun_eq] at *",
-      "simp only [longestRun_singleton_beq] at *",
-      "rw [streakStep _ _ inRange, longestRunStep _ _ inRange]",
+    let setup := [step, "unfold objective at *", "try simp only [longestRun_eq] at *"]
+    let pair := ["simp only [longestPairRun_eq, longestPairRun_pair_beq] at *"]
+    if c.pairRun && q.values.lookup c.flow.result == some (.lit 1) then
+      return setup ++ pair ++ ["have start : w = 0 := by omega", "subst w",
+        "rw [currentPairRunStart _ _ inRange, longestPairRunStart _ _ inRange] <;> rfl"]
+    let update := if c.pairRun then pair ++ ["have positive : 1 ≤ w := by omega",
+      "rw [currentPairRunStep _ _ positive inRange, longestPairRunStep _ _ positive inRange]"]
+    else ["simp only [longestRun_singleton_beq] at *",
+      "rw [streakStep _ _ inRange, longestRunStep _ _ inRange]"]
+    return setup ++ update ++ [
       "simp only [decide_eq_true_eq]",
       "split <;> first", "  | rfl", "  | (exfalso; omega)",
       "  | (rw [Nat.max_eq_left (by omega)]; rfl)",
@@ -405,9 +420,10 @@ private def propagate (c : Candidate) : Except String (List String) := do
       "  unfold objective", "  rw [takeAdjacent]", "  exact Nat.le_trans (countPPrefix _ _ _) (Nat.sub_le _ _)"]
   else if c.streak.isSome then
     lines := lines ++ [
-      "have current : " ++ currentRun "c.xs" l ++ " ≤ " ++ l ++ " := sinceLastPrefix _ _ _",
+      "have current : " ++ currentRun c "c.xs" l ++ " ≤ " ++ l ++ " := " ++
+        (if c.pairRun then "currentPairRunPrefix _ _ _" else "sinceLastPrefix _ _ _"),
       "have small : objective (c.xs.take " ++ l ++ ") key ≤ " ++ l ++ " := by",
-      "  unfold objective", "  apply longestRunPrefix"]
+      "  unfold objective", if c.pairRun then "  apply longestPairRunPrefix" else "  apply longestRunPrefix"]
   else if c.sumWhere then
     lines := lines ++ ["have inputAt := List.getElem?_eq_getElem inRange"]
   else if c.seeded then
@@ -517,6 +533,7 @@ private def proof (c : Candidate) : Except String String := do
     else if c.flag then "  apply flagBound"
     else if c.pairCount then "  apply pairCountBound"
     else if c.previous.isSome then "  apply transitionBound"
+    else if c.pairRun then "  apply longestPairRunBound"
     else if c.streak.isSome then "  apply longestRunBound"
     else if c.suffix then "  first | apply lastEndBound | apply sinceLastBound"
     else "  first | apply countBound | apply countPBound | apply List.findIdx_le_length | omega",

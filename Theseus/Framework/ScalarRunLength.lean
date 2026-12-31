@@ -114,4 +114,117 @@ theorem longestRunStep (xs : List α) (p : α → Bool) {i : Nat} (h : i < xs.le
     List.foldl_cons, List.foldl_nil, streakStep xs p h]
   split <;> simp
 
+/-- A nonempty run has one more element than it has adjacent pairs. -/
+def longestPairRun (xs : List α) (p : α × α → Bool) : Nat :=
+  if xs.isEmpty then 0 else longestRun (xs.zip xs.tail) p + 1
+
+theorem longestPairRun_eq (xs : List α) (p : α × α → Bool) :
+    (if xs.isEmpty then 0 else longestRun (xs.zip xs.tail) p + 1) = longestPairRun xs p := rfl
+
+/-- Length in elements of the current matching suffix. -/
+def currentPairRun (xs : List α) (p : α × α → Bool) : Nat :=
+  if xs.isEmpty then 0 else (xs.zip xs.tail).reverse.findIdx (fun pair => !(p pair)) + 1
+
+theorem longestPairRun_pair_beq (p : α × α → Bool) (x y : α) :
+    (longestPairRun [x,y] p == 2) = p (x,y) := by
+  change (longestRun [(x,y)] p + 1 == 2) = _
+  rw [Bool.beq_eq_decide_eq, ← longestRun_singleton p (x,y)]
+  simp
+
+theorem longestPairRunBound (xs : List α) (p : α × α → Bool) :
+    longestPairRun xs p ≤ xs.length := by
+  have h := longestRunBound (xs.zip xs.tail) p
+  rw [List.length_zip, List.length_tail] at h
+  unfold longestPairRun
+  simp only [List.isEmpty_iff_length_eq_zero]
+  split <;> omega
+
+theorem longestPairRunPrefix (xs : List α) (p : α × α → Bool) (i : Nat) :
+    longestPairRun (xs.take i) p ≤ i :=
+  Nat.le_trans (longestPairRunBound _ _) (List.length_take_le i xs)
+
+theorem currentPairRunPrefix (xs : List α) (p : α × α → Bool) (i : Nat) :
+    currentPairRun (xs.take i) p ≤ i := by
+  refine Nat.le_trans ?_ (longestPairRunPrefix xs p i)
+  unfold currentPairRun longestPairRun
+  split
+  · exact Nat.le_refl _
+  · exact Nat.succ_le_succ (streakLeLongestRun _ _)
+
+theorem currentPairRunStart (xs : List α) (p : α × α → Bool) (inside : 0 < xs.length) :
+    currentPairRun (xs.take 1) p = 1 := by
+  rw [List.take_succ_eq_append_getElem inside]
+  rfl
+
+theorem longestPairRunStart (xs : List α) (p : α × α → Bool) (inside : 0 < xs.length) :
+    longestPairRun (xs.take 1) p = 1 := by
+  rw [List.take_succ_eq_append_getElem inside]
+  rfl
+
+theorem currentPairRunStep (xs : List α) (p : α × α → Bool) {i : Nat}
+    (positive : 1 ≤ i) (inside : i < xs.length) :
+    currentPairRun (xs.take (i+1)) p =
+      if p (xs[i-1], xs[i]) then currentPairRun (xs.take i) p + 1 else 1 := by
+  have h : i - 1 < (xs.zip xs.tail).length := by rw [List.length_zip, List.length_tail]; omega
+  unfold currentPairRun
+  simp only [List.isEmpty_iff_length_eq_zero, List.length_take, ite_eq_right (show min (i+1) xs.length ≠ 0 by omega),
+    ite_eq_right (show min i xs.length ≠ 0 by omega), takeAdjacent, Nat.add_sub_cancel]
+  have step := streakStep _ p h
+  simp only [List.getElem_zip, List.getElem_tail, Nat.sub_add_cancel positive] at step
+  rw [step]
+  split <;> rfl
+
+theorem longestPairRunStep (xs : List α) (p : α × α → Bool) {i : Nat}
+    (positive : 1 ≤ i) (inside : i < xs.length) :
+    longestPairRun (xs.take (i+1)) p =
+      if p (xs[i-1], xs[i]) then
+        max (longestPairRun (xs.take i) p) (currentPairRun (xs.take i) p + 1)
+      else longestPairRun (xs.take i) p := by
+  have h : i - 1 < (xs.zip xs.tail).length := by rw [List.length_zip, List.length_tail]; omega
+  unfold longestPairRun currentPairRun
+  simp only [List.isEmpty_iff_length_eq_zero, List.length_take, ite_eq_right (show min (i+1) xs.length ≠ 0 by omega),
+    ite_eq_right (show min i xs.length ≠ 0 by omega), takeAdjacent, Nat.add_sub_cancel]
+  have step := longestRunStep _ p h
+  simp only [List.getElem_zip, List.getElem_tail, Nat.sub_add_cancel positive] at step
+  rw [step]
+  split <;> omega
+
+private theorem infixAt {xs ys : List α} (h : List.IsInfix ys xs) :
+    ∃ i, i + ys.length ≤ xs.length ∧ (xs.drop i).take ys.length = ys := by
+  obtain ⟨l, r, rfl⟩ := h
+  exact ⟨l.length, by simp, by simp [List.append_assoc]⟩
+
+private theorem dropAdjacent (xs : List α) (i : Nat) :
+    (xs.drop i).zip (xs.drop i).tail = (xs.zip xs.tail).drop i := by
+  rw [List.zip_eq_zipWith, List.zip_eq_zipWith, List.drop_zipWith, List.tail_drop, List.drop_tail]
+
+/-- Every length through the maximum is witnessed by a contiguous slice of
+    the original input on which every adjacent pair satisfies the predicate. -/
+theorem longestPairRun_spec (xs : List α) (p : α × α → Bool) (n : Nat) :
+    n ≤ longestPairRun xs p ↔
+      ∃ ys, List.IsInfix ys xs ∧ ys.length = n ∧ ∀ pair ∈ ys.zip ys.tail, p pair = true := by
+  cases n with
+  | zero => exact ⟨fun _ => ⟨[], List.nil_infix, rfl, by simp⟩, fun _ => Nat.zero_le _⟩
+  | succ n =>
+    by_cases empty : xs.isEmpty
+    · rw [List.isEmpty_iff.mp empty]
+      simp [longestPairRun]
+    rw [longestPairRun, ite_eq_right empty, Nat.succ_le_succ_iff, longestRun_spec]
+    constructor
+    · rintro ⟨pairs, sub, len, good⟩
+      obtain ⟨i, bound, eq⟩ := infixAt sub
+      rw [List.length_zip, List.length_tail, len] at bound
+      rw [List.isEmpty_iff_length_eq_zero] at empty
+      refine ⟨(xs.drop i).take (n+1), List.infix_iff_prefix_suffix.mpr
+        ⟨_, List.take_prefix _ _, List.drop_suffix _ _⟩, ?_, ?_⟩
+      · rw [List.length_take, List.length_drop]; omega
+      · rw [takeAdjacent, dropAdjacent, Nat.add_sub_cancel, ← len, eq]
+        exact good
+    · rintro ⟨ys, sub, len, good⟩
+      refine ⟨ys.zip ys.tail, ?_, ?_, good⟩
+      · obtain ⟨i, _, eq⟩ := infixAt sub
+        rw [← eq, takeAdjacent, dropAdjacent]
+        exact List.infix_iff_prefix_suffix.mpr ⟨_, List.take_prefix _ _, List.drop_suffix _ _⟩
+      · rw [List.length_zip, List.length_tail, len]; omega
+
 end Theseus.Framework.Buffer.Scalar
