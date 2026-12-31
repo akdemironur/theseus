@@ -93,13 +93,13 @@ against the selected rule for every admitted input.
 
 A third argument might be a fixed threshold, a previous reading,
 a prior record or an initial balance. `theseus spec --infer-keyed --json`
-distinguishes **22 contracts with two questions**. Both use key −1.
+distinguishes **24 contracts with two questions**. Both use key −1.
 The sorted input contains two values below the key and three ties.
 The second input returns to a previous high. This last rise ties the
 record and the inversion excludes both searches requiring sorted data.
 Here are some possible requirements for the same two inputs.
 
-| Intended result | `[-2,-2,-1,-1,-1]` | `[0,-1,0]` | Contract | `keyRole` |
+| Intended result | `[-2,-2,-1,-1,-1]` | `[3,-1,3]` | Contract | `keyRole` |
 | --- | ---: | ---: | --- | --- |
 | Count values greater than the key | 0 | 2 | `count-gt` | `comparison` |
 | Count values below the key | 2 | 0 | `count-lt` | `comparison` |
@@ -107,7 +107,9 @@ Here are some possible requirements for the same two inputs.
 | Count rises since the previous reading | 1 | 2 | `count-rises` | `previous` |
 | Count new highs above the prior record | 0 | 1 | `record-high` | `record` |
 | Count new highs and ties | 3 | 2 | `record-high-or-tie` | `record` |
-| Add the readings to an initial balance | −8 | −2 | `seeded-sum` | `seed` |
+| Add the readings to an initial balance | −8 | 4 | `seeded-sum` | `seed` |
+| Lowest balance reached | −8 | −1 | `balance-min` | `seed` |
+| Highest balance reached | −1 | 4 | `balance-max` | `seed` |
 
 For example, count a rise on the first reading if it exceeds the
 previous reading from the last batch. Compare each later reading
@@ -119,7 +121,7 @@ cp -R "$sdk/examples/terminal/transitions" my-sensor
 cd my-sensor
 cat > rises.json <<'JSON'
 [{"xs":[-2,-2,-1,-1,-1],"key":-1,"expected":1},
- {"xs":[0,-1,0],"key":-1,"expected":2}]
+ {"xs":[3,-1,3],"key":-1,"expected":2}]
 JSON
 theseus spec --infer-keyed --examples rises.json --json
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
@@ -1042,6 +1044,51 @@ Take the answer from the caller's requirement. A unique result includes
 The conclusion is relative to these four contracts. The interview
 does not inspect source code. See the Lean check
 `fold_question_separates` in `tests/terminal/Interview.lean`.
+
+## Track the lowest or highest balance
+
+A warehouse starts with an inventory level and processes a sequence
+of signed changes. Its highest level may occur before the last shipment.
+Use `balance-max` for this peak or `balance-min` for the lowest level.
+Both include the opening level. An empty batch returns that level.
+
+Run `theseus spec --infer-balance --json` to choose among six objectives
+with one example. From an opening balance of −2, the changes `[5,-4]`
+give the balances `[-2,3,-1]`.
+
+| Answer | Meaning | Contract |
+| ---: | --- | --- |
+| −2 | Lowest balance | `balance-min` |
+| 3 | Highest balance | `balance-max` |
+| −1 | Closing balance | `seeded-sum` |
+| −4 | Smallest individual change or seed | `seeded-min` |
+| 5 | Largest individual change or seed | `seeded-max` |
+| 40 | Product including the seed | `seeded-product` |
+
+A single change always ends at the highest or lowest balance. It cannot
+distinguish the closing balance from both extrema. The two changes above
+suffice. The SDK includes [both loops](../examples/terminal/balances/balances.cpp)
+and [reviewable cases](../examples/terminal/balances/cases.json).
+
+```sh
+sdk=$(dirname "$(dirname "$(command -v theseus)")")
+cp -R "$sdk/examples/terminal/balances" my-balances
+cd my-balances
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22
+theseus spec --infer-balance --examples cases.json --json
+theseus start --target peak --function balance_max --infer-keyed --examples cases.json --preview
+# Review the opening balance and the checked domain.
+theseus start --target peak --function balance_max --infer-keyed --examples cases.json
+theseus check --target peak
+```
+
+Every input and every intermediate sum must fit a signed 32-bit integer.
+Starting at 2147483647, `[1,-1]` overflows before the cancellation.
+Give it `expected: null`. Reversing the adjustments is allowed. Both
+operations use the same domain as `seeded-sum`. In the generated proof
+`Audit.attained` supplies a prefix that reaches the answer and
+`Audit.optimal` bounds the balance of every prefix. The loop proof
+tracks the current total separately from the best balance.
 
 ## Add signed adjustments to a starting value
 

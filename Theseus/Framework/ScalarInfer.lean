@@ -91,6 +91,7 @@ private structure Candidate where
   isFor : Bool
   streak : Option String
   previous : Option String
+  balance : Option String
   deriving Inhabited
 
 private def Candidate.twoEnds (c : Candidate) : Bool :=
@@ -176,6 +177,17 @@ private def previous? (p : Plan) (fields : List String) : Option String := do
   guard (p.paths.any fun q => q.values.lookup p.result == next)
   return id
 
+/-- Two locals start at the seed. The auxiliary one accumulates each
+    adjustment. The returned one may retain a previous balance. -/
+private def balance? (p : Plan) (fields : List String) : Option String := do
+  guard (p.hi == p.len && p.locals.lookup p.result == some (.var p.arg))
+  let [id] := fields.erase p.lo | none
+  guard (p.locals.lookup id == some (.var p.arg))
+  let current := Val.op "[]" (.var p.ptr) (.var p.lo)
+  let next := some (Val.op "+" (.var id) current)
+  guard (p.paths.all fun q => q.values.lookup id == next)
+  return id
+
 private def propose (input : Plan × Option Scan × Bool) : Except String Candidate := do
   let (p, scan, isFor) := input
   let ids := p.locals.map Prod.fst
@@ -186,8 +198,9 @@ private def propose (input : Plan × Option Scan × Bool) : Except String Candid
   let fields := if fold then ids.erase p.result else ids
   let streak := if fold then streak? p fields else none
   let previous := if fold && streak.isNone then previous? p fields else none
-  let coords := fields.filter (fun id => some id != streak && some id != previous)
-  return ⟨p, coords, fold, scan, isFor, streak, previous⟩
+  let balance := if fold && streak.isNone && previous.isNone then balance? p fields else none
+  let coords := fields.filter (fun id => some id != streak && some id != previous && some id != balance)
+  return ⟨p, coords, fold, scan, isFor, streak, previous, balance⟩
 
 private def tuple (xs : List String) := "(" ++ String.intercalate ", " xs ++ ")"
 
@@ -222,6 +235,9 @@ private def currentRun (c : Candidate) (xs i : String) : String :=
 private def Candidate.record (c : Candidate) : Bool := Id.run do
   let some id := c.previous | return false
   return c.flow.paths.any fun q => q.values.lookup id == some (.var id)
+
+private def runningTotal (xs i : String) : String :=
+  "((" ++ xs ++ ".take " ++ i ++ ").foldl (· + ·) key)"
 
 private def previousValue (c : Candidate) (xs i : String) : String :=
   "((" ++ xs ++ ".take " ++ i ++ (if c.record then ").foldl recordBest key)" else ").getLastD key)")
@@ -280,6 +296,7 @@ private def annotation (c : Candidate) : Except String String := do
   let slots ← order.mapM fun id => do
     if id == p.arg then return "key"
     if c.previous == some id then return previousValue c "xs" l
+    if c.balance == some id then return runningTotal "xs" l
     if c.fold && id == p.result then
       let tail := if c.twoEnds then " ++ xs.drop " ++ r else ""
       return "objective (xs.take " ++ l ++ tail ++ ") key"
@@ -298,8 +315,13 @@ private def annotation (c : Candidate) : Except String String := do
 private def value (c : Candidate) : Val → Except String String
   | .lit n => return (if n < 0 then "(" else "(↑") ++ toString n ++ " : Int)"
   | .op "[]" _ i => return "c.xs[" ++ (← number c "c.xs" i) ++ "]"
+  | .op "+" (.var id) (.op "[]" _ i) => do
+    unless c.balance == some id do throw "expected a running sum of adjustments"
+    let current := runningTotal "c.xs" (← coord c c.flow.lo)
+    return "(" ++ current ++ " + c.xs[" ++ (← number c "c.xs" i) ++ "])"
   | .var id => do
     if id == c.flow.arg then return "key"
+    if c.balance == some id then return runningTotal "c.xs" (← coord c c.flow.lo)
     if c.previous == some id then return previousValue c "c.xs" (← coord c c.flow.lo)
     if c.signed && id == c.flow.result then
       return "(objective (c.xs.take " ++ (← coord c c.flow.lo) ++ ") key)"
@@ -331,7 +353,8 @@ private def closeStep (c : Candidate) (q : Path) : Except String (List String) :
       "  | fail \"running record or count disagrees with the path\""]
   if c.seeded || c.headFold then
     return [step, "unfold objective at *",
-      if c.headFold then "rw [headFoldStep _ _ positive inRange]" else "rw [foldStep _ _ _ inRange]",
+      if c.balance.isSome then "rw [balanceStep _ _ _ inRange, foldStep _ _ _ inRange]"
+      else if c.headFold then "rw [headFoldStep _ _ positive inRange]" else "rw [foldStep _ _ _ inRange]",
       "first",
       "  | rfl",
       "  | (rw [Int.max_eq_left (by omega)]; rfl)",
@@ -587,6 +610,7 @@ private def proof (c : Candidate) : Except String String := do
     else if c.sumWhere then "  exact foldFits _ _ _ domain.2.2"
     else if c.lastIndex then "  apply lastIndexFits; omega"
     else if c.headFold then "  first | exact headMinFits _ domain.2.1 domain.2.2 | exact headMaxFits _ domain.2.1 domain.2.2"
+    else if c.balance.isSome then "  first | exact balanceMaxFits _ _ domain.2.2 | exact balanceMinFits _ _ domain.2.2"
     else if c.seeded then "  first | exact foldMaxFits _ _ domain.2.1 domain.2.2 | exact foldMinFits _ _ domain.2.1 domain.2.2 | exact foldFits _ _ _ domain.2.2"
     else if c.flag then "  apply flagBound"
     else if c.pairCount then "  apply pairCountBound"
@@ -603,6 +627,7 @@ private def proof (c : Candidate) : Except String String := do
     loop ++ "(inferred c.xs key) " ++ start,
     "all_goals simp only [inferred]"] ++
     (if c.argIndex then ["all_goals try solve | rw [argObjective, argIndexStart]; rfl"]
+     else if c.balance.isSome then ["all_goals try solve | rw [show objective (c.xs.take 0) key = key by simp [objective]]; rfl"]
      else if c.headFold then ["all_goals try solve | unfold objective; (first | rw [headMinStart _ nonempty] | rw [headMaxStart _ nonempty]); rfl"]
      else if c.pairCount then ["all_goals try solve | unfold objective; rw [pairCountStart]; rfl"]
      else if c.twoEnds then ["all_goals try solve | rw [List.drop_length]; rfl"] else []) ++ [

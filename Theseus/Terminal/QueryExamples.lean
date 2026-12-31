@@ -101,7 +101,7 @@ private def overflow? (op : Operation) (row : Sample) : Option Json := do
     if let .sumWhere cs := op then
       unless CountWhere.matches cs x row.key do continue
     let (symbol, value) := match kind with
-      | .sum => ("+", acc + x)
+      | .sum | .balanceMin | .balanceMax => ("+", acc + x)
       | .product => ("*", acc * x)
     if value < -2147483648 || 2147483647 < value then
       return obj [("index",toJson i), ("accumulator",toJson acc), ("operand",toJson x),
@@ -195,6 +195,9 @@ private def inferNamed (file : Option String) (flag : String) (modes : List Oper
   let (samples, options) ← narrowNamed file modes
   return describeNamed file flag modes probe samples options
 
+def inferBalance (file : Option String) : IO Json :=
+  inferNamed file "--infer-balance" (folds ++ balances) (fun _ => balanceProbe)
+
 def inferFold (file : Option String) : IO Json :=
   inferNamed file "--infer-fold" folds (fun _ => ([-2],3))
 
@@ -246,7 +249,7 @@ def keyedFirst : List Int × Int := ([-2,-2,-1,-1,-1], -1)
 
 /-- The return to a previous high is a rise, but only an inclusive
     record. This inversion also excludes both sorted searches. -/
-def keyedSecond : List Int × Int := ([0,-1,0], -1)
+def keyedSecond : List Int × Int := ([3,-1,3], -1)
 
 def keyedQuestion (options : List Operation) : List Int × Int :=
   let score := fun (p : List Int × Int) => worstGroup (options.map (·.answer p.1 p.2))

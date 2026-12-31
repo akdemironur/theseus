@@ -102,6 +102,17 @@ private def sumMismatch :=
 #guard seededSum? [2147483648] (-1) == none
 #guard seededSum? [] (-2147483649) == none
 
+-- The highest intermediate balance need not be the final sum or one
+-- of the adjustments. A later cancellation cannot undo an overflow.
+private def peak := Query.renderSpec ⟨.arithmetic .balanceMax, []⟩ 6 ".ptr a, .num xs.length, .num key"
+private def peakStmt := (refutation? peak "review" [5,-4] (-2) 3 5 true (some .balanceMax)).getD ""
+#guard witness? peak "review" peakStmt true (some .balanceMax) == some ([5,-4], -2, 3, 5)
+#guard witness? peak "review" peakStmt true (some .sum) == none
+#guard witness? peak "review" peakStmt true (some .balanceMin) == none
+#guard refutation? peak "review" [5,-4] (-2) (-1) 5 true (some .balanceMax) == none
+#guard refutation? peak "review" [1,-1] 2147483647 2147483647 0 true (some .balanceMax) == none
+#guard Arithmetic.balanceMin.answer? [-1,1] (-2147483648) == none
+
 private def product := folded "(· * ·)"
 private def productMismatch :=
   (refutation? product "reviewed" [-2] 3 (-6) 1 true (some .product)).getD ""

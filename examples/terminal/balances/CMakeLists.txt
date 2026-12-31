@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(Balances LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_library(balances STATIC balances.cpp)
+target_compile_features(balances PRIVATE cxx_std_20)

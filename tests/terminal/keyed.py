@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+import balances
 import infer_fold
 import records
 import spec
@@ -15,7 +16,7 @@ import transitions
 
 
 def predict(xs, key):
-    return {**spec.predict(xs, key), **infer_fold.predictions(xs, key),
+    return {**spec.predict(xs, key), **balances.predictions(xs, key),
             **{name: transitions.predict(name, xs, key) for name in transitions.OPS},
             **{name: records.predict(name, xs, key) for name in records.OPS}}
 
@@ -32,9 +33,9 @@ def exercise(root, exe):
     infer = "--infer-keyed"
     cases = root / "keyed cases.json"
     examples = ["--examples", cases.name]
-    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[0, -1, 0], key=-1)]
+    batch = [dict(xs=[-2, -2, -1, -1, -1], key=-1), dict(xs=[3, -1, 3], key=-1)]
     names = set(predict([], 0))
-    assert len(names) == 22
+    assert len(names) == 24
 
     def interview(rows, **kwargs):
         if rows:
@@ -44,13 +45,13 @@ def exercise(root, exe):
     def unique(reply, name):
         assert reply["decision"] == "unique" and reply["candidates"] == [name]
         assert reply["arguments"] == ["--contract", name, *examples]
-        role = "previous" if name in transitions.OPS else "seed" if name.startswith("seeded-") else "comparison"
+        role = "previous" if name in transitions.OPS else "seed" if name.startswith(("seeded-", "balance-")) else "comparison"
         assert reply["keyRole"] == ("record" if name in records.OPS else role)
         assert "batchInputs" not in reply and "question" not in reply
 
     def visit(rows, options):
         reply = interview(rows)
-        assert reply["considered"] == 22 and set(reply["candidates"]) == options
+        assert reply["considered"] == 24 and set(reply["candidates"]) == options
         if len(options) == 1:
             name, = options
             unique(reply, name)
@@ -85,10 +86,14 @@ def exercise(root, exe):
     conflict = interview([excluded, dict(batch[0], expected=0)], expect="inconsistent", code=1)
     assert conflict["index"] == 1 and {p["expected"] for p in conflict["predictions"]} == {2, 5}
 
-    # On a sorted input null can instead identify a single overflowing fold.
+    # A prefix overflow excludes every balance query as well as the final sum.
     for name, key, x, op in [("seeded-sum", infer_fold.HI, 1, "+"),
                              ("seeded-product", 2**30, 2, "*")]:
-        result = interview([dict(xs=[x], key=key, expected=None)])
+        rows = [dict(xs=[x], key=key, expected=None)]
+        if name == "seeded-sum":
+            assert set(interview(rows)["candidates"]) == {"seeded-sum", "balance-min", "balance-max"}
+            rows.append(dict(xs=[5, -4], key=-2, expected=-1))
+        result = interview(rows)
         unique(result, name)
         fault = result["exclusions"][0]["overflow"]
         assert fault["operator"] == op and fault["index"] == 0 and fault["exactResult"] == str(2**31)
@@ -118,7 +123,7 @@ def exercise(root, exe):
     cli(*generate, expect="ambiguous_contract", code=1)
     assert cli(*generate, *examples, expect="generated")["created"] == []
     cli("check", "--target", "bounds", expect="checked")
-    print("All 22 keyed contracts identified within two questions. Binary search checked.")
+    print("All 24 keyed contracts identified within two questions. Binary search checked.")
 
 
 if __name__ == "__main__":

@@ -50,7 +50,7 @@ private def expectedPrefix (signed : Bool) : String := s!"def expectedValue : {r
 private def inRange (n : Int) : Bool := -2147483648 ≤ n && n ≤ 2147483647
 
 inductive Arithmetic where
-  | sum | product
+  | sum | product | balanceMin | balanceMax
   deriving BEq
 
 /-- Sharing this check keeps interview predictions and archived witnesses
@@ -58,11 +58,14 @@ inductive Arithmetic where
 def Arithmetic.answer? (kind : Arithmetic) (xs : List Int) (key : Int) : Option Int := do
   guard (xs.length ≤ 2147483647 && xs.all inRange)
   let combine : Int → Int → Int := match kind with
-    | .sum => (· + ·)
+    | .sum | .balanceMin | .balanceMax => (· + ·)
     | .product => (· * ·)
   let values := xs.scanl combine key
   guard (values.all inRange)
-  values.getLast?
+  match kind with
+  | .balanceMin => return values.foldl min key
+  | .balanceMax => return values.foldl max key
+  | .sum | .product => values.getLast?
 
 def seededSum? := Arithmetic.answer? .sum
 def seededProduct? := Arithmetic.answer? .product

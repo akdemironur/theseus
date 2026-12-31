@@ -15,22 +15,58 @@ theorem fold_question_separates :
     The scan includes the seed, all intermediate values and the final result. -/
 theorem arithmetic_answer_iff (kind : QueryBridge.Arithmetic) (xs : List Int) (key z : Int) :
     let combine : Int → Int → Int := match kind with
-      | .sum => (· + ·)
+      | .sum | .balanceMin | .balanceMax => (· + ·)
       | .product => (· * ·)
     kind.answer? xs key = some z ↔
       (xs.length ≤ 2147483647 ∧ (∀ x ∈ xs, -2147483648 ≤ x ∧ x ≤ 2147483647) ∧
        ∀ y ∈ xs.scanl combine key, -2147483648 ≤ y ∧ y ≤ 2147483647) ∧
-      z = xs.foldl combine key := by
+      z = (match kind with
+        | .balanceMin => (xs.scanl combine key).foldl min key
+        | .balanceMax => (xs.scanl combine key).foldl max key
+        | .sum | .product => xs.foldl combine key) := by
   intro combine
   let fits := fun x : Int => -2147483648 ≤ x && x ≤ 2147483647
   change (do
     guard (xs.length ≤ 2147483647 && xs.all fits)
     guard ((xs.scanl combine key).all fits)
-    (xs.scanl combine key).getLast?) = some z ↔ _
+    (match kind with
+      | .balanceMin => some ((xs.scanl combine key).foldl min key)
+      | .balanceMax => some ((xs.scanl combine key).foldl max key)
+      | .sum | .product => (xs.scanl combine key).getLast?)) = some z ↔ _
   have check (b : Bool) (r : Option Int) : (do guard b; r) = some z ↔ b ∧ r = some z := by
     cases b <;> simp [guard, Option.bind]
-  rw [check, check, List.getLast?_scanl, Option.some.injEq, eq_comm (a := xs.foldl combine key)]
-  simp [fits, and_assoc]
+  rw [check, check]
+  cases kind <;> simp [fits, and_assoc, List.getLast?_scanl, eq_comm (a := z)]
+
+theorem balance_question_separates :
+    let answers := (folds ++ balances).map fun op => op.answer balanceProbe.1 balanceProbe.2
+    balanceProbe.1.length = 2 ∧ answers.Nodup ∧
+      answers = [some (-4), some 5, some (-1), some 40, some (-2), some 3] := by decide
+
+/-- On a single transaction the final balance is either the low or the
+    high. An excluded addition is excluded by all three contracts. -/
+theorem balance_question_minimal (xs : List Int) (key : Int)
+    (distinct : ((folds ++ balances).map fun op => op.answer xs key).Nodup) :
+    2 ≤ xs.length := by
+  let f := fun k => (Operation.arithmetic k).answer xs key
+  have separate : [f .sum, f .balanceMin, f .balanceMax].Nodup := by
+    apply List.Nodup.sublist _ distinct
+    repeat' first | exact List.Sublist.refl _ | apply List.Sublist.cons_cons | apply List.Sublist.cons
+  suffices collision : xs.length < 2 → f .sum = f .balanceMin ∨ f .sum = f .balanceMax by
+    apply Nat.le_of_not_lt
+    intro h
+    rcases collision h with same | same <;> simp [same] at separate
+  intro short
+  unfold f
+  match xs with
+  | [] => left; simp [Operation.answer, QueryBridge.Arithmetic.answer?]
+  | [x] =>
+    by_cases h : key + x ≤ key
+    · left
+      simp [Operation.answer, QueryBridge.Arithmetic.answer?, List.scanl_cons, Int.min_eq_right h]
+    · right
+      simp [Operation.answer, QueryBridge.Arithmetic.answer?, List.scanl_cons, Int.max_eq_right (by omega : key ≤ key + x)]
+  | _ :: _ :: _ => simp at short; omega
 
 private def fits (x : Int) : Bool := -2147483648 ≤ x && x ≤ 2147483647
 
@@ -335,9 +371,9 @@ theorem one_insufficient (xs : List Int) (key : Int) :
 theorem keyed_one_insufficient (xs : List Int) (key : Int) :
     ¬(keyedModes.map fun op => op.answer xs key).Nodup := by
   intro distinct
-  rw [keyedModes, List.map_append, List.nodup_append, keyedCore, List.map_append,
+  rw [keyedModes, List.map_append, List.nodup_append, List.map_append, List.nodup_append, keyedCore, List.map_append,
     List.nodup_append, List.map_append, List.nodup_append] at distinct
-  have named := distinct.1.1.1
+  have named := distinct.1.1.1.1
   let f := fun k => (Operation.named k).answer xs key
   have distinctThree : [f .lt, f .lower, f .upper].Nodup := by
     apply List.Nodup.sublist _ named
@@ -352,7 +388,7 @@ theorem keyed_one_insufficient (xs : List Int) (key : Int) :
       rfl
     simp [collision] at distinctThree
 
-/-- Excluding running records, two triples suffice. KeyedOptimal.lean
+/-- Excluding record counts and balance extrema, two triples suffice. KeyedOptimal.lean
     proves the matching lower bound for this subset. -/
 theorem keyed_core_batch :
     keyedCore.length = 18 ∧
@@ -361,7 +397,7 @@ theorem keyed_core_batch :
 
 /-- Two questions still suffice when the scalar can be a prior record. -/
 theorem keyed_batch :
-    keyedModes.length = 22 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 3 ∧
+    keyedModes.length = 24 ∧ keyedFirst.1.length = 5 ∧ keyedSecond.1.length = 3 ∧
     (keyedModes.map fun op =>
       (op.answer keyedFirst.1 keyedFirst.2, op.answer keyedSecond.1 keyedSecond.2)).Nodup := by
   decide +kernel

@@ -84,7 +84,8 @@ interview without this flag still covers eight keyed contracts.
 
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,
-four signed folds, six transition counts and four record counts.
+four signed folds, six transition counts, four record counts and two
+running balance extrema.
 Supply `key` in every row.
 The two `batchInputs` are objects with `xs` and `key`. On a unique
 choice, read `keyRole` in the suggestion or `contract.keyRole` in the
@@ -166,6 +167,13 @@ checking the leftmost maximum and records `sample`, `start`,
 `endExclusive` and `values`. An empty input yields the empty interval
 at zero. Inconsistent predictions and refutations use the singular
 `longestInterval` without a sample number or lemma.
+
+[`spec --infer-balance`](QueryContracts.md#track-the-lowest-or-highest-balance)
+separates the four signed folds and two balance extrema on `[5,-4]`
+with key −2. `balance-min` and `balance-max` share the entire domain
+of `seeded-sum`, including intermediate overflow exclusions. The
+proof includes `Audit.attained` and `Audit.optimal` for the balance
+over every prefix, including the empty one.
 
 [`spec --infer-records`](QueryContracts.md#count-new-records) uses the
 initial record as `key`. The response to `[0,0,1]` with key 0 identifies

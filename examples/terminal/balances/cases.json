@@ -1,0 +1,7 @@
+[
+  {"xs": [5, -4], "key": -2, "expected": 3},
+  {"xs": [], "key": -7, "expected": -7},
+  {"xs": [-5, 4], "key": 2, "expected": 2},
+  {"xs": [1, -1], "key": 2147483647, "expected": null},
+  {"xs": [-1, 1], "key": 2147483647, "expected": 2147483647}
+]

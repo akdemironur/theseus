@@ -176,7 +176,7 @@ def productProbes : List (List Int × Int) :=
    ([-2147483648,0], -1), ([0,-2147483648], -1)]
 
 private def arithmeticOp : QueryBridge.Arithmetic → String
-  | .sum => "(· + ·)"
+  | .sum | .balanceMin | .balanceMax => "(· + ·)"
   | .product => "(· * ·)"
 
 /-- The default interview still distinguishes the eight named queries.
@@ -209,6 +209,8 @@ def Operation.name : Operation → String
   | .unseeded .maximum => "max-value"
   | .arithmetic .sum => "seeded-sum"
   | .arithmetic .product => "seeded-product"
+  | .arithmetic .balanceMin => "balance-min"
+  | .arithmetic .balanceMax => "balance-max"
   | .filtered scan _ => scan.name
   | .sumWhere _ => "sum-where"
   | .indexWhere _ => "index-where"
@@ -222,6 +224,10 @@ def Operation.name : Operation → String
 
 def folds : List Operation :=
   [.extremum .minimum, .extremum .maximum, .arithmetic .sum, .arithmetic .product]
+
+def balances : List Operation := [.arithmetic .balanceMin, .arithmetic .balanceMax]
+
+def balanceProbe : List Int × Int := ([5,-4], -2)
 
 def argExtrema : List Operation :=
   [.argExtremum ⟨.minimum,false⟩, .argExtremum ⟨.minimum,true⟩,
@@ -266,7 +272,7 @@ def neighborModes := adjacentModes ++ orderModes ++ pairCountModes ++ pairRunMod
 def sliceModes := neighborModes ++ extrema
 
 def keyedCore := kinds.map Operation.named ++ folds ++ transitionModes
-def keyedModes := keyedCore ++ recordModes
+def keyedModes := keyedCore ++ recordModes ++ balances
 
 private def contracts : List Operation := keyedModes ++ sliceModes
 
@@ -308,6 +314,8 @@ def Operation.objective : Operation → String
   | .argExtremum mode => mode.objective
   | .unseeded .minimum => "xs.foldl min (xs.headD 0)"
   | .unseeded .maximum => "xs.foldl max (xs.headD 0)"
+  | .arithmetic .balanceMin => "(xs.scanl (· + ·) key).foldl min key"
+  | .arithmetic .balanceMax => "(xs.scanl (· + ·) key).foldl max key"
   | .arithmetic kind => s!"xs.foldl {arithmeticOp kind} key"
   | .filtered scan clauses => CountWhere.objective clauses scan
   | .transition op => CountWhere.transitionObjective op
@@ -378,6 +386,8 @@ def Operation.orderProbes : Operation → List (List Int × Int)
       ([2147483647,-2147483648,-2147483648,2147483647],0)]
   | .extremum _ => extremumProbes
   | .arithmetic .sum => sumProbes
+  | .arithmetic .balanceMin | .arithmetic .balanceMax =>
+    [([1,1],0), ([-1,-1],0), ([1,-2],0), ([-1,2],0), balanceProbe] ++ sumProbes
   | .arithmetic .product => productProbes
   | .named _ => []
 
@@ -458,9 +468,24 @@ theorem {v.name} :
     ({xs} : List Int)[{v.index}]? = some ({v.current}) := by decide
 "
 
+private def balanceProof (minimum : Bool) : String :=
+  let lemma := if minimum then "balanceMin_spec" else "balanceMax_spec"
+  let order := if minimum then "≤" else "≥"
+  s!"
+theorem Audit.attained (xs : List Int) (key : Int) :
+    ∃ i ≤ xs.length, objective xs key = (xs.take i).foldl (· + ·) key :=
+  ({lemma} xs key).1
+
+theorem Audit.optimal (xs : List Int) (key : Int) :
+    ∀ i ≤ xs.length, objective xs key {order} (xs.take i).foldl (· + ·) key :=
+  ({lemma} xs key).2
+"
+
 private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .argExtremum mode := intent.op then return mode.proof
   if let .records mode := intent.op then return mode.proof
+  if let .arithmetic .balanceMin := intent.op then return balanceProof true
+  if let .arithmetic .balanceMax := intent.op then return balanceProof false
   if let .unseeded kind := intent.op then return kind.proof
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>

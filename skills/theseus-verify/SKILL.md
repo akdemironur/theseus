@@ -36,7 +36,7 @@ to `start --preview` or `generate`. On `ambiguous_contract`, answer the
 next question. Review the chosen contract even when only one matches.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
-asks at most two questions across 22 contracts. Add `expected` to each
+asks at most two questions across 24 contracts. Add `expected` to each
 `{xs,key}` object from `batchInputs`. Pass the array using `--infer-keyed
 --examples FILE` on `spec`, `start` or `generate`. Check `keyRole`. A fixed
 `comparison`, a `previous` reading, a prior `record` and a `seed` for a
@@ -126,6 +126,12 @@ nondecreasing run has length 3. Read `longestIntervals` to locate the
 leftmost maximum and check its named lemma and `Audit.contiguous`.
 For an inconsistent example inspect `predictions[].longestInterval`.
 See `longest_nondecreasing` for initialization before any predecessor read.
+
+To distinguish a final sum from a running peak or low, use
+`theseus spec --infer-balance --json`. From −2, the changes `[5,-4]`
+end at −1, reach 3 and never fall below −2. Include the initial
+balance even for an empty batch. Review intermediate overflow
+exclusions and the `Audit.attained` and `Audit.optimal` proofs.
 
 For new records, use `theseus spec --infer-records --json`. The initial
 record is `key`. Check whether a tie counts. With key 0, `[4,1,2,4]` has

@@ -17,7 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME | --infer-slice | --infer-keyed] [--examples FILE]             narrow query contracts before import
-    Use --infer-keyed for a threshold, seed, previous reading or prior record. Two examples distinguish 22 contracts.
+    Use --infer-keyed for a threshold, seed, previous reading or prior record. Two examples distinguish 24 contracts.
     Use --infer-slice for a read-only array with no key. Ask up to four questions or label six inputs at once.
     Use --infer-extremum to choose a minimum or maximum value or its position.
     Use --infer-arg-extremum for the first or last index of the minimum or maximum.
@@ -28,6 +28,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Use --infer-pair-count to count comparisons between neighbors within the slice.
     Use --infer-records to count new highs or lows, with or without ties.
     Use --infer-transition to count rises, falls, repeats, changes or non-strict steps from a seed.
+    Use --infer-balance for a running minimum or maximum balance, seeded sum, product or extremum.
     Use --infer-fold to distinguish a seeded minimum, maximum, sum or product.
     Use --infer-where '[0,42]' to compare all filtered operations, including signed sums and indices.
     Use --infer-scan '[0,42]' to compare counts, first hits, last endpoints, trailing misses and longest runs.
@@ -85,7 +86,7 @@ Read docs/Terminal.md for examples, the trust boundary and failure codes."
 inductive Inference where
   | sumFilter (literals : String)
   | filters (literals : String) (family : Query.FilterFamily)
-  | fold | extremum | argExtremum | records | transition | pairRun | pairCount | adjacent | order | neighbors
+  | fold | balance | extremum | argExtremum | records | transition | pairRun | pairCount | adjacent | order | neighbors
   | interview (kind : Query.NamedInterview)
 
 structure Options where
@@ -189,6 +190,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--infer-transition" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-transition before choosing a comparison"
     parse op {o with inference := some .transition} xs
+  | "--infer-balance" :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-balance before choosing an accumulator"
+    parse op {o with inference := some .balance} xs
   | "--infer-fold" :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-fold before choosing a signed fold"
     parse op {o with inference := some .fold} xs
@@ -290,7 +294,7 @@ private def options (op : String) (args : List String) : IO Options := do
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
   let selectors := ["--infer-where", "--infer-count", "--infer-scan", "--infer-flag", "--infer-search", "--infer-run",
-    "--infer-index", "--index-where", "--last-index-where", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-extremum", "--infer-arg-extremum",
+    "--infer-index", "--index-where", "--last-index-where", "--infer-balance", "--infer-fold", "--infer-sum", "--infer-slice", "--infer-keyed", "--infer-extremum", "--infer-arg-extremum",
     "--infer-records", "--infer-transition", "--infer-pair-count", "--infer-pair-run", "--infer-adjacent", "--infer-order", "--infer-neighbors", "--sum-where", "--contract"]
   let contracts := args.filter fun a => selectors.contains a || Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
@@ -326,6 +330,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
     | some .pairRun => return ← Query.inferPairRun o.examples
     | some .records => return ← Query.inferRecords o.examples
     | some .transition => return ← Query.inferTransition o.examples
+    | some .balance => return ← Query.inferBalance o.examples
     | some .fold => return ← Query.inferFold o.examples
     | some (.sumFilter values) => return ← Query.inferSum values o.examples
     | none => return ← Query.suggest o.examples o.contract

@@ -83,6 +83,10 @@ operational contract on the selected program.
    compares the current reading with the key and every earlier reading.
    Ordered addition and multiplication use the result of each prefix in `List.scanl` to check
    the intermediate arithmetic, including when later terms cancel.
+   For [balance extrema](../../../examples/terminal/balances/balances.cpp)
+   the planner keeps the prefix sum in one local and its extremum in
+   another. `balanceStep` checks their updates together. The opening
+   balance is always a candidate, including at prefix zero.
    A conditional addition starts at zero. The planner proves the
    prefix recurrence under each branch condition before using its
    range fact to discharge the checked addition. The comparison may

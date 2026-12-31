@@ -114,6 +114,14 @@ must be transitive to obtain a global pairwise guarantee. For equality,
 `[7,7,-1]` has a constant prefix of length 2. In contrast, distinct
 neighbors in `[1,2,1]` cannot establish that all elements differ.
 
+For [running balances](QueryContracts.md#track-the-lowest-or-highest-balance)
+a proof of optimality needs a prefix that reaches the answer as well
+as an inequality for every prefix. Both follow from the scan in
+[ScalarExtrema](../Theseus/Framework/ScalarExtrema.lean). Returning a
+change instead of the new total can look correct when the initial
+balance is zero. The [end-to-end test](../tests/terminal/balances.py)
+changes this assignment with a nonzero seed and replays the refutation.
+
 The [definition of an upper record](https://www.cambridge.org/core/journals/probability-in-the-engineering-and-informational-sciences/article/new-measure-of-inaccuracy-for-record-statistics-based-on-extropy/FFD6D8C4F7642052B0345DA5CA6C7085)
 compares a reading against all previous observations. The
 [record counter](QueryContracts.md#count-new-records) checks this condition
@@ -124,11 +132,11 @@ moves the assignment outside the branch and replays the resulting
 overcount from an archived query and bundle.
 
 For a scalar parameter, [two inputs](QueryContracts.md#infer-the-role-of-an-integer-parameter)
-distinguish all 22 named queries, including running records.
+distinguish all 24 named queries, including records and balance extrema.
 [Lean checks the selector](../tests/terminal/Interview.lean) and rules
 out any single probe. The first input leaves at most five options. The
 second resolves all remaining ambiguity. For the 18 queries excluding
-records, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
+records and balance extrema, [two triples are optimal](../tests/terminal/KeyedOptimal.lean).
 The twelve counters in that subset require twelve distinct answer pairs.
 None can return zero twice without making two other counters agree. [The end-to-end test](../tests/terminal/keyed.py)
 also uses a domain exclusion to distinguish binary search from counting.
