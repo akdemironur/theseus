@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(Reverse LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_library(reverse STATIC reverse.cpp)
+target_compile_features(reverse PRIVATE cxx_std_20)
