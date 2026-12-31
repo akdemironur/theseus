@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(overlap LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_library(overlap STATIC move_range.cpp)
+target_compile_features(overlap PRIVATE cxx_std_20)
