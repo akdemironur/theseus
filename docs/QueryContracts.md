@@ -1082,6 +1082,19 @@ theseus start --target gain --function subarray_max --infer-subarray --examples 
 theseus check --target gain
 ```
 
+Each example with a winning or overflowing interval includes its exact
+indices. The end index is exclusive. The CLI shows, for example,
+
+```text
+Example 2  optimum  xs[1:3]  [3,4]  sum 7  Audit.sumInterval2
+Example 5  overflow  xs[0:2]  [2147483647,1]  sum 2147483648  Audit.sumInterval5
+```
+
+After `check`, the named lemmas confirm the bounds, contents and sum
+of each interval. The first also checks equality with the objective.
+The second proves the sum exceeds the signed upper limit. The report
+picks one winner when intervals tie. The C++ contract returns only a sum.
+
 The loop keeps the best sum ending at the previous position. It discards
 a negative suffix for a maximum, or a positive suffix for a minimum,
 before adding the next reading. Every addition must fit in signed 32 bits.

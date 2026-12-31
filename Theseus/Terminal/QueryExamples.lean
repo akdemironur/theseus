@@ -115,7 +115,7 @@ private def overflow? (op : Operation) (row : Sample) : Option Json := do
 
 private def explainPrediction (op : Operation) (row : Sample) (description : Json) : Json :=
   match overflow? op row with
-  | some value => description.setObjVal! "overflow" value
+  | some value => op.explainInput row.xs (description.setObjVal! "overflow" value)
   | none => op.explainInput row.xs description
 
 private def withExclusions (op : Operation) (samples : List Sample) (base : Json) : Json := Id.run do

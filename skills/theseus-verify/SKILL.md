@@ -40,6 +40,8 @@ For a minimum or maximum contiguous sum, `--infer-subarray` on `spec`,
 interval may win. On `[-3,-1]` the maximum is 0 if allowed and −1 if a
 nonempty interval is required. Review signed overflow after each restart.
 Read `Audit.attained`, `Audit.optimal` and `Audit.safe` in the generated proof.
+Use `sumIntervals` to show a winning or overflowing interval for an example.
+The end index is exclusive. Refutations include `sumInterval`.
 
 If a scalar accompanies the pointer and length, `theseus spec --infer-keyed --json`
 asks at most two questions across 24 contracts. Add `expected` to each

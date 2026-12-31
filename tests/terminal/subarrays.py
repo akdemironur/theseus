@@ -30,6 +30,21 @@ def predictions(xs):
     return answers
 
 
+def check_interval(name, xs, interval):
+    start, end = interval["start"], interval["endExclusive"]
+    assert 0 <= start <= end <= len(xs)
+    if name.endswith("-nonempty"):
+        assert start < end
+    assert list(xs[start:end]) == interval["values"] and sum(xs[start:end]) == interval["sum"]
+    result = predictions(xs)[name]
+    if result is None:
+        assert interval["role"] == "overflow"
+        assert (interval["sum"] > HI if "-max" in name else interval["sum"] < LO)
+        assert predictions(xs[:end - 1])[name] is not None
+    else:
+        assert interval["role"] == "optimum" and interval["sum"] == result
+
+
 def exercise(root, exe):
     def cli(*args, expect="suggestions", code=0):
         run = subprocess.run([exe, *args, "--json"], cwd=root, capture_output=True,
@@ -90,12 +105,21 @@ def exercise(root, exe):
         triples = [dict(xs=xs, expected=predictions(xs)[name])
                    for xs in product([-1, 0, 1], repeat=3)]
         cases.write_text(json.dumps(triples))
-        assert cli("spec", *choice["arguments"])["objective"] == choice["objective"]
+        compared = cli("spec", *choice["arguments"])
+        assert compared["objective"] == choice["objective"]
+        assert len(compared["sumIntervals"]) == len(triples)
+        for example, interval in zip(triples, compared["sumIntervals"]):
+            check_interval(name, example["xs"], interval)
         for i in [4, 5, 6, 13, 14]:
             wrong = 0 if rows[i]["expected"] is None else None
             cases.write_text(json.dumps([{**rows[i], "expected": wrong}]))
             failed = cli("spec", *choice["arguments"], expect="inconsistent", code=1)
-            assert failed["index"] == 0 and failed["predictions"][0]["result"] == rows[i]["expected"]
+            prediction = failed["predictions"][0]
+            assert failed["index"] == 0 and prediction["result"] == rows[i]["expected"]
+            if i == 4 and name.endswith("-nonempty"):
+                assert "sumInterval" not in prediction
+            else:
+                check_interval(name, inputs[i], prediction["sumInterval"])
 
         cases.write_text(json.dumps(rows))
         if name.startswith("subarray-max"):
@@ -117,11 +141,18 @@ def exercise(root, exe):
         roles = ["data", "length"] if pointer_first else ["length", "data"]
         assert contract["name"] == name and contract["roles"] == roles
         assert contract["examples"] == len(rows) and contract["objective"] == choice["objective"]
+        assert contract["sumIntervals"] == result["sumIntervals"]
+        assert [v["sample"] for v in contract["sumIntervals"]] == [
+            i for i, xs in enumerate(inputs) if xs or not name.endswith("-nonempty")]
         for flag in ["--infer-subarray", "--infer-slice"]:
             assert cli("generate", *target, flag, *examples, expect="generated")["created"] == []
         folder = root / "verification" / fn
         proof = (folder / "Proof.lean").read_text()
         assert all(f"theorem Audit.{lemma}" in proof for lemma in ["attained", "optimal", "safe"])
+        for interval in contract["sumIntervals"]:
+            i = interval["sample"]
+            assert interval["lemma"] == f"Audit.sumInterval{i}" and f"theorem Audit.sumInterval{i} " in proof
+            check_interval(name, inputs[i], interval)
         assert ("theorem Audit.emptyExcluded" in proof) == name.endswith("-nonempty")
         for i, row in enumerate(rows):
             assert (f"theorem Audit.call{i} " in proof) == (row["expected"] is not None)
@@ -166,11 +197,13 @@ def exercise(root, exe):
     assert result["trust"]["replay"] == "empty-kernel"
     assert result["origin"]["sample"] == 2 and result["origin"]["xs"] == [-2, 3, 4, -8]
     assert result["witness"] == dict(xs=[3, 4], key=0, expected=7, observed=4)
+    assert result["sumInterval"] == dict(start=0, endExclusive=2, values=[3, 4], sum=7, role="optimum")
     source.rename(root / "edited.cpp")
     replayed = cli("replay-query", "--from-query", "gain.json", "--expect-lock", digest,
                    "--bundle", "broken", "--expect-bundle-lock", result["lock"],
                    expect="refuted", code=1)
     assert replayed["witness"] == result["witness"] and replayed["trust"]["replay"] == "empty-kernel"
+    assert replayed["sumInterval"] == result["sumInterval"]
     alias = "\nconstexpr auto lower_bound = subarray_max;\n"
     check_regression(compiler, replayed["regression_cpp"], original + alias, edited + alias)
 

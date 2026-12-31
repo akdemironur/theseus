@@ -461,6 +461,49 @@ private def Interval.detail (v : Interval) : Json :=
   obj [("start",toJson v.start), ("endExclusive",toJson (v.start + v.values.length)),
     ("values",toJson v.values)]
 
+private def Interval.overflow (v : Interval) : Bool :=
+  v.values.sum < -2147483648 || v.values.sum > 2147483647
+
+/-- Recover an explanation independently by enumerating the at most
+    136 nonempty intervals of a sample. On overflow stop at the first
+    offending endpoint. A missing interval means an excluded empty call. -/
+private def sumInterval? (kind : Extremum) (nonempty : Bool) (xs : List Int) : Option Interval := Id.run do
+  let better := fun x y : Int => if kind == .maximum then decide (x > y) else decide (x < y)
+  let mut winner : Option Interval := if nonempty then none else some ⟨0, []⟩
+  for stop in [1:xs.length+1] do
+    for start in [0:stop] do
+      let values := (xs.drop start).take (stop - start)
+      if winner.all (fun best => better values.sum best.values.sum) then
+        winner := some ⟨start, values⟩
+    if let some w := winner then
+      if w.overflow then return winner
+  return winner
+
+private def Interval.sumDetail (v : Interval) : Json :=
+  v.detail.mergeObj (obj [("sum",toJson v.values.sum),
+    ("role",js (if v.overflow then "overflow" else "optimum"))])
+
+private def sumName (i : Nat) := s!"Audit.sumInterval{i}"
+
+private def Interval.sumLemma (v : Interval) (row : Sample) (i : Nat) (kind : Extremum)
+    (nonempty : Bool) : String :=
+  let xs := (toJson row.xs).compress
+  let n := v.values.length
+  let values := (toJson v.values).compress
+  let term := s!"({values} : List Int).sum"
+  let size := if nonempty then s!"0 < {n} ∧ " else ""
+  let evidence := if v.overflow then
+      if kind == .maximum then s!"2147483647 < {term}" else s!"{term} < -2147483648"
+    else s!"objective {xs} ({row.key}) = {term}"
+  let proof := if v.overflow then "decide" else s!"rw [Audit.sample{i}.2]; decide"
+  s!"
+theorem {sumName i} :
+    {size}{v.start} + {n} ≤ ({xs} : List Int).length ∧
+    (({xs} : List Int).drop {v.start}).take {n} = {values} ∧
+    {term} = {v.values.sum} ∧ {evidence} := by
+  {proof}
+"
+
 private def intervalName (sample : Nat) := s!"Audit.interval{sample}"
 
 /-- Check both maximality and the tie break. An earlier start cannot
@@ -479,6 +522,9 @@ theorem {intervalName sample} :
 /-- Diagnostics describe the contract on the given input. Only a
     generated example gets a sample number and a named proof. -/
 def Operation.explainInput (op : Operation) (xs : List Int) (base : Json) : Json := Id.run do
+  if let .subarray kind nonempty := op then
+    let some v := sumInterval? kind nonempty xs | return base
+    return base.setObjVal! "sumInterval" v.sumDetail
   if let .pairRun relation := op then
     return base.setObjVal! "longestInterval" (interval relation xs).detail
   let some (relation, _) := op.orderAudit? | return base
@@ -538,7 +584,9 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
   if let .arithmetic .balanceMin := intent.op then return balanceProof true
   if let .arithmetic .balanceMax := intent.op then return balanceProof false
   if let .unseeded kind := intent.op then return kind.proof
-  if let .subarray kind nonempty := intent.op then return subarrayProof kind nonempty
+  if let .subarray kind nonempty := intent.op then
+    return subarrayProof kind nonempty ++ String.join (intent.samples.zipIdx.filterMap fun (row,i) =>
+      (sumInterval? kind nonempty row.xs).map (·.sumLemma row i kind nonempty))
   if let .pairRun op := intent.op then
     return CountWhere.pairRunProof op ++ String.join (intent.samples.zipIdx.map fun (row,i) =>
       (interval op row.xs).lemmaText row i)
@@ -546,6 +594,11 @@ private def Intent.orderProof (intent : Intent) : String := Id.run do
   return CountWhere.prefixProof op flag ++ String.join ((violations op intent.samples).map (·.lemmaText))
 
 def Intent.explainOrder (intent : Intent) (base : Json) : Json := Id.run do
+  if let .subarray kind nonempty := intent.op then
+    let rows := intent.samples.zipIdx.filterMap fun (row, i) => do
+      let v ← sumInterval? kind nonempty row.xs
+      return v.sumDetail.mergeObj (obj [("sample",toJson i), ("lemma",js (sumName i))])
+    return base.setObjVal! "sumIntervals" (toJson rows)
   if let .pairRun op := intent.op then
     let rows := intent.samples.zipIdx.map fun (row, i) =>
       (interval op row.xs).detail.mergeObj (obj [("sample",toJson i), ("lemma",js (intervalName i))])

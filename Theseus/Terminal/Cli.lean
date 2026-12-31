@@ -428,6 +428,10 @@ def exitCode (code : String) : UInt32 :=
 
 def envelope (answer : Json) := answer.setObjVal! "schema" (js schema)
 
+private def intervalText (v : Json) : String :=
+  s!"{str v "role"}  xs[{num v "start"}:{num v "endExclusive"}]  " ++
+  s!"{(field v "values").compress}  sum {field v "sum"}"
+
 private def printAnswer (op : String) (r : Json) : IO Unit := do
   let code := str r "status"
   IO.println <| String.intercalate "  " <|
@@ -492,6 +496,10 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if op == "spec" && !(field r "int32Aliases").isNull then
     let proposed := field r "int32Aliases"
     IO.println s!"Review --{str proposed "name"} '{str proposed "filter"}'"
+  let interval := field r "sumInterval"
+  unless interval.isNull do IO.println (intervalText interval)
+  for v in rows (if op == "spec" then r else field r "contract") "sumIntervals" do
+    IO.println s!"Example {num v "sample"}  {intervalText v}  {str v "lemma"}"
   for excluded in rows r "exclusions" do
     let fault := field excluded "overflow"
     IO.println <| s!"Example {num excluded "sample"} excluded at xs[{num fault "index"}]. " ++

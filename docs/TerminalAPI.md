@@ -90,6 +90,15 @@ input. In `spec`, `exclusions` records the zero-based sample and the
 first overflowing addition. An empty input excluded by the nonempty
 policy has no overflow entry. Its proof includes `Audit.emptyExcluded`.
 
+Read `sumIntervals` in the suggestion or generated contract. Each entry
+identifies a zero-based `sample`, an `Audit.sumIntervalN` lemma, `start`,
+`endExclusive`, `values`, `sum` and a `role` of `optimum` or `overflow`.
+A nonempty policy on an empty array has no interval. When a raw sum
+overflows, the interval ends at the first unsafe addition. Predictions
+on a conflict, a refutation and its replay provide `sumInterval` without
+a sample or lemma. An explanation is checked when its generated proof
+passes. The refutation itself certifies the expected and observed values.
+
 [`--infer-keyed`](QueryContracts.md#infer-the-role-of-an-integer-parameter)
 on `spec`, `start` and `generate` covers the eight default contracts,
 four signed folds, six transition counts, four record counts and two
