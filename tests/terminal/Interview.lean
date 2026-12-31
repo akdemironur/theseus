@@ -4,6 +4,13 @@ import Theseus.Terminal.QueryExamples
     that the list is outside the intended domain. -/
 namespace Theseus.Terminal.Query.Interview
 
+/-- A single admitted probe gives a distinct signed answer for every
+    member of the same family the terminal offers. -/
+theorem fold_question_separates :
+    (folds.map (fun op => op.answer [-1] 1)).Nodup ∧
+    (folds.map (fun op => op.answer [-1] 1)) = [some (-1), some 1, some 0] := by
+  decide
+
 private theorem countBefore (xs : List Int) (key : Int) (sorted : xs.Pairwise (· ≤ ·)) :
     xs.countP (· < key) = xs.findIdx (key ≤ ·) := by
   induction xs with

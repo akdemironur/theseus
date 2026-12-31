@@ -65,6 +65,9 @@ def exercise(root, exe):
     choice = cli("spec", *intent, expect="suggestions")
     assert choice["decision"] == "explicit" and choice["candidates"] == ["seeded-sum"]
 
+    inferred = cli("spec", "--infer-fold", "--examples", cases.name, expect="suggestions")
+    assert inferred["decision"] == "unique" and inferred["arguments"] == intent
+
     compiler = shutil.which(os.environ.get("CLANGXX", "clang++-22")) or shutil.which("clang++")
     assert compiler, "Clang 22 required"
     source = app / "sum.cpp"
@@ -74,7 +77,7 @@ def exercise(root, exe):
         "arguments": [compiler, "-std=c++20", "-c", str(source)]
     }]))
     for fn in ["sum_while", "sum_for"]:
-        start = cli("start", "--target", fn, "--function", fn, *intent, expect="generated")
+        start = cli("start", "--target", fn, "--function", fn, *inferred["arguments"], expect="generated")
         contract = start["contract"]
         assert contract["name"] == "seeded-sum" and contract["slots"] == 5
         assert contract["examples"] == len(rows) and contract["objective"] == choice["objective"]

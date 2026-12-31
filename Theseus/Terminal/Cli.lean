@@ -17,6 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY [--with-model-laws]
   theseus diff-query --before FILE --after FILE   compare two generated specs without running Lean
   theseus spec [--contract NAME] [--examples FILE]             narrow query contracts before import
+    Use --infer-fold to distinguish a seeded minimum, maximum or signed sum.
     Use --infer-scan '[0,42]' to infer both an operation and a comparison filter.
     Use --infer-count '[0,42]' to explore count filters with these literals and the key.
     Use --count-where '[[\">=\",0],[\"<=\",\"key\"]]' with spec, start or generate for an explicit count.
@@ -61,6 +62,10 @@ def guide := "Theseus terminal (theseus.project/v1)
 Use --target NAME to override the active target. Use --json for protocol responses.
 Read docs/Terminal.md for examples, the trust boundary and failure codes."
 
+inductive Inference where
+  | filters (literals : String) (joint : Bool)
+  | fold
+
 structure Options where
   target : Option String := none
   file : Option String := none
@@ -69,7 +74,7 @@ structure Options where
   query : Option String := none
   contract : Option Query.Operation := none
   examples : Option String := none
-  inference : Option (String × Bool) := none
+  inference : Option Inference := none
   fromQuery : Option FilePath := none
   packFile : Option FilePath := none
   preview : Bool := false
@@ -129,12 +134,15 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--contract" :: v :: xs => do
     unless ["spec","start","generate"].contains op do reject "invalid_input" "Use spec, start or generate --contract NAME"
     parse op {o with contract := some (← Query.parse v)} xs
+  | "--infer-fold" :: xs => do
+    unless op == "spec" do reject "invalid_input" "Use spec --infer-fold before choosing a signed fold"
+    parse op {o with inference := some .fold} xs
   | "--infer-count" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-count '[0]' before choosing --count-where"
-    parse op {o with inference := some (v,false)} xs
+    parse op {o with inference := some (.filters v false)} xs
   | "--infer-scan" :: v :: xs => do
     unless op == "spec" do reject "invalid_input" "Use spec --infer-scan '[0]' before choosing a scan"
-    parse op {o with inference := some (v,true)} xs
+    parse op {o with inference := some (.filters v true)} xs
   | "--examples" :: v :: xs => do
     unless ["spec","start","generate"].contains op && !v.isEmpty && !v.startsWith "--" do
       reject "invalid_input" "Use spec, start or generate --examples FILE"
@@ -200,7 +208,7 @@ private def options (op : String) (args : List String) : IO Options := do
     reject "invalid_input" "Choose --from-examples, --from-boundaries or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
-  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--contract"].contains a ||
+  let contracts := args.filter fun a => ["--infer-count","--infer-scan","--infer-fold","--contract"].contains a ||
     Query.scans.any (·.flag == a)
   if contracts.length > 1 then reject "invalid_input" "Choose a single contract or inference mode"
   if (!contracts.isEmpty || args.contains "--examples") &&
@@ -218,8 +226,10 @@ def dispatch (op : String) (o : Options) : IO Json := do
     let [a,b] := o.args | reject "invalid_input" "Expected two generated specs"
     return ← Query.diffQuery a b
   if op == "spec" then
-    if let some (values,joint) := o.inference then return ← Query.inferFilters values o.examples joint
-    return ← Query.suggest o.examples o.contract
+    match o.inference with
+    | some (.filters values joint) => return ← Query.inferFilters values o.examples joint
+    | some .fold => return ← Query.inferFold o.examples
+    | none => return ← Query.suggest o.examples o.contract
   let rt ← runtime
   if op == "doctor" then
     return (← rt.doctor).mergeObj (obj [("commands",toJson commands),("session",toJson

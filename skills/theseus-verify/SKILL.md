@@ -40,6 +40,12 @@ For a maximum uninterrupted streak use `--longest-run-where`. Check
 two hits separated by a miss. The longest run is 1 and the count is 2.
 The SDK example in `examples/terminal/streaks` exercises this case.
 
+If the caller supplies a signed initial value, try
+`theseus spec --infer-fold --examples cases.json --json`. For `[-1]`
+with seed 1, the minimum is −1, the maximum is 1 and the sum is 0.
+Use the caller's intended answer. Pass the returned `arguments` to
+`start --preview` and review the domain.
+
 For a signed minimum or maximum with an initial value, select
 `--contract seeded-min` or `--contract seeded-max` explicitly. The `key`
 is the seed. It competes with every element and is the empty result.

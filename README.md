@@ -75,6 +75,11 @@ theseus spec --infer-scan '[0]' --examples examples/terminal/streaks/cases.json
 The examples pick the longest run of readings from zero through the
 limit. See [how to prove it and catch a missing reset](docs/QueryContracts.md#prove-the-longest-stretch-of-valid-readings).
 
+For a signed accumulator, run `theseus spec --infer-fold`. A single
+example distinguishes minimum, maximum and sum. The [balance example](docs/QueryContracts.md#add-signed-adjustments-to-a-starting-value)
+shows how Theseus proves that every intermediate addition fits, even
+when later changes cancel. The planner accepts [scoped C++ for loops](docs/QueryContracts.md#proving-a-for-loop-in-place).
+
 In an existing Clang 22 build, one command can
 [generate the Lean spec and proof](docs/QueryContracts.md) for a supported query.
 The C++ stays unchanged. Try it with [search.cpp](examples/terminal/search/search.cpp)

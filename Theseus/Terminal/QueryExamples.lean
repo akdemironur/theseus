@@ -74,16 +74,41 @@ private def question (options : List Kind) : Json := Id.run do
       if best == 1 then return result
   return result
 
-private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) := do
+private def matching {α : Type} (name : α → String) (answer : α → List Int → Int → Option Int)
+    (options : List α) (samples : List Sample) : IO (List α) := do
   let mut left := options
   for (row,i) in samples.zipIdx do
-    let matchesRow := left.filter fun k => (predict row.xs row.key k).map Int.ofNat == row.expected
+    let matchesRow := left.filter fun k => answer k row.xs row.key == row.expected
     if matchesRow.isEmpty then
-      let predictions := left.map fun k => obj [("name",js k.name),("expected",toJson (predict row.xs row.key k))]
+      let predictions := left.map fun k => obj [("name",js (name k)),("expected",toJson (answer k row.xs row.key))]
       reject "inconsistent" s!"Example {i} rules out every remaining contract. Check the examples or write a custom spec."
         [("index",toJson i),("predictions",toJson predictions),("expected",toJson row.expected)]
     left := matchesRow
   return left
+
+private def compatible (options : List Kind) (samples : List Sample) : IO (List Kind) :=
+  matching Kind.name (fun k xs key => (predict xs key k).map Int.ofNat) options samples
+
+/-- All three folds return the seed on an empty list. A single negative
+    element with a positive seed separates all three on their shared domain. -/
+def inferFold (file : Option String) : IO Json := do
+  let samples ← readSamples file true
+  let options ← matching Operation.name Operation.answer folds samples
+  let base := status "suggestions" [("examples",toJson samples.length),
+    ("considered",toJson folds.length), ("candidates",toJson (options.map Operation.name))]
+  if let [chosen] := options then
+    let args := ["--contract",chosen.name] ++ file.toList.flatMap (fun f => ["--examples",f])
+    return base.mergeObj (obj [("decision",js "unique"),("arguments",toJson args),
+      ("domain",js chosen.domain), ("objective",js chosen.objective),
+      ("next",js s!"Review --contract {chosen.name} with start --preview and the same examples.")])
+  let xs : List Int := [-1]
+  let key : Int := 1
+  let answers := options.map fun op => obj [
+    ("expected",toJson (op.answer xs key)), ("contracts",toJson [op.name])]
+  let q := obj [("xs",toJson xs), ("key",toJson key), ("answers",toJson answers),
+    ("maxRemaining",toJson 1)]
+  return base.mergeObj (obj [("decision",js "ambiguous"), ("question",q),
+    ("next",js "Supply the intended answer and rerun spec --infer-fold with the updated examples.")])
 
 private def choices (options : List Kind) :=
   [("candidates",toJson (options.map Kind.name)), ("question",question options),

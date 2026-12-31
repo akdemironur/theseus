@@ -373,6 +373,24 @@ with `seed` instead can return 42 on the last example. After
 [review and locking](#start-with-an-existing-project), use
 `check-change --target peak --expect-lock DIGEST --json` to test an edit.
 
+## Choose a signed fold with one question
+
+Run `theseus spec --infer-fold --json` without a project, or pass
+`--examples FILE` to narrow the list first. All three candidates return
+the seed on an empty slice. One element is enough to separate them.
+
+| Input | Seed | Expected | Contract |
+| --- | ---: | ---: | --- |
+| `[-1]` | 1 | −1 | `seeded-min` |
+| `[-1]` | 1 | 1 | `seeded-max` |
+| `[-1]` | 1 | 0 | `seeded-sum` |
+
+Take the answer from the caller's requirement. A unique result includes
+`arguments` ready for `start --preview` with the original examples file.
+The conclusion is relative to these three contracts. The interview
+does not inspect source code. See the Lean check
+`fold_question_separates` in `tests/terminal/Interview.lean`.
+
 ## Add signed adjustments to a starting value
 
 Use `--contract seeded-sum` when a batch of adjustments must be applied
@@ -399,7 +417,7 @@ balance. Negative totals are allowed.
 ```
 
 ```sh
-theseus spec --contract seeded-sum --examples balance.json --json
+theseus spec --infer-fold --examples balance.json --json
 theseus start --target balance --function balance --contract seeded-sum --examples balance.json
 theseus check --target balance --json
 ```
@@ -413,7 +431,7 @@ checks that exclusion. It makes no claim about the C++ result there.
 
 The invariant equates the accumulator with the fold on the consumed
 prefix. Each iteration obtains the next range proof from the scan.
-The [regression](../tests/terminal/sum.py) checks `total += changes[i]`
+The repository test `tests/terminal/sum.py` checks `total += changes[i]`
 and `total = total + changes[i]`. Replacing addition with assignment
 drops the seed. With initial balance −4 and change −3, the archived
 refutation records −3 instead of −7.
@@ -699,8 +717,8 @@ with limit 5. The correct count is 1 and the changed code returns 0.
 ## Choose from examples
 
 Run `theseus spec --json` anywhere. It starts with the eight count
-and sorted search contracts and proposes a question. Seeded extrema and sums
-use an explicit `--contract`. You can also begin with examples from a
+and sorted search contracts and proposes a question. Use [the signed interview](#choose-a-signed-fold-with-one-question)
+for seeded extrema and sums, then select an explicit `--contract`. You can also begin with examples from a
 requirement or test suite. For example, save this array as `cases.json`.
 
 ```json
@@ -1284,7 +1302,7 @@ The planner handles `++i`, `i++`, `i += 1` and `i = i + 1` as standalone
 updates. A use of the old value inside `p[i++]` is outside this rule.
 Both forms of increment must fit a signed integer.
 
-The [regression](../tests/terminal/for_loop.py) also checks a trailing
+The repository test `tests/terminal/for_loop.py` also checks a trailing
 count, a longest run and a seeded maximum. Changing just the first loop's
 increment to `i = i + 2` skips the second hit in `[1,1]` for key `1`.
 The locked examples let `check-change --from-examples` prove a return of

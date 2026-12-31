@@ -80,8 +80,9 @@ def Operation.name : Operation → String
   | .seededSum => "seeded-sum"
   | .filtered scan _ => scan.name
 
-private def contracts : List Operation :=
-  kinds.map Operation.named ++ [.extremum .minimum, .extremum .maximum, .seededSum]
+def folds : List Operation := [.extremum .minimum, .extremum .maximum, .seededSum]
+
+private def contracts : List Operation := kinds.map Operation.named ++ folds
 
 def parse (name : String) : IO Operation := do
   let some op := contracts.find? (·.name == name)
