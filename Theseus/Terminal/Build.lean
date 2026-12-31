@@ -108,7 +108,9 @@ private def quotedNames (names : List String) : IO String := do
 
 private def template := include_str "Audit.lean.in"
 
-def Build.accept (b : Build) (modules required : List String) : IO Json := do
+/-- Check the result type, origin and assumptions. This is useful for
+    feedback on candidates and does not replace independent replay. -/
+def Build.compileAudit (b : Build) (modules required : List String) : IO (Build × Bool) := do
   if b.cache.isSome then reject "invalid_input" "Final replay requires a clean build"
   if modules.contains "TerminalAudit" then reject "invalid_input" "TerminalAudit is reserved"
   -- Include helpers even when Proof does not import them. Otherwise an
@@ -116,7 +118,10 @@ def Build.accept (b : Build) (modules required : List String) : IO Json := do
   let imports := String.join (modules.map fun name => s!"import {name}\n")
   let audit := imports ++ (template.replace "@MODULES@" (← quotedNames modules)).replace
     "@REQUIRED@" (← quotedNames required)
-  let (b,ok) ← b.compile "TerminalAudit" audit
+  b.compile "TerminalAudit" audit
+
+def Build.accept (b : Build) (modules required : List String) : IO Json := do
+  let (b,ok) ← b.compileAudit modules required
   let msgs := rows b.messages "TerminalAudit"
   unless ok do reject "rejected" "Typed result or dependency audit failed" [("diagnostics",.arr msgs),("profile",.arr b.profile)]
   let replay := modules ++ ["TerminalAudit"]

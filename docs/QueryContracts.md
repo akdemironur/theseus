@@ -328,7 +328,10 @@ the attempted positive proof. The reviewed lock still pins the agreement.
 On `verified`, the returned `proof` and exported `Proof.lean` contain the
 successful script. On `refuted`, both contain the independent proof of the
 mismatch. The failed positive script and its feedback stay under
-`proofAttempt`. Treat this feedback as editing guidance only.
+`proofAttempt`. Its `phase` distinguishes `elaboration` errors from
+`audit` errors such as a missing `App.result` or an unapproved assumption.
+Audit diagnostics refer to the generated checker. Fix the declaration in
+the proposal. Treat this feedback as editing guidance only.
 
 ## Run from CTest
 

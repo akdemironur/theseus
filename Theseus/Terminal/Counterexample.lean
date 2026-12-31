@@ -116,11 +116,18 @@ private def discover (p : Project) (old : Baseline) (positive : Option String)
   if let some script := positive then
     -- A trial can save a full lock and replay on an open proof. Its result
     -- only selects which statement to certify in a second, clean directory.
-    let (trial, ok) ← b.compile "Proof" (some script)
+    let (trial, compiled) ← b.compile "Proof" (some script)
+    -- A file with an unrelated theorem can elaborate without proving the
+    -- claim. Give the author the audit error and still try to refute it.
+    let (trial, ok) ← if compiled && opts.proof.isSome then
+        trial.compileAudit ["Imported","Spec","Proof"] []
+      else pure (trial, compiled)
     if ok then return obj [("reason",js "prove")]
     let snap ← sha (toJson [old.digest,p.revision,script]).compress
-    let info ← feedback p "Proof" script snap (rows trial.messages "Proof") false
-    attempt := obj [("proofAttempt",info.setObjVal! "script" (js script))]
+    let messages := rows trial.messages "Proof" ++ rows trial.messages "TerminalAudit"
+    let info ← feedback p "Proof" script snap messages false
+    attempt := obj [("proofAttempt",info.mergeObj (obj [("script",js script),
+      ("phase",js (if compiled then "audit" else "elaboration"))]))]
   save (work/"Probe.lean") probeSource
   let (limit, inputs) := if opts.fromExamples then
       ("examples", toJson (old.query.samples.map fun sample => (sample.xs, sample.key)))

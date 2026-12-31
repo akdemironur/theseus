@@ -42,9 +42,11 @@ def exercise(root, exe):
     proposal.write_bytes(candidate)
     broken = root / "broken.lean"
     broken.write_text("import Spec\ntheorem proposal : (\n")
+    unrelated = root / "unrelated.lean"
+    unrelated.write_text("import Spec\ntheorem proposal : True := trivial\n")
 
     def snapshot():
-        files = [root / ".theseus/project.json", proposal, broken, *folder.rglob("*")]
+        files = [root / ".theseus/project.json", proposal, broken, unrelated, *folder.rglob("*")]
         return {p: p.read_bytes() for p in files if p.is_file()}
 
     before = snapshot()
@@ -81,6 +83,11 @@ def exercise(root, exe):
     assert custom["proofSource"] == "file"
     assert custom["proofHash"] == sha256(candidate).hexdigest()
     assert (root / "custom/Proof.lean").read_bytes() == candidate
+    incomplete = check("inconclusive", 2, "--proof", unrelated.name, "--max-length", "0")
+    attempt = incomplete["proofAttempt"]
+    assert attempt["phase"] == "audit" and attempt["script"] == unrelated.read_text()
+    assert any("App.result" in msg["data"] for msg in attempt["diagnostics"])
+    assert incomplete["reason"] == "no_mismatch" and "trust" not in incomplete
 
     source.write_text(original.replace("data[i] == key", "data[i] != key"))
     undecided = check("inconclusive", 2, "--max-length", "0")
@@ -89,6 +96,7 @@ def exercise(root, exe):
     assert not ({"lock", "trust", "witness"} & undecided.keys())
     refuted = check("refuted", 1, "--from-examples", "--proof", broken.name)
     assert refuted["proofAttempt"]["script"] == broken.read_text()
+    assert refuted["proofAttempt"]["phase"] == "elaboration"
     assert refuted["proofAttempt"]["diagnostics"]
     assert refuted["lock"] != verified["lock"]
     assert refuted["origin"]["xs"] == [-7, 3, -7]
