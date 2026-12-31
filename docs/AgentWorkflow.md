@@ -144,3 +144,8 @@ from the spec and verifies the count after an unrelated edit. Changing
 equality to inequality instead yields an inconclusive search at length
 zero and a checked refutation at length one. Only the positive result
 permits the CI job to pass.
+
+The [example test](../tests/terminal/shrink.py) deletes the original
+examples file after locking. The default search misses a change that
+only affects key 42. [Searching the reviewed examples](QueryContracts.md#shrink-a-reviewed-example)
+reduces a five-element case to one element and checks the smaller claim.

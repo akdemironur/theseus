@@ -57,6 +57,9 @@ def exercise(root, exe):
         expect="generated")
     original = cli("lock", *target, expect="locked")["lock"]
     source.write_text(baseline.replace("++count;", "--count;"))
+    empty = cli("counterexample", *target, "--expect-lock", original, "--from-examples",
+                expect="invalid_input", code=1)
+    assert "no examples" in empty["message"]
     bundle = root / "saved refutation"
     search = ["counterexample", *target, "--expect-lock", original,
               "--values", "[-7,2]", "--out", bundle.name]

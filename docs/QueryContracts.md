@@ -265,6 +265,42 @@ Check the repaired code with `trust` against the reviewed digest after
 restoring the original source. A different implementation needs its own
 reviewed import and lock.
 
+### Shrink a reviewed example
+
+The default alphabet misses special values such as 42. If a query was
+created with `--examples`, try the cases embedded in the reviewed spec.
+For example, a `count-equal` requirement might include this case.
+
+```json
+[{"xs":[42,-7,3,42,42],"key":42,"expected":3}]
+```
+
+If an edit skips counting when `key == 42`, all 363 default probes still
+agree with the spec. To search the locked cases instead, run
+
+```sh
+theseus counterexample --target hits --expect-lock DIGEST --from-examples --json
+```
+
+Theseus tries the original rows in order, skipping excluded inputs.
+On the first disagreement it keeps the key and tries removing one
+element at a time from the left. Each accepted deletion must stay in
+the domain and give a normal return different from the **recomputed**
+objective. It restarts at the left after each successful deletion.
+Here the example shrinks to `[42]` and the expected result changes from
+3 to 1. The model returns 0. The final proof checks that smaller call.
+
+The response's `origin` records the zero-based sample index, original
+list and key, and number of deletion attempts. These are search diagnostics.
+`tested` and `excluded` count original rows only. A fault or exhausted
+budget during a deletion leaves the previous candidate intact. Greedy
+deletion need not find the shortest possible list. The original JSON file
+is never read, so editing it cannot change the search.
+
+Both `counterexample` and `check-change` accept `--from-examples`, `--fuel`
+and `--out` together. Omit `--values` and `--max-length` in this mode.
+With `check-change`, the positive proof still covers the whole domain.
+
 ### Keep the proof with a review
 
 For a reproducible report, add `--out` to the search. Choose a new directory.

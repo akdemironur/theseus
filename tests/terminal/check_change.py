@@ -70,9 +70,10 @@ def exercise(root, exe):
     undecided = check("inconclusive", 2, "--max-length", "0")
     assert undecided["reason"] == "no_mismatch" and undecided["proofAttempt"]["diagnostics"]
     assert not ({"lock", "trust", "witness"} & undecided.keys())
-    refuted = check("refuted", 1)
+    refuted = check("refuted", 1, "--from-examples")
     assert refuted["lock"] != verified["lock"]
-    assert refuted["witness"] == dict(xs=[0], key=0, expected=1, observed=0)
+    assert refuted["origin"]["xs"] == [-7, 3, -7]
+    assert refuted["witness"] == dict(xs=[-7], key=-7, expected=1, observed=0)
 
 
 if __name__ == "__main__":

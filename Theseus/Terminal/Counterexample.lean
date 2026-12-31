@@ -16,6 +16,7 @@ structure Options where
   fuel : Nat := 512
   values : List Int := [0, -1, 1]
   out : Option FilePath := none
+  fromExamples : Bool := false
 
 def Options.set (o : Options) (flag value : String) : IO Options := do
   match flag with
@@ -43,6 +44,7 @@ private structure Baseline where
   snap : String
   spec : String
   positive : String
+  samples : List Query.Sample
   digest : String
   source : Json
   translation : String
@@ -65,7 +67,7 @@ private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseli
   let spec := str lock "spec"
   -- Recompiling arbitrary predicates that mention App.program could
   -- change the promised behavior when the implementation changes.
-  let some positive := Query.generatedProof? spec
+  let some (positive, samples) := Query.reviewed? spec
     | reject "unsupported" "Expected an unmodified generated query spec"
   let code ← IO.FS.readFile (p.dir/"Imported.lean")
   let source ← read (p.dir/"source.json")
@@ -84,7 +86,7 @@ private def baseline (p : Project) (digest : String) (timeout : Nat) : IO Baseli
     unless str review "review" == "statement-only" && field review "statement" == field lock "boundary" &&
         str review "lock" == digest && str review "translation" == translation do
       reject "rejected" "Could not replay the original statement"
-  return {snap, spec, positive, digest, source, translation}
+  return {snap, spec, positive, samples, digest, source, translation}
 
 private def changes (before after : Json) : Array Json := Id.run do
   let mut prior : Std.HashMap (String × String) Json := {}
@@ -119,8 +121,10 @@ private def discover (p : Project) (old : Baseline) (mode : Mode) (opts : Option
     let code := if errors.isEmpty then "lean_error" else messageStatus errors
     attempt := obj [("proofAttempt",status code [("diagnostics",.arr errors)])]
   save (work/"Probe.lean") probeSource
-  let r ← b.run b.rt.lean.toString #["--run","Probe.lean",toString opts.maxLength,
-    toString opts.fuel,(toJson opts.values).compress]
+  let (limit, inputs) := if opts.fromExamples then
+      ("examples", toJson (old.samples.map fun sample => (sample.xs, sample.key)))
+    else (toString opts.maxLength, toJson opts.values)
+  let r ← b.run b.rt.lean.toString #["--run","Probe.lean",limit,toString opts.fuel,inputs.compress]
   let .ok report := Json.parse r.stdout
     | reject "lean_error" "Could not run query search" [("log",js (r.stdout ++ r.stderr))]
   unless r.exitCode == 0 do reject "lean_error" "Query search failed"
@@ -151,8 +155,17 @@ private def refute (p : Project) (old : Baseline) (row : Json) (opts : Options) 
   let key ← IO.ofExcept (row.getObjValAs? Int "key")
   let expected ← IO.ofExcept (row.getObjValAs? Nat "expected")
   let observed ← IO.ofExcept (row.getObjValAs? Int "observed")
-  unless xs.length ≤ opts.maxLength && (key :: xs).all opts.values.contains && observed != (expected : Int) do
-    reject "rejected" "Invalid candidate from search"
+  if opts.fromExamples then
+    let origin := field row "origin"
+    let index ← IO.ofExcept (origin.getObjValAs? Nat "sample")
+    let some sample := old.samples[index]? | reject "rejected" "Unknown reviewed example"
+    unless sample.expected.isSome && sample.key == key && xs.isSublist sample.xs &&
+        field origin "key" == toJson key && field origin "xs" == toJson sample.xs do
+      reject "rejected" "Candidate does not come from the reviewed example"
+  else
+    unless xs.length ≤ opts.maxLength && (key :: xs).all opts.values.contains do
+      reject "rejected" "Candidate outside search bounds"
+  if observed == (expected : Int) then reject "rejected" "Expected a different return"
   let some negative := QueryBridge.refutation? old.spec old.digest xs key expected observed
     | reject "unsupported" "Expected the generated query claim at the end of Spec.lean"
   let certificate ← certify p negative (Refutation.proof opts.fuel) timeout dir
@@ -182,16 +195,22 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
     IO.FS.withTempDir fun dir => do
   if let some dst := opts.out then requireNew dst
   let total := (List.range (opts.maxLength+1)).foldl (fun n i => n + opts.values.length^(i+1)) 0
-  if total > 10000 then reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
+  if !opts.fromExamples && total > 10000 then
+    reject "invalid_input" "Reduce --values or --max-length to at most 10000 input pairs"
   let old ← baseline p digest timeout
+  if opts.fromExamples && old.samples.isEmpty then
+    reject "invalid_input" "This reviewed spec has no examples. Omit --from-examples."
   let (live, _) ← p.reselect
   let settings := fun source => without (field source "build") ["dependencies","preprocessedHash"]
   unless settings old.source == settings live.decl do
     reject "stale" "Build settings changed since the query was reviewed"
   let inputKey := if mode == .find then "lock" else "reviewedLock"
-  let context := live.summary.mergeObj (obj [(inputKey,js digest), ("originalTranslation",js old.translation),
-    ("operatorChanges",.arr (changes old.source live.decl)), ("values",toJson opts.values),
-    ("maxLength",toJson opts.maxLength), ("fuel",toJson opts.fuel), ("pairs",toJson total)])
+  let bounds := if opts.fromExamples then
+      [("search",js "examples"), ("pairs",toJson old.samples.length)]
+    else [("search",js "bounded"), ("values",toJson opts.values),
+      ("maxLength",toJson opts.maxLength), ("pairs",toJson total)]
+  let context := live.summary.mergeObj (obj ([(inputKey,js digest), ("originalTranslation",js old.translation),
+    ("operatorChanges",.arr (changes old.source live.decl)), ("fuel",toJson opts.fuel)] ++ bounds))
   let answer ← try
     let report ← discover live old mode opts timeout
     if str report "reason" == "prove" then
@@ -204,7 +223,7 @@ private def search (p : Project) (digest : String) (mode : Mode) (opts : Options
       if mode == .find && str result "status" == "refuted" then
         result := (without result ["lock","boundary"]).mergeObj
           (status "counterexample" [("refutationLock",field result "lock")])
-      let details := (pairs report).filter fun (k,_) => ["tested","excluded","proofAttempt"].contains k
+      let details := (pairs report).filter fun (k,_) => ["tested","excluded","proofAttempt","origin"].contains k
       pure (result.mergeObj (obj details))
   catch e =>
     let error := diagnostic e

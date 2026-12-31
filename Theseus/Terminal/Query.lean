@@ -153,9 +153,12 @@ def generatedSpec (source : String) : Bool :=
 
 /-- Recover the positive proof from the reviewed specification alone. A changed
     body must satisfy the original argument order, examples and slot budget. -/
-def generatedProof? (source : String) : Option String := do
+def reviewed? (source : String) : Option (String × List Sample) := do
   let (intent, slots, values) ← reconstruct source
-  return renderProof intent slots values
+  return (renderProof intent slots values, intent.samples)
+
+def generatedProof? (source : String) : Option String :=
+  (reviewed? source).map Prod.fst
 
 def prepare (intent : Intent) (decl : Json) (fn : Func) : IO Template := do
   let kind := intent.kind

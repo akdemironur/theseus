@@ -15,6 +15,21 @@ private def initialQuery (xs : List Int) (key : Int) : State :=
   .live [.invoke ⟨.int, .prvalue, "regression"⟩ App.symbol [0, 1, 2]]
     (App.arguments Witness.base xs key).reverse (Witness.caller xs)
 
+private def mismatch (fuel : Nat) (xs : List Int) (key : Int) : Except String (Option Int) :=
+  match Theseus.run App.program fuel (initialQuery xs key) with
+  | some (.normal n) => .ok (if n == (App.objective xs key : Int) then none else some n)
+  | some (.fault _) => .error "fault"
+  | some (.terminated _) => .error "terminated"
+  | none => .error "fuel_exhausted"
+
+private def report (reason : String) (tested excluded : Nat) : Json :=
+  Json.mkObj [("reason", .str reason), ("tested", toJson tested), ("excluded", toJson excluded)]
+
+private def candidate (xs : List Int) (key observed : Int) (tested excluded : Nat) : Json :=
+  (report "candidate" tested excluded).mergeObj (Json.mkObj [
+    ("xs", toJson xs), ("key", toJson key), ("expected", toJson (App.objective xs key)),
+    ("observed", toJson observed)])
+
 private def search (limit fuel : Nat) (values : List Int) : Json := Id.run do
   let mut tested := 0
   let mut excluded := 0
@@ -25,22 +40,58 @@ private def search (limit fuel : Nat) (values : List Int) : Json := Id.run do
         unless admitted xs key do
           excluded := excluded + 1
           continue
-        let expected := App.objective xs key
         tested := tested + 1
-        let details := [("tested", toJson tested), ("excluded", toJson excluded),
-          ("xs", toJson xs), ("key", toJson key), ("expected", toJson expected)]
-        match Theseus.run App.program fuel (initialQuery xs key) with
-        | some (.normal n) =>
-          if n != (expected : Int) then
-            return Json.mkObj (("reason", .str "candidate") :: ("observed", toJson n) :: details)
-        | some (.fault _) => return Json.mkObj (("reason", .str "fault") :: details)
-        | some (.terminated _) => return Json.mkObj (("reason", .str "terminated") :: details)
-        | none => return Json.mkObj (("reason", .str "fuel_exhausted") :: details)
+        match mismatch fuel xs key with
+        | .ok none => continue
+        | .ok (some n) => return candidate xs key n tested excluded
+        | .error reason => return report reason tested excluded
     if length < limit then lists := lists.flatMap fun xs => values.map (· :: xs)
-  return Json.mkObj [("reason", .str "no_mismatch"), ("tested", toJson tested),
-    ("excluded", toJson excluded)]
+  return report "no_mismatch" tested excluded
+
+/-- Try one deletion at a time, restarting at the left after each success.
+    Keep the last normal disagreement when a smaller input is inconclusive. -/
+private def shrink (fuel : Nat) (input : List Int) (key observed : Int) :
+    List Int × Int × Nat := Id.run do
+  let mut xs := input
+  let mut n := observed
+  let mut attempts := 0
+  for _ in [:input.length] do
+    let mut shorter := false
+    for i in [:xs.length] do
+      let ys := xs.eraseIdx i
+      unless admitted ys key do continue
+      attempts := attempts + 1
+      let .ok (some m) := mismatch fuel ys key | continue
+      xs := ys
+      n := m
+      shorter := true
+      break
+    unless shorter do break
+  return (xs, n, attempts)
+
+private def examples (fuel : Nat) (samples : List (List Int × Int)) : Json := Id.run do
+  let mut tested := 0
+  let mut excluded := 0
+  for ((input, key), index) in samples.zipIdx do
+    unless admitted input key do
+      excluded := excluded + 1
+      continue
+    tested := tested + 1
+    match mismatch fuel input key with
+    | .ok none => continue
+    | .error reason => return report reason tested excluded
+    | .ok (some observed) =>
+      let (xs, n, attempts) := shrink fuel input key observed
+      let origin := Json.mkObj [("sample", toJson index), ("xs", toJson input),
+        ("key", toJson key), ("attempts", toJson attempts)]
+      return (candidate xs key n tested excluded).setObjVal! "origin" origin
+  return report "no_mismatch" tested excluded
 
 def main (argv : List String) : IO Unit := do
   let [limit, fuel, values] := argv | throw (IO.userError "missing search bounds")
-  let xs ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List Int)
-  IO.println (search limit.toNat! fuel.toNat! xs).compress
+  if limit == "examples" then
+    let samples ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List (List Int × Int))
+    IO.println (examples fuel.toNat! samples).compress
+  else
+    let xs ← IO.ofExcept <| Json.parse values >>= Lean.fromJson? (α := List Int)
+    IO.println (search limit.toNat! fuel.toNat! xs).compress

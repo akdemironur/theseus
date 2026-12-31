@@ -31,6 +31,7 @@ def guide := "Theseus terminal (theseus.project/v1)
     Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
+    Both commands accept --from-examples to search and shrink locked examples instead of enumerating inputs.
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
   theseus localize | requirements [--editable NAME ...] [--request FILE] [--out NEW_DIRECTORY]
     Search limits: --arity 0..7 --depth N --nodes N. Default input: verification/TARGET/repair.json
@@ -105,6 +106,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--native" :: xs => if op == "playback" then parse op {o with native := true} xs else reject "invalid_input" guide
   | "--fresh" :: xs => parse op {o with fresh := true} xs
   | "--changed" :: xs => parse op o xs
+  | "--from-examples" :: xs => do
+    unless ["counterexample","check-change"].contains op do reject "invalid_input" guide
+    parse op {o with search := {o.search with fromExamples := true}} xs
   | a :: xs =>
     if ["counterexample","check-change"].contains op then do
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
@@ -121,8 +125,10 @@ private def parse (op : String) (o : Options) : List String → IO Options
 private def options (op : String) (args : List String) : IO Options := do
   for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock",
       "--bundle","--request","--out","--depth","--arity","--nodes","--contract","--preview","--examples",
-      "--max-length","--values","--fuel"] do
+      "--max-length","--values","--fuel","--from-examples"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
+  if args.contains "--from-examples" && (args.contains "--max-length" || args.contains "--values") then
+    reject "invalid_input" "Choose --from-examples or bounded input enumeration"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
   if (args.contains "--contract" || args.contains "--examples") && args.contains "--apply" then
@@ -201,6 +207,9 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
   if Repair.commands.contains op then Repair.display r
   if ["counterexample","check-change"].contains op then
+    let origin := field r "origin"
+    unless origin.isNull do
+      IO.println s!"Reviewed example {num origin "sample"}  {(field origin "xs").compress} → {(field (field r "witness") "xs").compress}"
     for change in rows r "operatorChanges" do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
     if code == "counterexample" then IO.println s!"Empty-kernel replay passed. Refutation lock {str r "refutationLock"}"
