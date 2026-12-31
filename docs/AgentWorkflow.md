@@ -28,6 +28,23 @@ connect the executable buffer checks to the per-cell obligations used
 by the generated statement. The [CLI test](../tests/terminal/transform_examples.py)
 also checks alternate orderings, empty buffers and rejected suffix edits.
 
+## Which writes can a caller disprove?
+
+A bad return or an impossible value at one index gives a short,
+replayable counterexample. For example, with `drop_code([-2], -2)` the
+new length is zero. A write of `7` to cell 0 still violates the promise
+to keep the discarded suffix intact. The [observation proof](../tests/terminal/TransformObservation.lean)
+characterizes what checking a given final buffer position by position can
+establish. At the original length, all cells determine an exact update.
+For stable filters, adding the returned count recovers the entire relation.
+
+For unordered partitions, `[0,1]` with pivot `2` allows a zero in either
+slot. The incorrect output `[0,0]` passes both individual checks. The
+`finite_counts` theorem proves it suffices to also compare counts for
+each distinct **input** value. An extraneous value already fails a cell
+check. A collection of reads from separate runs cannot establish the
+multiplicity of a value in a single execution.
+
 ## Review changes before retrying a proof
 
 A successful proof can hide a narrower contract. For example, replacing
