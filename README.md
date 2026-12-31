@@ -22,6 +22,25 @@ alongside standard verification:
 - **Interactive showcase:** [akdemironur.github.io/theseus](https://akdemironur.github.io/theseus/)
 - **Documentation map:** [docs/README.md](docs/README.md)
 
+## Can 8-bit alpha blending be associative?
+
+[Give Theseus a C++ expression](examples/alpha/README.md) and let every
+ordered pair of bytes choose whether to round up or down. Theseus finds
+a rule that makes all 4,861,946,401,452 groupings of 26 identical layers
+at alpha 3/255 agree. It proves no rule works through 27 and rules out
+an associative table on the full byte domain. Each merge keeps one byte.
+[Explore the last two sequences](site/alpha/index.html).
+
+## Every input passed. Theseus still found a bug.
+
+[This three-pixel C++20 filter](examples/order/README.md) passed all
+16,777,216 byte triples with GCC and Clang. Given one seed and the name of
+a C++ reference function, Theseus generated the expected outputs, found a
+legal execution returning 75 instead of 100, and proved that no argument-only
+rewrite of the callee can fix it. Sequencing the reads drops the required
+extra information from two bits to zero on the six permutations.
+[Interactive article source](site/order/index.html) or [see a PyTorch case](examples/bfloat/README.md).
+
 ## Quick look: `examples/frame/`
 
 A 10-line network frame bounds check ([`examples/frame/`](examples/frame/))

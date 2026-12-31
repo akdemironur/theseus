@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="GCC and Clang passed all 16,777,216 inputs. Theseus found a legal C++20 execution they missed and proved that every argument-only rewrite of blur fails.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>I tested every input. Theseus still found a bug.</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="order.css">
+<script defer src="order.js"></script>
+</head>
+<body>
+<header><div class="col mast">
+  <a class="brand" href="../index.html" aria-label="Theseus home">
+    <svg viewBox="0 0 42 38" aria-hidden="true"><path fill="currentColor" d="M20 1 4 23h16zm3 4v18h14zM1 26h40l-8 8H10z"/><path fill="none" stroke="currentColor" stroke-width="1.5" d="M7 37h28"/></svg>
+    Theseus
+  </a>
+  <nav aria-label="Article"><a href="#proof">Proof</a><a href="#run">Run it</a><a href="https://github.com/akdemironur/theseus">GitHub ↗</a></nav>
+</div></header>
+<main class="col">
+<section>
+  <span class="sec-num">C++20 · Evaluation order</span>
+  <h1>I tested every input.<br>Theseus still found a bug.</h1>
+  <p class="lead">I wrote a three-pixel blur and ran all 16,777,216 possible byte triples through GCC and Clang. Both passed at <code>-O0</code> and <code>-O2</code>.</p>
+  <p>Then Theseus found a legal execution that returns <strong>75 instead of 100</strong>. It also proved that rewriting the math inside <code>blur</code> can never fix the program. Here’s the whole file.</p>
+  <div class="block"><pre><code>int blur(int left, int center, int right) {
+    return (left + 2 * center + right) / 4;
+}
+
+int next(int*&amp; p) {
+    return *p++;
+}
+
+int filter(int a, int b, int c) {
+    int row[3] = {a, b, c};
+    int* p = row;
+    <strong>return blur(next(p), next(p), next(p));</strong>
+}</code></pre></div>
+  <p>The filter gives the middle pixel twice the weight. Reading left to right works. Reading right to left also works, since swapping the endpoints preserves the sum. But who said the middle argument has to go second?</p>
+  <div class="experiment">
+    <div class="caption">Choose the order of the three reads</div>
+    <div class="orders" role="group" aria-label="Argument evaluation order">
+      <button data-order="012" aria-pressed="false">L C R</button>
+      <button data-order="210" aria-pressed="false">R C L</button>
+      <button data-order="102" aria-pressed="true">C L R</button>
+      <button data-order="120" aria-pressed="false">C R L</button>
+      <button data-order="021" aria-pressed="false">L R C</button>
+      <button data-order="201" aria-pressed="false">R L C</button>
+    </div>
+    <div class="route" aria-label="Pixels in memory order">
+      <div><b>0</b><span id="dest0">→ center</span></div>
+      <div><b>100</b><span id="dest1">→ left</span></div>
+      <div><b>200</b><span id="dest2">→ right</span></div>
+    </div>
+    <div class="math" aria-live="polite"><span id="call">blur(100, 0, 200)</span><strong id="answer" class="miss">75 ≠ 100</strong></div>
+  </div>
+  <p>In <a href="https://timsong-cpp.github.io/cppwp/n4861/expr.call#8">C++20</a>, the three argument evaluations are indeterminately sequenced. One finishes before the next starts. Any of the six orders is legal. The pointer advances three times, and each read is in bounds.</p>
+</section>
+<section id="proof">
+  <span class="sec-num">The impossibility proof</span>
+  <h2>What should blur(100, 0, 200) return?</h2>
+  <p>Theseus took the original <code>blur</code> as the reference, plus one seed <code>[0, 100, 200]</code>. It generated every permutation and derived the expected values from the C++ itself. Three different rows can arrive at exactly the same call.</p>
+  <div class="experiment">
+    <div class="caption">Pick a return value for that one call</div>
+    <div class="toggle-group" role="group" aria-label="Proposed return value">
+      <button data-value="75" aria-pressed="true">75</button>
+      <button data-value="100" aria-pressed="false">100</button>
+      <button data-value="125" aria-pressed="false">125</button>
+      <button data-value="other" aria-pressed="false">Anything else</button>
+    </div>
+    <table><thead><tr><th>Input</th><th>Reads</th><th>Needs</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>100, 0, 200</td><td>L C R</td><td>75</td><td data-need="75">Pass</td></tr>
+      <tr><td>0, 100, 200</td><td>C L R</td><td>100</td><td data-need="100">Fail</td></tr>
+      <tr><td>100, 200, 0</td><td>L R C</td><td>125</td><td data-need="125">Fail</td></tr>
+    </tbody></table>
+    <div id="score" aria-live="polite">1 of 3 can pass.</div>
+  </div>
+  <p>A test can reject a particular implementation. Theseus rules out <strong>every replacement body of any length</strong> under its <a href="https://github.com/akdemironur/theseus/blob/master/docs/Repairability.md">edit contract</a>. The caller and signature stay fixed. The callee must be able to give a common normal answer for identical arguments without a hidden channel back to the caller.</p>
+  <details>
+    <summary>Read the actual generated Lean claim</summary>
+    <p>The quantifier <code>∀ body</code> ranges over replacement statement trees. The result holds even if the replacement is much larger than the source. These excerpts come directly from <code>blur/repairability/Spec.lean</code>.</p>
+    <div class="block"><pre><code>def Impossible (p : Program) (names : List String) (cases : Cases)
+    (view : Lens) (allowed : Act → Prop) : Prop :=
+  ∀ body : String → Stmt,
+    let patched := replaceBodies p names body
+    Admissible patched cases view allowed → ¬ Correct patched cases</code></pre></div>
+    <div class="block"><pre><code>def Claim (p : Program) : Prop :=
+  Correct p referenceCases ∧
+  (∀ xs : List Int, xs ∈ inputs.map Prod.fst ↔ xs.Perm [0, 100, 200]) ∧
+  (([0, 100, 200], 100) ∈ inputs ∧ (75 : Int) ≠ (100) ∧
+    Reaches p .all (entry ([0, 100, 200], 100)).1 (.final (.normal (75)))) ∧
+  EditClaim p</code></pre></div>
+    <p><code>EditClaim</code> also checks that at least one body satisfies the edit contract. An empty class of allowed edits would make impossibility trivial.</p>
+  </details>
+  <p>Theseus checked the caller’s steps up to the call and the continuation for an arbitrary integer reply. Two conflicting requirements already suffice. A second certificate asks how much information would let the callee tell the cases apart. Three required replies need at least two bits. Theseus also verified an encoding that works across every argument order on all six inputs.</p>
+</section>
+<section>
+  <span class="sec-num">The repair</span>
+  <h2>Keep the math. Sequence the reads.</h2>
+  <div class="block"><pre><code>int left = next(p);
+int center = next(p);
+int right = next(p);
+return blur(left, center, right);</code></pre></div>
+  <p>Now Theseus proves that the original calculation is correct for all six inputs in every permitted order. The extra information needed drops from <strong>two bits to zero</strong>. The exhaustive native test has exactly the same output before and after the fix.</p>
+  <p>The same question comes up in numerical libraries. In a <a href="https://github.com/akdemironur/theseus/tree/master/examples/bfloat">reduction of a historical PyTorch conversion</a>, Theseus proves that two adjacent doubles become indistinguishable to the last rounding function. <a href="https://github.com/pytorch/pytorch/pull/204075">PyTorch’s fix</a> changed the earlier conversion.</p>
+</section>
+<section id="run">
+  <span class="sec-num">Reproduce it</span>
+  <h2>One seed. No handwritten proof.</h2>
+  <p>Theseus imports the C++ through Clang and generates Lean proofs. The request contains no expected outputs.</p>
+  <div class="block"><pre><code>{"reference":"blur","permutations":[0,100,200]}</code></pre></div>
+  <p>From a <a href="https://github.com/akdemironur/theseus#build-the-sdk">built checkout</a>, run the native sweep and the three proof checks separately.</p>
+  <div class="block"><pre><code>bash examples/order/native.sh clang++ g++
+python3 examples/order/check.py --out proof-bundles</code></pre></div>
+  <p><a href="https://github.com/akdemironur/theseus/tree/master/examples/order">Source and reproduction notes ↗</a></p>
+  <p class="scope">Native measurements used Clang 22.1.4 and GCC 15.2.0 on macOS arm64. The formal claims cover the six permutations in Theseus’s C++20 model, independently replayed in Lean. One failing execution is enough to refute portability over the full byte domain. The interactive examples illustrate the proof. The command above runs the checker.</p>
+</section>
+</main>
+</body>
+</html>

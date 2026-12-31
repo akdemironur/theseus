@@ -1,0 +1,31 @@
+h1 { text-wrap: balance; }
+.block pre strong { color: var(--warn); font-weight: 550; }
+.experiment { margin: 24px 0; padding: clamp(12px, 3vw, 23px); border: 1px solid var(--line-hi); border-radius: 12px; background: var(--surface); }
+.caption { margin-bottom: 14px; font-weight: 600; }
+.orders { display: grid; grid-template-columns: repeat(6,1fr); gap: 7px; }
+.orders button { background: var(--code); border: 1px solid var(--line-hi); font: 600 14px var(--mono); padding: 10px 0; border-radius: 6px; }
+.orders button:hover { border-color: var(--ok); }
+.orders button[aria-pressed=true] { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
+.route { display: grid; grid-template-columns: repeat(3,1fr); margin: 20px 0 14px; gap: 8px; text-align: center; font: 14px var(--mono); }
+.route b { display: block; padding: 16px 0; margin-bottom: 10px; background: #000; font-size: 20px; border: 1px solid var(--line); border-radius: 6px; }
+.route div:nth-child(2) b { background: #646464; color: white; }
+.route div:nth-child(3) b { background: #c8c8c8; color: #101419; }
+.route span { color: var(--soft); }
+.math, #score { border-top: 1px solid var(--line-hi); padding-top: 14px; margin-top: 18px; font: 600 16px/1.5 var(--mono); }
+.math { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font: 14px/1.6 var(--mono); }
+th, td { text-align: left; padding: 7px 0; }
+th { color: var(--soft); font-weight: normal; border-bottom: 1px solid var(--line-hi); }
+td:last-child, th:last-child { text-align: right; }
+.hit { color: var(--ok); }
+.miss { color: var(--bad); }
+.scope { font-size: 14px; }
+@media (max-width: 580px) {
+  .orders { grid-template-columns: repeat(3, 1fr); }
+  table, .route { font-size: 12px; }
+  .math, #score { font-size: 14px; }
+  .mast nav { display: flex; gap: 10px; font-size: 12px; }
+}
+details { margin: 20px 0; }
+summary { color: var(--ok); cursor: pointer; font-weight: 600; }
+details .block pre { font-size: 12.5px; }
