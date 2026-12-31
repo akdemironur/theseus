@@ -1,4 +1,5 @@
 import Theseus.Framework.Direct
+import Theseus.Framework.ArrayView
 import Theseus.Framework.ScalarWitness
 import Theseus.Logic.SegmentSound
 
@@ -6,12 +7,6 @@ import Theseus.Logic.SegmentSound
 predicates. Only the proof mentions the symbolic store and its frame. -/
 namespace Theseus.Framework.Buffer.Direct
 open Logic Logic.Indexed Scalar.Witness
-
-def intArray (m : Memory) (a : Addr) (xs : List Int) : Prop :=
-  a.block ≠ 0 ∧ ∃ b : Block, m.blocks[a.block]? = some (some b) ∧
-    b.ty = some .int ∧ b.elements = none ∧ a.index + xs.length ≤ b.size ∧
-    ∀ j x, xs[j]? = some x → Memory.cellPhase b (a.index + j) = .live ∧
-      b.cells.getD (a.index + j) b.fill = .num x
 
 theorem witness (xs : List Int) : intArray (caller xs) base xs := by
   refine ⟨by decide, block xs, rfl, rfl, rfl, ?_, ?_⟩
@@ -51,10 +46,7 @@ theorem call (d : Definition p) (args : List Scalar.Arg)
     (body : ∀ c : Input, c.caller = m → c.base = a →
       Runs p c (Scalar.env args) args.length xs [d.fn.body] (Returns cost post)) :
     ∃ out ys, post ys ∧ intArray out a ys ∧
-      (out.scopes = m.scopes ∧ out.blocks.size = m.blocks.size + cost ∧
-        (∀ j, j < m.blocks.size → j ≠ a.block → out.blocks[j]? = m.blocks[j]?) ∧
-        (∀ j, m.blocks.size ≤ j → j < out.blocks.size → out.blocks[j]? = some none) ∧
-        Outside m out a xs.length) ∧
+      frame cost m out a xs.length ∧
       Behavior.MustReach p (.live (.invoke i d.key order :: k) stack m)
         (.live k (.unit :: vs) out) (fun x y => RollbackTrace.observe x y = []) := by
   obtain ⟨nz, b, present, ty, scalar, size, cells⟩ := view

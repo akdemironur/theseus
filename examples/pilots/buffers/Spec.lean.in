@@ -15,19 +15,9 @@ def compatible (src dst : Addr) (n : Nat) (same : Bool) : Prop :=
 -- Copy the entry values of src into dst. Keep src and every cell outside dst.
 def privateSlots : Nat := 3
 
-def intArray (m : Memory) (a : Addr) (xs : List Int) : Prop :=
-  a.block ≠ 0 ∧ ∃ b : Block, m.blocks[a.block]? = some (some b) ∧
-    b.ty = some .int ∧ b.elements = none ∧ a.index + xs.length ≤ b.size ∧
-    ∀ j x, xs[j]? = some x → Memory.cellPhase b (a.index + j) = .live ∧
-      b.cells.getD (a.index + j) b.fill = .num x
+-- include intArray
 
-def frame (m out : Memory) (a : Addr) (len : Nat) : Prop :=
-  out.scopes = m.scopes ∧ out.blocks.size = m.blocks.size + privateSlots ∧
-  (∀ j, j < m.blocks.size → j ≠ a.block → out.blocks[j]? = m.blocks[j]?) ∧
-  (∀ j, m.blocks.size ≤ j → j < out.blocks.size → out.blocks[j]? = some none) ∧
-  ∀ b, m.blocks[a.block]? = some (some b) →
-    ∃ cells, out.blocks[a.block]? = some (some {b with cells}) ∧
-      ∀ j, j < a.index ∨ a.index + len ≤ j → cells[j]? = b.cells[j]?
+-- include frame
 
 def effects (src dst : Addr) (xs : List Int) (m : Memory) (ret : Value) (out : Memory) : Prop :=
   ret = .unit ∧ intArray out dst xs ∧ intArray out src xs ∧ frame m out dst xs.length
