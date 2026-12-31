@@ -23,7 +23,7 @@ The Iris-Lean project provides the following notice.
 
 ## C++ source distributions
 
-The repository includes [ring-span-lite](https://github.com/martinmoene/ring-span-lite)
+The pinned research package includes [ring-span-lite](https://github.com/martinmoene/ring-span-lite)
 under the [Boost Software License 1.0](licenses/Boost-1.0.txt).
 The original header carries the following notices.
 

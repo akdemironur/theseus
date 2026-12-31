@@ -85,9 +85,7 @@ translation differences before applying them. A stale or malformed pin
 stops that target's request. Each receipt still covers its entire database,
 so changing a database file can require refreshing several targets.
 
-The [calendar example](Calendar.md) uses an explicit out-of-tree path and
-a small client to make a static class-template member concrete. An uncalled
-template body may have no executable declaration. In that case, add a
+An uncalled template body may have no executable declaration. In that case, add a
 client or explicit instantiation to the real project build, regenerate
 the database and select that entry.
 

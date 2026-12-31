@@ -1,4 +1,4 @@
-# Select a declaration and inspect a lifetime change
+# Select a declaration and compare builds
 
 Use a built [terminal distribution](Terminal.md) with its `bin` on `PATH`.
 Run each example in a new directory. The CMake projects, including the
@@ -68,85 +68,6 @@ in `client.cpp`. Paths starting at `1` include the return expression in
 `sample::choose(int)` in the header. One line can have several expressions.
 Two instantiations can share a source line. Use the declaration key and
 path in the current import to distinguish them.
-
-## Which permission does delete need?
-
-```sh
-sdk=$(dirname "$(dirname "$(command -v theseus)")")
-app=$(mktemp -d)
-cp -R "$sdk/examples/terminal/lifetime/." "$app"
-cd "$app"
-cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build build
-theseus init
-theseus inspect --target release --function 'Retirer::release(int*)'
-theseus generate
-cp Spec.lean Proof.lean verification/release/
-theseus lock
-theseus check
-theseus verify
-```
-
-The editable `Spec.lean` and `Proof.lean` here are worked examples.
-The generic draft has no guess for this method's void return and effects.
-The claim begins at invocation with gathered arguments, a live direct
-receiver, an ordinary continuation, two free allocation indices and
-either null or a plain scalar dynamic int allocation. It proves normal
-return, receiver preservation and a frame for all other old blocks.
-The indexed rule consumes the generation-zero scalar cell and its owner
-ticket on deletion. Any disjoint logical frame survives the call. The
-physical theorem covers arbitrary values and proves the old location
-rejects loads after deletion. Both private parameters expire on return.
-This is the method invocation, with the receiver and argument already
-evaluated. It makes no claim about evaluating the caller's argument expressions.
-
-The four author-marked `cpp_inspect` checkpoints refer to line 3. The
-first two distinguish null and a live allocation. Null keeps the old
-storage. The third records the transfer of ownership before the delete.
-The fourth checks the stale load after the release. To simulate an author
-mistakenly using only a cell loan, alter one intermediate assertion with
-the public specification still locked.
-
-```sh
-sed 's/heap γ m ∗ required γ x (some j)/heap γ m ∗ slice γ ⟨j,0⟩ 0 [x]/' Proof.lean > verification/release/Proof.lean
-theseus check
-```
-
-Expect `lean_error` at `Dynamic.reclaim`. Its premise includes
-`owner γ j (.dynamic false) .int 1`, which the loan lacks. Copy the
-printed goal ID for `heap γ m ∗ slice` into the following command.
-
-```sh
-theseus explain GOAL_ID --json
-```
-
-The point has an author-supplied before marker and three Clang alternatives
-for the delete, its implicit load and the reference to the pointer. The
-marker records where the author relates the proof to the source. It does
-not establish a new source correspondence theorem. Missing proof resources
-alone give no evidence of a dangling pointer. Here `App.Witness.loanOnly`
-additionally uses the public `Dynamic.Allocated.borrow_cannot_delete` law
-to disprove the proposed ownership transfer for a fresh allocation of 17.
-The proof `App.Witness.actual` instantiates the checked invocation for both
-null and block 2, with receiver block 1.
-
-Restore `required`, which pairs the owner and the loan, and use the
-`Dynamic.reclaim` step already in the worked proof. Then test a source
-edit in this disposable project.
-
-```sh
-cp Proof.lean verification/release/
-theseus check --changed
-theseus replay
-sed -i 's/delete p;/delete[] p;/' release.cpp
-theseus replay
-cp "$sdk/examples/terminal/lifetime/release.cpp" .
-theseus replay
-```
-
-The intermediate replay reports `stale`. The saved claim concerns a
-scalar allocation. Keep the contract fixed and reject that implementation
-edit. The last replay checks the original code again.
 
 ## Same function, two builds
 
