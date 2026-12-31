@@ -106,8 +106,9 @@ theseus start --target exact --function prefix_eq --contract prefix-eq --preview
 ```
 
 On success the top-level status is `preview` and `check.status` is `checked`.
-On failure inspect the top-level status, `module` and `diagnostics` just as
-for `check`. The temporary project cannot be resumed. No lock or independent
+On failure inspect the top-level status and any `message`, `module` and
+`diagnostics` as for `check`. A timeout can return only `budget_exhausted`
+and a message. The temporary project cannot be resumed. No lock or independent
 kernel replay is issued. To register after review, remove both `--preview`
 and `--check`, keeping the build pin, selector and examples.
 

@@ -65,6 +65,12 @@ void clamp(int* data, int size, int limit) {
                 ["spec", "--contract", "count-equal", "--check"]]:
         cli(*bad, expect="invalid_input", code=1)
 
+    before = snapshot()
+    draft = subprocess.run([exe, *base, "--preview", "--check"], cwd=root, capture_output=True,
+                           text=True, timeout=420)
+    assert draft.returncode == 2 and "Register the draft" in draft.stdout, draft.stdout[:1500]
+    assert "theseus explain ID" not in draft.stdout and snapshot() == before
+
     # An ordinary preview can render this alternative. Elaborating it
     # must fail in Proof, leaving the same target free to try again.
     wrong = [*base, "--preview", "--contract", "count-lt"]

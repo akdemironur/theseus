@@ -712,7 +712,10 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       IO.println s!"  Matching refutations {(field g "refutations").compress}"
   if op == "inspect" && code == "selected" then
     IO.println s!"result {field r "result"}  receiver {field r "receiver"}  key {field r "key"}"
-  if code == "open" then IO.println "Inspect with theseus explain ID or use theseus session"
+  if code == "open" then
+    if op == "start" then
+      IO.println "The preview left open obligations. Register the draft to continue with goals or session."
+    else IO.println "Inspect with theseus explain ID or use theseus session"
   if op == "profile" then
     for row in rows r "profile" do
       IO.println s!"{str row "module"}  {str row "action"}  {str row "reason"}  {num row "elapsed_ms"} ms  {field row "dependencies"}"
