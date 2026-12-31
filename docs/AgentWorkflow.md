@@ -33,10 +33,11 @@ own translation unit. Check the model assumptions before replaying the proof.
    and the [semantic boundary and empty-kernel replay](Trust.md).
    Record coverage gaps and external translation assumptions with the
    theorem. A library-profile proof has a different boundary.
-6. For a changed query, run [counterexample](QueryContracts.md#find-a-counterexample-after-a-source-edit)
-   with the original reviewed digest before refreshing the import. Save
-   the witness, both digests and the source revision. A verified refutation
-   blocks the change. An inconclusive search still requires a proof.
+6. For a changed query, run [check-change](QueryContracts.md#check-a-change-in-ci)
+   with the original reviewed digest before refreshing the import. Use
+   [counterexample](QueryContracts.md#find-a-counterexample-after-a-source-edit)
+   to search directly. Save the evidence, both digests and the source
+   revision. An inconclusive search still requires a proof.
 
 ## Import a Mapnik specialization
 
@@ -136,3 +137,10 @@ The [archive test](../tests/terminal/refutation.py) changes `++count` to
 −1 instead of 1. The [exported statement](QueryContracts.md#keep-the-proof-with-a-review)
 binds both numbers and the input. The live check requires the changed
 source. The archived proof can be replayed after restoring the original.
+
+The [CI test](../tests/terminal/check_change.py) leaves a syntax error
+in the author's proof. The checker reconstructs the original proof script
+from the spec and verifies the count after an unrelated edit. Changing
+equality to inequality instead yields an inconclusive search at length
+zero and a checked refutation at length one. Only the positive result
+permits the CI job to pass.

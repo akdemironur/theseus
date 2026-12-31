@@ -52,6 +52,7 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `profile --json` | `{"profile":[{"module":"Proof","action":"elaborated","dependencies":["Spec"]}]}` | Inspect dependency fingerprints, changed inputs, costs and `steps`. Dependencies may also include Init. |
 | `verify --target search --json` | `{"status":"verified","theorem":"App.result : App.Claim App.program","replayed":["Imported","Spec","Proof","TerminalAudit"]}` | Match the source, lock and named theorem. Inspect the audit. |
 | `trust --target validator --expect-lock DIGEST --json` | `{"status":"verified","boundary":{"profile":"semantic"},"trust":{"replay":"empty-kernel"}}` | Require a [semantic contract](Trust.md), the supplied lock and independent replay of the proof dependencies. |
+| `check-change --target bounds --expect-lock DIGEST --json` | `{"status":"refuted","reviewedLock":"…","lock":"…","trust":{"replay":"empty-kernel"}}` | [Check a change in CI](QueryContracts.md#check-a-change-in-ci). Accept only `verified`. Use the new `lock` for replay of a positive proof or refutation. |
 | `counterexample --target bounds --expect-lock DIGEST --json` | `{"status":"counterexample","witness":{"xs":[0],"key":0,"expected":0,"observed":1},"refutationLock":"…","trust":{"replay":"empty-kernel"}}` | Before refreshing a changed import, [search the reviewed query](QueryContracts.md#find-a-counterexample-after-a-source-edit). Require independent replay of the refutation. |
 | `replay --json` | `{"status":"stale","diff":"…"}` | For changed source, review `generate` then `generate --apply`. Compare `lock` before `lock --update-source`. Replay again. |
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
@@ -476,7 +477,9 @@ examples, resource rules, graph closure and revisions.
 CLI exit 0 signals the requested operation succeeded. Only `verified` means
 the full named target passed acceptance. `conditional` and `composed` are
 task outcomes. `checked` is feedback or an isolated result. A verified
-refutation returns `counterexample` and exits 0. Both `open` and
+refutation from `counterexample` returns `counterexample` and exits 0.
+The CI command `check-change` reports that result as `refuted` and exits 1.
+Both `open` and
 `inconclusive` exit 2.
 All other failures exit 1. Session subrequests use the JSON status directly.
 See [diagnostics](TerminalTroubleshooting.md) for recovery.

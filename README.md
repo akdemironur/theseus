@@ -61,6 +61,15 @@ theseus lock --target search --json
 theseus trust --target search --expect-lock DIGEST  # insert the reviewed lock digest
 ```
 
+After editing the C++, [check the change](docs/QueryContracts.md#check-a-change-in-ci)
+before refreshing the import. The command exits successfully only for a
+proof on the current code. A verified counterexample includes the failing
+input and a replayable refutation. An open question blocks the change.
+
+```bash
+theseus check-change --target search --expect-lock DIGEST --out evidence/search --json
+```
+
 Add `--preview --json` to `start` to inspect both files without writing.
 Each new target retains its own build entry. Run `theseus spec --json`
 to [distinguish eight contracts in two questions](docs/QueryContracts.md#choose-from-examples)

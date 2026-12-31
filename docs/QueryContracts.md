@@ -163,6 +163,47 @@ These are model invocations after argument evaluation. The witness
 establishes that the theorem applies on a concrete caller. It gives no
 reachability guarantee for the call sites in a larger application.
 
+## Check a change in CI
+
+Keep the reviewed target and its original digest. After editing the C++,
+run this from the same configured project, before `generate --apply`.
+
+```sh
+theseus check-change --target bounds --expect-lock DIGEST --out evidence/bounds --json
+```
+
+The command reads the original query, recreates the proof from the
+reviewed layout, examples and slot budget, and tries it on a fresh
+translation. Your working `Proof.lean` can be unfinished. The checker
+does not execute that file or use cached project objects. If the generated
+proof fails to elaborate, Theseus searches for a counterexample. Only
+independent replay of a theorem can settle the question.
+
+| Status | Exit | Action |
+| --- | --- | --- |
+| `verified` | 0 | The new translation satisfies the original spec. Review the source change and new lock. |
+| `refuted` | 1 | Use `witness` and the optional `operatorChanges` hints to reproduce the disagreement. |
+| `inconclusive` | 2 | Read `reason` and any `proofAttempt.diagnostics` or `failure`. Extend the proof or the search. |
+| `stale`, `unsupported` or other errors | 1 | Check the baseline, tools and inputs before drawing a conclusion. |
+
+For either settled result, `reviewedLock` identifies the original
+agreement and `lock` identifies the statement proved about the current
+`translation`. Check `boundary.profile` and `trust.replay` for
+`semantic` and `empty-kernel`. On refutation the statement records
+the exact mismatch. On success the spec is byte-identical to the original.
+The command leaves the old lock and import in place. It establishes a
+property of the current code, without assuming the previous code was correct.
+
+Omit `--out` for a disposable check. Otherwise supply a fresh directory
+per run. Replay the resulting bundle with `theseus trust --target bounds
+--bundle evidence/bounds --expect-lock NEW_DIGEST`, using the returned
+`lock`. Check the bundle's statement before approving that digest. A
+successful replay of a **refutation** still means the code fails its query.
+
+The [search limits](#find-a-counterexample-after-a-source-edit) apply only
+to the counterexample phase. Use the command below to skip the positive
+proof attempt and search directly. Its exit convention is different.
+
 ## Find a counterexample after a source edit
 
 Use the reviewed `bounds` lock above. In a disposable checkout, replace

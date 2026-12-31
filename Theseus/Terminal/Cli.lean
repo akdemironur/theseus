@@ -9,7 +9,7 @@ namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","spec","start","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","trust","counterexample","profile","task","session","cancel","audit","playback","help"] ++
+  "suggest","lock","verify","replay","trust","counterexample","check-change","profile","task","session","cancel","audit","playback","help"] ++
   Repair.commands
 
 def guide := "Theseus terminal (theseus.project/v1)
@@ -27,6 +27,8 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
   theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
+  theseus check-change --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
+    Prove a reviewed query on the current code or search for a counterexample. Only a positive proof exits 0.
   theseus counterexample --target NAME --expect-lock DIGEST [--out NEW_DIRECTORY]
     Search a changed query before refreshing its import. Optional --max-length N --fuel N --values '[0,-1,1]'
   theseus repairability --editable NAME [--request FILE] [--out NEW_DIRECTORY]
@@ -69,9 +71,9 @@ private def parse (op : String) (o : Options) : List String → IO Options
       reject "invalid_input" "Use verify, replay or trust --bundle DIRECTORY"
     parse op {o with bundle := some v} xs
   | "--expect-lock" :: v :: xs => do
-    unless ["trust","verify","replay","counterexample"].contains op && v.length == 64 &&
+    unless ["trust","verify","replay","counterexample","check-change"].contains op && v.length == 64 &&
         v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
-      reject "invalid_input" "Use trust, verify, replay or counterexample --expect-lock SHA256"
+      reject "invalid_input" "Use trust, verify, replay, check-change or counterexample --expect-lock SHA256"
     parse op {o with expectedLock := some v} xs
   | "--detail" :: xs => parse op {o with detail := true} xs
   | "--timeout" :: v :: xs => do
@@ -104,7 +106,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
   | "--fresh" :: xs => parse op {o with fresh := true} xs
   | "--changed" :: xs => parse op o xs
   | a :: xs =>
-    if op == "counterexample" then do
+    if ["counterexample","check-change"].contains op then do
       let value :: rest := xs | reject "invalid_input" s!"Missing value for {a}"
       parse op {o with search := ← o.search.set a value} rest
     else if Repair.commands.contains op then do
@@ -149,9 +151,10 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "task" && o.args.head? == some "worker" then
     return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
   let p ← load rt o.target
-  if op == "counterexample" then
+  if ["counterexample","check-change"].contains op then
     let some digest := o.expectedLock | reject "invalid_input" "Supply the reviewed --expect-lock DIGEST"
-    return ← Counterexample.run p digest o.search o.timeout
+    let mode := if op == "check-change" then Counterexample.Mode.checkChange else .find
+    return ← Counterexample.run p digest mode o.search o.timeout
   if op == "inspect" then return ← p.inspect o.query
   if op == "generate" then return ← p.generate o.apply (← Query.resolve o.contract o.examples)
   if op == "cancel" then return ← Session.cancel p
@@ -197,10 +200,11 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
     ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
   if Repair.commands.contains op then Repair.display r
-  if op == "counterexample" then
+  if ["counterexample","check-change"].contains op then
     for change in rows r "operatorChanges" do
       IO.println s!"{str change "file"}:{num change "line"}  {str change "before"} → {str change "after"}"
     if code == "counterexample" then IO.println s!"Empty-kernel replay passed. Refutation lock {str r "refutationLock"}"
+    if code == "refuted" then IO.println "Empty-kernel replay confirmed the counterexample."
     if !(str r "directory").isEmpty then IO.println s!"Verified bundle {str r "directory"}"
   let boundary := field r "boundary"
   if !boundary.isNull then
