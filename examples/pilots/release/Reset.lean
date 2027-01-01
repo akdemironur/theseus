@@ -7,7 +7,7 @@ namespace App.Reset
 open Theseus Framework.Counterexample Witness
 
 def entry := State.live [.invoke ⟨.void, .prvalue, "call"⟩ symbol [0, 1]]
-  [.ptr .null, .ptr self] (caller (some 17))
+  [.ptr .null, .ptr self] (caller (some (.initialized 17)))
 
 def disposed (vs : Stack) (out : Memory) : Bool :=
   match vs, out.blocks[3]?, out.load (.loc ptr) with

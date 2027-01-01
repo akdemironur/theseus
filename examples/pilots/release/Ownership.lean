@@ -11,8 +11,14 @@ local bi (IProp CppGF)
 def handle (γ : GName) (ptr : Addr) (g : Nat) (q : Holding) :=
   cell γ ptr g (.ptr .int) .live (.ptr (oldPointer q))
 
+-- The initialized case reduces to Unique.asset. The uninitialized
+-- case transfers the same ticket with a writable, unreadable cell.
+def asset (γ : GName) : Holding → Assertion
+  | none => iprop(emp)
+  | some (j,x) => iprop(owner γ j (.dynamic false) .int 1 ∗ cell γ ⟨j,0⟩ 0 .int .live x.stored)
+
 def owns (γ : GName) (ptr : Addr) (g : Nat) (q : Holding) :=
-  iprop(handle γ ptr g q ∗ Unique.asset γ q)
+  iprop(handle γ ptr g q ∗ asset γ q)
 
 -- A fresh logical world for this model of a caller. This step is never
 -- a rule for minting a second asset in an existing client's world.
@@ -30,7 +36,7 @@ private theorem beginBatch {m : Memory} (xs : Batch)
   iframe
 
 variable {m out : Memory} {ptr : Addr} {c : Block} {q : Holding} {g : Nat}
-  {j : Nat} {x : Int}
+  {j : Nat} {x : Contents}
 
 private theorem apart (h : pointee (some (j, x)) m)
     (s : Slot m ptr c g (.ptr .int) .live (.ptr (oldPointer (some (j, x))))) :
@@ -56,11 +62,11 @@ private theorem establish (h : pointee q m)
     have diff := apart h s
     obtain ⟨b, nz, present, kind, ty, size, gen, phase, value, scalar, _⟩ := h
     have alloc : Allocation m j b (.dynamic false) .int 1 := ⟨nz, present, kind, ty, size⟩
-    have access : Slot m ⟨j, 0⟩ b 0 .int .live (.num x) :=
+    have access : Slot m ⟨j, 0⟩ b 0 .int .live x.stored :=
       ⟨nz, present, by simp [size], ty, gen, by simp [Memory.cellPhase, scalar, phase],
-       value, trivial, s.runtime⟩
+       value, by cases x <;> first | rfl | trivial, s.runtime⟩
     let keys : Batch := [(cellKey ptr, .cell g (.ptr .int) .live (.ptr ⟨j, 0⟩)),
-      (ownerKey j, .owner (.dynamic false) .int 1), (cellKey ⟨j, 0⟩, intEntry 0 x)]
+      (ownerKey j, .owner (.dynamic false) .int 1), (cellKey ⟨j, 0⟩, .cell 0 .int .live x.stored)]
     have unique : (keys.map Prod.fst).Nodup := by simp [keys, ownerKey, cellKey, diff]
     have valid : ∀ k e, (k, e) ∈ keys → Valid m k e := by
       intro k e mem
@@ -69,11 +75,11 @@ private theorem establish (h : pointee q m)
       · exact .element s
       · exact .allocation alloc
       · exact .element access
-    simp only [owns, handle, Unique.asset, oldPointer, owner, integer, cell]
+    simp only [owns, handle, asset, oldPointer, owner, cell]
     imod beginBatch keys unique valid with ⟨%γ,H,X⟩
     imodintro
     iexists γ
-    simp only [keys, tickets, intEntry]
+    simp only [keys, tickets]
     icases X with ⟨A,O,V,-⟩
     iframe
 
@@ -85,7 +91,7 @@ structure Realizes (p : Program) (s : State) (m : Memory) (ptr : Addr)
   path : To p s (.live k (v :: rest) out)
   transfer : ∀ γ F, iprop(heap γ m ∗ owns γ ptr g q ∗ F ⊢
     |==> (heap γ out ∗ ⌜released q ptr m v out⌝ ∗
-       handle γ ptr g none ∗ Unique.asset γ q ∗ F))
+       handle γ ptr g none ∗ asset γ q ∗ F))
 
 theorem Realizes.sound {p : Program} {s : State} {k : Code} {rest : Stack} {v : Value}
     (h : Realizes p s m ptr g q k rest v out) :
@@ -134,16 +140,16 @@ theorem realize {p : Program} {s : State} {k : Code} {rest : Stack}
   exact ⟨rfl, live, _, slot.write _, rfl⟩
 
 -- A caller can spend the transferred asset once. Neither the address nor
--- even the full integer loan authorizes deleting the allocation.
+-- even the full cell loan authorizes deleting the allocation.
 theorem cannotFreeBorrow (h : pointee (some (j, x)) m)
     (slot : Slot m ptr c g (.ptr .int) .live (.ptr (oldPointer (some (j,x))))) :
-    ¬ ∀ γ, iprop(heap γ m ∗ integer γ ⟨j,0⟩ 0 x ⊢ |==> heap γ (Dynamic.released m j)) := by
+    ¬ ∀ γ, iprop(heap γ m ∗ cell γ ⟨j,0⟩ 0 .int .live x.stored ⊢ |==> heap γ (Dynamic.released m j)) := by
   have grant := establish h slot
   obtain ⟨_, _, hb, _⟩ := h
   intro free
   apply pure_soundness (PROP := Assertion)
   refine (show iprop(⊢ |==> ⌜False⌝) from ?_).trans bupd_elim
-  simp only [owns, Unique.asset] at grant
+  simp only [owns, asset] at grant
   imod grant with ⟨%γ,H,-,O,X⟩
   imod free γ $$ [$H $X] with H
   imodintro
@@ -151,13 +157,18 @@ theorem cannotFreeBorrow (h : pointee (some (j, x)) m)
     (Dynamic.released_at hb) $$ [$H $O]
   contradiction
 
-theorem cannotDuplicate (γ : GName) (y : Int) :
-    Unique.asset γ (some (j, x)) ∗ Unique.asset γ (some (j, y)) ⊢ False :=
-  Unique.asset.exclusive
+theorem cannotDuplicate (γ : GName) (y : Contents) :
+    asset γ (some (j, x)) ∗ asset γ (some (j, y)) ⊢ False :=
+  by
+    simp only [asset]
+    iintro ⟨⟨O,-⟩,T,-⟩
+    iapply owner_exclusive $$ [$O $T]
 
 theorem cannotReuse (γ : GName) (h : pointee (some (j, x)) m) :
-    heap γ (Dynamic.released m j) ∗ Unique.asset γ (some (j, x)) ⊢ False := by
+    heap γ (Dynamic.released m j) ∗ asset γ (some (j, x)) ⊢ False := by
   obtain ⟨_, _, present, _⟩ := h
-  exact Unique.asset.stale (Dynamic.released_at present)
+  simp only [asset]
+  iintro ⟨H,O,-⟩
+  iapply stale_owner (Dynamic.released_at present) $$ [$H $O]
 
 end App

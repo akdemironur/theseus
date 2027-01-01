@@ -4,8 +4,17 @@ import Theseus.Behavior
 namespace App
 open Theseus
 
--- UniqueInt owns either nothing or a single live int from scalar new.
-abbrev Holding := Option (Nat × Int)  -- allocation identity and entry value
+-- Null owns nothing. A non-null handle owns one live generation-zero
+-- scalar int. release never reads the int, so new int is allowed too.
+inductive Contents where
+  | initialized (value : Int)
+  | uninitialized
+
+def Contents.stored : Contents → Value
+  | .initialized x => .num x
+  | .uninitialized => .uninit
+
+abbrev Holding := Option (Nat × Contents)  -- allocation identity and contents
 
 def oldPointer : Holding → Addr
   | none => .null
@@ -16,7 +25,7 @@ def pointee : Holding → Memory → Prop
   | some (j, x), m => ∃ b : Block,
     j ≠ 0 ∧ m.blocks[j]? = some (some b) ∧ b.storage = .dynamic false ∧
     b.ty = some .int ∧ b.size = 1 ∧ b.generation = 0 ∧ b.phase = .live ∧
-    b.cells.getD 0 b.fill = .num x ∧ b.scalarPrefix = none ∧ b.elements = none ∧
+    b.cells.getD 0 b.fill = x.stored ∧ b.scalarPrefix = none ∧ b.elements = none ∧
     b.fields = [] ∧ b.pending = none ∧ b.whole = none ∧ b.destructor = none ∧
     b.derivedRoot = none
 
@@ -51,7 +60,7 @@ def ready (a ptr : Addr) (q : Holding) (m : Memory) : Prop :=
 
 def Claim (p : Program) : Prop :=
   ptrField p = some ⟨ptrKey, .ptr .int, false⟩ ∧
-  (∀ value : Option Int, ∃ a ptr q m, q.map Prod.snd = value ∧ ready a ptr q m) ∧
+  (∀ value : Option Contents, ∃ a ptr q m, q.map Prod.snd = value ∧ ready a ptr q m) ∧
   ∀ a ptr q m, ready a ptr q m →
     ∀ (i : Info) (k : Code) (order : List Nat) (args rest : Stack),
       gather order args = ([.ptr a], rest) → dispatchPhase m (.loc a) k = .loc a →

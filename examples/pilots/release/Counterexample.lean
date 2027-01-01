@@ -5,7 +5,7 @@ namespace App
 open Theseus Framework.Counterexample Witness
 
 def entry := State.live [.invoke ⟨.ptr .int, .prvalue, "call"⟩ symbol [0]]
-  [.ptr self] (caller (some 17))
+  [.ptr self] (caller (some (.initialized 17)))
 
 -- The mutant still returns the entry pointer but its allocation is gone.
 def dangling (vs : Stack) (out : Memory) : Bool :=
@@ -19,7 +19,7 @@ theorem trace :
 
 theorem violation : ¬ Claim program := by
   intro claim
-  obtain ⟨v, out, ⟨rfl, live, _⟩, run⟩ := claim.2.2 _ _ _ _ (valid (some 17))
+  obtain ⟨v, out, ⟨rfl, live, _⟩, run⟩ := claim.2.2 _ _ _ _ (valid (some (.initialized 17)))
     ⟨.ptr .int, .prvalue, "call"⟩ [] [0] [.ptr self] [] rfl rfl
   obtain ⟨vs, actual, path, bad⟩ := trace
   obtain ⟨rfl, rfl⟩ := agrees path run

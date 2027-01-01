@@ -41,7 +41,7 @@ def call (m out : Memory) (v : Addr) :=
 
 -- Exercise both null and live handles. Reuse the actual output store,
 -- including its two expired slots, as the next input.
-theorem twice (x : Option Int) :
+theorem twice (x : Option Contents) :
     ∃ mid out, call (caller x) mid (oldPointer (holding x)) ∧
       call mid out .null ∧ out.blocks[3]? = (caller x).blocks[3]? ∧
       out.blocks[5]? = (caller x).blocks[5]? := by
