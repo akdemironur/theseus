@@ -88,6 +88,7 @@ jobs:
         run: |
           .lake/build/bin/theseus install "$RUNNER_TEMP/sdk"
           python3 -B tests/boundary.py installed "$RUNNER_TEMP/sdk"
+          bash tests/terminal/interpreter.sh "$RUNNER_TEMP/sdk"
           python3 -B tests/terminal/search_locks.py "$RUNNER_TEMP/sdk"
 
       - name: Exercise the installed CLI with a restricted PATH
@@ -97,6 +98,7 @@ jobs:
         run: |
           sdk="$RUNNER_TEMP/sdk"
           lake env lean --run tests/terminal/BuildControl.lean "$sdk/bin/theseus"
+          python3 -B tests/manifest.py "$sdk/bin/theseus"
           for t in target_entries start parallel_targets review debugger trust; do
             python3 -B "tests/terminal/$t.py" "$sdk/bin/theseus"
           done
@@ -105,6 +107,16 @@ jobs:
         run: |
           python3 -B "$RUNNER_TEMP/sdk/examples/pilots/run.py" all "$RUNNER_TEMP/pilots"
           python3 -B tests/terminal/views.py "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/pilots"
+          python3 -B tests/terminal/release.py "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/pilots"
+
+      - name: Check both self-append statements from the installed example
+        run: python3 -B "$RUNNER_TEMP/sdk/examples/minivector/run.py" "$RUNNER_TEMP/vector"
+
+      - name: Build and test the optional model laws in a separate installation
+        run: |
+          lake build Theseus.ModelLaws
+          .lake/build/bin/theseus install "$RUNNER_TEMP/sdk-laws" --with-model-laws
+          bash tests/terminal/installed.sh "$RUNNER_TEMP/sdk-laws" --with-model-laws
 
   research:
     runs-on: ubuntu-26.04

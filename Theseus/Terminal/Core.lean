@@ -123,7 +123,7 @@ private def Runtime.probe (rt : Runtime) (installing : Bool) (modelLaws := false
   let clang ← try version "clang++-22" catch _ => version "clang++"
   unless clang.contains "version 22." &&
       (clang.contains "Target: x86_64" || clang.contains "Target: arm64-apple-darwin") do
-    reject "unsupported" s!"Expected LP64 Clang 22, found {clang}"
+    reject "unsupported" s!"Put the trusted Clang 22 bin directory used by CMake first on PATH. Expected LP64 Clang 22, found {clang}"
   let imports := "import Theseus.SDK\n" ++ (if modelLaws then "import Theseus.ModelLaws\n" else "")
   let query := if installing then include_str "SDKImports.lean.in" else ""
   let probe ← IO.Process.output {cmd := rt.lean.toString, args := #["--stdin"], env := rt.env}
@@ -194,7 +194,7 @@ private def sdkFiles : List String :=
     "M19Execution.lean", "M20Outcomes.lean", "Proof.lean", "Spec.lean", "Witness.lean",
     "demo.cpp", "mini_vector.hpp", "run.py", "self_push.cpp", "README.md"].map
     fun name => s!"examples/minivector/{name}") ++
-  pilot "lower_bound" [] ++
+  pilot "lower_bound" ["SearchLoop.lean"] ++
   pilot "release" ["CMakeLists.txt","release.cpp","Witness.lean","Ownership.lean","Reset.lean"] ++
   pilot "reverse" ["CMakeLists.txt","reverse.cpp"] ++
   pilot "dutch_flag" ["tasks.json","TaskExchange.lean","TaskPreserve.lean"] ++

@@ -8,6 +8,8 @@ for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean
             examples/terminal/search/{CMakeLists.txt,search.cpp} \
             examples/terminal/tasks/flag/{CMakeLists.txt,flag.cpp} \
             examples/pilots/{lower_bound,release,reverse,dutch_flag,buffers,overlap}/{Proof,Counterexample}.lean \
+            examples/minivector/{CMakeLists.txt,mini_vector.hpp,self_push.cpp,Spec.lean,Proof.lean,Counterexample.lean,run.py} \
+            examples/pilots/lower_bound/SearchLoop.lean \
             examples/pilots/run.py scripts/{Trust.lean,spec.py} Theseus/Framework/ArrayView.lean \
             skills/theseus-verify/{SKILL.md,agents/openai.yaml} \
             lib/cmake/Theseus/TheseusConfig.cmake \

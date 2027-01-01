@@ -151,13 +151,16 @@ private def installed (name : String) : IO FilePath := do
     if dir.isAbsolute && (← regular (dir / name)) then return dir / name
   error "missing_input" s!"Install {name} on PATH. Configure CMake with -DCMAKE_CXX_COMPILER=clang++-22"
 
-private def installedClang22 : IO FilePath := do
+private def installedClang22 (recorded : String) : IO FilePath := do
   try installed "clang++-22"
   catch _ =>
-    let p ← installed "clang++"
+    let missing : IO FilePath := error "missing_input"
+      "Put the trusted Clang 22 bin directory first on PATH, then run theseus doctor. Check the selected CMake driver before retrying."
+      [("driver",.str recorded)]
+    let p ← try installed "clang++" catch _ => missing
     let v ← IO.Process.output { cmd := p.toString, args := #["--version"] }
     if v.exitCode == 0 && v.stdout.contains "version 22." then return p
-    error "missing_input" "Install Clang 22 (clang++-22 or clang++) on PATH."
+    missing
 
 private def dottedVersion (s : String) : Bool :=
   (s.splitOn ".").all fun part => !part.isEmpty && part.toList.all Char.isDigit
@@ -201,7 +204,7 @@ private def configure (choice : Json) : IO Json := do
   let argv ← IO.ofExcept (choice.getObjValAs? (Array String) "argv")
   let raw := argv[0]!
   let base := (FilePath.mk raw).fileName.getD ""
-  let driver ← installedClang22
+  let driver ← installedClang22 raw
   let unsupported := "Expected the installed Clang 22 driver (clang++-22 or clang++)."
   -- Clang's own -MJ rows spell the resolved binary as clang, with
   -- --driver-mode=g++. In both forms require the very same installed file.
@@ -348,7 +351,7 @@ private def capture (entry : Json) (databaseHash : Option String) : IO Json := I
   let db := field entry "database"
   let dir := FilePath.mk (field entry "directory")
   let file := FilePath.mk (field entry "file")
-  let compiler ← installedClang22
+  let compiler ← installedClang22 (field entry "compiler")
   unless field entry "compiler" == compiler.toString do
     error "stale" "The installed compiler changed. Run init again."
   let flags ← IO.ofExcept (entry.getObjValAs? (Array String) "flags")
