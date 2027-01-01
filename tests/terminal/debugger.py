@@ -39,10 +39,9 @@ def project(name, signature):
     subprocess.run(['cmake','--build','build'], cwd=app, check=True, stdout=subprocess.DEVNULL)
     cli(app,'initialized','init')
     cli(app,'selected','inspect','--function',signature,'--target',name)
-    cli(app,'generated','generate')
+    # Sessions edit Proof.lean, so use the assisted start that embeds the loop.
+    cli(app,'generated','generate','--contract','lower-bound')
     target = app/'verification'/name
-    for f in ('Spec.lean','Proof.lean'):
-        shutil.copy(fixtures.parent/'pilots/lower_bound'/f, target)
     cli(app,'locked','lock')
     return app, target/'Proof.lean'
 
@@ -124,7 +123,7 @@ end App
         send('abandon','abandoned',**{'from':good['fork']})
         send('state','stale',**{'from':good['fork']})
         proof.write_text(start.replace('cpp_scalar_body','invalid'))
-        proof.write_text(start.replace('    cpp_scalar_run\n\ntheorem ready','    (cpp_scalar_run)\n\ntheorem ready'))
+        proof.write_text(start.replace('cpp_scalar_run', '(cpp_scalar_run)', 1))
         latest = send('state','checked')
         assert latest['snapshot'] != state['snapshot']
         assert 'cpp_scalar_run' in send('diff','compared')['diff']

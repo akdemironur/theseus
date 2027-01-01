@@ -43,6 +43,9 @@ def check(sdk, app):
         receipt, code = (case / "Imported.lean").read_bytes().split(b"\n", 1)
         assert receipt.startswith(b"-- Theseus source ") and sha256(code).hexdigest() == body, name
         assert sha256((case / "Spec.lean").read_bytes()).hexdigest() == spec, name
+        if name == "lower_bound":
+            loop = (sdk / "examples/pilots/lower_bound/SearchLoop.lean").read_bytes()
+            assert loop.strip() and (case / "Proof.lean").read_bytes().startswith(loop)
 
         locked = cli("lock", *target)
         digest, boundary = locked["lock"], locked["boundary"]

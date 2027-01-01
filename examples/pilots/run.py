@@ -109,7 +109,7 @@ class Project:
             text += "\ntheorem App.result : App.Claim App.program := App.violation\n"
             (self.case / "Proof.lean").write_text(text)
         else:
-            for file in ["Ownership.lean", "Proof.lean", "TaskExchange.lean", "TaskPreserve.lean"]:
+            for file in ["SearchLoop.lean", "Ownership.lean", "Proof.lean", "TaskExchange.lean", "TaskPreserve.lean"]:
                 if (base / file).exists():
                     shutil.copyfile(base / file, self.case / file)
             if (self.case / "tasks.json").exists():

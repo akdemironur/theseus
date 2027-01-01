@@ -39,17 +39,13 @@ end App
   review := ["Replace the placeholder in Spec.lean and remove THESEUS_DRAFT before locking."]
 }
 
-/-- These two starting points keep the original statement bytes. The
-    proof scripts still have to match the concrete translated body. -/
-private def searchProof :=
-  -- Share the loop proof. The archived contract has a different frame packaging.
-  ((include_str "../../examples/pilots/lower_bound/Proof.lean").splitOn "theorem ready ").headD ""
-
+/-- Keep both original statements. The handwritten lower-bound proof
+    imports the same loop module that we embed in the editable proof. -/
 def prepare (decl : Json) (contract : Option String) : IO Template := do
   let some name := contract | return draft
   let (header, proof, slots) ← match name with
     | "lower-bound" => pure (include_str "Search/LowerBound.lean.in",
-        searchProof, 6)
+        include_str "../../examples/pilots/lower_bound/SearchLoop.lean", 6)
     | "count-equal" => pure (include_str "Search/CountEqual.lean.in",
         include_str "Search/CountEqualProof.lean.in", 5)
     | _ => reject "invalid_input" "Choose --contract lower-bound or count-equal, or omit it to write a spec."

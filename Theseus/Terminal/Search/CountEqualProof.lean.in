@@ -54,3 +54,4 @@ theorem correct : Contract program symbol layout allowed (fun _ => 5)
     cpp_scalar_run
     rw [eq,List.take_length]
 
+end App

@@ -32,7 +32,7 @@ def objective (xs : List Int) (key : Int) : Nat :=
   xs.findIdx (fun x => decide (key ≤ x))
 ```
 
-`findIdx` gives the length when nothing qualifies. The full `App.Claim` also requires at least one valid starting state for each allowed input. The [proof](examples/pilots/lower_bound/Proof.lean) keeps the answer between `lo` and `hi` inclusive and decreases `hi - lo`. From every valid state, every permitted evaluation order reaches the specified return in finitely many steps. The caller's scopes and all pre-existing memory blocks remain unchanged. Six private slots retire and the model observes no rollback events such as entering a destructor.
+`findIdx` gives the length when nothing qualifies. The full `App.Claim` also requires at least one valid starting state for each allowed input. The [loop proof](examples/pilots/lower_bound/SearchLoop.lean) keeps the answer between `lo` and `hi` inclusive and decreases `hi - lo`. From every valid state, every permitted evaluation order reaches the specified return in finitely many steps. The [result](examples/pilots/lower_bound/Proof.lean) preserves the caller's scopes and all pre-existing memory blocks. Six private slots retire and the model observes no rollback events such as entering a destructor.
 
 ## Run both versions
 

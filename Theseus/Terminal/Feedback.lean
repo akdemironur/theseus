@@ -192,7 +192,7 @@ def suggest (g : Json) (proposals : Array Json := #[]) : Json := Id.run do
   let index := if ty.contains "Runs" || ty.contains "contents" then
       [("Theseus.Framework.DirectCall","examples/pilots/overlap/Proof.lean")]
     else if ty.contains "Run " || ty.contains "answer" || ty.contains "Claim" then
-      [("Theseus.Framework.ScalarCall","examples/pilots/lower_bound/Proof.lean")]
+      [("Theseus.Framework.ScalarCall","examples/pilots/lower_bound/SearchLoop.lean")]
     else [("Theseus.Framework.Inspect","docs/TerminalProof.md")]
   return status "suggestions" [("goal",g),("untried",toJson rules),("candidates",toJson notes),
     ("rewrites",toJson rewrites),

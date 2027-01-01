@@ -54,7 +54,7 @@ The review reconstructs the statement without loading a proof. It cannot judge w
 ## Check the proof
 
 ```sh
-cp "$sdk/examples/pilots/lower_bound/Proof.lean" "$case_dir/"
+cp "$sdk/examples/pilots/lower_bound/SearchLoop.lean" "$sdk/examples/pilots/lower_bound/Proof.lean" "$case_dir/"
 theseus check --changed --target search
 theseus trust --target search --expect-lock "$REVIEWED_LOCK"
 ```

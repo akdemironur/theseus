@@ -1,3 +1,7 @@
+
+namespace App
+open Theseus Framework Framework.Buffer.Scalar Logic
+
 theorem ready (xs : List Int) (key : Int) :
     callReady (Witness.caller xs) Witness.base xs key [0, 1, 2]
       (arguments Witness.base xs key).reverse [] :=
