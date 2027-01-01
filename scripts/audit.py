@@ -27,6 +27,7 @@ def audit(output):
     paths.update(Path("tests") / f"{name}.lean"
                  for name in ["Audit", "Behavior", "LogicClients", "LogicDependencies"])
     pilots = set(Path("examples/pilots").rglob("*.lean")) | set(Path("examples/pilots").rglob("*.lean.in"))
+    pilots.update(Path("examples/minivector").glob("*.lean"))
     if not pilots:
         raise ValueError("no pilot proofs")
     for path in sorted(paths | pilots):

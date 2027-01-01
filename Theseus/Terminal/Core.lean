@@ -186,6 +186,14 @@ private def sdkFiles : List String :=
   sample "search" ["search.cpp"] ++
   sample "selection" ["client.cpp", "library files/values.hpp"] ++
   sample "tasks/flag" ["flag.cpp"] ++
+  (["CMakeLists.txt", "Counterexample.lean", "M01Representation.lean", "M02Lookup.lean",
+    "M03Charges.lean", "M04Construction.lean", "M05Access.lean", "M06Append.lean",
+    "M06Bridge.lean", "M07Progress.lean", "M08Temporary.lean", "M09Frontier.lean",
+    "M10Copy.lean", "M11Start.lean", "M12Cleanup.lean", "M13Unwind.lean", "M14Failure.lean",
+    "M15Move.lean", "M16Commit.lean", "M16Trace.lean", "M17Push.lean", "M18Wrapper.lean",
+    "M19Execution.lean", "M20Outcomes.lean", "Proof.lean", "Spec.lean", "Witness.lean",
+    "demo.cpp", "mini_vector.hpp", "run.py", "self_push.cpp", "README.md"].map
+    fun name => s!"examples/minivector/{name}") ++
   pilot "lower_bound" [] ++
   pilot "release" ["CMakeLists.txt","release.cpp","Witness.lean","Ownership.lean","Reset.lean"] ++
   pilot "reverse" ["CMakeLists.txt","reverse.cpp"] ++
