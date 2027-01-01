@@ -39,8 +39,7 @@ private def strings (j : Json) (k : String) (mandatory := false) : IO (List Stri
 
 /-- Only named closed propositions can be split. Resource labels are an
     extra conservative check. Physical ownership remains a parent obligation. -/
-private def manifest (text : String) : IO (List Work) := do
-  let j ← IO.ofExcept (Json.parse text)
+private def manifest (j : Json) : IO (List Work) := do
   let obj ← IO.ofExcept j.getObj?
   let ts ← IO.ofExcept (field j "tasks").getObj?
   require (obj.size == 2 && field j "version" == toJson 1 && !ts.isEmpty)
@@ -81,6 +80,16 @@ private def manifest (text : String) : IO (List Work) := do
     pending := rest
   return sorted
 
+/-- Keep absence distinct from an explicitly invalid JSON null. -/
+def declared (dir : FilePath) : IO (Option Json) := do
+  let path := dir/"tasks.json"
+  if ← path.pathExists then return some (← read path)
+  return none
+
+/-- Check just the graph bound to a statement, before answers exist. -/
+def validate (tasks : Option Json) : IO Unit := do
+  if let some j := tasks then discard <| manifest j
+
 private abbrev Files := List (String × String)
 private def share := ["Imported.lean", "Spec.lean", "tasks.json"]
 
@@ -100,7 +109,7 @@ private def project (dir : FilePath) (revision : String) (tools := "") : IO Proj
   let hashes := Json.mkObj (← files.mapM fun (f,s) => do return (f, toJson (← sha s)))
   if !revision.isEmpty && str hashes "Imported.lean" != revision then
     reject "stale" "Imported.lean does not match the requested import revision"
-  let tasks ← manifest ((files.lookup "tasks.json").getD "")
+  let tasks ← manifest (← IO.ofExcept (Json.parse ((files.lookup "tasks.json").getD "")))
   let parent ← sha (Json.arr #[toJson revision, hashes]).compress
   return ⟨files, hashes, tasks, revision, parent, tools⟩
 
@@ -173,7 +182,7 @@ def order (directory : FilePath) : IO (List String) := do
 
 def required (directory : FilePath) : IO (List String) := do
   unless ← (directory / "tasks.json").pathExists do return []
-  let tasks ← manifest (← IO.FS.readFile (directory / "tasks.json"))
+  let tasks ← manifest (← read (directory / "tasks.json"))
   return tasks.flatMap fun w => ["Answers." ++ w.name, "TaskResults." ++ w.name]
 
 

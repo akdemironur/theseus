@@ -329,7 +329,9 @@ def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
     s!"Buffer.Contract p symbol (fun xs => xs.length ≤ 2147483647) (fun _ => {slots}) (fun xs => xs)"]
   if spec.contains draftMarker || placeholders.any (fun text => body.contains (withoutNotes text)) then
     reject "draft" "State the intended property in Spec.lean and remove THESEUS_DRAFT before locking."
-  let tasks ← if ← (p.dir/"tasks.json").pathExists then read (p.dir/"tasks.json") else pure Json.null
+  let declared ← Tasks.declared p.dir
+  Tasks.validate declared
+  let tasks := declared.getD Json.null
   let statement ← b.statement
   let boundary ← b.trust #["--statement"]
   unless str boundary "format" == "theseus.trust/v1" &&

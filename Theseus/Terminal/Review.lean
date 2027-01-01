@@ -1,4 +1,4 @@
-import Theseus.Terminal.Build
+import Theseus.Terminal.Tasks
 
 /-! Review an ordinary semantic statement independently of any proof.
 The checker sees only the archived import, spec and reviewed lock. -/
@@ -10,15 +10,15 @@ def Runtime.semanticTools (rt : Runtime) : IO String := do
 
 namespace Review
 
-private def sources (dir : FilePath) : IO (Json × Json × String × String × Json) := do
+private def sources (dir : FilePath) : IO (Json × Json × String × String × Option Json) := do
   for name in ["contract.lock.json","Imported.lean","Spec.lean","source.json"] do
     unless ← (dir/name).pathExists do reject "missing_input" s!"Missing reviewed file {dir/name}"
-  let tasks ← if ← (dir/"tasks.json").pathExists then read (dir/"tasks.json") else pure Json.null
+  let tasks ← Tasks.declared dir
   return (← read (dir/"contract.lock.json"), ← read (dir/"source.json"),
     ← IO.FS.readFile (dir/"Imported.lean"), ← IO.FS.readFile (dir/"Spec.lean"), tasks)
 
 def checkedInputs (rt : Runtime) (dir : FilePath) (digest : String) :
-    IO (Json × Json × String × String × Json) := do
+    IO (Json × Json × String × String × Option Json) := do
   let inputs ← sources dir
   let (lock, source, code, spec, tasks) := inputs
   unless (← sha lock.compress) == digest do reject "stale" "Reviewed lock digest does not match"
@@ -31,9 +31,12 @@ def checkedInputs (rt : Runtime) (dir : FilePath) (digest : String) :
   let receipt ← sha (without source ["translation"]).compress
   unless spec == str lock "spec" && (← sha code) == translation &&
       str source "translation" == translation && code.startsWith ("-- Theseus source " ++ receipt ++ "\n") &&
-      field lock "tasks" == tasks && field lock "build" == field source "build" &&
+      field lock "tasks" == tasks.getD Json.null && field lock "build" == field source "build" &&
       ["signature","key","result","file"].all (fun k => field selection k == field source k) do
     reject "stale" "Spec, import, tasks or receipt differ from the lock"
+  -- A changed manifest is stale. A matching but invalid archived graph
+  -- is an input error, even if no answer files have been submitted yet.
+  Tasks.validate tasks
   return inputs
 
 def review (rt : Runtime) (path : FilePath) (digest : String) (timeout : Nat) : IO Json := do
@@ -53,7 +56,7 @@ def review (rt : Runtime) (path : FilePath) (digest : String) (timeout : Nat) : 
       reject "stale" "Reviewed inputs or tools changed during replay"
     return status "reviewed" [("review",js "statement-only"), ("lock",js digest),
       ("selection",field lock "selection"), ("signature",field source "signature"),
-      ("translation",field lock "translation"), ("spec",js spec), ("tasks",tasks),
+      ("translation",field lock "translation"), ("spec",js spec), ("tasks",tasks.getD Json.null),
       ("statement",field lock "statement"), ("boundary",field lock "boundary"),
       ("message",js "Statement and translation checked. No proof was loaded.")]
 
