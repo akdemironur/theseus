@@ -1,0 +1,95 @@
+<p class="standfirst">What is the largest input you’d allow for <code>return x + 3;</code>? Write a contract that would fail review if someone silently dropped that input.</p>
+<p>This guide uses one target, <code>first</code>, throughout. You can follow it with the installed selection example or substitute your own function. For binary search, use the <a href="search.html">separate search project</a>.</p>
+<p class="routes"><a href="#select">Select</a><a href="#review">Write the spec</a><a href="#lock">Approve</a><a href="#proof">Delegate</a><a href="#trust">Check</a></p>
+
+<section id="select">
+  <h2>Start with a real build</h2>
+  <p><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">Install the SDK</a>, put its <code>bin</code> directory on your path and run <code>theseus doctor</code>. The examples target x86-64 Linux with Clang 22. Set <code>sdk</code> to the installation directory.</p>
+  <p>For the worked example, copy the <a href="client.cpp.html">client</a> and its <a href="values.hpp.html">header</a>.</p>
+  <pre><code>work=$(mktemp -d)
+cp -R "$sdk/examples/terminal/selection" "$work/app"
+cd "$work/app"
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22</code></pre>
+  <p>For your project, start at its root with your configured Clang build. In either case, enable the compilation database and build any generated headers.</p>
+  <pre><code>cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build</code></pre>
+  <p>The header has two overloads. Select the second through the translation unit that includes it.</p>
+  <pre><code data-source="values.hpp:4-5">inline int choose(bool yes) { return yes ? 1 : 2; }
+inline int choose(int x) { return x + 3; }</code></pre>
+  <pre><code>theseus start --target first --tu client.cpp \
+  --function 'sample::choose(int)' --preview --json</code></pre>
+  <p>Check the signature, result type, file, line and <code>entry.flags</code>. Supply <code>--compile-commands PATH</code> for an external database. Use <code>--entry INDEX</code> for <a href="https://github.com/akdemironur/theseus/blob/master/docs/Selection.md#same-function-two-builds">multiple configurations</a>. If the status is <code>unsupported</code>, <a href="subset.html#selection">follow the call chain</a>.</p>
+  <p>Repeat the command without <code>--preview</code> to create <code>verification/first/</code>. Add <code>--expect-build</code> with the preview’s <code>build</code> digest to catch intervening changes.</p>
+</section>
+
+<section id="translation">
+  <h2>Read the translation once</h2>
+  <p>Match the <code>key</code> in <code>source.json</code> to <a href="choose-Imported.lean.html#L28"><code>App.symbol</code></a>. In <a href="choose-Imported.lean.html#L6">the selected body</a>, <code>d0</code> is the sole integer parameter. Follow the <a href="choose-Imported.lean.html#L10">return</a> down to the operator at <code>values.hpp:5:35</code>. Its left operand reads <code>d0</code> and the right operand is the integer literal 3. A theorem about the wrong overload would be useless.</p>
+</section>
+
+<section id="review">
+  <h2>Write the whole claim</h2>
+  <p>The generated <a href="Draft.lean.html#L25">draft</a> contains <code>False</code>. Replace it with the <a href="choose-Spec.lean.html">following file</a>. For this exact example you can also <a href="choose-Spec.lean" download="Spec.lean">download Spec.lean</a> and save it in <code>verification/first/</code>.</p>
+  <h3>Which inputs?</h3>
+  <pre><code data-source="choose-Spec.lean:1-8">import Imported
+import Theseus.Behavior
+
+namespace App
+open Theseus
+
+def allowed (x : Int) : Prop :=
+  -2147483648 ≤ x ∧ x ≤ <strong>2147483644</strong></code></pre>
+  <p>Lean’s <code>Int</code> is unbounded. C++ signed <code>int</code> here stops at 2,147,483,647. The last safe argument is <code>INT_MAX - 3</code>. The symbol <code>∧</code> means both bounds must hold.</p>
+  <h3>Which changes?</h3>
+  <pre><code data-source="choose-Spec.lean:10-16">-- Only the expired parameter slot is new.
+def effects (x : Int) (m : Memory) (ret : Value)
+    (out : Memory) : Prop :=
+  ret = .num (x + 3) ∧
+  <strong>out = { m with blocks := m.blocks.push none }</strong>
+
+-- A runtime caller with room for one parameter.
+def ready (m : Memory) : Prop :=
+  m.constantFloor = none ∧ 0 &lt; m.blocks.size ∧
+  m.blocks.size + 1 ≤ 2^31</code></pre>
+  <p>Copy the original memory <code>m</code>, appending one expired slot. Every old block and the caller’s scopes stay intact. The caller must be in runtime mode with a nonempty block table and room for that slot.</p>
+  <h3>Can a proof dodge the boundary case?</h3>
+  <pre><code data-source="choose-Spec.lean:18-25">def Claim (p : Program) : Prop :=
+  <strong>allowed 2147483644</strong> ∧ (∃ m, ready m) ∧
+  ∀ x, allowed x → ∀ m, ready m →
+    ∀ (i : Info) (k : Code) (vs : Stack),
+    ∃ ret out, effects x m <strong>ret out</strong> ∧
+      Behavior.MustReach p
+        (.live (.invoke i symbol [0] :: k) (.num x :: vs) m)
+        (.live k (<strong>ret</strong> :: vs) <strong>out</strong>)
+        (fun a b => RollbackTrace.observe a b = [])
+
+end App</code></pre>
+  <p>Change <code>≤</code> to <code>&lt;</code> in the upper bound alone and the first line of the claim becomes false. The next clause requires a possible starting memory. Since <code>ready</code> is independent of <code>x</code>, the same memory works for every allowed input.</p>
+  <p>Read <code>∀</code> as “for every” and <code>∃</code> as “there exists”. The invocation consumes <code>x</code>. Every modeled run must reach the caller’s continuation <code>k</code> with the same <code>ret</code> and <code>out</code> constrained by <code>effects</code>, leaving the rest of the stack <code>vs</code> intact. <a href="Behavior.lean.html#L17">MustReach</a> requires finite arrival. The last line disallows <a href="RollbackTrace.lean.html#L30">recorded lifetime events</a> along the way.</p>
+  <h3>What carries over to the next function?</h3>
+  <p>Compare <a href="choose-Spec.lean.html#L22">this return</a> with <a href="lower_bound-Spec.lean.html#L48">the binary search return</a>. Both use the same <code>MustReach</code> definition. You can reuse your understanding of termination. Check the arguments, result and memory effects anew. Search needs live cells for the input and six retired slots. Copying the one-slot assumption from this example would be a mistake.</p>
+  <p>For your function, give an agent one boundary call, the expected result, what may change, any aliases and each exceptional exit. Ask for a draft of <code>Spec.lean</code> alone. Trace those promises all the way into <code>Claim</code> before approving it.</p>
+</section>
+
+<section id="lock">
+  <h2>Freeze what you reviewed</h2>
+  <pre><code>theseus lock --target first --json</code></pre>
+  <p>Compare the selection, build and statement with your files. Require <code>boundary.profile</code> to be <code>semantic</code>. Save <code>lock</code> outside the proof worker’s writable tree. Set <code>REVIEWED_LOCK</code> to that saved value. Check the statement without loading a proof.</p>
+  <pre><code>theseus review --target first --expect-lock "$REVIEWED_LOCK"</code></pre>
+</section>
+
+<section id="proof">
+  <h2>Hand off the proof</h2>
+  <p>Give the worker the digest and the <a href="SKILL.md.html#L10">proof instructions</a>. A handoff for this target could read as follows.</p>
+  <blockquote>Recheck <code>first</code> against my digest. Prove <code>App.result : App.Claim App.program</code>. Edit only proof modules. If you need a stronger precondition, stop and show me the call you would exclude. Keep the lock unchanged.</blockquote>
+  <p>For the worked example, inspect the <a href="choose-Proof.lean.html#L8">checked solution</a>. The proof uses a <a href="UnaryCall.lean.html#L92">rule for a single argument</a> to handle signed addition, then <a href="choose-Proof.lean.html#L17">splits memory into three cases</a> to justify the one equality you reviewed. Save <a href="choose-Proof.lean" download="Proof.lean">Proof.lean</a> in <code>verification/first/</code> to try it. Treat Lean files as executable code and isolate untrusted submissions.</p>
+</section>
+
+<section id="trust">
+  <h2>Check against your copy</h2>
+  <pre><code>theseus check --changed --target first
+theseus trust --target first --expect-lock "$REVIEWED_LOCK" --json</code></pre>
+  <p>The first command gives feedback. For acceptance, require the second to exit 0 with <code>verified</code>, your digest, a <code>semantic</code> statement, no open goals or obligations and <code>trust.replay</code> equal to <code>empty-kernel</code>. Compare the <a href="choose-Receipt.json.html">recorded fields for this example</a>. Build paths affect the digest, so use your own.</p>
+  <p>For CI, <a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md#check-the-proof">register the target with CTest</a> and supply the independently saved digest. A change to the translation or claim calls for another review.</p>
+  <p><a href="proof.html">See two agents work through a loop →</a></p>
+</section>

@@ -1,0 +1,136 @@
+<p class="standfirst">One search reads the whole array. Another halves a window. The third can read the same element three times in six probes. How much of the specification had to change?</p>
+<p>We kept the entire <a href="lower_bound-Spec.lean.html">51-line Spec.lean</a> byte for byte, including its memory and termination requirements. We selected each C++ body separately, locked its translation with that spec and checked a proof for each pair. All three passed.</p>
+<p class="routes"><a href="#rank">Scan</a><a href="#binary">Binary</a><a href="#stride">Stride</a><a href="#records">Records</a><a href="#run">Reproduce</a><a href="three-searches.zip" download="three-searches.zip">Download ↓</a></p>
+
+<section id="shared">
+  <h2>What would a caller notice?</h2>
+  <p>Take <code>[2, 4, 5, 7, 7, 7, 9, 12]</code> and key 7. Returning index 4 finds a 7, but inserts a new record after an equal one. We need index 3. The <a href="lower_bound-Spec.lean.html#L11">required answer</a> is exactly what a left-to-right scan would find.</p>
+  <pre><code data-source="lower_bound-Spec.lean:11-12">def objective (xs : List Int) (key : Int) : Nat :=
+  xs.findIdx (fun x =&gt; decide (key ≤ x))</code></pre>
+  <p>On a nondecreasing list, every item before that index is too small. Every item from that index onward is large enough. All three proofs reuse the same lemma, <a href="rank-Proof.lean.html#L7">before_answer</a>.</p>
+  <pre><code data-source="rank-Proof.lean:8">xs[i] &lt; key <strong>↔</strong> i &lt; objective xs key</code></pre>
+  <p>The lemma converts a comparison of two values into a fact about an index. See it at work in the <a href="rank-Proof.lean.html#L59">scan</a>, <a href="search-Proof.lean.html#L72">binary search</a> and <a href="stride-Proof.lean.html#L86">stride search</a>. Each loop needs a different reason to stop.</p>
+</section>
+
+<section id="rank">
+  <h2>Count the misses</h2>
+  <p>The <a href="rank-search.cpp.html">full scan</a> never asks whether it has found the answer. It counts how many values are strictly smaller.</p>
+  <pre><code data-source="rank-search.cpp:5-11">while (i &lt; size) {
+    value = data[i];
+    if (value &lt; key)
+        ++count;
+    ++i;
+}
+return count;</code></pre>
+  <p>After reading <code>i</code> elements, the count grows with <code>i</code> until it reaches the answer. Then it stays there. The <a href="rank-Proof.lean.html#L33">invariant</a> fits on a line.</p>
+  <pre><code data-source="rank-Proof.lean:33">w.count = min w.i (objective xs key)</code></pre>
+  <p>For key 7 the count reaches 3 after the first three reads. The loop still has five reads left. The number of unread elements decreases on every step.</p>
+</section>
+
+<section id="binary">
+  <h2>Keep the answer between two bounds</h2>
+  <p>The <a href="search.cpp.html">binary search</a> reads indices 4, 2 and 3. It sees a 7 at the very first probe and keeps going.</p>
+  <pre><code data-source="search.cpp:5-12">while (lo &lt; hi) {
+    mid = lo + (hi - lo) / 2;
+    if (data[mid] &lt; key)
+        lo = mid + 1;
+    else
+        hi = mid;
+}
+return lo;</code></pre>
+  <p>The proof keeps the answer between the endpoints <em>inclusively</em>. A loop can stop reading at <code>hi</code> and still return that index. Each step shrinks <a href="search-Proof.lean.html#L42"><code>hi - lo</code></a>.</p>
+  <pre><code data-source="search-Proof.lean:39">w.lo ≤ objective xs key ∧ objective xs key ≤ w.hi</code></pre>
+  <p>For this run we used the finished proof from <a href="proof.html">the two-agent proof log</a>. The fresh project has its own <a href="binary-Receipt.json.html#L37">lock</a>. The log preserves the original run.</p>
+</section>
+
+<section id="stride">
+  <h2>Try a jump as long as the array</h2>
+  <p>The <a href="stride-search.cpp.html">stride search</a> starts at <code>base = 0</code> with <code>step = size</code>. If the last item in the proposed jump is too small, skip the whole group. Otherwise halve the step. Check the remaining space before adding, so even a very large jump is safe.</p>
+  <pre><code data-source="stride-search.cpp:5-16">while (step &gt; 0) {
+    if (step &lt;= size - base) {
+        probe = base + step - 1;
+        if (data[probe] &lt; key)
+            base = base + step;
+        else
+            step = step / 2;
+    } else {
+        step = step / 2;
+    }
+}
+return base;</code></pre>
+  <p>For key 7 it visits indices <code>7, 3, 1, 3, 2, 3</code>. It can revisit the same index, and a successful jump leaves the step unchanged. What always decreases?</p>
+  <pre><code data-source="stride-Proof.lean:51">rank w := w.step + (objective xs key - w.base)</code></pre>
+  <p>The <a href="stride-Proof.lean.html#L47">invariant</a> keeps the base at or below the answer. An accepted jump shortens the remaining distance. A rejected jump reduces the step. When a unit jump fails, the base must already be the answer.</p>
+  <p>The proof can measure distance to an answer the C++ has yet to compute. The program never evaluates <code>objective</code>.</p>
+</section>
+
+<section id="result">
+  <h2>Even the final proof step stayed the same</h2>
+  <p>Compare the entire <code>result</code> theorem in the <a href="rank-Proof.lean.html#L74">scan</a>, <a href="search-Proof.lean.html#L91">binary</a> and <a href="stride-Proof.lean.html#L110">stride</a> files. Its proof text is identical. The interesting line in all three is</p>
+  <pre><code data-source="search-Proof.lean:105">obtain ⟨fits, out, frame, path⟩ :=
+  <strong>search_correct</strong> view key valid room i k vs order stack args</code></pre>
+  <p>Each algorithm proves its own <code>search_correct</code>. It supplies an answer that fits in an <code>int</code>, a final memory, a record of what changed and an execution argument. The common code turns that evidence into the caller’s guarantee.</p>
+  <p>This is a design choice. The proof author picks a loop invariant and a decreasing quantity. The reviewer can still decide where duplicates belong by reading <a href="lower_bound-Spec.lean.html#L12">one expression</a>.</p>
+</section>
+
+<section id="reads">
+  <h2>What the dots measure</h2>
+  <p>The <a href="index.html#experiment">home page</a> shows <a href="reads.json.html">observed indices</a> from five keys. A <a href="reads.py.html">small script</a> compiles temporary copies with a logging subscript operator. For 13, stride reads only the last value, 12. Its remaining iterations halve an out-of-range jump without looking at the array again.</p>
+  <p>The proofs use the original pointer-based functions. They establish no bound on array reads, timing or emitted instructions. A performance requirement would need a different claim.</p>
+</section>
+
+<section id="limits">
+  <h2>Where the spec still knows too much</h2>
+  <p>The <a href="lower_bound-Spec.lean.html#L40">full claim</a> requires a possible call for every allowed list and key. It covers every permitted modeled execution, including duplicates, the empty view at null and a missing key. The list is nondecreasing with length at most 2,147,483,647. Live cells, argument layout and room in the block table are <a href="lower_bound-Spec.lean.html#L31">entry conditions</a>.</p>
+  <p>Every run must return in finite time with the right index, preserve the scopes and old blocks and produce no recorded lifetime events. Look closely at <a href="lower_bound-Spec.lean.html#L19">one more requirement</a>.</p>
+  <pre><code data-source="lower_bound-Spec.lean:19">def privateSlots : Nat := 6</code></pre>
+  <p>The file still names the binary search locals in a comment. What the <a href="lower_bound-Spec.lean.html#L36">predicate</a> enforces is the exact number of retired slots. All three functions have three parameters and three locals. A rewrite using fewer slots could break this requirement while preserving the answer and every old block.</p>
+  <p>That’s a limit on <a href="vision.html#reuse">semantic leverage</a>. We would like a caller to require that no private storage survives and leave the exact accounting to the proof.</p>
+</section>
+
+<section id="records">
+  <h2>One file, three review digests</h2>
+  <p>Each row links to the actual function, its generated Lean translation, the proof and the recorded result of <code>theseus trust</code>.</p>
+  <table class="records">
+    <thead><tr><th scope="col">C++</th><th scope="col">Translation</th><th scope="col">Proof</th><th scope="col">Replay</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="rank-search.cpp.html#L1">Scan</a></th><td><a href="rank-Imported.lean.html#L5"><code data-source="rank-Receipt.json:38">1593d845</code></a></td><td><a href="rank-Proof.lean.html#L74">Result</a></td><td><a href="rank-Receipt.json.html#L33">Verified</a></td></tr>
+      <tr><th scope="row"><a href="search.cpp.html#L1">Binary</a></th><td><a href="binary-Imported.lean.html#L5"><code data-source="binary-Receipt.json:38">3890b030</code></a></td><td><a href="search-Proof.lean.html#L91">Result</a></td><td><a href="binary-Receipt.json.html#L33">Verified</a></td></tr>
+      <tr><th scope="row"><a href="stride-search.cpp.html#L1">Stride</a></th><td><a href="stride-Imported.lean.html#L5"><code data-source="stride-Receipt.json:38">91e13956</code></a></td><td><a href="stride-Proof.lean.html#L110">Result</a></td><td><a href="stride-Receipt.json.html#L33">Verified</a></td></tr>
+    </tbody>
+  </table>
+  <p>Those eight characters identify each translation by its SHA-256 prefix. Compare the spec hash in the <a href="rank-Receipt.json.html#L70">scan</a>, <a href="binary-Receipt.json.html#L70">binary</a> and <a href="stride-Receipt.json.html#L70">stride</a> records. All three give</p>
+  <pre class="digest"><code data-source="binary-Receipt.json:70">2ad2eb92d17ee4acd461f434dae1b19e6b8d02f6144bf18fb327a91e814ad990</code></pre>
+  <p>The spec defines <code>Claim</code> as a function of a program. Each build supplies a different <code>App.program</code>. In each project Lean 4.37.1 checked</p>
+  <pre><code data-source="binary-Receipt.json:47">App.result : App.Claim App.program</code></pre>
+  <p>All three records report <a href="binary-Receipt.json.html#L58">empty-kernel replay</a>, zero open goals and zero obligations. The records are extracts from local lock, review and trust responses with file hashes. The coordinating agent performed the review steps for this experiment. Your approval belongs to your own build.</p>
+  <p><a href="three-searches.zip" download="three-searches.zip">Download the three searches and their shared spec ↓</a></p>
+</section>
+
+<section id="run">
+  <h2>Reproduce the checks</h2>
+  <p>Use the <a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">installed Theseus SDK</a>, CMake, Ninja and Clang 22. Unpack the <a href="three-searches.zip" download="three-searches.zip">experiment archive</a> and enter <code>three-searches</code>. Each directory contains C++ and a finished proof. All three share a single <code>Spec.lean</code>. Read the files before running them. The optional first command reproduces the dots using your host C++ compiler.</p>
+  <pre><code>python3 reads.py
+theseus doctor</code></pre>
+  <p>Choose <code>rank</code>, <code>binary</code> or <code>stride</code>. Create a fresh project for each. The recorded selections used Clang 22.1.4 with the x86-64 Linux target.</p>
+  <pre><code>case_name=stride
+inputs=$PWD
+app=$(mktemp -d)
+cp CMakeLists.txt "$case_name/search.cpp" "$app/"
+cd "$app"
+cmake -S . -B build -G Ninja \
+  -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_CXX_FLAGS=--target=x86_64-pc-linux-gnu \
+  -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+cmake --build build --target CMakeFiles/search.dir/search.cpp.o
+theseus start --target search --tu search.cpp \
+  --function 'lower_bound(const int *, int, int)' --json
+cp "$inputs/Spec.lean" verification/search/
+theseus lock --target search --json</code></pre>
+  <p>Inspect the selection, translation and spec. Keep the new <code>lock</code> digest outside the proof workspace and set <code>REVIEWED_LOCK</code> to it. The saved receipts refer to our builds. File paths can affect the digest.</p>
+  <pre><code>theseus review --target search --expect-lock "$REVIEWED_LOCK"
+cp "$inputs/$case_name/Proof.lean" verification/search/
+theseus trust --target search --expect-lock "$REVIEWED_LOCK" --json
+cd "$inputs"</code></pre>
+  <p>Check for <code>verified</code>, the expected digest, a semantic statement, no open goals or obligations and empty-kernel replay. Repeat with the other two cases. <a href="vision.html#trust">What still needs human judgment? →</a></p>
+</section>

@@ -1,0 +1,58 @@
+<p class="standfirst">A full vector holds two 10s. Append its first element using a reference into the vector itself. If the last copy throws, can a caller still use a reference to the second 10?</p>
+<p>The <a href="self_push.cpp.html#L3">verified wrapper</a> contains a single statement.</p>
+<pre><code data-source="self_push.cpp:4">v.push_back(v.at(0));</code></pre>
+<p>This is a <a href="mini_vector.hpp.html#L44">custom MiniVector</a> with individually allocated elements. When full, it copies every element to a temporary vector, then appends through the borrowed reference. The original elements have to stay alive through that last copy.</p>
+
+<section id="review">
+  <h2>Make the exception disappear</h2>
+  <p>To test cleanup, the class lets a <a href="mini_vector.hpp.html#L6">GrowthPlan</a> control copy failures. The copy constructor calls this function.</p>
+  <pre><code data-source="mini_vector.hpp:16-19">void copy() {
+    if (copies == 0) throw 72;
+    if (copies &gt; 0) copies -= 1;
+  }</code></pre>
+  <p>In <a href="Spec.lean.html#L116">the spec</a>, <code>b</code> is the initial copy budget and <code>d</code> is the initial destructor count. Consider a hypothetical extra condition on the last line.</p>
+  <pre><code data-source="Spec.lean:107-108">def allowed (xs : List Int) (b d : Int) :=
+  1 ≤ xs.length ∧ xs.length &lt; limit ∧
+  (∀ x ∈ xs, signed x) ∧ signed b ∧ signed d <ins>∧ b &lt; 0</ins></code></pre>
+  <p>For two elements, budgets 0, 1 and 2 trigger a throw at the first, second and final copy respectively. A negative budget disables failure. <strong>The edit drops every rollback case.</strong> The actual theorem keeps them all.</p>
+</section>
+
+<section id="lifetime">
+  <h2>Follow a particular reference</h2>
+  <p>Consider an illustrative caller. The checked wrapper ends at the return or propagation of the exception. This caller’s handler is outside the theorem.</p>
+  <pre><code>const Tracked&amp; r = v.at(1);
+try {
+    self_push(v);
+} catch (int) {
+    use(r.value);
+}</code></pre>
+  <p>At entry, <a href="Spec.lean.html#L147"><code>vectorAt m s q</code></a> gives the physical state of the vector. Let <code>x</code> be the second item. A <a href="M01Representation.lean.html#L119">borrow</a> records the index and the exact item, including its allocation root. After a copy failure, <a href="Spec.lean.html#L178">line 178</a> requires</p>
+  <pre><code data-source="Spec.lean:178">events = rollback m b.toNat ∧ <strong>vectorAt out s q</strong></code></pre>
+  <p>Follow the unchanged <code>q</code>. The <a href="M01Representation.lean.html#L125">borrowed item still belongs</a> to its list. <a href="Spec.lean.html#L140">Every listed item</a> satisfies <code>itemAt</code> in <code>out</code>. That puts a <a href="Spec.lean.html#L122">live object and its original value field</a> at the same root. So the second 10 is still there at propagation. The argument works for any old element. <a href="M01Representation.lean.html#L128"><code>Borrow.read</code></a> states the corresponding list fact.</p>
+  <p>On <a href="Spec.lean.html#L183">successful growth</a>, the contents become <code>[10, 10, 10]</code> in fresh storage. The old dynamic blocks are gone. Reading through <code>r</code> now would use a dangling reference.</p>
+</section>
+
+<section id="order">
+  <h2>Both references survive. Which copy died first?</h2>
+  <p>Set <code>b = 2</code> and <code>d = 0</code>. The temporary contains copies A and B when <a href="mini_vector.hpp.html#L72">the last copy</a> throws. Change cleanup to delete from the front. Both original elements still survive.</p>
+  <table>
+    <thead><tr><th scope="col">Cleanup</th><th scope="col">Destructor entries</th><th scope="col">Count</th></tr></thead>
+    <tbody>
+      <tr><td><a href="mini_vector.hpp.html#L155">Original</a></td><td>tmp → B → A</td><td>2</td></tr>
+      <tr><td><a href="run.py.html#L18">Edited</a></td><td>tmp → A → B</td><td>2</td></tr>
+    </tbody>
+  </table>
+  <p>The <a href="mini_vector.hpp.html#L39">counter</a> can’t distinguish them. The <a href="RollbackTrace.lean.html#L38">model</a> records the address and lifetime generation when a named destructor changes a live object to destroying. The <a href="Spec.lean.html#L167">event equality</a> demands reverse order. Its second entry is enough to <a href="Counterexample.lean.html#L104">refute the edited implementation</a>.</p>
+  <p>The proof of the original loop <a href="M12Cleanup.lean.html#L274">joins one pop to the remaining execution</a> using this <a href="M01Representation.lean.html#L326">identity</a>.</p>
+  <pre><code data-source="M01Representation.lean:326">releases (xs ++ [x]) = x.entry :: releases xs</code></pre>
+  <p>The last appended object supplies the first element destructor. The <a href="M12Cleanup.lean.html#L535">same release order</a> also appears in destruction, move assignment and growth. Matching each record to its <a href="M16Trace.lean.html#L12">construction index</a> is harder. The <a href="Spec.lean.html#L161">current contract</a> counts machine blocks to name each copy. That is a real <a href="vision.html#limits">review cost</a>.</p>
+</section>
+
+<section id="scope">
+  <h2>How far the result goes</h2>
+  <p>For a full vector of length <code>n</code>, the <a href="mini_vector.hpp.html#L68">loop</a> attempts <code>n</code> copies before the <a href="mini_vector.hpp.html#L72">aliased append</a>. A budget of <code>n</code> fails on that last copy. Every budget from 0 through <code>n</code> selects the same <a href="Spec.lean.html#L176">failure clause</a>. The <a href="M20Outcomes.lean.html#L119">proof</a> must account for how much of the temporary exists in each case.</p>
+  <p>The <a href="Proof.lean.html#L7">general theorem</a> covers full vectors of length 1 through 1,048,575 under the <a href="Spec.lean.html#L146">entry and caller assumptions</a>, including successful allocation and room in the modeled block table. It supplies a <a href="Witness.lean.html#L163">possible call</a> for each permitted input. <a href="Spec.lean.html#L201">Every run</a> must return or propagate the exception in finite time. Events come from <a href="M19Execution.lean.html#L12">that same run</a>.</p>
+  <p>The <a href="Counterexample.lean.html#L102">2,500-step bound</a> applies only to the concrete witness against forward deletion. With <code>sdk</code> set to your <a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">SDK installation</a>, reproduce the two results in a fresh directory.</p>
+  <pre><code>work=$(mktemp -d)
+python3 -B "$sdk/examples/minivector/run.py" "$work/vector"</code></pre>
+</section>

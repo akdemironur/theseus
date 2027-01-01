@@ -1,0 +1,67 @@
+{
+  "lock": {
+    "target": "search",
+    "signature": "lower_bound(const int *, int, int)",
+    "status": "locked",
+    "lock": "d687f42391053e8a443c06ae9085f40b1f7bd1d45c0ab3ad368d77b2c45f2f51",
+    "translation": "9f26514b63f8f26555db7957a6f1619e409509bed2f58e9065efb3fb16b8b81e",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    }
+  },
+  "review": {
+    "target": "search",
+    "signature": "lower_bound(const int *, int, int)",
+    "status": "reviewed",
+    "lock": "d687f42391053e8a443c06ae9085f40b1f7bd1d45c0ab3ad368d77b2c45f2f51",
+    "translation": "9f26514b63f8f26555db7957a6f1619e409509bed2f58e9065efb3fb16b8b81e",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    },
+    "message": "Statement and translation checked. No proof was loaded."
+  },
+  "trust": {
+    "target": "search",
+    "signature": "lower_bound(const int *, int, int)",
+    "status": "verified",
+    "lock": "d687f42391053e8a443c06ae9085f40b1f7bd1d45c0ab3ad368d77b2c45f2f51",
+    "translation": "9f26514b63f8f26555db7957a6f1619e409509bed2f58e9065efb3fb16b8b81e",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    },
+    "theorem": "App.result : App.Claim App.program",
+    "goals": [],
+    "obligations": [],
+    "installation": "9aee22710f7ee06e5f136a76caa0cabaa33cf5c7fa19402ebe56527a25bafa7c",
+    "trust": {
+      "replay": "empty-kernel",
+      "proof": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      }
+    }
+  },
+  "files": {
+    "Spec.lean": "2ad2eb92d17ee4acd461f434dae1b19e6b8d02f6144bf18fb327a91e814ad990",
+    "Imported.lean": "9f26514b63f8f26555db7957a6f1619e409509bed2f58e9065efb3fb16b8b81e",
+    "Proof.lean": "e8d4fee622037c7c0a17bbf691eb784b3d74a468d91a1ae16eaa0ab3780cfc4c"
+  }
+}

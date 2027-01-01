@@ -1,0 +1,20 @@
+<p>Clang 22 resolves the overload or template instantiation. Theseus <a href="Project.lean.html#L397">follows direct calls</a> within one translation unit, including user headers. The CMake frontend has no general model of the standard library or threads.</p>
+<table class="subset">
+  <thead><tr><th scope="col">Supported examples</th><th scope="col">Rejected examples</th></tr></thead>
+  <tbody>
+    <tr><td><a href="Types.lean.html#L370"><code>bool</code>, <code>int</code>, <code>uint64_t</code>, <code>float</code>, <code>double</code></a></td><td><code>short</code>, <code>long double</code>, volatile access</td></tr>
+    <tr><td>Pointers, references, arrays, fields</td><td>Global reads, indirect calls</td></tr>
+    <tr><td><a href="Statements.lean.html#L167"><code>if</code>, <code>for</code>, <code>while</code>, <code>do</code></a>, <code>break</code>, <code>continue</code></td><td><code>switch</code>, <code>if constexpr</code></td></tr>
+    <tr><td>Free functions, in-class method definitions</td><td>Missing bodies, uninstantiated templates</td></tr>
+    <tr><td>Constructors, destructors, ordinary <code>new</code> and <code>delete</code></td><td><a href="Project.lean.html#L428">Base classes, virtual dispatch</a>, custom allocation operators</td></tr>
+    <tr><td>Unwinding, <a href="Statements.lean.html#L132"><code>catch (int)</code></a>, <code>catch (...)</code>, some <a href="Types.lean.html#L436">class references</a></td><td>Catching a class by value</td></tr>
+  </tbody>
+</table>
+<section id="selection">
+  <h2>Find the call that blocks translation</h2>
+  <p>An unsupported construct in an unused helper can be harmless. In the <a href="https://github.com/akdemironur/theseus/blob/master/docs/Selection.md#which-overload-and-which-bodies">selection example</a>, <a href="client.cpp.html#L3"><code>runner(int)</code></a> calls <a href="values.hpp.html#L5"><code>sample::choose(int)</code></a>. A <code>switch</code> elsewhere in the same header stays outside the translation.</p>
+  <p>Change the call to <code>sample::via(x)</code>, rebuild and inspect the same function.</p>
+  <pre><code>theseus inspect --function 'runner(int)' --target run --json</code></pre>
+  <p>The status becomes <code>unsupported</code>. The <code>chain</code> field shows how <code>runner</code> now reaches <code>sample::evaluate</code> through <code>sample::via</code>. The diagnostic points to <code>SwitchStmt</code> at <a href="values.hpp.html#L8"><code>values.hpp:8:5</code></a>.</p>
+  <p><a href="guide.html#select">Select a function from your CMake build →</a></p>
+</section>

@@ -1,0 +1,67 @@
+{
+  "lock": {
+    "target": "first",
+    "signature": "sample::choose(int)",
+    "status": "locked",
+    "lock": "7a627d6e12bf0c049a1dfac1a12335df191e5fde56949c693052926bec0d8a74",
+    "translation": "69eca5f87fd9b15eb51eeb90494db2b1ebabcaa0ff0d02eaa9b138e5f18f44d0",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    }
+  },
+  "review": {
+    "target": "first",
+    "signature": "sample::choose(int)",
+    "status": "reviewed",
+    "lock": "7a627d6e12bf0c049a1dfac1a12335df191e5fde56949c693052926bec0d8a74",
+    "translation": "69eca5f87fd9b15eb51eeb90494db2b1ebabcaa0ff0d02eaa9b138e5f18f44d0",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    },
+    "message": "Statement and translation checked. No proof was loaded."
+  },
+  "trust": {
+    "target": "first",
+    "signature": "sample::choose(int)",
+    "status": "verified",
+    "lock": "7a627d6e12bf0c049a1dfac1a12335df191e5fde56949c693052926bec0d8a74",
+    "translation": "69eca5f87fd9b15eb51eeb90494db2b1ebabcaa0ff0d02eaa9b138e5f18f44d0",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    },
+    "theorem": "App.result : App.Claim App.program",
+    "goals": [],
+    "obligations": [],
+    "installation": "9aee22710f7ee06e5f136a76caa0cabaa33cf5c7fa19402ebe56527a25bafa7c",
+    "trust": {
+      "replay": "empty-kernel",
+      "proof": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      }
+    }
+  },
+  "files": {
+    "Spec.lean": "a4a427d4547f44c894ea574644f3e6b40014dcb0da572dc87ae40c073942a8c1",
+    "Imported.lean": "69eca5f87fd9b15eb51eeb90494db2b1ebabcaa0ff0d02eaa9b138e5f18f44d0",
+    "Proof.lean": "3ea44799641d5a7d12b5211bf62c37c8a001122190c572454354f0f00830fec7"
+  }
+}

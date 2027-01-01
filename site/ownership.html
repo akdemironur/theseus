@@ -1,0 +1,37 @@
+<p class="standfirst">Give a handle a fresh <code>new int</code>. Can you release it before anyone has written a value? And who gets to delete it?</p>
+<pre><code data-source="unique_int.hpp:16-20">int* release() noexcept {
+  int* result = ptr;
+  ptr = nullptr;
+  return result;
+}</code></pre>
+<p><a href="unique_int.hpp.html#L16">UniqueInt::release()</a> reads a pointer. It never reads the integer. Requiring an initialized integer would exclude a perfectly good call.</p>
+
+<section id="predicate">
+  <h2>What the caller can observe</h2>
+  <p>The contract uses an ordinary Lean predicate, <a href="release-Spec.lean.html#L23"><code>pointee q m</code></a>. For an empty handle it requires nothing. For a nonempty one it describes a live, generation-zero scalar allocation and its contents, which can be <a href="release-Spec.lean.html#L9">uninitialized</a>.</p>
+  <p>Read the first line of the <a href="release-Spec.lean.html#L34"><code>released</code> postcondition</a>.</p>
+  <pre><code data-source="release-Spec.lean:35">result = .ptr (oldPointer q) ∧
+<strong>pointee q out</strong></code></pre>
+  <p>The returned pointer is the old one. The same <code>q</code> describes the allocation in the output memory. The remaining lines allow the handle’s pointer to be cleared and account for two expired local slots. A <a href="release-Proof.lean.html#L44">second call on that output</a> returns null.</p>
+</section>
+
+<section id="asset">
+  <h2>Why a writable cell isn’t enough</h2>
+  <p>Two people can both know that an allocation is live. They cannot each own the right to free it. The proof uses Iris separation logic to track resources that cannot be duplicated.</p>
+  <p>For a live allocation, <a href="Ownership.lean.html#L16"><code>asset</code></a> combines two distinct resources with the separating conjunction <code>∗</code>.</p>
+  <pre><code data-source="Ownership.lean:18"><strong>owner</strong> γ j (.dynamic false) .int 1 ∗
+<strong>cell</strong> γ ⟨j,0⟩ 0 .int .live x.stored</code></pre>
+  <p><code>cell</code> permits a write, even before initialization. <code>owner</code> carries exclusive authority over the allocation. Suppose a borrower could free it with just the cell. The original owner would still hold an ownership resource for a dead block. <a href="Ownership.lean.html#L144"><code>cannotFreeBorrow</code></a> derives this contradiction.</p>
+  <p>The proof also rules out <a href="Ownership.lean.html#L160">duplicating the asset</a> and <a href="Ownership.lean.html#L167">reusing it after deletion</a>. An empty handle transfers no such resource.</p>
+</section>
+
+<section id="sound">
+  <h2>Make both arguments agree on one return</h2>
+  <p>The <a href="release-Proof.lean.html#L22">execution proof</a> saves the field, writes null and returns the saved pointer. The <a href="Ownership.lean.html#L88">ownership proof</a> updates just the handle, leaving the asset and the caller’s other resources <code>F</code> available. Both refer to the same result <code>v</code> and store <code>out</code>.</p>
+  <pre><code data-source="Ownership.lean:93-94">|==&gt; (heap γ out ∗
+  ⌜<strong>released q ptr m v out</strong>⌝ ∗
+  handle γ ptr g none ∗ asset γ q ∗ F))</code></pre>
+  <p>The expression in brackets is exactly the reviewer’s postcondition. <a href="Ownership.lean.html#L96"><code>Realizes.sound</code></a> extracts it and establishes that every permitted execution reaches that return.</p>
+  <p>The <a href="release-Proof.lean.html#L29">public theorem</a> promises a result and memory effects. The stronger resource transfer lives in the <a href="release-Proof.lean.html#L9"><code>release</code> lemma</a> for other proofs to use. A reviewer can read the specification without learning Iris.</p>
+  <p><a href="index.html#checking">What exactly does the checker verify? →</a></p>
+</section>

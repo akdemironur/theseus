@@ -1,0 +1,52 @@
+<p class="standfirst">Resume the unfinished proof from the <a href="proof.html">proof log</a> or check the final version directly. Both routes use one target, <code>search</code>, and the same contract.</p>
+<p>To check the other two C++ implementations as well, use the <a href="operations.html#run">three-search experiment</a>.</p>
+<p class="routes"><a href="#select">Select</a><a href="#lock">Review</a><a href="#session">Resume</a><a href="#trust">Check</a><a href="#refutations">Refute</a></p>
+<section id="select">
+  <h2>Select the C++ function</h2>
+  <p><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">Install the SDK</a>, put its <code>bin</code> directory on your path and set <code>sdk</code> to the installation directory. Run <code>theseus doctor</code>. These commands assume Clang 22 on x86-64 Linux.</p>
+  <pre><code>work=$(mktemp -d)
+cp -R "$sdk/examples/terminal/search" "$work/app"
+cd "$work/app"
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-22 \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build
+theseus start --target search --tu search.cpp \
+  --function 'lower_bound(const int *, int, int)' --preview --json</code></pre>
+  <p>Check the build flags, the <code>int</code> result and <a href="search.cpp.html#L1">the overload at line 1</a>. Repeat the last command without <code>--preview</code> to create the target. Keep the default draft so you can see exactly where the specification and proof come from.</p>
+</section>
+<section id="lock">
+  <h2>Approve the search statement</h2>
+  <pre><code>case_dir=verification/search
+cp "$sdk/examples/pilots/lower_bound/Spec.lean" "$case_dir/"</code></pre>
+  <p>Read your <code>Imported.lean</code> and <code>Spec.lean</code> with the <a href="proof.html#claim">translation and contract walkthrough</a>. Check duplicates, the empty array, preservation and termination.</p>
+  <pre><code>theseus lock --target search --json</code></pre>
+  <p>Require the reviewed build, signature, translation, statement and a <code>semantic</code> boundary. Record <code>lock</code> outside the proof worker’s writable directory. Set <code>REVIEWED_LOCK</code> to that value. Use your own digest because builds can differ.</p>
+  <pre><code>theseus review --target search --expect-lock "$REVIEWED_LOCK"</code></pre>
+  <p>You can now <a href="#trust">check the finished version</a> or start where the first agent stopped. Read downloaded Lean code before running it. Isolate untrusted submissions.</p>
+</section>
+<section id="session">
+  <h2>Take the second agent’s place</h2>
+  <p>Save <a href="06-named.lean" download="Proof.lean">the unfinished Proof.lean</a> as <code>verification/search/Proof.lean</code>. Check its <a href="06-named.lean.html#L84">checkpoint at line 84</a>. Which three values describe the window just after <code>hi = mid</code>?</p>
+  <pre><code>theseus session --target search</code></pre>
+  <p>Send each request on one line. For the second, use the goal ID from your own <code>contexts</code> response.</p>
+  <pre><code data-source="Session.txt:4">{"op": "inspect", "file": "search.cpp", "line": 10, "position": "after", "compact": true}</code>
+<code>{"op": "ask", "goal": "&lt;id&gt;", "question": "objective c.xs key ≤ mid ∧ mid - w.lo &lt; w.hi - w.lo", "compact": true}</code></pre>
+  <p>Look for <code>proved</code> and a new fork. Which half of the proposition rules out an infinite loop? Read the <a href="Session.txt.html#L42">recorded response</a> and compare it with yours. The saved file still has two open goals.</p>
+  <pre><code>{"op":"close"}</code></pre>
+  <p>In the file, replace the checkpoint with your new window and its justification. The <a href="proof.html#session">branch walkthrough</a> explains how the bounds and decrease fit together. Use <a href="search-Proof.lean.html#L110"><code>path.sound</code></a> for the final checkpoint. Remove the explicit <code>Theseus.Framework.Inspect</code> import.</p>
+</section>
+<section id="trust">
+  <h2>Check your result</h2>
+  <p>Use your completed file or save <a href="search-Proof.lean" download="Proof.lean">the agents’ finished Proof.lean</a> as <code>verification/search/Proof.lean</code>.</p>
+  <pre><code>theseus check --changed --target search
+theseus trust --target search --expect-lock "$REVIEWED_LOCK" --json</code></pre>
+  <p>Require exit 0, <code>verified</code>, your lock, a <code>semantic</code> statement, no open goals or obligations and <code>empty-kernel</code> replay. Compare the <a href="search-Receipt.json.html#L33">recorded fields</a>. A successful <code>check</code> alone gives feedback on the draft.</p>
+</section>
+<section id="refutations">
+  <h2>Check the one-character change</h2>
+  <p>Keep your approved search project intact. The SDK runner uses the bundled pilot proof for the original and checks a <a href="lower_bound-Counterexample.lean.html#L25">proof of the negated claim</a> for the edited body in a separate project. Run it in a fresh directory.</p>
+  <pre><code>trial=$(mktemp -d)
+python3 -B "$sdk/examples/pilots/run.py" lower_bound "$trial/search"</code></pre>
+  <p>For <code>[2, 7, 7]</code> and key 7, the edited comparison returns 3 where the contract requires 1. A timeout or a failure to finish a proof would establish neither result.</p>
+  <p><a href="guide.html">Try a function from your own project →</a></p>
+</section>

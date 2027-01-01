@@ -1,0 +1,139 @@
+<p class="standfirst">The first agent proved the ordering lemma and wrote the loop invariant. Then its proof stalled on a simpler question. How many arguments does this function take?</p>
+<p>A coordinating agent selected the C++ function, reviewed and locked the shipped contract, then asked two other agents to write a fresh proof. We planned the handoff. The failures came from the work itself. <a href="search.html">Run the example locally →</a></p>
+<p class="routes"><a href="#claim">Review</a><a href="#attempts">Attempts</a><a href="#session">Handoff</a><a href="#finish">Result</a><a href="#record">Run record</a></p>
+
+<section id="claim">
+  <h2>What the caller needs</h2>
+  <p>You maintain a sorted array. A new entry with key 7 must go <em>before</em> the old entries with that key. In <code>[2, 7, 7]</code>, inserting at index 2 would keep the array sorted and still be wrong.</p>
+  <pre><code data-source="search.cpp:1-13">int lower_bound(const int* data, int size, int key) {
+    int lo = 0;
+    int hi = size;
+    int mid = 0;
+    while (lo &lt; hi) {
+        mid = lo + (hi - lo) / 2;
+        if (<strong>data[mid] &lt; key</strong>)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
+}</code></pre>
+  <p>We <a href="search.html#select">selected this signature</a> from <a href="search.cpp.html">a file with two functions</a>. Check the translation yourself. <a href="search-Imported.lean.html#L7">Parameters</a> <code>d0</code> and <code>d2</code> are <code>data</code> and <code>key</code>. Local <a href="search-Imported.lean.html#L29"><code>d5</code></a> is <code>mid</code>. Read the <a href="search-Imported.lean.html#L95">branch at line 7</a> as a strict comparison of a subscript read against <code>d2</code>. The <a href="search-Imported.lean.html#L159">else arm</a> writes <code>d5</code> into <code>d4</code>, the upper bound.</p>
+  <p>For the contract we used the existing <a href="lower_bound-Spec.lean.html">pilot specification</a>. A reviewer can start by reading three definitions.</p>
+  <pre><code data-source="lower_bound-Spec.lean:8-16">def allowed (xs : List Int) (_ : Int) : Prop :=
+  xs.length ≤ 2147483647 ∧ xs.Pairwise (· <strong>≤</strong> ·)
+
+def objective (xs : List Int) (key : Int) : Nat :=
+  xs.<strong>findIdx</strong> (fun x =&gt; decide (key ≤ x))
+
+def effects (xs : List Int) (key : Int) (before : Memory)
+    (ret : Value) (after : Memory) : Prop :=
+  ret = .num (objective xs key) ∧ after.scopes = before.scopes ∧
+  ∀ j, j &lt; before.blocks.size → after.blocks[j]? = before.blocks[j]?</code></pre>
+  <p>Duplicates qualify. A scan for the first qualifying value gives index 1. If all elements are smaller, <code>findIdx</code> gives the length. The return must match that answer. Scopes and every existing memory block must be unchanged on return.</p>
+  <p>Try <code>lower_bound(nullptr, 0, 7)</code>. An unconditional non-null requirement would silently lose this case. Here <a href="lower_bound-Spec.lean.html#L24"><code>intArray</code></a> requires a live integer cell only for each element actually present. An empty list requires none.</p>
+  <h3>What else did we approve?</h3>
+  <p><a href="lower_bound-Spec.lean.html#L31">Call setup</a> requires a runtime memory, an in-range block index, room for six parameter and local slots, and the right arguments. The <a href="lower_bound-Spec.lean.html#L40">full claim</a> demands a possible call for each allowed list and key. Every permitted run must reach the caller with a signed answer, the stated memory effects, all six new slots retired and no <a href="RollbackTrace.lean.html#L30">recorded lifetime events</a> en route.</p>
+  <p>We locked this statement and the translation. The <a href="search-Receipt.json.html#L31">review</a> succeeded before either agent wrote proof code. The two agents received the same digest. We later used this <a href="operations.html#shared">exact specification for three different algorithms</a>.</p>
+</section>
+
+<section id="attempts">
+  <h2>A fact about lists does most of the work</h2>
+  <p>Start with the one thing a linear scan can tell a binary search. At any valid index in a sorted list, the <a href="01-window.lean.html#L8">first agent proved</a></p>
+  <pre><code data-source="01-window.lean:9">xs[i] &lt; key <strong>↔</strong> i &lt; objective xs key</code></pre>
+  <p>If the value is too small, every earlier value is at most as large. All those positions miss. Conversely, a position before the first qualifying one must miss. This lemma lets the proof turn a comparison of <em>values</em> into a bound on an <em>index</em>.</p>
+  <p>At every loop head the answer stays between the two endpoints, inclusive. The width <code>hi - lo</code> must shrink. Neither fact appears in the public contract.</p>
+  <pre><code data-source="search-Proof.lean:39">valid w := w.lo ≤ objective xs key ∧
+           objective xs key ≤ w.hi ∧ w.hi ≤ xs.length</code></pre>
+
+  <h3>The wrong goal at the loop</h3>
+  <p>In <a href="01-window.lean.html#L49">attempt 1</a> the agent tried the loop rule. Lean was still waiting for a storage bound.</p>
+  <pre class="response"><code data-source="Checks.txt:15">c.caller.blocks.size +
+  (searchArgs c.base c.xs.length key).length &lt; 2 ^ 31</code></pre>
+  <p>The contract already provided six slots. Exposing one fact about the layout let arithmetic use that assumption. This is the new line in <a href="02-room.lean.html#L47">attempt 2</a>.</p>
+  <pre><code data-source="02-room.lean:47">have argc : (searchArgs c.base c.xs.length key).length = 3 := rfl</code></pre>
+  <p>The argument count follows by expanding the definition. The next <a href="Checks.txt.html#L19"><code>rfl</code> failed</a>. A loop guard needs an argument about an arbitrary window. By <a href="03-loop.lean.html#L52">attempt 3</a> the agent had introduced that window and reached the midpoint calculation.</p>
+
+  <h3>Why is the quotient equal to −key?</h3>
+  <p>It isn’t. The automated step left this <a href="Checks.txt.html#L23">unsolved goal</a> for the division on <a href="search.cpp.html#L6">line 6</a>. The turnstile <code>⊢</code> marks what Lean still needs.</p>
+  <pre class="response"><code data-source="Checks.txt:23-24">⊢ integerOp { ty := Ty.int, cat := Cat.prvalue,
+    atLoc := "search.cpp:6:20" }.ty "/" (↑w.hi - ↑w.lo) 2 =
+    Except.ok (Value.num (<strong>-key</strong>))</code></pre>
+  <p>This is a bad proof attempt. The C++ never divides the key. In <a href="04-midpoint.lean.html#L23">attempt 4</a> the agent proved a separate lemma for signed division by two. The width is nonnegative, so truncation toward zero agrees with rounding down. The quotient fits in an <code>int</code>.</p>
+  <p>With that fact available, the <a href="Checks.txt.html#L43">next checkpoint</a> shows a valid array index, the right quotient and the list lemma applied at <code>mid</code>.</p>
+  <pre><code data-source="Checks.txt:48">cut : c.xs[mid] &lt; key ↔ mid &lt; objective c.xs key</code></pre>
+</section>
+
+<section id="session">
+  <h2>The branch was backwards</h2>
+  <p>Notice what the agent writes at the split. The C++ compares a value to a key. The proof branches on an index.</p>
+  <pre><code data-source="05-branches.lean:77">cpp_scalar_if (mid &lt; objective c.xs key)</code></pre>
+  <p>The <a href="ScalarCall.lean.html#L199">framework rule</a> requires the guard to agree with this proposition, then symbolically executes each arm. The local <code>cut</code> supplies exactly that equivalence. The same rule works for other comparisons without knowing anything about sorted lists.</p>
+  <p>In <a href="05-branches.lean.html#L77">attempt 5</a> the agent took the first goal after the split, named its hypothesis <code>smaller</code> and moved <code>lo</code> to <code>mid + 1</code>. Read <a href="Checks.txt.html#L52">Lean’s objection</a>. The symbol <code>¬</code> means the proposition that follows is false.</p>
+  <pre class="response"><code data-source="Checks.txt:52-57">Application type mismatch: The argument
+  smaller
+has type
+  <strong>¬mid &lt; objective c.xs key</strong>
+but is expected to have type
+  { lo := mid + 1, hi := w.hi, mid := ↑mid }.lo ≤ objective c.xs key</code></pre>
+  <p>The goal was for the other branch. Moving <code>lo</code> now would discard the answer. In <a href="06-named.lean.html#L78">attempt 6</a> the agent selected the branches by name, finished <code>positive</code> and left this checkpoint.</p>
+  <pre><code data-source="06-named.lean:83-84">    case negative onRight =&gt;
+      cpp_inspect -- @10 after</code></pre>
+  <p>The framework had already executed <a href="search.cpp.html#L10"><code>hi = mid</code></a> symbolically. The proof still owed a new window that contains the answer and is strictly narrower. A separate goal concerned the return to the caller.</p>
+
+  <h3>A fresh session at line 10</h3>
+  <p>The second agent opened the <a href="06-named.lean.html">saved file</a> and located the branch by its C++ position. It asked one question using the new goal ID.</p>
+  <pre><code data-source="Session.txt:43">"question": "<strong>objective c.xs key ≤ mid</strong> ∧ mid - w.lo &lt; w.hi - w.lo"</code></pre>
+  <p>The <a href="Session.txt.html#L40">answer was <code>proved</code></a>. Both obligations hold locally. The first follows from <code>onRight</code>. The second follows because <code>lo ≤ mid &lt; hi</code>. The session put the fact on a temporary copy of the proof, leaving the saved file alone.</p>
+  <p>Then the interface got in the way. The agent tried <a href="Session.txt.html#L50">two compound proof terms</a>. The session rejected both as <code>unsupported</code>. Its <a href="Session.lean.html#L125">single-step interface</a> accepts only a small tactic language. A simpler <code>constructor</code> worked on a fork but left goals open.</p>
+  <p>The agent closed the session. In the saved file it restated the fact and completed both goals in one edit. Here is the <a href="search-Proof.lean.html#L82">completed branch</a>.</p>
+  <pre><code data-source="search-Proof.lean:82-85">case negative onRight =&gt;
+  have progress : objective c.xs key ≤ mid ∧
+      mid - w.lo &lt; w.hi - w.lo := by omega
+  exact ⟨<strong>⟨w.lo, mid, mid⟩</strong>,
+    ⟨lower, progress.1, Nat.le_of_lt validIndex⟩,
+    progress.2, rfl, rfl⟩</code></pre>
+  <p><code>omega</code> proves the same pair of arithmetic facts again. The triple gives the next <code>lo</code>, <code>hi</code> and <code>mid</code>. The two halves of <code>progress</code> justify the upper bound and the decrease. The final equalities match the locals and slot count.</p>
+  <p>Trace the two intervals for <code>[2, 7, 7]</code> and key 7. The read interval excludes <code>hi</code>. The invariant allows it as an answer.</p>
+  <table class="trace">
+    <thead><tr><th scope="col">Step</th><th scope="col">Read indices</th><th scope="col">Answer bounds</th></tr></thead>
+    <tbody>
+      <tr><td>Start</td><td><code>[0, 3)</code></td><td><code>[0, 3]</code></td></tr>
+      <tr><td>Read 7</td><td><code>[0, 1)</code></td><td><code>[0, 1]</code></td></tr>
+      <tr><td>Read 2</td><td>Empty</td><td><code>[1, 1]</code></td></tr>
+    </tbody>
+  </table>
+  <p>At zero width the only possible answer is <code>lo</code>. The loop returns index 1 without reading that 7 again.</p>
+  <p><a href="search.html#session">Take over from this checkpoint yourself →</a></p>
+</section>
+
+<section id="finish">
+  <h2>How the proof reaches every run</h2>
+  <p>The other goal was still open. The agent tried a goal ID from the wrong snapshot, then hit a <a href="Session.txt.html#L78">checkpoint formatting restriction</a>. Inspecting the full state exposed <code>path</code>, a proof of <code>Logic.To</code>. After a failed lookup using a nonexistent Lean method, a search through installed declarations found <a href="SegmentSound.lean.html#L52"><code>To.sound</code></a>.</p>
+  <pre><code data-source="search-Proof.lean:110">· exact path.sound</code></pre>
+  <p><code>path</code> already accounts for permitted choices. The soundness theorem turns this proof into the public <a href="Behavior.lean.html#L17"><code>MustReach</code></a> guarantee. Even a <a href="Behavior.lean.html#L7">stuck machine</a> has a run. It repeats its last state forever, so getting stuck before return violates the claim.</p>
+  <p>The <a href="search-Proof.lean.html#L91">final theorem</a> also constructs a caller for each allowed input, supplies the loop with live cells, and returns the original memory blocks and scopes. With both checkpoints gone, the <a href="Checks.txt.html#L89">seventh check</a> passed.</p>
+  <p>We ran <code>theseus trust</code> separately with the digest saved before the first attempt. The result was <strong>verified</strong>, with zero open goals or obligations and <a href="search-Receipt.json.html#L52">empty-kernel replay</a>. Compare the lock at <a href="search-Receipt.json.html#L6">approval</a> and <a href="search-Receipt.json.html#L37">acceptance</a>.</p>
+  <h3>Now change one character</h3>
+  <p>Changing <code>&lt;</code> to <code>&lt;=</code> in C++ makes the old <a href="debugger.py.html#L133">session stale</a>. A correct refactoring could do that too. The separate <a href="lower_bound-Counterexample.lean.html#L20">counterexample proof</a> goes further. It exhibits a run returning 3 on our input, then derives a contradiction with the required 1. The 512-step budget applies only to the witness.</p>
+</section>
+
+<section id="record">
+  <h2>What went into this run</h2>
+  <p>We used the shipped C++ and <a href="lower_bound-Spec.lean.html">complete spec</a>, Clang 22 targeting x86-64 Linux and Lean 4.37.1. We selected the target without a generated solution. Two coding agents worked in separate contexts. We directed them to the scalar framework, scheduled the handoff and supplied the source location. The <a href="https://github.com/akdemironur/theseus/blob/master/docs/TerminalProof.md#search">SDK guide</a> already suggests the invariant, ordering lemma and rank.</p>
+  <p>Neither author consulted the existing solution. No human supplied proof edits during the run. This was a guided exercise on a supported example. It gives no success rate for unfamiliar code.</p>
+  <p>Each row links a saved version of <code>Proof.lean</code> to excerpts from its check. The counts exclude Lean API lookups and in-memory trials. See the <a href="Session.txt.html">ten session requests and selected response fields</a> separately.</p>
+  <table class="attempts">
+    <thead><tr><th scope="col">Agent</th><th scope="col">Saved proof</th><th scope="col">Check</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td><a href="01-window.lean.html">Window</a></td><td><a href="Checks.txt.html#L4">Storage bound</a></td></tr>
+      <tr><td>A</td><td><a href="02-room.lean.html">Argument count</a></td><td><a href="Checks.txt.html#L17">Guard error</a></td></tr>
+      <tr><td>A</td><td><a href="03-loop.lean.html">Loop</a></td><td><a href="Checks.txt.html#L21">Division open</a></td></tr>
+      <tr><td>A</td><td><a href="04-midpoint.lean.html">Midpoint</a></td><td><a href="Checks.txt.html#L26">Branch open</a></td></tr>
+      <tr><td>A</td><td><a href="05-branches.lean.html">Split</a></td><td><a href="Checks.txt.html#L50">Wrong branch</a></td></tr>
+      <tr><td>A</td><td><a href="06-named.lean.html">Named cases</a></td><td><a href="Checks.txt.html#L61">Handoff</a></td></tr>
+      <tr><td>B</td><td><a href="search-Proof.lean.html">Final proof</a></td><td><a href="Checks.txt.html#L89">Checked</a></td></tr>
+    </tbody>
+  </table>
+  <p>The <a href="search-Receipt.json.html">receipt</a> collects fields from the lock, review and trust responses with SHA-256 hashes of the files. It records this run. For your own check, <a href="search.html">start from the C++ →</a></p>
+</section>

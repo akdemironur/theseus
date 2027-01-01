@@ -1,0 +1,171 @@
+:root {
+  color-scheme: light;
+  --ink: #201f1c;
+  --muted: #68665f;
+  --paper: #fdfcf8;
+  --shade: #f3f2ec;
+  --line: #d6d4ca;
+  --red: #b82e14;
+  --serif: "Times New Roman", Times, serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  background: var(--paper);
+  color: var(--ink);
+  font: 17px/1.56 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, pre, figure, dd { margin: 0; }
+.wrap { width: min(62rem, 90%); margin-inline: auto; }
+a { color: inherit; text-decoration-color: #a29f93; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover, a:focus-visible { color: var(--red); text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
+::selection { background: #f9d6c9; color: var(--ink); }
+header, .name, nav, footer { display: flex; align-items: center; }
+header { border-bottom: 1px solid var(--ink); padding-block: 1.15rem; }
+.name {
+  gap: .5rem;
+  font: 600 2rem/1 var(--serif);
+  letter-spacing: -.04em;
+  text-decoration: none;
+}
+.subject { color: var(--muted); margin-left: 1.15rem; padding-top: .22rem; font-size: .9rem; }
+nav, footer { gap: clamp(1.1rem, 3vw, 2.2rem); font-size: .9rem; font-weight: 500; }
+nav { margin-left: auto; gap: clamp(.95rem, 2.2vw, 1.8rem); }
+nav a, footer a { text-decoration: none; white-space: nowrap; }
+footer { border-top: 1px solid var(--ink); padding: 1.6rem 0 2.4rem; margin-top: 3rem; }
+footer a:first-child { margin-right: auto; }
+h1, h2, h3 { font: 400 2.4rem/1.08 var(--serif); letter-spacing: -.025em; text-wrap: balance; }
+h1 { font-size: 3rem; }
+p { text-wrap: pretty; letter-spacing: -.008em; }
+p + p, h2 + p, h3 + p, h1 + p { margin-top: .8em; }
+strong { font-weight: 600; }
+code, pre { font-family: var(--mono); font-variant-ligatures: none; }
+code { font-size: .9em; letter-spacing: -.025em; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code { font-size: inherit; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .93rem; }
+th, td { font-weight: 400; padding: .55em .7em .55em 0; border-bottom: 1px solid var(--line); }
+thead th { font-weight: 500; color: var(--muted); font-size: .9em; }
+section, aside { scroll-margin-top: 2rem; }
+
+/* Guides and the source browser */
+.guide, .source-index { max-width: 43rem; }
+.guide, .source-index, .source-view { margin-top: 3rem; }
+.routes { display: flex; flex-wrap: wrap; gap: .55rem 1.4rem; font-size: .9rem; }
+.routes a { color: var(--red); }
+.guide section { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.7rem; }
+.guide h2 { font-size: 1.8rem; }
+.guide pre { margin-block: 1rem; padding: 1rem; background: var(--shade); font-size: .88rem; }
+.guide .standfirst { font: 1.4rem/1.35 var(--serif); letter-spacing: -.01em; }
+.standfirst code { font-size: .77em; }
+.guide pre strong { color: var(--red); }
+.guide blockquote {
+  margin: 1.25rem 0;
+  padding-left: 1.25rem;
+  border-left: 2px solid var(--red);
+  font: 1.22rem/1.42 var(--serif);
+}
+.guide blockquote code { font-size: .77em; }
+.guide h3 { margin-top: 1.25em; font-size: 1.43rem; }
+.guide ins { text-decoration: none; font-weight: 600; color: var(--red); white-space: nowrap; }
+.guide .response { border-left: 2px solid var(--red); background: #f9efe8; }
+.guide .attempts th:first-child { width: 18%; }
+.guide .attempts td:last-child, .guide .attempts th:last-child { text-align: right; padding-right: 0; }
+.fork, .boundary { margin: 1.5rem 0; }
+.fork { background: var(--shade); padding: 1.2rem; font-size: .9rem; text-align: center; }
+.fork p { margin: 0; }
+.fork code { display: block; font-size: 1.03em; margin-top: .4rem; }
+.fork div { display: grid; grid-template-columns: 1fr 1fr; margin-top: 2rem; position: relative; }
+.fork div::before, .fork div::after { content: ""; position: absolute; }
+.fork div::before { width: 50%; left: 25%; top: -1.1rem; height: .7rem; border: 1px solid var(--ink); border-bottom: none; }
+.fork div::after { left: 50%; top: -1.85rem; height: .75rem; border-left: 1px solid var(--ink); }
+.boundary { text-align: center; font-size: .93rem; }
+.boundary .inputs { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
+.inputs p { margin: 0; }
+.inputs a, .kernel code { display: block; font: .95em var(--mono); margin-top: .4em; }
+.boundary .join, .boundary .split {
+  margin: .6rem auto 1.5rem;
+  width: 50%;
+  height: .75rem;
+  border: 1px solid var(--ink);
+  border-top: none;
+  position: relative;
+}
+.boundary .join::after, .boundary .split::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  height: 1.2rem;
+  border-left: 1px solid var(--ink);
+}
+.boundary .split { margin: 1.5rem auto .6rem; transform: rotate(180deg); }
+.reviewed { color: var(--red); font-weight: 500; }
+.kernel { background: var(--shade); padding: .95rem .3rem; }
+.boundary figcaption { margin-top: .75rem; font-size: .86rem; color: var(--muted); }
+.guide table { table-layout: fixed; margin-block: 1rem; }
+.guide td { vertical-align: top; }
+.source-index h2 { font-size: 1.5rem; margin-top: 1.55rem; }
+.source-index ul { padding: 0; margin: .75rem 0 0; list-style: none; }
+.source-index li { margin-block: .17rem; }
+.source-view h1 { font: 600 1.65rem var(--mono); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.source-view p { font-size: .92rem; }
+.source-view pre { font-size: .88rem; margin-top: 1.5rem; }
+.source-view pre code { display: block; }
+.source-line { display: block; padding-left: 4.8em; position: relative; scroll-margin-top: 5rem; min-height: 1.52em; }
+.source-line:target { background: #ffe1cb; }
+.line-number { position: absolute; left: 0; width: 4em; padding-right: .8em; border-right: 1px solid var(--line); text-align: right; color: var(--muted); user-select: none; text-decoration: none; }
+.line-number::before { content: attr(data-line); }
+.line-number:hover { text-decoration: underline; }
+@media (min-width: 851px) and (max-width: 1020px) {
+  .subject { margin-left: .7rem; width: 8.2em; line-height: 1.2; font-size: .83rem; }
+  nav { font-size: .83rem; gap: .85rem; }
+}
+@media (max-width: 850px) {
+  :root { font-size: 16px; }
+  header { flex-wrap: wrap; row-gap: .45rem; padding-block: 1.2rem; }
+  .subject { order: 1; width: 100%; margin-left: 0; padding: 0; }
+  .name { font-size: 1.85rem; gap: .45rem; }
+  .name img { width: 45px; height: 35px; }
+  .guide h1 { font-size: 2.05rem; }
+  nav, footer { font-size: .85rem; }
+  footer { flex-wrap: wrap; margin-top: 2rem; gap: .85rem; }
+  h1 { font-size: 2.35rem; }
+  h2 { font-size: 2rem; }
+  .guide, .source-view, .source-index { margin-top: 2rem; }
+  .guide pre { font-size: .83rem; padding: .75rem; }
+  .guide table { font-size: .87rem; }
+  .source-line { padding-left: 3.7em; }
+  .line-number { width: 3.1em; padding-right: .4em; }
+}
+@media (max-width: 660px) {
+  header { align-items: center; row-gap: 1rem; padding-bottom: .75rem; }
+  .subject { order: 0; margin-left: auto; max-width: 9em; text-align: right; line-height: 1.2; }
+  nav { width: 100%; gap: .5rem; justify-content: space-between; }
+  .boundary { font-size: .86rem; }
+  .fork { padding: 1rem .4rem; }
+  .guide pre { margin-inline: -2.5vw; }
+  .guide pre code { overflow-wrap: anywhere; }
+  footer { display: grid; grid-template-columns: auto auto; justify-content: space-between; }
+}
+
+@media (max-width: 500px) {
+  header .subject { font-size: .83rem; }
+  nav { font-size: .82rem; column-gap: .5rem; }
+  nav span { display: none; }
+  .guide th, .guide td { padding-right: .4rem; }
+}
+@media (max-width: 370px) {
+  nav { gap: .32rem; font-size: .72rem; }
+  .guide pre { font-size: .79rem; }
+  .boundary .kernel code { font-size: .83em; }
+}
+
+/* Three implementations of lower_bound */
+.guide .records { table-layout: auto; }
+.records td:last-child { color: #205563; }
+.records tr > :last-child { text-align: right; padding-right: 0; }
+.guide .digest { font-size: .85rem; color: #205563; }
+@media (max-width: 370px) {
+  .guide .records { font-size: .78rem; }
+}

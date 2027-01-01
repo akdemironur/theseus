@@ -1,0 +1,89 @@
+theseus check --changed --target search --json
+Selected fields and verbatim diagnostic excerpts, one saved Proof.lean per check.
+
+01-window.lean   exit 1   lean_error
+Proof.lean:49
+Tactic `apply` failed: could not unify the conclusion of `Scalar.Run.loop (window c.xs key)
+  { lo := 0, hi := c.xs.length, mid := 0 }`
+  ∃ out ρ' t,
+    ?m.177 ρ' t ∧
+      Scalar.StateAt ?m.174 out t ρ' ∧
+        Logic.To ?m.173
+          (State.live (List.map Instr.exec (Stmt.loop ?m.180 ?m.181 Stmt.skip true :: ?m.178) ++ ?k) ?vs ?cur)
+          (State.live ?k ?vs out)
+with the goal
+  c.caller.blocks.size + (searchArgs c.base c.xs.length key).length < 2 ^ 31
+
+02-room.lean   exit 1   lean_error
+Proof.lean:52
+Tactic `rfl` failed: Expected the goal to be a binary relation
+
+03-loop.lean   exit 2   open
+Proof.lean:54
+⊢ integerOp { ty := Ty.int, cat := Cat.prvalue, atLoc := "search.cpp:6:20" }.ty "/" (↑w.hi - ↑w.lo) 2 =
+    Except.ok (Value.num (-key))
+
+04-midpoint.lean   exit 2   open
+Proof.lean:62
+unsolved goals
+case rest.rest.rest.body.rest
+c : Scalar.View
+key : Int
+valid : allowed c.xs key
+room : c.caller.blocks.size + 6 ≤ 2 ^ 31
+bounded : c.xs.length ≤ 2147483647
+found : objective c.xs key ≤ c.xs.length
+argc : (searchArgs c.base c.xs.length key).length = 3
+w : Window
+lower : w.lo ≤ objective c.xs key
+upper : objective c.xs key ≤ w.hi
+endBound : w.hi ≤ c.xs.length
+positive : 0 < w.hi - w.lo
+mid : Nat := ⋯
+left : w.lo ≤ mid
+right : mid < w.hi
+validIndex : mid < c.xs.length
+half : integerOp Ty.int "/" (↑w.hi - ↑w.lo) 2 = Except.ok (Value.num ((↑w.hi - ↑w.lo) / 2))
+exactMid : ↑w.lo + (↑w.hi - ↑w.lo) / 2 = ↑mid
+cut : c.xs[mid] < key ↔ mid < objective c.xs key
+
+05-branches.lean   exit 1   lean_error
+Proof.lean:79
+Application type mismatch: The argument
+  smaller
+has type
+  ¬mid < objective c.xs key
+but is expected to have type
+  { lo := mid + 1, hi := w.hi, mid := ↑mid }.lo ≤ objective c.xs key
+in the application
+  And.intro smaller
+
+06-named.lean   exit 2   open
+Proof.lean:83
+unsolved goals
+c : Scalar.View
+key : Int
+valid : allowed c.xs key
+room : c.caller.blocks.size + 6 ≤ 2 ^ 31
+bounded : c.xs.length ≤ 2147483647
+found : objective c.xs key ≤ c.xs.length
+argc : (searchArgs c.base c.xs.length key).length = 3
+w : Window
+lower : w.lo ≤ objective c.xs key
+upper : objective c.xs key ≤ w.hi
+endBound : w.hi ≤ c.xs.length
+positive : 0 < w.hi - w.lo
+mid : Nat := w.lo + (w.hi - w.lo) / 2
+left : w.lo ≤ mid
+right : mid < w.hi
+validIndex : mid < c.xs.length
+half : integerOp Ty.int "/" (↑w.hi - ↑w.lo) 2 = Except.ok (Value.num ((↑w.hi - ↑w.lo) / 2))
+exactMid : ↑w.lo + (↑w.hi - ↑w.lo) / 2 = ↑mid
+cut : c.xs[mid] < key ↔ mid < objective c.xs key
+read : c.xs[mid]? = some c.xs[mid]
+onRight : ¬mid < objective c.xs key
+⊢ ∃ u,
+    (window c.xs key).valid u ∧
+      (window c.xs key).rank u < (window c.xs key).rank w ∧
+
+Proof.lean   exit 0   checked

@@ -1,0 +1,69 @@
+<p class="standfirst">For each line of specification you read, how much code can you confidently own?</p>
+<p>That’s the question behind Theseus. We call the relationship <em>semantic leverage</em>. If an agent can write a thousand lines of proof while you review ten lines about the wrong property, you’ve gained very little.</p>
+<p>Consider a maintainer who changes a binary search. Their callers care where a duplicate lands, whether an empty view may start at null and whether existing memory survives. The maintainer should be able to settle those questions in <a href="lower_bound-Spec.lean.html">one file</a>, without learning how someone proved the midpoint safe.</p>
+
+<section id="trade">
+  <h2>We would gladly take a longer proof</h2>
+  <p>Here is a complete description of the memory change allowed for <a href="guide.html#review"><code>choose(int)</code></a>. The only addition is a retired parameter slot.</p>
+  <pre><code data-source="choose-Spec.lean:12">out = { m with blocks := m.blocks.push none }</code></pre>
+  <p>To earn that equality, a <a href="choose-Proof.lean.html#L17">proof lemma</a> looks at every possible block index. An index can be old, exactly at the former end, or beyond the new end. Each needs a different argument. A longer proof here saves work each time someone reviews the function.</p>
+  <p>We could also squeeze an entire contract into one line by hiding it behind a name. That would defeat the point. Review includes the definitions you have to open to understand a promise.</p>
+</section>
+
+<section id="reuse">
+  <h2>What travels with a rewrite?</h2>
+  <p>We took one <a href="lower_bound-Spec.lean.html#L40">contract</a> and changed the C++ twice. One version counts every smaller element. Another halves a search window. A third tries a jump, shrinking it only when it fails. The caller still gets the first qualifying index and all existing memory back unchanged.</p>
+  <p>Each new implementation needed a fresh translation, a new review of that translation and a proof. The <a href="operations.html#records">three checks</a> share the exact same specification file. That saves the reviewer from restating what happens to equal keys each time the loop changes.</p>
+  <p>There is a limit. The contract still <a href="lower_bound-Spec.lean.html#L36">counts six retired slots</a>. A rewrite with fewer slots would violate that condition even if the caller gets the same answer. Ideally the caller could say that all private storage is gone and leave its size to the proof.</p>
+  <p><a href="operations.html">Inspect the experiment →</a></p>
+</section>
+
+<section id="replace">
+  <h2>Replace the proof. Keep the question.</h2>
+  <p>Two authors can even disagree about how to represent the loop. Here are two proofs for the same search specification.</p>
+  <figure class="fork">
+    <figcaption><a href="lower_bound-Spec.lean.html#L12">Spec.lean</a> <code data-source="lower_bound-Spec.lean:12">xs.findIdx (fun x =&gt; decide (key ≤ x))</code></figcaption>
+    <div>
+      <p><a href="SearchLoop.lean.html#L32">Bundled proof</a><code data-source="SearchLoop.lean:35">mid : Nat</code></p>
+      <p><a href="search-Proof.lean.html#L33">Two-agent proof</a><code data-source="search-Proof.lean:36">mid : Int</code></p>
+    </div>
+  </figure>
+  <p>The first represents the saved midpoint as a natural number. The second keeps a signed value and <a href="search-Proof.lean.html#L69">proves the equality</a> to a natural index at the read. Neither representation changes the caller’s answer.</p>
+  <p>To make long proofs practical, people and agents need small questions they can ask while writing them. At <a href="proof.html#session">line 10</a>, can I move this bound and still make progress? A source location lets the next author find the same problem. A fork lets them try a step without damaging the saved work.</p>
+  <p>We use the same division of labor for memory. A <a href="ownership.html#predicate">predicate</a> says which allocation is live and what it contains. The proof uses <a href="ownership.html#asset">separation logic</a> to account for the exclusive right to free it. Two people can know the same fact. They cannot both spend that right.</p>
+</section>
+
+<section id="trust">
+  <h2>Where the guarantee begins and ends</h2>
+  <p>Imagine an agent changes both the implementation and its specification to agree. Even a successful kernel check would leave the reviewer with a question. Is this the statement I approved?</p>
+  <figure class="boundary">
+    <div class="inputs">
+      <p>Selected C++ and build<a href="search-Imported.lean.html">Imported.lean</a></p>
+      <p>Caller’s requirement<a href="lower_bound-Spec.lean.html">Spec.lean</a></p>
+    </div>
+    <div class="join" aria-hidden="true"></div>
+    <p class="reviewed">Review the translation and claim</p>
+    <div class="split" aria-hidden="true"></div>
+    <div class="inputs">
+      <p>Reviewer keeps<a href="search-Receipt.json.html#L6">approved digest</a></p>
+      <p>Agent writes<a href="search-Proof.lean.html">Proof.lean</a></p>
+    </div>
+    <div class="join" aria-hidden="true"></div>
+    <p class="kernel">Check live inputs, compare digest and replay<code>App.result : App.Claim App.program</code></p>
+    <figcaption>The reviewer’s copy stays outside the worker’s writable tree. Only the proof can change under the same approval.</figcaption>
+  </figure>
+  <p>Approval is a human decision. In the log, a coordinating agent performed the reviewer’s steps for the demonstration. In a project, protect the digest independently. The CLI assigns no roles and a new lock is easy to create.</p>
+  <h3>What the checker establishes</h3>
+  <p><code>review</code> refreshes the selection and rebuilds the statement without the proof. A semantic statement must depend on the selected symbol, <a href="Semantics.lean.html#L124">the step relation</a> and the policy allowing all choices. Merely mentioning those definitions says little about the strength of the claim.</p>
+  <p><code>trust</code> checks the current selection and expected digest, compiles from source in a clean directory and checks the exact theorem. The <a href="Trust.lean.html#L37">checker</a> follows dependencies, checks origins and <a href="Trust.lean.html#L54">allowed axioms</a>, then <a href="Trust.lean.html#L81">replays declarations in an empty Lean kernel environment</a>.</p>
+  <p>The environment starts empty. The proof still uses three <a href="search-Receipt.json.html#L54">recorded axioms</a> allowed by the checker, <code>Classical.choice</code>, <code>Quot.sound</code> and <code>propext</code>.</p>
+  <h3>What remains a judgment</h3>
+  <p>Does Clang see your flags and headers? Does the translation preserve that comparison? Does the model describe the C++ behavior you depend on? Did you accidentally exclude duplicate keys? You also rely on the kernel, checker, toolchain and host. The theorem ends at the modeled return. It makes no claim about emitted machine code.</p>
+  <p><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Read the trust assumptions and independent replay procedure →</a></p>
+</section>
+
+<section id="limits">
+  <h2>Where we still ask too much</h2>
+  <p>In <a href="vector.html">MiniVector</a>, keeping the same vector state after a failed copy expresses reference survival directly. But to review the stronger destructor order guarantee you still encounter <a href="Spec.lean.html#L166"><code>m.blocks.size+19+7*i</code></a>. That arithmetic identifies a copy by where the machine allocated it.</p>
+  <p>A reviewer should be able to ask which copy died first without retracing the allocator. Moving that accounting into a proof while preserving the distinction between equal-valued objects would be a gain in semantic leverage. Making the proof shorter would tell us very little.</p>
+</section>

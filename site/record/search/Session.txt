@@ -1,0 +1,93 @@
+theseus session --target search
+Requests in order, with selected response fields.
+
+{"op": "inspect", "file": "search.cpp", "line": 10, "position": "after", "compact": true}
+{
+  "status": "context",
+  "contexts": [
+    {
+      "id": "5ba5f4ccbe92e904390e",
+      "module": "Proof",
+      "line": 84,
+      "bindings": [
+        "search_correct",
+        "c",
+        "key",
+        "valid",
+        "room",
+        "bounded",
+        "found",
+        "argc",
+        "w",
+        "lower",
+        "upper",
+        "endBound",
+        "positive",
+        "mid",
+        "left",
+        "right",
+        "validIndex",
+        "half",
+        "exactMid",
+        "cut",
+        "read",
+        "onRight"
+      ]
+    }
+  ]
+}
+
+{"op": "ask", "goal": "5ba5f4ccbe92e904390e", "question": "objective c.xs key ≤ mid ∧ mid - w.lo < w.hi - w.lo", "compact": true}
+{
+  "status": "proved",
+  "question": "objective c.xs key ≤ mid ∧ mid - w.lo < w.hi - w.lo",
+  "reference": "observed1",
+  "step": "cpp_fact observed1 : (objective c.xs key ≤ mid ∧ mid - w.lo < w.hi - w.lo) := by first | assumption | omega | decide | simp_all",
+  "fork": "9683517fe42f793e347cd2fcbb145a7ab46dde0090ec46298d2a140fbd1c1699",
+  "remainingStatus": "open"
+}
+
+{"op": "try", "goal": "5ba5f4ccbe92e904390e", "tactic": "refine ⟨⟨w.lo, mid, mid⟩, ⟨lower, Nat.le_of_not_lt onRight, Nat.le_of_lt validIndex⟩, ?_, rfl, rfl⟩", "compact": true}
+{
+  "status": "unsupported",
+  "message": "Use one supported step or edit Proof.lean directly. See Terminal.md."
+}
+
+{"op": "try", "goal": "e9d15193238118336825", "from": "9683517fe42f793e347cd2fcbb145a7ab46dde0090ec46298d2a140fbd1c1699", "tactic": "exact ⟨⟨w.lo, mid, mid⟩, ⟨lower, observed1.1, Nat.le_of_lt validIndex⟩, observed1.2, rfl, rfl⟩", "compact": true}
+{
+  "status": "unsupported",
+  "message": "Use one supported step or edit Proof.lean directly. See Terminal.md."
+}
+
+{"op": "why", "goal": "5ba5f4ccbe92e904390e", "compact": true}
+{
+  "status": "context"
+}
+
+{"op": "state", "compact": false}
+{
+  "status": "open"
+}
+
+{"op": "try", "goal": "e9d15193238118336825", "from": "9683517fe42f793e347cd2fcbb145a7ab46dde0090ec46298d2a140fbd1c1699", "tactic": "constructor", "compact": true}
+{
+  "status": "open",
+  "fork": "6c3489567ff4bf720537ddbfe36b30a06acd6e80cb63cad87a89d26e5dd09d4f"
+}
+
+{"op": "try", "goal": "7ba8b67a68b18901790e", "tactic": "exact path.sound", "compact": true}
+{
+  "status": "missing_goal",
+  "message": "Unknown or stale goal. Read the latest goals."
+}
+
+{"op": "try", "goal": "7ba8b67a68b18901790e", "from": "9683517fe42f793e347cd2fcbb145a7ab46dde0090ec46298d2a140fbd1c1699", "tactic": "exact path.sound", "compact": true}
+{
+  "status": "unsupported",
+  "message": "Place cpp_inspect on a line of its own at the desired proof point."
+}
+
+{"op": "close"}
+{
+  "status": "closed"
+}

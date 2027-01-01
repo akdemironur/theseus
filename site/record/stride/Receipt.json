@@ -1,0 +1,74 @@
+{
+  "lock": {
+    "target": "search",
+    "signature": "lower_bound(const int *, int, int)",
+    "status": "locked",
+    "lock": "e4af7ea282c36955022ee888c30ed294e545fe95c7156f591aabc73f04a2539b",
+    "translation": "91e13956d1cc6c6db0314079a7ed5b683f7b9cb889a3c81d7fe6891869e4f3fc",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    }
+  },
+  "review": {
+    "target": "search",
+    "signature": "lower_bound(const int *, int, int)",
+    "status": "reviewed",
+    "lock": "e4af7ea282c36955022ee888c30ed294e545fe95c7156f591aabc73f04a2539b",
+    "translation": "91e13956d1cc6c6db0314079a7ed5b683f7b9cb889a3c81d7fe6891869e4f3fc",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    },
+    "message": "Statement and translation checked. No proof was loaded."
+  },
+  "trust": {
+    "target": "search",
+    "signature": "lower_bound(const int *, int, int)",
+    "status": "verified",
+    "lock": "e4af7ea282c36955022ee888c30ed294e545fe95c7156f591aabc73f04a2539b",
+    "translation": "91e13956d1cc6c6db0314079a7ed5b683f7b9cb889a3c81d7fe6891869e4f3fc",
+    "boundary": {
+      "profile": "semantic",
+      "lean": "4.37.1",
+      "model": "cd26a8e494339a4a75d2a28c6752a6bf9019516ff7c107299a9cceb3b3b14860",
+      "axioms": [
+        "Classical.choice"
+      ]
+    },
+    "theorem": "App.result : App.Claim App.program",
+    "goals": [],
+    "obligations": [],
+    "installation": "9aee22710f7ee06e5f136a76caa0cabaa33cf5c7fa19402ebe56527a25bafa7c",
+    "replayed": [
+      "Imported",
+      "Spec",
+      "Proof",
+      "TerminalAudit"
+    ],
+    "trust": {
+      "replay": "empty-kernel",
+      "proof": {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      }
+    }
+  },
+  "files": {
+    "search.cpp": "e620ba87d27a390643886bb103cf615498bd9cf60449dd70ce7f28f9a396eb9e",
+    "Spec.lean": "2ad2eb92d17ee4acd461f434dae1b19e6b8d02f6144bf18fb327a91e814ad990",
+    "Proof.lean": "11757b7fbb90bf3bb648e69835fe77eb5c4014200e7ac379cf18cb17ad1b5bd7",
+    "Imported.lean": "91e13956d1cc6c6db0314079a7ed5b683f7b9cb889a3c81d7fe6891869e4f3fc"
+  }
+}
