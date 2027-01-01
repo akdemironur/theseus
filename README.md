@@ -62,4 +62,4 @@ The caller supplies sorted live integer cells, a length representable as a nonne
 
 For another function, start with the [CMake guide](docs/Terminal.md), then read the [proof guide](docs/TerminalProof.md) and [trust reference](docs/Trust.md). The [other examples](examples/pilots) cover ownership transfer, in-place mutation and aliasing. Run the same script with `all` and a new output directory to check all six pairs.
 
-[Technical articles](https://akdemironur.github.io/theseus/) · [Study sources and earlier tools](research/README.md) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Project overview](https://akdemironur.github.io/theseus/) · [Study sources and earlier tools](research/README.md) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

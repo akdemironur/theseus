@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 260" width="440" height="260" fill="none" stroke="#1c4949" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <g id="oar">
+      <circle r="2.8" fill="#153e40"/>
+      <path d="m0 0 -39 43 -9 7 6 -10 41 -41z" fill="#f8f7f2"/>
+    </g>
+    <g id="seam">
+      <path d="M0 0q-17 53 -1 111" stroke-width="1.3"/>
+      <path d="M3 0q-17 53 -1 111" stroke-width=".55"/>
+    </g>
+    <pattern id="plank" width="3.5" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M1 0v7"/>
+    </pattern>
+    <pattern id="shade" width="4" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(67)">
+      <path d="M1 0v8" stroke-width=".68"/>
+    </pattern>
+    <path id="cloth" d="M134 45Q108 101 124 156Q209 133 316 151Q304 93 327 41Q221 49 134 45Z"/>
+    <clipPath id="sail"><use href="#cloth"/></clipPath>
+    <g id="wave" stroke-width=".85">
+      <path d="M0 0q11 -4 25 -1t35 -1m-21 4 25 -1m6 -4 17 1m-82 4 12 -1m9 4 24 -1"/>
+    </g>
+  </defs>
+  <!-- Mast and rigging -->
+  <path d="M217 179 222 17h3l-3 163Z" stroke-width="1.3" fill="#e5e7dd"/>
+  <path d="M222 21C233 15 243 26 261 15Q245 27 224 26Z" fill="#1c4949"/>
+  <path d="m219 30 9 -.5m-9 3 9 -.5M221 24 48 167M220 27 65 172M225 27l133 149M225 24l160 141M220 31l-26 147m31 -150 14 150M222 27 130 43M225 27l102 11"/>
+  <path d="M126 44 61 175M332 38l38 134M129 45 49 160M325 41l30 135M222 24 108 168M223 24l101 148" stroke-width=".75"/>
+  <path d="M125 41Q227 45 334 35L334 39Q235 48 125 45Z" stroke-width="1.3" fill="#1c4949"/>
+  <use href="#cloth" stroke-width="2" fill="#f8f7f2"/>
+  <g clip-path="url(#sail)">
+    <path d="M114 40h227l-31 10Q213 56 143 49Q112 112 140 162H99Z M156 42Q133 92 146 136Q129 95 151 42Z M311 85Q298 134 292 143L123 155V169H335Z M279 138Q291 114 299 59Q296 105 279 138Z" fill="url(#shade)" stroke="none"/>
+    <path d="M110 62Q200 71 333 57M110 65Q205 75 331 59M100 88Q204 92 330 82M101 90Q206 94 329 84M107 113Q217 107 328 105M102 136Q192 117 329 128M102 138Q211 118 329 130" stroke-width=".8"/>
+    <use href="#seam" transform="translate(137 44) skewX(-5) scale(1.22 1.1)"/>
+    <use href="#seam" transform="translate(159 44) skewX(-5) scale(1.17 1.05)"/>
+    <use href="#seam" transform="translate(181 44) skewX(-5)"/>
+    <use href="#seam" transform="translate(203 44) skewX(-5)"/>
+    <use href="#seam" transform="translate(225 44) skewX(-5)"/>
+    <use href="#seam" transform="translate(247 43) skewX(-5)"/>
+    <use href="#seam" transform="translate(269 42) skewX(-5)"/>
+    <use href="#seam" transform="translate(291 40) skewX(-5)"/>
+    <use href="#seam" transform="translate(313 38) skewX(-5) scale(1 1.1)"/>
+    <path d="M119 151Q217 129 322 147M122 154Q213 132 319 149M133 49Q209 53 330 44" stroke-width=".7"/>
+  </g>
+  <path d="m123 156-53 20m55-21-34 22m225-26 41 25m-42-26 25 27m-125-29-9 30m16-30 7 30" stroke-width="1.3"/>
+  <path d="m130 43-8 112m207-115-12 111" stroke-width=".55"/>
+  <!-- Rail, swept stern, bow and ram -->
+  <path d="M79 179Q53 165 43 130Q75 164 99 166Q202 177 329 163L348 153L373 156L374 175" fill="url(#plank)" stroke-width="1.7"/>
+  <path d="M47 132Q43 124 53 118Q41 120 40 127Q35 119 25 118Q40 124 40 133L32 129Q36 138 45 139" fill="#1c4949"/>
+  <path d="M37 131Q62 177 97 178Q205 186 326 174L348 163L379 164L377 192L406 199L365 207L339 215Q246 220 100 214Q66 211 37 131Z" fill="#f8f7f2" stroke-width="2.6"/>
+  <path d="M52 157Q80 195 112 194Q252 202 340 190L373 186L377 194L400 199L362 204L339 213Q170 220 100 211Q74 204 52 157Z" fill="url(#plank)" stroke-width="1.15"/>
+  <path d="M70 184Q98 207 149 205Q294 210 377 192L381 195Q274 215 148 209Q92 211 70 184ZM77 172Q95 192 321 179L329 174Q217 187 100 179Z" fill="#1c4949"/>
+  <path d="M77 175Q97 183 132 184Q222 189 328 181M76 187Q104 203 324 193M98 213Q196 217 333 214M340 211Q362 200 396 199M340 160L347 156L373 158M344 162L350 159L372 161" stroke-width="1.6"/>
+  <path d="M345 177q10-12 24-5q-8 14-24 5Z" stroke-width="1.7"/>
+  <circle cx="357" cy="175" r="4" fill="#1c4949"/>
+  <path d="M340 172Q354 160 371 169M345 182Q360 188 370 176M349 184Q351 197 368 185M375 171l-1 18" stroke-width="1.25"/>
+  <path d="M100 171Q224 184 325 168M94 168Q214 181 325 166M98 166v11m11-10v11m11-10v11m11-10v11m11-10v11m11-10v11m11-10v11m11-10v11m11-10v11m11-10v10m11-11v11m11-11v11m11-11v11m11-12v12m11-12v11m11-11v10m11-12v12m11-12v10m11-11v10m11-11v11m11-13v11" stroke-width="1.7"/>
+  <path d="m83 167-23 38-11 12 5-16 27-36z" fill="#1c4949"/>
+  <use href="#oar" x="110" y="188"/>
+  <use href="#oar" x="125" y="189"/>
+  <use href="#oar" x="140" y="190"/>
+  <use href="#oar" x="155" y="190"/>
+  <use href="#oar" x="170" y="191"/>
+  <use href="#oar" x="185" y="191"/>
+  <use href="#oar" x="200" y="191"/>
+  <use href="#oar" x="215" y="191"/>
+  <use href="#oar" x="230" y="191"/>
+  <use href="#oar" x="245" y="190"/>
+  <use href="#oar" x="260" y="190"/>
+  <use href="#oar" x="275" y="189"/>
+  <use href="#oar" x="290" y="188"/>
+  <use href="#oar" x="305" y="187"/>
+  <use href="#oar" x="320" y="186"/>
+  <path d="M16 220Q35 222 50 218T84 219T126 217M304 216Q332 216 351 212T405 212M290 218Q347 218 369 213" stroke-width="1.6"/>
+  <use href="#wave" x="8" y="226"/>
+  <use href="#wave" x="100" y="219"/>
+  <use href="#wave" x="193" y="220"/>
+  <use href="#wave" x="281" y="223"/>
+  <use href="#wave" x="345" y="217"/>
+  <use href="#wave" x="315" y="230"/>
+  <use href="#wave" x="61" y="242"/>
+  <use href="#wave" x="140" y="244"/>
+  <use href="#wave" x="232" y="241"/>
+  <path d="M13 211h22m-2 4 22-1m318 10h41m-24 5h37M113 239l49-1m45-1 30-2m37 0h42m-9-5 27 2M36 237l41-2m101 11 29 1" stroke-width=".9"/>
+</svg>

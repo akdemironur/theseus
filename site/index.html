@@ -1,73 +1,144 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Where does lower_bound stop when keys repeat? · Theseus</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Theseus · Verifying C++ functions with Lean</title>
+  <meta name="description" content="Theseus checks proofs about C++ functions with Lean. Follow a copy loop through overlapping memory, read its contract and reproduce a checked counterexample.">
+  <link rel="stylesheet" href="theseus.css">
 </head>
-<body>
-<header><a class="name" href="./">Theseus</a>
-<nav aria-label="Article"><a href="#run">Run the example</a><a href="#limits">Limits</a><a href="#articles">Articles</a></nav>
-</header>
-<main>
-<article>
-<h1>Where does <code>lower_bound</code> stop when keys repeat?</h1>
-<p>Search for 7 in <code>[2, 7, 7]</code>. The first qualifying element is at index <strong>1</strong>. Adding an equals sign makes the same loop return <strong>3</strong>, just past the end of the array.</p>
-<div class="comparison">
-<section><h2>First value at least 7</h2>
-<pre><code>if (data[mid] <mark>&lt;</mark> key)
-    lo = mid + 1;
-else
-    hi = mid;</code></pre>
-<p>Inspect indices 1 and 0. Return <strong>1</strong>.</p></section>
-<section><h2>First value greater than 7</h2>
-<pre><code>if (data[mid] <mark>&lt;=</mark> key)
-    lo = mid + 1;
-else
-    hi = mid;</code></pre>
-<p>Inspect indices 1 and 2. Return <strong>3</strong>.</p></section>
-</div>
-<p>The <a href="https://github.com/akdemironur/theseus/blob/master/examples/terminal/search/search.cpp">loop</a> starts with <code>lo = 0</code> and <code>hi = 3</code>. The elements left to inspect lie in <code>[lo, hi)</code>. The answer can still be <code>hi</code>. When the middle value equals 7, setting <code>hi = 1</code> keeps index 1 available as a possible answer. Setting <code>lo = 2</code> rules it out. The second 7 then pushes <code>lo</code> to 3.</p>
+<body id="top">
+  <header class="wrap">
+    <a class="name" href="#top">
+      <svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6">
+        <path d="M16 31V16h5v10h5V6H6v15h5V11h10M11 31H1V1h30v30H21M5 26h6"/>
+      </svg>
+      Theseus
+    </a>
+    <nav aria-label="Contents">
+      <a href="#example">Example</a>
+      <a href="#method">How it works</a>
+      <a href="#run">Run locally</a>
+      <a href="https://github.com/akdemironur/theseus">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <div class="intro wrap">
+      <div>
+        <h1>What does this C++<br> function guarantee?</h1>
+        <p>Theseus is a research tool for verifying C++20 functions in Lean. You review the contract alongside the code. Theseus checks a separately written proof that the implementation satisfies that contract for every valid call.</p>
+      </div>
+      <img src="vessel.svg" width="440" height="260" alt="">
+    </div>
 
-<h2>Which result meets the requirement?</h2>
-<p>Theseus reads a Clang build and checks a Lean proof about the selected function. We can specify the answer independently of the search algorithm. Here is the part of the <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Spec.lean">locked statement</a> that decides between the two comparisons.</p>
-<pre><code>def allowed (xs : List Int) (_ : Int) : Prop :=
-  xs.length ≤ 2147483647 ∧ xs.Pairwise (· ≤ ·)
+    <section class="example" id="example" aria-labelledby="copy-title">
+      <div class="wrap">
+        <div>
+          <h2 id="copy-title">An overlapping copy</h2>
+          <p>Shift two elements one position to the right, preserving their original values.</p>
+          <pre><code><span>int</span> a[] = {4, 7, 9};
+move_range(a, 0, 1, 2);</code></pre>
+          <p>The ranges overlap at <code>a[1]</code>. A forward loop overwrites the 7 before the second read. Traversing backward gives the required result, <code>[4, 4, 7]</code>.</p>
+          <a href="move_range.cpp.html">Read the C++ function</a>
+        </div>
+        <figure aria-label="Contents of the array after each write">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="step"><span class="sr-only">State</span></th>
+                <th scope="col">Right to left</th>
+                <th scope="col">Left to right</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Start</th>
+                <td><code><span>4</span><span>7</span><span>9</span></code></td>
+                <td><code><span>4</span><span>7</span><span>9</span></code></td>
+              </tr>
+              <tr>
+                <th scope="row">Write 1</th>
+                <td><code><span>4</span><span>7</span><b>7</b></code></td>
+                <td><code><span>4</span><b>4</b><span>9</span></code></td>
+              </tr>
+              <tr>
+                <th scope="row">Write 2</th>
+                <td><code><span>4</span><b>4</b><span>7</span></code></td>
+                <td><code><span>4</span><span>4</span><b>4</b></code></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row"><span class="sr-only">Outcome</span></th>
+                <td>Preserves the 7</td>
+                <td>Loses the 7</td>
+              </tr>
+            </tfoot>
+          </table>
+          <figcaption>Both traversals stay in bounds. They disagree on the final value of <code>a[2]</code>.</figcaption>
+        </figure>
+      </div>
+    </section>
 
-def objective (xs : List Int) (key : Int) : Nat :=
-  xs.findIdx (fun x =&gt; decide (key ≤ x))</code></pre>
-<p>On a nondecreasing input, the answer is the first index whose value is at least the key, or the length if none qualifies. That gives 0 for an empty input, 1 for our example and 3 if we instead search for 8.</p>
-<p>The <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Proof.lean">proof</a> keeps the desired index between <code>lo</code> and <code>hi</code>, inclusive. Each iteration strictly decreases their distance. When the endpoints meet, only the desired answer remains.</p>
-<p>The full <code>App.Claim</code> requires that each allowed input has at least one valid starting state. From <em>every</em> valid state, every permitted evaluation order must reach the specified return in finitely many steps. The call must preserve all caller blocks and scopes and retire six private slots. Its rollback trace must be empty. That trace records specific lifetime events such as entering a destructor.</p>
-
-<h2 id="run">Run the two checks</h2>
-<p>From a <a href="https://github.com/akdemironur/theseus/tree/master/examples/pilots">Theseus checkout</a>, use Elan with the pinned Lean toolchain, Clang 22 on <code>PATH</code> as <code>clang++-22</code> or <code>clang++</code>, Python 3.10 or later, CMake 3.20 or later, Ninja, <code>sha256sum</code>, <code>timeout</code> and <code>diff</code>. The first build needs the pinned Lake dependencies. Run in the repository root.</p>
-<pre><code>lake build
+    <div class="wrap reading">
+      <section>
+        <h2>The contract for overlapping ranges</h2>
+        <div>
+          <p>The contract relates two snapshots of the same array. For all <code>n</code> elements, the destination must contain the value the source held <em>on entry</em>, even if the loop has since overwritten that cell.</p>
+          <div class="equation"><code>after[dst + i] = before[src + i]</code> for every <code>0 ≤ i &lt; n</code></div>
+          <p>The <a href="Spec.lean.html">Lean specification</a> also preserves every cell outside the destination. It allows overlap in either direction, identical ranges and zero-length copies.</p>
+          <p>The implementation copies forward if <code>dst &lt; src</code> and backward otherwise. The <a href="Proof.lean.html">proof</a> tracks the portion already copied and shows that the next source cell always lies outside it.</p>
+          <p>Replace <code>if (dst &lt; src)</code> with <code>if (0 &lt; n)</code> and every nonempty copy goes forward. The <a href="Counterexample.lean.html">counterexample</a> proves that the modified function leaves 4 in the last cell of our example, contradicting the required 7.</p>
+        </div>
+      </section>
+      <section id="method">
+        <h2>How Theseus works</h2>
+        <div>
+          <p>A single extra precondition would hide the bug. If the contract required disjoint ranges, the forward loop would be correct and the failing call would fall outside the claim.</p>
+          <p>Theseus lets you lock the claim before a colleague or an agent starts the proof. Any later change to the preconditions requires a fresh review.</p>
+          <h3>Choose the function from a build</h3>
+          <p>Theseus reads the compilation commands from CMake, finds the selected overload and translates its Clang syntax tree into a model of C++20 defined in Lean. You can inspect the translation in <code>Imported.lean</code>.</p>
+          <h3>Review the claim before the proof</h3>
+          <p>In <code>Spec.lean</code>, state which calls are valid, what must be returned and which objects may change or cease to exist. After review, save a digest that identifies the build inputs, translation and claim. Keep it outside the proof author’s workspace.</p>
+          <h3>Check the proof against that claim</h3>
+          <p><code>theseus trust</code> checks the current selection against the reviewed digest. An <a href="https://github.com/akdemironur/theseus/blob/master/scripts/Trust.lean">independent checker</a> replays the proof and its dependencies in an empty Lean kernel environment. Proof edits can reuse the digest. A change to the C++ implementation requires a new one.</p>
+        </div>
+      </section>
+      <section id="scope">
+        <h2>What the proof covers</h2>
+        <div>
+          <p>For the original copy loop, every execution the model permits must finish and leave the required array. This holds for all valid calls, including both directions of overlap. Other objects in the caller’s memory must be intact on return.</p>
+          <p>Both ranges must fit in one live array of at most 2,147,483,647 integers. Positions and count must be nonnegative. The model also needs room for five private storage slots.</p>
+          <p>Theseus supports a subset of C++20. The reviewer still has to check that the translation matches the source, that the model captures the relevant behavior and that the contract says enough. The proof makes no claim about the machine code a compiler emits.</p>
+          <a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Review the trust assumptions</a>
+        </div>
+      </section>
+      <section id="run">
+        <h2>Run both versions</h2>
+        <div>
+          <p>From a <a href="https://github.com/akdemironur/theseus">Theseus checkout</a>, build the tools and check both proofs in a fresh directory. The example targets x86-64 Linux.</p>
+          <details>
+            <summary>Build requirements</summary>
+            <p>Use Elan with the version in <code>lean-toolchain</code>, Clang 22 on your path as <code>clang++-22</code> or <code>clang++</code>, CMake 3.20+, Ninja, Python 3.10+, <code>sha256sum</code>, <code>timeout</code> and <code>diff</code>. The first build fetches the pinned Lake dependencies.</p>
+          </details>
+          <pre tabindex="0" aria-label="Shell commands"><code>lake build
 work=$(mktemp -d)
 sdk="$work/sdk"
 .lake/build/bin/theseus install "$sdk"
 "$sdk/bin/theseus" doctor
-python3 -B "$sdk/examples/pilots/run.py" lower_bound "$work/search"</code></pre>
-<p>The runner compiles each C++20 version for x86-64 Linux, selects the overload and locks its statement before loading the proof. Here are the two results with the run-specific digests omitted.</p>
-<pre class="results"><code>lower_bound original verified · semantic · empty-kernel
-lower_bound mutant refuted · semantic · empty-kernel</code></pre>
-<p>In each case the independent checker starts with an empty Lean kernel environment and rechecks the declarations the proof depends on. For the second body the runner locks the negation of the same requirement. The <a href="https://github.com/akdemironur/theseus/blob/master/examples/pilots/lower_bound/Counterexample.lean">counterexample</a> checks that our input satisfies the premises and that execution returns 3. A stale file or an unfinished proof would establish neither fact.</p>
-
-<h2 id="limits">What remains an assumption?</h2>
-<p>The caller supplies live integer cells, a sorted sequence with a signed 32-bit length and space for six private slots. An empty view may start at null. The model uses mathematical integers for cell values and the key.</p>
-<p>Lean checks the call in a model. A reviewer still has to check the selected build, the Clang translation, the model’s coverage of C++ and the requirement itself. A regression digest records what was checked. It carries no external approval or guarantee about machine code.</p>
-<p>For this requirement, equality must leave the current index available. That is the reason to use <code>&lt;</code> in this loop.</p>
-</article>
-</main>
-<footer>
-<h2>Using Theseus</h2>
-<ul><li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">Select a function from CMake</a></li>
-<li><a href="https://github.com/akdemironur/theseus/blob/master/docs/TerminalProof.md">Write and inspect the proof</a></li>
-<li><a href="https://github.com/akdemironur/theseus/blob/master/docs/Trust.md">Check the trust boundary</a></li></ul>
-<h2 id="articles">Earlier articles</h2>
-<ul><li><a href="alpha/">Alpha compositing</a></li><li><a href="order/">Evaluation order</a></li><li><a href="parentheses/">Parentheses</a></li>
-<li><a href="https://github.com/akdemironur/theseus/blob/master/research/README.md">Reproduce the studies</a></li></ul>
-</footer>
+python3 -B "$sdk/examples/pilots/run.py" overlap "$work/move"</code></pre>
+          <p>The runner checks each version separately. It prints these results followed by a local digest for each version.</p>
+          <pre tabindex="0" aria-label="Expected output"><code>overlap original verified · semantic · empty-kernel
+overlap mutant refuted · semantic · empty-kernel</code></pre>
+          <p><strong>Refuted</strong> means Lean checked a proof of a violation. A failed tactic, a timeout or a change to a locked input leaves the question open.</p>
+          <p>To try a function from your own project, follow the <a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">CMake guide</a> and the <a href="https://github.com/akdemironur/theseus/blob/master/docs/TerminalProof.md">proof guide</a>.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a href="#top">Theseus ↑</a>
+    <a href="https://github.com/akdemironur/theseus">Source on GitHub ↗</a>
+  </footer>
 </body>
 </html>

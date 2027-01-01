@@ -1,132 +1,86 @@
-"""Stage the public allowlist, then check links and downloads in the staged copy."""
+"""Stage the Theseus overview with its actual C++ and Lean sources."""
 import argparse
-from hashlib import sha256
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
-import re
-import subprocess
+import shutil
+import sys
 import tempfile
-from urllib.parse import unquote, urljoin, urlsplit
-from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "https://akdemironur.github.io/theseus/"
-ARCHIVE = "fe4cee39cd5c8c4568048d37e15b8c733781ac5e"
-ARTICLES = ["alpha", "order", "parentheses"]
-DOWNLOADS = ["parentheses/proofs.zip", "parentheses/orbit.gif"]
-FILES = {"index.html", "style.css", "article.css", "catalog/index.html", *DOWNLOADS}
-for article in ARTICLES:
-    FILES.update([f"{article}/index.html", f"{article}/{article}.css", f"{article}/{article}.js"])
+sys.path.insert(0, str(ROOT / "scripts"))
+from spec import expand
+
+SITE = ROOT / "site"
+EXAMPLE = ROOT / "examples/pilots/overlap"
+ASSETS = {"index.html", "theseus.css", "vessel.svg"}
+SOURCES = {"move_range.cpp", "Spec.lean", "Proof.lean", "Counterexample.lean"}
+REPO = "https://github.com/akdemironur/theseus"
 
 
-def require(condition, reason):
+def require(condition, message):
     if not condition:
-        raise SystemExit(reason)
+        raise SystemExit(message)
 
 
 class Page(HTMLParser):
-    def __init__(self, path):
+    def __init__(self, html):
         super().__init__()
         self.ids = set()
-        self.links = []
-        self.feed(path.read_text())
+        self.links = set()
+        self.feed(html)
         self.close()
 
     def handle_starttag(self, tag, attrs):
-        fields = dict(attrs)
-        if "id" in fields:
-            name = fields["id"]
-            require(name and name not in self.ids, f"Missing or duplicate ID {name}")
-            self.ids.add(name)
-        for key in ("href", "src", "poster"):
-            if key in fields:
-                self.links.append(fields[key])
-        if tag == "meta" and fields.get("http-equiv", "").lower() == "refresh":
-            self.links.append(fields["content"].split("url=", 1)[1])
+        for key, value in attrs:
+            if key == "id":
+                require(value and value not in self.ids, f"Empty or repeated ID {value}")
+                self.ids.add(value)
+            if key in ("href", "src"):
+                require(value, f"Empty {key} on {tag}")
+                self.links.add(value)
 
 
-def historical(path):
-    return subprocess.check_output(["git", "show", f"{ARCHIVE}:{path}"], cwd=ROOT)
-
-
-def check_repo_link(url, source):
-    path = unquote(url.path).removeprefix("/akdemironur/theseus/").rstrip("/")
-    kind, revision, target = path.split("/", 2)
-    require(kind in ("tree", "blob"), f"Unknown repository link in {source}: {url.geturl()}")
-    if revision == ARCHIVE:
-        actual = subprocess.check_output(
-            ["git", "cat-file", "-t", f"{ARCHIVE}:{target}"], text=True, cwd=ROOT
-        ).strip()
-        require(actual == kind, f"Expected {kind} at {target}")
-    else:
-        require(revision == "master" and source == "index.html", f"Unpinned article link {url.geturl()}")
-        local = ROOT / target
-        require(local.is_dir() if kind == "tree" else local.is_file(), f"Missing {target}")
-    if url.fragment and target.endswith(".md"):
-        data = historical(target) if revision == ARCHIVE else (ROOT / target).read_bytes()
-        headings = re.findall(r"^#+ (.+)$", data.decode(), re.M)
-        slugs = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
-        require(unquote(url.fragment) in slugs, f"Missing heading in {target}: {url.fragment}")
-
-
-def check_links(staged):
-    pages = {name: Page(staged / name) for name in FILES if name.endswith(".html")}
-    referenced = set()
-    for name in sorted(FILES):
-        links = []
-        if name in pages:
-            links = pages[name].links
-        elif name.endswith(".css"):
-            links = re.findall(r"""url\(['"]?([^'")]+)""", (staged / name).read_text())
-        for href in links:
-            require(href, f"Empty link in {name}")
-            url = urlsplit(urljoin(BASE + name, href))
-            if url.hostname == "github.com" and url.path.rstrip("/").startswith("/akdemironur/theseus/"):
-                check_repo_link(url, name)
-            if url.hostname != urlsplit(BASE).hostname:
-                require(url.scheme == "https", f"Unexpected URL in {name}: {href}")
+def check_links(output):
+    pages = {p.name: Page(p.read_text()) for p in output.glob("*.html")}
+    files = {p.name for p in output.iterdir()}
+    missing = files - {"index.html"} - pages["index.html"].links
+    require(not missing, f"Unlinked from overview {sorted(missing)}")
+    for name, page in pages.items():
+        for link in page.links:
+            if link == REPO:
                 continue
-            require(url.path.startswith("/theseus/"), f"Link leaves project in {name}: {href}")
-            target = unquote(url.path.removeprefix("/theseus/"))
-            if not target or target.endswith("/"):
-                target += "index.html"
-            require(target in FILES, f"Unstaged link in {name}: {href}")
-            if url.fragment:
-                require(target in pages and unquote(url.fragment) in pages[target].ids,
-                        f"Missing fragment in {name}: {href}")
-            if name != target:
-                referenced.add(target)
-    missing = FILES - referenced - {"catalog/index.html"}  # legacy redirect
-    require(not missing, f"Unlinked Pages files: {sorted(missing)}")
+            if link.startswith(REPO + "/blob/master/"):
+                path = ROOT / link.removeprefix(REPO + "/blob/master/")
+                require(path.resolve().is_relative_to(ROOT) and path.is_file(), f"Missing source {link}")
+                continue
+            target, _, anchor = link.partition("#")
+            target = target or name
+            require(target in files, f"Unstaged link {link} in {name}")
+            if anchor:
+                require(target in pages and anchor in pages[target].ids, f"Missing section {link}")
 
 
-def check_downloads(staged):
-    for name in DOWNLOADS:
-        require((staged / name).read_bytes() == historical(f"site/{name}"), f"Changed download: {name}")
-    with ZipFile(staged / "parentheses/proofs.zip") as archive:
-        sums = archive.read("parentheses/SHA256SUMS").decode().splitlines()
-        for line in sums:
-            digest, path = line.split("  ", 1)
-            require(sha256(archive.read("parentheses/" + path)).hexdigest() == digest,
-                    f"Failed proof archive checksum for {path}")
-        require(len(sums) + 1 == len(archive.namelist()), "Incomplete proof checksums")
+def checked(path):
+    require(path.resolve() == path and path.is_file() and path.stat().st_size, f"Bad input {path}")
+    return path
 
 
 def stage(output):
     output.mkdir(parents=True)
-    for name in sorted(FILES):
-        src = ROOT / "site" / name
-        require(src == src.resolve() and src.is_file() and src.stat().st_size,
-                f"Missing, linked or empty Pages file: {name}")
-        dest = output / name
-        dest.parent.mkdir(exist_ok=True)
-        dest.write_bytes(src.read_bytes())
-        if name.endswith(".js"):
-            subprocess.run(["node", "--check", dest], check=True)
+    for name in sorted(ASSETS):
+        shutil.copyfile(checked(SITE / name), output / name)
+    # Publish the same expanded statement as the installed example runner.
+    template = checked(SITE / "source.html").read_text()
+    for name in sorted(SOURCES):
+        if name == "Spec.lean":
+            source = expand(checked(EXAMPLE / "Spec.lean.in").read_text())
+        else:
+            source = checked(EXAMPLE / name).read_text()
+        html = template.format(name=name, source=escape(source, quote=False))
+        (output / (name + ".html")).write_text(html, encoding="utf-8")
     check_links(output)
-    check_downloads(output)
-    subprocess.run(["node", ROOT / "tests/alpha.cjs"], check=True)
-    print(f"Checked {len(FILES)} staged files, including all article links and proof downloads.")
+    print("Checked the overview, its links and the four example files.")
 
 
 if __name__ == "__main__":
